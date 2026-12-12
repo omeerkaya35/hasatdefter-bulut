@@ -768,12 +768,12 @@
         <button id="closeCloudBtn" type="button" class="p-1 rounded-lg hover:bg-[#f2f0ea]"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
       <p class="text-sm text-[#60675e]">
-        Google One depolaması dosya yedekleme içindir; canlı veri tabanı için <strong>Supabase</strong> veya <strong>Firebase</strong> önerilir. Bu ön izleme verileri tarayıcıda tutar; JSON yedeğini indirip Google Drive'a atabilirsiniz.
+        Bu uygulama Firebase Authentication ve Cloud Firestore kullanır. Veriler giriş yaptığın hesaba ait alanda saklanır. Önemli işlemlerden önce JSON yedeği indirmen önerilir.
       </p>
       <div class="space-y-3">
         <div>
-          <label class="block text-xs font-medium text-[#4b5249] mb-1">Proje / Bağlantı Etiketi (İsteğe Bağlı)</label>
-          <input id="cloudEndpointInput" type="text" placeholder="Örn: hasatdefter-prod (yerel kayıt aktif)" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+          <label class="block text-xs font-medium text-[#4b5249] mb-1">Firebase bağlantısı</label>
+          <input id="cloudEndpointInput" type="text" placeholder="Firebase hesabına bağlı" readonly class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
         </div>
         <div class="flex flex-wrap gap-2 pt-2">
           <button id="modalExportJson" type="button" class="px-3.5 py-2 text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">JSON İndir</button>
@@ -905,7 +905,7 @@
         const gate = document.getElementById('authGate'); gate.classList.add('hidden'); gate.classList.remove('flex');
         renderAll();
       } catch (err) {
-        cloudReady = false; setAuthError('Bulut verisine erişilemedi. Güvenlik kuralları veya bağlantı kontrol edilmeli. ' + (err.message || ''));
+        cloudReady = false; setAuthError('Bulut verisine erişilemedi. UID: ' + user.uid + ' · Güvenlik kuralları veya bağlantı kontrol edilmeli. ' + (err.message || ''));
         const gate = document.getElementById('authGate'); gate.classList.remove('hidden'); gate.classList.add('flex');
       }
     }

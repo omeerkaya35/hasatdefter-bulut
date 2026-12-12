@@ -868,7 +868,7 @@
     function applyRemoteState(remoteState) {
       state = mergeAppState(remoteState);
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
-      renderAll(); renderPackagingCosts(); syncOrderPackagingUI(); renderOrders(); renderConsignments();
+      renderAll(); renderPackagingCosts(); renderCustomerSelect(); syncOrderPackagingUI(); renderOrders(); renderConsignments();
     }
     async function saveCloudState() {
       if (!fbAuth.currentUser || !cloudReady) return;
@@ -904,6 +904,8 @@
         }, () => setSyncStatus('Senkronizasyon hatası', false));
         const gate = document.getElementById('authGate'); gate.classList.add('hidden'); gate.classList.remove('flex');
         renderAll();
+        renderPackagingCosts();
+        renderCustomerSelect();
       } catch (err) {
         cloudReady = false; setAuthError('Bulut verisine erişilemedi. UID: ' + user.uid + ' · Güvenlik kuralları veya bağlantı kontrol edilmeli. ' + (err.message || ''));
         const gate = document.getElementById('authGate'); gate.classList.remove('hidden'); gate.classList.add('flex');
@@ -1535,9 +1537,18 @@
     function renderCustomerSelect(selectedName) {
       const sel = document.getElementById('orderCustomer');
       if (!sel) return;
-      const list = state.customers || DEFAULT_STATE.customers;
-      sel.innerHTML = list.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}${c.note ? ' (' + escapeHtml(c.note) + ')' : ''}</option>`).join('');
+      state.customers = Array.isArray(state.customers) ? state.customers : [];
+      // Preserve customers referenced by historical orders, even if absent from the customer list.
+      const byName = new Map();
+      state.customers.forEach(c => { if (c && c.name) byName.set(String(c.name).trim(), c); });
+      (state.orders || []).forEach(o => {
+        const name = String(o.customer || '').trim();
+        if (name && !byName.has(name)) byName.set(name, { id: 'legacy_' + name, name, note: 'Geçmiş sipariş' });
+      });
+      const list = [...byName.values()];
+      sel.innerHTML = '<option value="">Müşteri seçin</option>' + list.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}${c.note ? ' (' + escapeHtml(c.note) + ')' : ''}</option>`).join('');
       if (selectedName && list.some(c => c.name === selectedName)) sel.value = selectedName;
+      else if (!selectedName && sel.value === '' && list.length === 1) sel.value = list[0].name;
     }
 
     function computeOrderNetProfit(order) {
@@ -1681,21 +1692,22 @@
       renderAnalyticsSummary();
     }
 
+    // Keep the active input mounted while the user types. Re-render only after editing ends.
     document.getElementById('pkgCostGrid').addEventListener('input', e => {
       const cKey = e.target.dataset.pkgCost;
       const sKey = e.target.dataset.pkgStock;
       if (cKey) {
-        state.pkgCosts[cKey] = parseFloat(e.target.value) || 0;
+        state.pkgCosts = state.pkgCosts || {};
+        state.pkgCosts[cKey] = e.target.value === '' ? 0 : Math.max(0, Number(e.target.value) || 0);
       } else if (sKey) {
-        state.pkgStock = state.pkgStock || structuredClone(DEFAULT_STATE.pkgStock);
-        state.pkgStock[sKey] = Math.max(0, parseInt(e.target.value, 10) || 0);
-      } else {
-        return;
-      }
+        state.pkgStock = state.pkgStock || {};
+        state.pkgStock[sKey] = e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0);
+      } else return;
       saveState();
-      renderAll();
+    });
+    document.getElementById('pkgCostGrid').addEventListener('change', () => {
       renderPackagingCosts();
-      renderCustomerSelect();
+      renderAll();
       updateDiscountPreview();
       const odEl = document.getElementById('orderDate');
       if (odEl && !odEl.value) odEl.value = new Date().toISOString().slice(0, 10);
@@ -1720,7 +1732,13 @@
       const name = document.getElementById('newCustomerName').value.trim();
       const note = document.getElementById('newCustomerNote').value.trim();
       if (!name) return;
-      state.customers.push({ id: 'c_' + Date.now(), name, note });
+      state.customers = Array.isArray(state.customers) ? state.customers : [];
+      const existing = state.customers.find(c => String(c.name || '').trim().toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+      if (existing) {
+        existing.note = note || existing.note || '';
+      } else {
+        state.customers.push({ id: 'c_' + Date.now(), name, note });
+      }
       saveState();
       renderCustomerSelect(name);
       e.target.reset();

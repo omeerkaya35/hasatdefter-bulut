@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -8,6 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -66,6 +68,18 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+
+  <div id="authGate" class="fixed inset-0 z-[100] hidden items-center justify-center bg-[#f4f1ea] p-4">
+    <form id="authForm" class="card w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-olive-800 text-white flex items-center justify-center"><i data-lucide="sprout" class="w-5 h-5"></i></div><div><h2 class="text-lg font-semibold">HasatDefter Bulut</h2><p class="text-xs text-[#60675e]">Kişisel ve güvenli erişim</p></div></div>
+      <p class="text-sm text-[#60675e]">E-posta adresinle giriş yap. İlk kullanımda hesabını bu ekrandan oluşturabilirsin.</p>
+      <label class="block text-sm font-medium">E-posta<input id="authEmail" type="email" autocomplete="username" required class="mt-1 w-full px-3 py-2 rounded-lg border border-[#dcd9cf]" /></label>
+      <label class="block text-sm font-medium">Şifre<input id="authPassword" type="password" autocomplete="current-password" minlength="6" required class="mt-1 w-full px-3 py-2 rounded-lg border border-[#dcd9cf]" /></label>
+      <p id="authError" class="hidden text-sm text-red-700" role="alert"></p>
+      <div class="flex flex-col gap-2"><button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-olive-800 text-white font-medium">Giriş yap</button><button id="createAccountBtn" type="button" class="w-full px-4 py-2.5 rounded-xl border border-[#dcd9cf] font-medium">İlk hesabı oluştur</button><button id="resetPasswordBtn" type="button" class="text-sm text-olive-800 underline">Şifremi unuttum</button></div>
+      <p class="text-xs text-[#60675e]">İlk hesap oluşturulduktan sonra kayıt olma özelliği kapatılmalı ve Firestore erişimi yalnızca bu hesaba sınırlandırılmalıdır.</p>
+    </form>
+  </div>
   <!-- Top Bar -->
   <header class="sticky top-0 z-30 bg-[#f8f7f4]/95 backdrop-blur border-b border-[#e7e5de]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
@@ -85,6 +99,7 @@
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
+        <button id="signOutBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-xl border border-[#dcd9cf] bg-white">Çıkış</button>
         <button id="openCloudBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl border border-[#dcd9cf] bg-white hover:bg-[#f2f0ea] transition">
           <i data-lucide="cloud" class="w-4 h-4 text-olive-700"></i>
           <span class="hidden md:inline">Bulut &amp; Yedek</span>
@@ -817,6 +832,105 @@
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-olive-800 text-white text-sm font-medium shadow-lg"></div>
 
   <script>
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBxtz7GZale9ssPt1S4zEydTFDf7wdl2YM",
+      authDomain: "hasatdefter.firebaseapp.com",
+      projectId: "hasatdefter",
+      storageBucket: "hasatdefter.firebasestorage.app",
+      messagingSenderId: "325675386521",
+      appId: "1:325675386521:web:136c0b11533dc68f19da08",
+      measurementId: "G-04W34KNS4B"
+    };
+    firebase.initializeApp(FIREBASE_CONFIG);
+    const fbAuth = firebase.auth();
+    const fbDb = firebase.firestore();
+    let cloudReady = false, cloudWriteTimer = null, cloudWriteInProgress = false, cloudUnsubscribe = null;
+    function setAuthError(message) {
+      const el = document.getElementById('authError'); if (!el) return;
+      el.textContent = message; el.classList.toggle('hidden', !message);
+    }
+    function setSyncStatus(message, online = false) {
+      const el = document.getElementById('syncBadge'); if (!el) return;
+      el.textContent = message; el.classList.remove('hidden');
+      el.className = 'inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ' + (online ? 'bg-olive-100 text-olive-800' : 'bg-amberwarm-50 text-amberwarm-700');
+    }
+    function mergeAppState(saved) {
+      const base = structuredClone(DEFAULT_STATE);
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return base;
+      const merged = { ...base, ...saved };
+      for (const key of ['calc', 'pkgCosts', 'pkgStock', 'listPrices']) merged[key] = { ...(base[key] || {}), ...(saved[key] || {}) };
+      return merged;
+    }
+    function applyRemoteState(remoteState) {
+      state = mergeAppState(remoteState);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      renderAll(); renderPackagingCosts(); syncOrderPackagingUI(); renderOrders(); renderConsignments();
+    }
+    async function saveCloudState() {
+      if (!fbAuth.currentUser || !cloudReady) return;
+      clearTimeout(cloudWriteTimer);
+      cloudWriteTimer = setTimeout(async () => {
+        try {
+          cloudWriteInProgress = true;
+          await fbDb.collection('users').doc(fbAuth.currentUser.uid).collection('app').doc('state').set({
+            state, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), schemaVersion: 1
+          }, { merge: true });
+          setSyncStatus('Bulutla senkronize', true);
+        } catch (err) {
+          setSyncStatus('Bulut kaydı başarısız', false);
+          showToast('Bulut kaydı yapılamadı: ' + (err.message || 'Bağlantıyı kontrol et'));
+        } finally { cloudWriteInProgress = false; }
+      }, 650);
+    }
+    async function initializeUserCloud(user) {
+      cloudReady = false; setSyncStatus('Bulut yükleniyor…', false);
+      const ref = fbDb.collection('users').doc(user.uid).collection('app').doc('state');
+      try {
+        const snap = await ref.get();
+        if (snap.exists && snap.data() && snap.data().state) applyRemoteState(snap.data().state);
+        else await ref.set({ state, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), schemaVersion: 1 });
+        cloudReady = true; setSyncStatus('Bulutla senkronize', true);
+        if (cloudUnsubscribe) cloudUnsubscribe();
+        cloudUnsubscribe = ref.onSnapshot(snapshot => {
+          if (!snapshot.exists || cloudWriteInProgress) return;
+          const data = snapshot.data();
+          if (data && data.state && JSON.stringify(data.state) !== JSON.stringify(state)) {
+            applyRemoteState(data.state); setSyncStatus('Diğer cihazdan güncellendi', true);
+          }
+        }, () => setSyncStatus('Senkronizasyon hatası', false));
+        const gate = document.getElementById('authGate'); gate.classList.add('hidden'); gate.classList.remove('flex');
+        renderAll();
+      } catch (err) {
+        cloudReady = false; setAuthError('Bulut verisine erişilemedi. Güvenlik kuralları veya bağlantı kontrol edilmeli. ' + (err.message || ''));
+        const gate = document.getElementById('authGate'); gate.classList.remove('hidden'); gate.classList.add('flex');
+      }
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      const gate = document.getElementById('authGate'); gate.classList.remove('hidden'); gate.classList.add('flex');
+      document.getElementById('authForm').addEventListener('submit', async e => {
+        e.preventDefault(); setAuthError('');
+        try { await fbAuth.signInWithEmailAndPassword(document.getElementById('authEmail').value.trim(), document.getElementById('authPassword').value); }
+        catch (err) { setAuthError(err.message || 'Giriş başarısız.'); }
+      });
+      document.getElementById('createAccountBtn').addEventListener('click', async () => {
+        setAuthError('');
+        try { await fbAuth.createUserWithEmailAndPassword(document.getElementById('authEmail').value.trim(), document.getElementById('authPassword').value); }
+        catch (err) { setAuthError(err.message || 'Hesap oluşturulamadı.'); }
+      });
+      document.getElementById('resetPasswordBtn').addEventListener('click', async () => {
+        const email = document.getElementById('authEmail').value.trim();
+        if (!email) { setAuthError('Önce e-posta adresini yaz.'); return; }
+        try { await fbAuth.sendPasswordResetEmail(email); setAuthError('Şifre sıfırlama bağlantısı gönderildi.'); }
+        catch (err) { setAuthError(err.message || 'E-posta gönderilemedi.'); }
+      });
+      document.getElementById('signOutBtn').addEventListener('click', async () => { cloudReady = false; if (cloudUnsubscribe) cloudUnsubscribe(); await fbAuth.signOut(); });
+      fbAuth.onAuthStateChanged(user => {
+        if (user) initializeUserCloud(user);
+        else { cloudReady = false; if (cloudUnsubscribe) cloudUnsubscribe(); gate.classList.remove('hidden'); gate.classList.add('flex'); setSyncStatus('Giriş bekleniyor', false); }
+      });
+    });
+
     const STORAGE_KEY = 'hasatdefter_bulut_v1';
     const DEFAULT_STATE = {
       stock: [
@@ -891,29 +1005,13 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_STATE);
-        const parsed = JSON.parse(raw);
-        return {
-          stock: Array.isArray(parsed.stock) ? parsed.stock : structuredClone(DEFAULT_STATE.stock),
-          calc: { ...DEFAULT_STATE.calc, ...(parsed.calc || {}) },
-          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : structuredClone(DEFAULT_STATE.tasks),
-          taskFilter: parsed.taskFilter || 'all',
-          cloudLabel: parsed.cloudLabel || '',
-          pkgCosts: { ...DEFAULT_STATE.pkgCosts, ...(parsed.pkgCosts || {}) },
-          pkgStock: { ...DEFAULT_STATE.pkgStock, ...(parsed.pkgStock || {}) },
-                    oilKgPerLiter: Number(parsed.oilKgPerLiter) > 0 ? Number(parsed.oilKgPerLiter) : 0.916,
-          listPrices: { ...DEFAULT_STATE.listPrices, ...(parsed.listPrices || {}) },
-          customers: Array.isArray(parsed.customers) && parsed.customers.length ? parsed.customers : structuredClone(DEFAULT_STATE.customers),
-          orders: Array.isArray(parsed.orders) ? parsed.orders : structuredClone(DEFAULT_STATE.orders)
-        };
-      } catch (_) {
-        return structuredClone(DEFAULT_STATE);
-      }
+        return mergeAppState(JSON.parse(raw));
+      } catch (_) { return structuredClone(DEFAULT_STATE); }
     }
-
     function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (_) {}
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch (_) { showToast('Yerel kayıt yapılamadı. Cihaz depolamasını kontrol et.'); }
+      saveCloudState();
     }
 
     let state = loadState();
@@ -1293,13 +1391,8 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(String(reader.result || ''));
-          for (const k of ['stock', 'orders', 'customers', 'customerGroups', 'reminders', 'tasks', 'procurements', 'wasteLogs', 'weeklyClosings']) {
-            if (Array.isArray(parsed[k])) state[k] = parsed[k];
-          }
-          if (parsed.calc) state.calc = { ...state.calc, ...parsed.calc };
-          if (parsed.pkgCosts) state.pkgCosts = { ...state.pkgCosts, ...parsed.pkgCosts };
-          if (parsed.pkgStock) state.pkgStock = { ...state.pkgStock, ...parsed.pkgStock };
-          if (parsed.listPrices) state.listPrices = { ...state.listPrices, ...parsed.listPrices };
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Geçersiz yedek yapısı');
+          state = mergeAppState(parsed);
           saveState();
           renderAll();
           showToast('JSON yedeği geri yüklendi.');

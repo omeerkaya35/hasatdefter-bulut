@@ -1,0 +1,2294 @@
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HasatDefter Bulut — Stok, Reçete &amp; Kâr Paneli</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            olive: {
+              50: '#f5f7f2',
+              100: '#e7ede0',
+              600: '#4d6b3c',
+              700: '#3c552f',
+              800: '#2f4326',
+            },
+            amberwarm: {
+              50: '#fdf8ee',
+              100: '#faedd2',
+              600: '#b46916',
+              700: '#8f500e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: radial-gradient(circle at top left, #f3f5ef 0%, #f8f7f4 45%, #f4f1ea 100%);
+      color: #1c221b;
+      font-variant-numeric: tabular-nums;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #e4e1d8;
+      border-radius: 18px;
+      box-shadow: 0 6px 24px -12px rgba(28, 34, 27, 0.12), 0 1px 2px rgba(28, 34, 27, 0.04);
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+    .card:hover { border-color: #d5d0c3; }
+    .tab-btn[aria-selected="true"] {
+      background: linear-gradient(135deg, #2f4326 0%, #425d35 100%);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(47, 67, 38, 0.25);
+    }
+    .tab-btn[aria-selected="false"] { background-color: transparent; color: #4b5249; }
+    .tab-btn[aria-selected="false"]:hover { background-color: #e9e6dc; }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #3c552f;
+      box-shadow: 0 0 0 3px rgba(60, 85, 47, 0.14);
+    }
+    table tbody tr:hover { background-color: #faf9f5; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 bg-[#f8f7f4]/95 backdrop-blur border-b border-[#e7e5de]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-olive-800 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="sprout" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight truncate">HasatDefter Bulut</h1>
+            <span id="syncBadge" class="hidden sm:inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-olive-100 text-olive-800">
+              <span class="w-1.5 h-1.5 rounded-full bg-olive-600"></span>Yerel Önizleme
+            </span>
+          </div>
+          <p class="text-xs text-[#60675e] truncate">Zeytinyağı, Kuru İncir &amp; Ceviz Ticaret Paneli</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="openCloudBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl border border-[#dcd9cf] bg-white hover:bg-[#f2f0ea] transition">
+          <i data-lucide="cloud" class="w-4 h-4 text-olive-700"></i>
+          <span class="hidden md:inline">Bulut &amp; Yedek</span>
+        </button>
+        <button id="exportJsonBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">JSON Yedek</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Single-line Navigation -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 overflow-x-auto">
+      <nav role="tablist" aria-label="Ana sekmeler" class="inline-flex items-center gap-1 p-1 rounded-xl bg-[#efede7]">
+        <button role="tab" aria-selected="true" data-tab="overview" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Genel Bakış</button>
+        <button role="tab" aria-selected="false" data-tab="stock" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Stok &amp; Ürünler</button>
+        <button role="tab" aria-selected="false" data-tab="procurement" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Tedarik</button>
+        <button role="tab" aria-selected="false" data-tab="calculator" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Reçete &amp; Kâr</button>
+        <button role="tab" aria-selected="false" data-tab="orders" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Siparişler</button>
+        <button role="tab" aria-selected="false" data-tab="packaging" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Ambalaj</button>
+        <button role="tab" aria-selected="false" data-tab="tasks" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Görevler</button>
+        <button role="tab" aria-selected="false" data-tab="reminders" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Hatırlatmalar</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- OVERVIEW TAB -->
+    <section id="panel-overview" class="space-y-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+        <div class="card p-5">
+          <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
+            <span>Toplam Stok Değeri</span>
+            <i data-lucide="package" class="w-4 h-4 text-olive-700"></i>
+          </div>
+          <p id="kpiStockValue" class="text-2xl font-bold mt-2 tracking-tight">₺0</p>
+          <p id="kpiStockMeta" class="text-xs text-[#60675e] mt-1">3 aktif ürün grubu</p>
+        </div>
+        <div class="card p-5">
+          <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
+            <span>Seçili Reçete Net Kârı</span>
+            <i data-lucide="trending-up" class="w-4 h-4 text-olive-700"></i>
+          </div>
+          <p id="kpiNetProfit" class="text-2xl font-bold mt-2 tracking-tight text-olive-800">₺0</p>
+          <p id="kpiProfitMeta" class="text-xs text-[#60675e] mt-1">Ambalaj ve kargo dâhil</p>
+        </div>
+        <div class="card p-5">
+          <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
+            <span>Net Kâr Marjı</span>
+            <i data-lucide="percent" class="w-4 h-4 text-amberwarm-600"></i>
+          </div>
+          <p id="kpiMargin" class="text-2xl font-bold mt-2 tracking-tight">0%</p>
+          <p id="kpiBreakEven" class="text-xs text-[#60675e] mt-1">Başabaş: ₺0</p>
+        </div>
+        <div class="card p-5">
+          <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
+            <span>Açık Görevler</span>
+            <i data-lucide="check-square" class="w-4 h-4 text-olive-700"></i>
+          </div>
+          <p id="kpiOpenTasks" class="text-2xl font-bold mt-2 tracking-tight">0</p>
+          <p id="kpiLowStock" class="text-xs text-amberwarm-700 mt-1">0 kritik stok uyarısı</p>
+        </div>
+        <div class="card p-5">
+          <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
+            <span>Sipariş Cirosu</span>
+            <i data-lucide="wallet" class="w-4 h-4 text-olive-700"></i>
+          </div>
+          <p id="kpiRevenue" class="text-2xl font-bold mt-2 tracking-tight">₺0</p>
+          <p id="kpiCollected" class="text-xs text-[#60675e] mt-1">Tahsilat: ₺0</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 lg:col-span-2">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-semibold">Ürün Bazlı Stok Değeri &amp; Tahmini Kâr</h2>
+              <p class="text-xs text-[#60675e]">Mevcut partilerin alış değeri ile örnek satış marjı karşılaştırması</p>
+            </div>
+          </div>
+          <div class="relative h-72">
+            <canvas id="profitChart"></canvas>
+          </div>
+        </div>
+        <div class="card p-5">
+          <div class="mb-4">
+            <h2 class="text-base font-semibold">Maliyet Dağılımı (Reçete)</h2>
+            <p class="text-xs text-[#60675e]">Ham ürün, ambalaj, kargo ve kesintiler</p>
+          </div>
+          <div class="relative h-72">
+            <canvas id="costDonutChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5">
+          <div class="mb-4">
+            <h2 class="text-base font-semibold">Tahsilat &amp; Sipariş Kârlılığı</h2>
+            <p class="text-xs text-[#60675e]">Ödeme durumuna göre ciro dağılımı</p>
+          </div>
+          <div class="relative h-72">
+            <canvas id="paymentChart"></canvas>
+          </div>
+        </div>
+        <div class="card p-5 space-y-3">
+          <h2 class="text-base font-semibold">Detaylı Ciro, Maliyet &amp; İndirim Analizi</h2>
+          <div id="oilConversionBanner" class="px-3.5 py-2.5 rounded-xl bg-olive-50 text-xs font-medium text-olive-800"></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead>
+                <tr class="border-b border-[#e7e5de] text-[#60675e]">
+                  <th class="py-2 pr-2">Ürün</th>
+                  <th class="py-2 px-2 text-right">Liste (₺)</th>
+                  <th class="py-2 px-2 text-right">Ciro (₺)</th>
+                  <th class="py-2 px-2 text-right">Ort. İnd.</th>
+                  <th class="py-2 pl-2 text-right">Net Kâr</th>
+                </tr>
+              </thead>
+              <tbody id="analyticsTableBody" class="divide-y divide-[#efede7]"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-semibold">Kritik Stok &amp; Hızlı Özet</h2>
+            <button type="button" data-goto="stock" class="text-xs font-medium text-olive-700 hover:underline">Stoka git →</button>
+          </div>
+          <div id="overviewStockList" class="divide-y divide-[#efede7]"></div>
+        </div>
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-semibold">Sıradaki Operasyon Görevleri</h2>
+            <button type="button" data-goto="tasks" class="text-xs font-medium text-olive-700 hover:underline">Tüm görevler →</button>
+          </div>
+          <div id="overviewTaskList" class="divide-y divide-[#efede7]"></div>
+        </div>
+      </div>
+
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Haftalık Kapanış Fişi &amp; Hafta Kilidi</h2>
+            <p id="weekStatusText" class="text-xs text-[#60675e]">Aktif hafta kontrolü</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="printWeekReceiptBtn" type="button" class="px-3.5 py-2 text-xs font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">Kapanış Fişi Bas / Kopyala</button>
+            <button id="nextWeekBtn" type="button" class="px-3.5 py-2 text-xs font-medium rounded-xl border border-[#dcd9cf] bg-white hover:bg-[#f2f0ea]">Yeni Haftaya Geç</button>
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-[#60675e] cursor-pointer">
+          <input id="overrideWeekLock" type="checkbox" class="accent-olive-800" />
+          <span>İstisnai geçiş onayı (fiş basılmadan yeni haftaya geçmek için)</span>
+        </label>
+        <pre id="weekReceiptPreview" class="p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] text-xs whitespace-pre-wrap text-[#1c221b]"></pre>
+      </div>
+      </div>
+
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Yönetici Analiz Raporu</h2>
+            <p class="text-xs text-[#60675e]">Nakit akışı, fiyatlama disiplini, tedarik riski ve müşteri sadakati özeti</p>
+          </div>
+          <button id="copyExecReportBtn" type="button" class="px-3.5 py-1.5 text-xs font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">Raporu Kopyala</button>
+        </div>
+        <div id="execReportGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs"></div>
+      </div>
+      </div>
+
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Hasat AI Danışman (Canlı Veri Analizi)</h2>
+            <p class="text-xs text-[#60675e]">Stok, borç, tahsilat, fiyat/indirim önerisi ve soru-cevap motoru</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-[#60675e]">Hedef Marj (%)</label>
+            <input id="aiTargetMargin" type="number" min="5" max="70" step="1" value="25" class="w-20 px-2.5 py-1.5 text-xs rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+        </div>
+
+        <div id="aiAlertsList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs"></div>
+        <div id="aiPricingBox" class="p-3.5 rounded-xl bg-olive-50 border border-olive-100 text-xs text-olive-800 font-medium"></div>
+
+        <form id="aiAskForm" class="flex gap-2">
+          <input id="aiAskInput" type="text" placeholder="Soru sor: borcum ne kadar, kalan alacak, stok durumu, indirim öner..." class="flex-1 px-3.5 py-2 text-sm rounded-xl border border-[#dcd9cf] bg-white" />
+          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">Analiz Et</button>
+        </form>
+        <div id="aiAnswerBox" class="p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] text-xs text-[#1c221b]">Hazır: Canlı verileriniz üzerinden soru sorabilirsiniz.</div>
+      </div>
+
+
+
+    </section>
+
+    <!-- STOCK TAB -->
+    <section id="panel-stock" class="hidden space-y-6">
+      <div class="card p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+          <div>
+            <h2 class="text-base font-semibold">Stok &amp; Parti Yönetimi</h2>
+            <p class="text-xs text-[#60675e]">Erken hasat 0,4 asit zeytinyağı, A1 Aydın Sarılop incir ve Chandler ceviz</p>
+          </div>
+          <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-xl border border-[#dcd9cf] hover:bg-[#f2f0ea] transition self-start sm:self-auto">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>CSV İndir
+          </button>
+        </div>
+
+                <div class="mb-4 p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] flex flex-wrap items-center gap-4">
+          <span class="text-xs font-semibold text-[#4b5249]">Stok Alarm Eşikleri:</span>
+          <label class="flex items-center gap-2 text-xs text-[#60675e]">
+            Ürün (kg/L)
+            <input id="alertProductMin" type="number" min="0" step="1" class="w-20 px-2 py-1 rounded-lg border border-[#dcd9cf] bg-white text-[#1c221b]" />
+          </label>
+          <label class="flex items-center gap-2 text-xs text-[#60675e]">
+            Ambalaj (ad.)
+            <input id="alertPkgMin" type="number" min="0" step="1" class="w-20 px-2 py-1 rounded-lg border border-[#dcd9cf] bg-white text-[#1c221b]" />
+          </label>
+        </div>
+        <form id="stockForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-6 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Ürün Adı</label>
+            <input id="stockName" type="text" required placeholder="Örn: Erken Hasat 0,4 Asit" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Kategori</label>
+            <select id="stockCategory" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+              <option value="Zeytinyağı">Zeytinyağı</option>
+              <option value="Kuru İncir">Kuru İncir</option>
+              <option value="Ceviz">Ceviz</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Miktar (L / kg / ad)</label>
+            <input id="stockQty" type="number" step="0.1" min="0" required value="100" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Alış Bedeli (₺)</label>
+            <input id="stockCost" type="number" step="0.01" min="0" required value="320" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full py-2 px-4 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700 transition">Parti Ekle</button>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Bedel Tipi</label>
+            <select id="stockCostMode" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+              <option value="unit">Birim Ücret</option>
+              <option value="total">Toplam Tutar</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Geliş Nakliyesi (₺)</label>
+            <input id="stockInboundShip" type="number" step="1" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Nakliye Ambalajı (₺)</label>
+            <input id="stockInboundPkg" type="number" step="1" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+        </form>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead>
+              <tr class="border-b border-[#e7e5de] text-xs uppercase text-[#60675e]">
+                <th class="py-2.5 pr-4">Ürün</th>
+                <th class="py-2.5 px-3">Kategori</th>
+                <th class="py-2.5 px-3 text-right">Miktar</th>
+                <th class="py-2.5 px-3 text-right">Birim Maliyet</th>
+                <th class="py-2.5 px-3 text-right">Toplam Değer</th>
+                <th class="py-2.5 pl-3 text-right">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody" class="divide-y divide-[#efede7]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- CALCULATOR TAB -->
+    <section id="panel-calculator" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 lg:col-span-2 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold">Reçete, Ambalaj &amp; Net Kâr Hesaplayıcı</h2>
+              <p class="text-xs text-[#60675e]">Müstahsil makbuzu, stopaj, POS komisyonu ve ambalaj kalemlerini anlık hesaplar</p>
+            </div>
+            <select id="presetSelect" class="px-3 py-1.5 text-sm rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
+              <option value="oil5">5L Erken Hasat Teneke</option>
+              <option value="oil3">3L PET Zeytinyağı</option>
+              <option value="fig1">1 kg A1 Aydın Sarılop İncir</option>
+              <option value="walnut1">1 kg Chandler Ceviz</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Ham Ürün Maliyeti (₺)</label>
+              <input id="calcRaw" type="number" step="1" min="0" value="1550" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Ambalaj / Kap / Kutu (₺)</label>
+              <input id="calcPack" type="number" step="1" min="0" value="145" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Etiket (5x7 Opsiyon / ₺)</label>
+              <input id="calcLabel" type="number" step="1" min="0" value="18" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Kargo Maliyeti (₺)</label>
+              <input id="calcShipping" type="number" step="1" min="0" value="135" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+            </div>
+            <div class="sm:col-span-2 md:col-span-3">
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Hedef Satış Fiyatı (₺)</label>
+              <input id="calcPrice" type="number" step="10" min="0" value="2350" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+            </div>
+          </div>
+        </div>
+
+        <div class="card p-5 flex flex-col justify-between space-y-4 bg-olive-50/60">
+          <div class="space-y-3">
+            <h3 class="text-sm font-semibold uppercase tracking-wider text-olive-800">Birim Kârlılık Özeti</h3>
+            <div class="flex justify-between text-sm">
+              <span class="text-[#60675e]">Sabit &amp; Ambalaj Toplamı</span>
+              <span id="outDirectCost" class="font-semibold">₺0</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-[#60675e]">Başabaş Satış Fiyatı</span>
+              <span id="outBreakEven" class="font-semibold">₺0</span>
+            </div>
+            <div class="pt-3 border-t border-[#dcd9cf] flex justify-between items-baseline">
+              <span class="text-sm font-medium">Net Kâr</span>
+              <span id="outNetProfit" class="text-2xl font-bold text-olive-800">₺0</span>
+            </div>
+            <div class="flex justify-between text-xs text-[#60675e]">
+              <span>Net Kâr Marjı</span>
+              <span id="outMarginPct" class="font-semibold text-olive-800">0%</span>
+            </div>
+          </div>
+          <button id="saveCalcTaskBtn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-olive-800 text-white text-sm font-medium hover:bg-olive-700 transition">
+            Fiyat Kontrol Görevi Ekle
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TASKS TAB -->
+    <section id="panel-tasks" class="hidden space-y-6">
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Operasyon &amp; Hasat Görevleri</h2>
+            <p class="text-xs text-[#60675e]">Alım, dolum, etiketleme ve sevkiyat adımlarını takip edin</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-filter="all" class="task-filter px-3 py-1 rounded-lg text-xs font-medium bg-olive-800 text-white">Tümü</button>
+            <button type="button" data-filter="open" class="task-filter px-3 py-1 rounded-lg text-xs font-medium bg-[#efede7] text-[#4b5249]">Açık</button>
+            <button type="button" data-filter="done" class="task-filter px-3 py-1 rounded-lg text-xs font-medium bg-[#efede7] text-[#4b5249]">Tamamlandı</button>
+          </div>
+        </div>
+
+        <form id="taskForm" class="flex flex-col sm:flex-row gap-2">
+          <input id="taskInput" type="text" required placeholder="Yeni görev ekle (ör: 5L teneke etiket stoğunu kontrol et)" class="flex-1 px-3.5 py-2 text-sm rounded-xl border border-[#dcd9cf]" />
+          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700 transition">Ekle</button>
+        </form>
+
+        <ul id="taskList" class="divide-y divide-[#efede7]"></ul>
+      </div>
+    </section>
+
+    <!-- ORDERS TAB -->
+    <section id="panel-orders" class="hidden space-y-6">
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Sipariş &amp; Otomatik Ambalaj Planlayıcı</h2>
+            <p class="text-xs text-[#60675e]">Ürüne göre şişe/teneke veya sızdırmaz kap seçin; cevizde ağırlığa göre poşet adedi otomatik hesaplanır</p>
+          </div>
+          <select id="orderPeriodFilter" class="px-3 py-1.5 text-xs font-medium rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
+            <option value="all">Tüm Dönem</option>
+            <option value="7d">Son 7 Gün</option>
+            <option value="30d">Son 30 Gün</option>
+          </select>
+        </div>
+
+        <form id="orderForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-medium text-[#4b5249]">Müşteri</label>
+              <button id="addCustomerBtn" type="button" class="text-[11px] font-semibold text-olive-700 hover:underline">+ Yeni</button>
+            </div>
+            <select id="orderCustomer" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Ürün Grubu</label>
+            <select id="orderProduct" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+              <option value="Zeytinyağı">Zeytinyağı</option>
+              <option value="Kuru İncir">Kuru İncir</option>
+              <option value="Ceviz">Ceviz</option>
+            </select>
+          </div>
+          <div>
+            <label id="orderQtyLabel" class="block text-xs font-medium text-[#4b5249] mb-1">Miktar (kg)</label>
+            <input id="orderQty" type="number" step="0.5" min="0.5" required value="4" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div id="orderPkgWrap">
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Ambalaj Seçeneği</label>
+            <select id="orderPkg" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Teslim Durumu</label>
+            <select id="orderDelivery" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+              <option value="Teslim Edilmedi">Teslim Edilmedi</option>
+              <option value="Teslim Edildi">Teslim Edildi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Ödeme Durumu</label>
+            <select id="orderPayment" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+              <option value="Ödenmedi">Ödenmedi</option>
+              <option value="Kısmen Ödendi">Kısmen Ödendi</option>
+              <option value="Ödendi">Ödendi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Birim Fiyat (₺)</label>
+            <input id="orderUnitPrice" type="number" step="1" min="0" value="620" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">İndirim (%)</label>
+            <input id="orderDiscountPct" type="number" step="0.5" min="0" max="99" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Satış Tutarı (₺)</label>
+            <input id="orderSaleTotal" type="number" step="10" min="0" value="2480" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Kargo Gideri (₺)</label>
+            <input id="orderShipping" type="number" step="5" min="0" value="120" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Sipariş Tarihi</label>
+            <input id="orderDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Teslim Tarihi</label>
+            <input id="orderDeliveryDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div class="flex items-end sm:col-span-2 lg:col-span-2">
+            <button type="submit" class="w-full py-2 px-4 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700 transition">Sipariş Ekle</button>
+          </div>
+        </form>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div id="orderAutoSummary" class="px-4 py-3 rounded-xl bg-olive-50 border border-olive-100 text-sm text-olive-800 font-medium"></div>
+          <div id="orderDiscountSummary" class="px-4 py-3 rounded-xl bg-amberwarm-50 border border-amberwarm-100 text-sm text-amberwarm-700 font-medium"></div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead>
+              <tr class="border-b border-[#e7e5de] text-xs uppercase text-[#60675e]">
+                <th class="py-2.5 pr-4">Müşteri / Not</th>
+                <th class="py-2.5 px-3">Ürün</th>
+                <th class="py-2.5 px-3 text-right">Miktar</th>
+                <th class="py-2.5 px-3">Ambalaj &amp; Maliyet</th>
+                <th class="py-2.5 px-3">Tarihler (Sip./Tes.)</th>
+                <th class="py-2.5 px-3">Teslim</th>
+                <th class="py-2.5 px-3">Ödeme</th>
+                <th class="py-2.5 px-3 text-right">Net Kâr</th>
+                <th class="py-2.5 pl-3 text-right">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="orderTableBody" class="divide-y divide-[#efede7]"></tbody>
+          </table>
+        </div>
+      </div>
+      </div>
+
+      <div class="card p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-semibold">Konsinye Defteri</h2>
+          <p class="text-xs text-[#60675e]">Bayiye çıkan ürün FIFO stoktan düşer; ciroya ancak satış bildirildikçe girer</p>
+        </div>
+        <form id="consForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input id="consPartner" type="text" required placeholder="Bayi / Yer adı" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <select id="consProduct" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+            <option value="Zeytinyağı">Zeytinyağı</option>
+            <option value="Kuru İncir">Kuru İncir</option>
+            <option value="Ceviz">Ceviz</option>
+          </select>
+          <input id="consQty" type="number" step="0.5" min="0.5" required value="10" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Konsinye Çıkışı</button>
+        </form>
+        <ul id="consList" class="divide-y divide-[#efede7] text-sm"></ul>
+      </div>
+    </section>
+
+    <!-- PACKAGING COSTS TAB -->
+    <section id="panel-packaging" class="hidden space-y-6">
+      <div class="card p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-semibold">Ambalaj Maliyetleri &amp; Stok Değeri</h2>
+          <p class="text-xs text-[#60675e]">Birim ambalaj maliyetleri siparişlere, stok değerine ve kârlılık hesabına otomatik yansır</p>
+        </div>
+        <div id="pkgCostGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- REMINDERS TAB -->
+    <section id="panel-reminders" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 space-y-4">
+          <div>
+            <h2 class="text-base font-semibold">Müşteri Grupları</h2>
+            <p class="text-xs text-[#60675e]">Sipariş tekrar periyoduna göre grup oluşturun ve müşteri atayın</p>
+          </div>
+          <form id="groupForm" class="flex gap-2">
+            <input id="groupNameInput" type="text" required placeholder="Örn: Aylık Zeytinyağı" class="flex-1 px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+            <button type="submit" class="px-3 py-2 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Ekle</button>
+          </form>
+          <div id="groupAssignments" class="space-y-3"></div>
+        </div>
+
+        <div class="card p-5 lg:col-span-2 space-y-4">
+          <div>
+            <h2 class="text-base font-semibold">Hatırlatma Girdileri &amp; Mesajlar</h2>
+            <p class="text-xs text-[#60675e]">Tekrar periyodunu seçin, hatırlatma mesajını kopyalayın veya gönderin</p>
+          </div>
+          <form id="reminderForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
+            <div>
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Grup</label>
+              <select id="remGroupSelect" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Ürün</label>
+              <select id="remProduct" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+                <option value="Zeytinyağı">Zeytinyağı</option>
+                <option value="Kuru İncir">Kuru İncir</option>
+                <option value="Ceviz">Ceviz</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Tekrar Periyodu</label>
+              <select id="remPeriodDays" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+                <option value="15">15 Gün</option>
+                <option value="30" selected>30 Gün (Aylık)</option>
+                <option value="60">60 Gün</option>
+                <option value="90">90 Gün</option>
+              </select>
+            </div>
+            <div class="flex items-end">
+              <button type="submit" class="w-full py-2 px-4 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Hatırlatma Ekle</button>
+            </div>
+          </form>
+
+          <ul id="reminderList" class="divide-y divide-[#efede7]"></ul>
+        </div>
+      </div>
+
+      <div class="card p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-semibold">Fire, Hediye &amp; Numune Çıkışları</h2>
+          <p class="text-xs text-[#60675e]">FIFO stoktan düşer ve genel maliyet/kâr analizine yansır</p>
+        </div>
+        <form id="wasteForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <select id="wasteType" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+            <option value="Fire">Fire</option>
+            <option value="Hediye">Hediye</option>
+            <option value="Numune">Numune</option>
+          </select>
+          <select id="wasteProduct" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+            <option value="Zeytinyağı">Zeytinyağı</option>
+            <option value="Kuru İncir">Kuru İncir</option>
+            <option value="Ceviz">Ceviz</option>
+          </select>
+          <input id="wasteQty" type="number" step="0.5" min="0.5" required value="1" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-amberwarm-600 text-white hover:bg-amberwarm-700">Çıkış Kaydet</button>
+        </form>
+        <ul id="wasteList" class="divide-y divide-[#efede7] text-sm"></ul>
+      </div>
+    </section>
+
+    <!-- PROCUREMENT TAB -->
+    <section id="panel-procurement" class="hidden space-y-6">
+      <div class="card p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-semibold">Tedarik / Mal Alımları Defteri</h2>
+          <p class="text-xs text-[#60675e]">Toptan ürün temini, nakliye ve nakliye ambalajını ayrı girin; stok ve kârlılık otomatik güncellensin</p>
+        </div>
+        <form id="procForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Ürün Grubu</label>
+            <select id="procProduct" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+              <option value="Zeytinyağı">Zeytinyağı</option>
+              <option value="Kuru İncir">Kuru İncir</option>
+              <option value="Ceviz">Ceviz</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Miktar (kg)</label>
+            <input id="procQty" type="number" step="0.5" min="0.5" required value="100" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Toptan Temin (₺)</label>
+            <input id="procGoodsCost" type="number" step="1" min="0" required value="30000" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Nakliye (₺)</label>
+            <input id="procShipCost" type="number" step="1" min="0" value="1800" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Nakliye Ambalajı (₺)</label>
+            <input id="procPkgCost" type="number" step="1" min="0" value="650" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Üretici / Tedarikçi</label>
+            <input id="procSupplier" type="text" placeholder="Örn: Ayvalık Kooperatifi" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Ödenen Tutar (₺)</label>
+            <input id="procPaid" type="number" step="10" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Vade Tarihi</label>
+            <input id="procDueDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div class="flex items-end sm:col-span-2 lg:col-span-3">
+            <button type="submit" class="w-full py-2 px-4 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Tedarik Kaydet (FIFO)</button>
+          </div>
+        </form>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead>
+              <tr class="border-b border-[#e7e5de] text-xs uppercase text-[#60675e]">
+                <th class="py-2.5 pr-4">Üretici / Ürün</th>
+                <th class="py-2.5 px-3 text-right">Miktar</th>
+                <th class="py-2.5 px-3 text-right">Toplam</th>
+                <th class="py-2.5 px-3 text-right">Kalan Borç</th>
+                <th class="py-2.5 px-3">Vade</th>
+                <th class="py-2.5 px-3 text-right">Birim</th>
+                <th class="py-2.5 pl-3 text-right">İşlem</th>
+              </tr>
+            </thead>
+            <tbody id="procTableBody" class="divide-y divide-[#efede7]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Cloud & Backup Modal -->
+  <div id="cloudModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
+    <div class="card max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold">Bulut Senkronizasyonu &amp; Google One Yedeği</h2>
+        <button id="closeCloudBtn" type="button" class="p-1 rounded-lg hover:bg-[#f2f0ea]"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p class="text-sm text-[#60675e]">
+        Google One depolaması dosya yedekleme içindir; canlı veri tabanı için <strong>Supabase</strong> veya <strong>Firebase</strong> önerilir. Bu ön izleme verileri tarayıcıda tutar; JSON yedeğini indirip Google Drive'a atabilirsiniz.
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-[#4b5249] mb-1">Proje / Bağlantı Etiketi (İsteğe Bağlı)</label>
+          <input id="cloudEndpointInput" type="text" placeholder="Örn: hasatdefter-prod (yerel kayıt aktif)" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+        </div>
+        <div class="flex flex-wrap gap-2 pt-2">
+          <button id="modalExportJson" type="button" class="px-3.5 py-2 text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">JSON İndir</button>
+          <label class="px-3.5 py-2 text-sm font-medium rounded-xl border border-[#dcd9cf] hover:bg-[#f2f0ea] cursor-pointer">
+            JSON Geri Yükle
+            <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="resetDemoBtn" type="button" class="ml-auto px-3.5 py-2 text-sm font-medium rounded-xl text-amberwarm-700 hover:bg-amberwarm-50">Örnek Veriye Dön</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  
+      </div>
+
+      <div class="card p-5 space-y-3">
+        <h2 class="text-base font-semibold">Müşteri Bazlı Detaylı Analiz</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead>
+              <tr class="border-b border-[#e7e5de] text-[#60675e]">
+                <th class="py-2 pr-3">Müşteri</th>
+                <th class="py-2 px-2 text-right">Sipariş</th>
+                <th class="py-2 px-2 text-right">Ciro</th>
+                <th class="py-2 px-2 text-right">Ort. İnd.</th>
+                <th class="py-2 px-2 text-right">Tahsilat</th>
+                <th class="py-2 pl-2 text-right">Açık Bakiye</th>
+              </tr>
+            </thead>
+            <tbody id="customerAnalyticsBody" class="divide-y divide-[#efede7]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOAST -->
+
+  <!-- Customer Modal -->
+  <div id="customerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
+    <form id="customerForm" class="card max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-semibold">Yeni Müşteri Kaydet</h2>
+        <button id="closeCustomerBtn" type="button" class="p-1 rounded-lg hover:bg-[#f2f0ea]"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[#4b5249] mb-1">Ad Soyad / İşletme</label>
+        <input id="newCustomerName" type="text" required placeholder="Örn: Ayşe Yılmaz" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-[#4b5249] mb-1">Not / Bölge</label>
+        <input id="newCustomerNote" type="text" placeholder="Örn: Çatalca" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+      </div>
+      <button type="submit" class="w-full py-2 px-4 rounded-xl bg-olive-800 text-white text-sm font-medium hover:bg-olive-700">Kaydet ve Seç</button>
+    </form>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-olive-800 text-white text-sm font-medium shadow-lg"></div>
+
+  <script>
+    const STORAGE_KEY = 'hasatdefter_bulut_v1';
+    const DEFAULT_STATE = {
+      stock: [
+        { id: 's1', name: 'Erken Hasat 0,4 Asit Zeytinyağı', category: 'Zeytinyağı', qty: 420, cost: 310 },
+        { id: 's2', name: 'A1 Aydın Sarılop Kuru İncir', category: 'Kuru İncir', qty: 85, cost: 460 },
+        { id: 's3', name: 'Chandler Ceviz (İç/Kabuklu)', category: 'Ceviz', qty: 18, cost: 390 },
+      ],
+      calc: { raw: 1550, pack: 145, label: 18, shipping: 135, price: 2350 },
+      tasks: [
+        { id: 't1', text: 'Müstahsil makbuzu ve stopaj oranlarını teyit et', done: false },
+        { id: 't2', text: 'Chandler ceviz stokunu kritik seviyenin üzerine çıkar', done: false },
+        { id: 't3', text: 'Aylık JSON yedeğini Google Drive klasörüne yükle', done: true }
+      ],
+      taskFilter: 'all',
+      cloudLabel: '',
+      pkgCosts: {
+        '3L PET Şişe': 55,
+        '5L PET Şişe': 75,
+        '5L Teneke': 145,
+        '500g Sızdırmaz Kap': 22,
+        '1 kg Sızdırmaz Kap': 34,
+        '2 kg Sızdırmaz Kap': 52,
+        'Poşet': 8
+      },
+      pkgStock: {
+        '3L PET Şişe': 120,
+        '5L PET Şişe': 90,
+        '5L Teneke': 60,
+        '500g Sızdırmaz Kap': 150,
+        '1 kg Sızdırmaz Kap': 120,
+        '2 kg Sızdırmaz Kap': 80,
+        'Poşet': 200
+      },
+      oilKgPerLiter: 0.916,
+      listPrices: {
+        'Zeytinyağı': 480,
+        'Kuru İncir': 790,
+        'Ceviz': 690
+      },
+      customers: [
+        { id: 'c1', name: 'Örnek Müşteri', note: 'Silivri' }
+      ],
+      minStockThreshold: 25,
+      pkgAlertThreshold: 25,
+      activeWeek: '2026-W50',
+      weekReceiptPrinted: false,
+      weeklyClosings: [],
+      consignments: [],
+      procurements: [],
+      wasteLogs: [],
+      customerGroups: [
+        { id: 'g1', name: 'Aylık Zeytinyağı', members: ['Örnek Müşteri'] },
+        { id: 'g2', name: 'Mevsimlik Ceviz & İncir', members: [] }
+      ],
+      reminders: [
+        { id: 'r1', groupName: 'Aylık Zeytinyağı', product: 'Zeytinyağı', periodDays: 30, nextDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) }
+      ],
+      orderPeriod: 'all',
+      orders: [
+        { id: 'o1', customer: 'Örnek Müşteri', product: 'Ceviz', qty: 6, pkg: '2 poşet (5–10 kg kuralı)', bagCount: 2, pkgCost: 16, shippingCost: 120, delivery: 'Teslim Edilmedi', payment: 'Kısmen Ödendi', saleTotal: 3900, collectedAmount: 2000, discountPct: 5.8, createdAt: new Date().toISOString() }
+      ]
+    };
+
+    const PRESETS = {
+      oil5: { raw: 1550, pack: 145, label: 18, shipping: 135, price: 2350 },
+      oil3: { raw: 930, pack: 95, label: 15, shipping: 115, price: 1490 },
+      fig1: { raw: 460, pack: 55, label: 12, shipping: 95, price: 790 },
+      walnut1: { raw: 390, pack: 45, label: 12, shipping: 95, price: 690 }
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          stock: Array.isArray(parsed.stock) ? parsed.stock : structuredClone(DEFAULT_STATE.stock),
+          calc: { ...DEFAULT_STATE.calc, ...(parsed.calc || {}) },
+          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : structuredClone(DEFAULT_STATE.tasks),
+          taskFilter: parsed.taskFilter || 'all',
+          cloudLabel: parsed.cloudLabel || '',
+          pkgCosts: { ...DEFAULT_STATE.pkgCosts, ...(parsed.pkgCosts || {}) },
+          pkgStock: { ...DEFAULT_STATE.pkgStock, ...(parsed.pkgStock || {}) },
+                    oilKgPerLiter: Number(parsed.oilKgPerLiter) > 0 ? Number(parsed.oilKgPerLiter) : 0.916,
+          listPrices: { ...DEFAULT_STATE.listPrices, ...(parsed.listPrices || {}) },
+          customers: Array.isArray(parsed.customers) && parsed.customers.length ? parsed.customers : structuredClone(DEFAULT_STATE.customers),
+          orders: Array.isArray(parsed.orders) ? parsed.orders : structuredClone(DEFAULT_STATE.orders)
+        };
+      } catch (_) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    let state = loadState();
+    let profitChart = null;
+    let costDonutChart = null;
+    let paymentChart = null;
+
+    function fmtTRY(val) {
+      const n = Number.isFinite(val) ? val : 0;
+      return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(n);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function computeCalc() {
+      const c = state.calc;
+      const direct = (Number(c.raw) || 0) + (Number(c.pack) || 0) + (Number(c.label) || 0) + (Number(c.shipping) || 0);
+      const price = Number(c.price) || 0;
+      const deductions = 0;
+      const netProfit = price - direct;
+      const marginPct = price > 0 ? (netProfit / price) * 100 : 0;
+      const breakEven = direct;
+      return { direct, deductions, netProfit, marginPct, breakEven };
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('[role="tab"]').forEach(btn => {
+        btn.setAttribute('aria-selected', String(btn.dataset.tab === tabName));
+      });
+      ['overview', 'stock', 'procurement', 'orders', 'packaging', 'calculator', 'tasks', 'reminders'].forEach(name => {
+        document.getElementById('panel-' + name).classList.toggle('hidden', name !== tabName);
+      });
+      renderCharts();
+    }
+
+    function renderAll() {
+      const rawStockVal = state.stock.reduce((acc, item) => acc + item.qty * item.cost, 0);
+      const pkgCatalogVal = Object.keys(state.pkgCosts || {}).reduce((a, k) => a + (Number(state.pkgCosts[k]) || 0) * (Number((state.pkgStock || {})[k]) || 0), 0);
+      const totalStockVal = rawStockVal + pkgCatalogVal;
+      const prodMin = Number(state.minStockThreshold) || 0;
+      const pkgMin = Number(state.pkgAlertThreshold) || 0;
+      const lowStockItems = state.stock.filter(item => item.qty <= prodMin);
+      const lowPkgCount = Object.values(state.pkgStock || {}).filter(v => (Number(v) || 0) <= pkgMin).length;
+      const alertProdEl = document.getElementById('alertProductMin');
+      const alertPkgEl = document.getElementById('alertPkgMin');
+      if (alertProdEl) alertProdEl.value = String(prodMin);
+      if (alertPkgEl) alertPkgEl.value = String(pkgMin);
+      const openTasks = state.tasks.filter(t => !t.done);
+      const calcRes = computeCalc();
+
+      document.getElementById('kpiStockValue').textContent = fmtTRY(totalStockVal);
+      const supplierDebt = (state.procurements || []).reduce((a, p) => {
+        const t = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
+        return a + Math.max(0, t - (Number(p.paidAmount) || 0));
+      }, 0);
+      const wasteLoss = (state.wasteLogs || []).reduce((a, w) => a + (Number(w.costImpact) || 0), 0);
+      document.getElementById('kpiStockMeta').textContent = `${state.stock.length} kayıt · Üretici Borcu: ${fmtTRY(supplierDebt)}`;
+      document.getElementById('kpiProfitMeta').textContent = `Fire/Hediye/Numune: -${fmtTRY(wasteLoss)}`;
+      document.getElementById('kpiNetProfit').textContent = fmtTRY(calcRes.netProfit);
+      document.getElementById('kpiMargin').textContent = `${calcRes.marginPct.toFixed(1)}%`;
+      document.getElementById('kpiBreakEven').textContent = `Başabaş: ${fmtTRY(calcRes.breakEven)}`;
+      document.getElementById('kpiOpenTasks').textContent = String(openTasks.length);
+      const totalRevenue = state.orders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
+      const collected = state.orders.reduce((a, o) => {
+        const s = Number(o.saleTotal) || 0;
+        if (o.payment === 'Ödendi') return a + s;
+        if (o.payment === 'Kısmen Ödendi') return a + (typeof o.collectedAmount === 'number' ? o.collectedAmount : s * 0.5);
+        return a;
+      }, 0);
+      const remainingReceivable = Math.max(0, totalRevenue - collected);
+      document.getElementById('kpiRevenue').textContent = fmtTRY(totalRevenue);
+      document.getElementById('kpiCollected').textContent = `Tahsilat: ${fmtTRY(collected)} · Kalan: ${fmtTRY(remainingReceivable)}`;
+      document.getElementById('kpiLowStock').textContent = `${lowStockItems.length + lowPkgCount} kritik stok uyarısı`;
+
+      // Calculator fields & output
+      const c = state.calc;
+      document.getElementById('calcRaw').value = c.raw;
+      document.getElementById('calcPack').value = c.pack;
+      document.getElementById('calcLabel').value = c.label;
+      document.getElementById('calcShipping').value = c.shipping;
+      document.getElementById('calcPrice').value = c.price;
+
+      document.getElementById('outDirectCost').textContent = fmtTRY(calcRes.direct);
+      document.getElementById('outBreakEven').textContent = fmtTRY(calcRes.breakEven);
+      document.getElementById('outNetProfit').textContent = fmtTRY(calcRes.netProfit);
+      document.getElementById('outMarginPct').textContent = `${calcRes.marginPct.toFixed(1)}%`;
+
+      // Stock Table
+      const tbody = document.getElementById('stockTableBody');
+      tbody.innerHTML = state.stock.map(item => {
+        const isLow = item.qty <= (Number(state.minStockThreshold) || 0);
+        return `
+          <tr>
+            <td class="py-3 pr-4 font-medium">${escapeHtml(item.name)}</td>
+            <td class="py-3 px-3 text-[#60675e]">${escapeHtml(item.category)}</td>
+            <td class="py-3 px-3 text-right ${isLow ? 'text-amberwarm-700 font-semibold' : ''}">${item.qty}</td>
+            <td class="py-3 px-3 text-right">${fmtTRY(item.cost)}</td>
+            <td class="py-3 px-3 text-right font-medium">${fmtTRY(item.qty * item.cost)}</td>
+            <td class="py-3 pl-3 text-right">
+              <button type="button" data-del-stock="${item.id}" class="text-xs text-red-700 hover:underline">Sil</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Overview Stock List
+      document.getElementById('overviewStockList').innerHTML = state.stock.slice(0, 4).map(item => `
+        <div class="py-2.5 flex items-center justify-between text-sm">
+          <div>
+            <p class="font-medium">${escapeHtml(item.name)}</p>
+            <p class="text-xs text-[#60675e]">${escapeHtml(item.category)} · ${item.qty} birim</p>
+          </div>
+          <span class="font-semibold">${fmtTRY(item.qty * item.cost)}</span>
+        </div>
+      `).join('');
+
+      // Tasks
+      const filteredTasks = state.tasks.filter(t => {
+        if (state.taskFilter === 'open') return !t.done;
+        if (state.taskFilter === 'done') return t.done;
+        return true;
+      });
+      document.getElementById('taskList').innerHTML = filteredTasks.map(t => `
+        <li class="py-3 flex items-center justify-between gap-3">
+          <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} class="w-4 h-4 accent-olive-800 rounded" />
+            <span class="text-sm truncate ${t.done ? 'line-through text-[#8a9188]' : ''}">${escapeHtml(t.text)}</span>
+          </label>
+          <button type="button" data-del-task="${t.id}" class="text-xs text-[#60675e] hover:text-red-700">Kaldır</button>
+        </li>
+      `).join('') || '<li class="py-4 text-sm text-[#60675e]">Bu filtrede görev yok.</li>';
+
+      document.getElementById('overviewTaskList').innerHTML = openTasks.slice(0, 4).map(t => `
+        <div class="py-2.5 flex items-center gap-2.5 text-sm">
+          <span class="w-2 h-2 rounded-full bg-amberwarm-600 shrink-0"></span>
+          <span class="truncate">${escapeHtml(t.text)}</span>
+        </div>
+      `).join('') || '<p class="py-3 text-sm text-[#60675e]">Tüm görevler tamamlandı.</p>';
+
+      document.querySelectorAll('.task-filter').forEach(btn => {
+        const active = btn.dataset.filter === state.taskFilter;
+        btn.className = `task-filter px-3 py-1 rounded-lg text-xs font-medium ${active ? 'bg-olive-800 text-white' : 'bg-[#efede7] text-[#4b5249]'}`;
+      });
+
+      document.getElementById('cloudEndpointInput').value = state.cloudLabel || '';
+      renderCharts();
+    }
+
+    function renderCharts() {
+      const pCtx = document.getElementById('profitChart');
+      const dCtx = document.getElementById('costDonutChart');
+      if (!pCtx || !dCtx || typeof Chart === 'undefined') return;
+
+      const labels = state.stock.map(s => s.name.split(' ').slice(0, 2).join(' '));
+      const values = state.stock.map(s => Math.round(s.qty * s.cost));
+      const estProfit = state.stock.map(s => Math.round(s.qty * s.cost * 0.28));
+
+      if (profitChart) profitChart.destroy();
+      profitChart = new Chart(pCtx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Stok Değeri (₺)', data: values, backgroundColor: '#2f4326', borderRadius: 6 },
+            { label: 'Tahmini Brüt Katkı (₺)', data: estProfit, backgroundColor: '#c98a2e', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      const c = state.calc;
+      const calcRes = computeCalc();
+      if (costDonutChart) costDonutChart.destroy();
+      costDonutChart = new Chart(dCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Ham Ürün', 'Ambalaj', 'Etiket', 'Kargo'],
+          datasets: [{
+            data: [c.raw, c.pack, c.label, c.shipping],
+            backgroundColor: ['#2f4326', '#678a53', '#d4a24c', '#8f7d65']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+
+      const payCtx = document.getElementById('paymentChart');
+      if (payCtx) {
+        const sums = { 'Ödendi': 0, 'Kısmen Ödendi': 0, 'Ödenmedi': 0 };
+        state.orders.forEach(o => {
+          const k = sums[o.payment] !== undefined ? o.payment : 'Ödenmedi';
+          sums[k] += Number(o.saleTotal) || 0;
+        });
+        if (paymentChart) paymentChart.destroy();
+        paymentChart = new Chart(payCtx, {
+          type: 'bar',
+          data: {
+            labels: ['Ödendi', 'Kısmen Ödendi', 'Ödenmedi'],
+            datasets: [{ label: 'Ciro (₺)', data: [sums['Ödendi'], sums['Kısmen Ödendi'], sums['Ödenmedi']], backgroundColor: ['#2f4326', '#d4a24c', '#c85a32'], borderRadius: 6 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'hasatdefter-bulut-yedek.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON yedeği indirildi (Google Drive’a yükleyebilirsiniz).');
+    }
+
+    function exportCSV() {
+      const header = ['Urun', 'Kategori', 'Miktar', 'BirimMaliyet', 'ToplamDeger'];
+      const rows = state.stock.map(s => [s.name, s.category, s.qty, s.cost, (s.qty * s.cost).toFixed(2)]);
+      const csv = [header, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'hasatdefter-stok.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV stok raporu indirildi.');
+    }
+
+    // Event bindings
+    document.querySelectorAll('[role="tab"]').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.querySelectorAll('[data-goto]').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.goto));
+    });
+
+    document.getElementById('stockForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('stockName').value.trim();
+      const category = document.getElementById('stockCategory').value;
+      const qty = parseFloat(document.getElementById('stockQty').value) || 0;
+      const rawCost = parseFloat(document.getElementById('stockCost').value) || 0;
+      const mode = document.getElementById('stockCostMode').value;
+      const inboundShip = parseFloat(document.getElementById('stockInboundShip').value) || 0;
+      const inboundPkg = parseFloat(document.getElementById('stockInboundPkg').value) || 0;
+      if (!name || qty <= 0) return;
+      const totalLanded = (mode === 'total' ? rawCost : rawCost * qty) + inboundShip + inboundPkg;
+      const cost = Number((totalLanded / qty).toFixed(2));
+      state.stock.unshift({ id: 's_' + Date.now(), name, category, qty, cost });
+      saveState();
+      renderAll();
+      e.target.reset();
+      showToast('Stok partisi eklendi.');
+    });
+
+    document.getElementById('stockTableBody').addEventListener('click', e => {
+      const id = e.target.dataset.delStock;
+      if (!id) return;
+      state.stock = state.stock.filter(s => s.id !== id);
+      saveState();
+      renderAll();
+      showToast('Parti silindi.');
+    });
+
+    document.getElementById('presetSelect').addEventListener('change', e => {
+      const p = PRESETS[e.target.value];
+      if (!p) return;
+      state.calc = { ...p };
+      saveState();
+      renderAll();
+    });
+
+    document.querySelectorAll('.calc-input').forEach(inp => {
+      inp.addEventListener('input', () => {
+        state.calc = {
+          raw: parseFloat(document.getElementById('calcRaw').value) || 0,
+          pack: parseFloat(document.getElementById('calcPack').value) || 0,
+          label: parseFloat(document.getElementById('calcLabel').value) || 0,
+          shipping: parseFloat(document.getElementById('calcShipping').value) || 0,
+          price: parseFloat(document.getElementById('calcPrice').value) || 0
+        };
+        saveState();
+        renderAll();
+      });
+    });
+
+    document.getElementById('saveCalcTaskBtn').addEventListener('click', () => {
+      const res = computeCalc();
+      state.tasks.unshift({
+        id: 't_' + Date.now(),
+        text: `Fiyat kontrolü: Hedef ${fmtTRY(state.calc.price)} · Net kâr ${fmtTRY(res.netProfit)}`,
+        done: false
+      });
+      saveState();
+      renderAll();
+      showToast('Fiyat kontrol görevi eklendi.');
+    });
+
+    document.getElementById('taskForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const inp = document.getElementById('taskInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      state.tasks.unshift({ id: 't_' + Date.now(), text, done: false });
+      inp.value = '';
+      saveState();
+      renderAll();
+      showToast('Görev eklendi.');
+    });
+
+    document.getElementById('taskList').addEventListener('change', e => {
+      const id = e.target.dataset.toggleTask;
+      if (!id) return;
+      const item = state.tasks.find(t => t.id === id);
+      if (item) item.done = e.target.checked;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('taskList').addEventListener('click', e => {
+      const id = e.target.dataset.delTask;
+      if (!id) return;
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      saveState();
+      renderAll();
+    });
+
+    document.querySelectorAll('.task-filter').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.taskFilter = btn.dataset.filter;
+        saveState();
+        renderAll();
+      });
+    });
+
+    const modal = document.getElementById('cloudModal');
+    document.getElementById('openCloudBtn').addEventListener('click', () => {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+    document.getElementById('closeCloudBtn').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+    document.getElementById('cloudEndpointInput').addEventListener('input', e => {
+      state.cloudLabel = e.target.value;
+      saveState();
+    });
+    document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
+    document.getElementById('modalExportJson').addEventListener('click', exportJSON);
+    document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
+
+    document.getElementById('importJsonInput').addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || ''));
+          for (const k of ['stock', 'orders', 'customers', 'customerGroups', 'reminders', 'tasks', 'procurements', 'wasteLogs', 'weeklyClosings']) {
+            if (Array.isArray(parsed[k])) state[k] = parsed[k];
+          }
+          if (parsed.calc) state.calc = { ...state.calc, ...parsed.calc };
+          if (parsed.pkgCosts) state.pkgCosts = { ...state.pkgCosts, ...parsed.pkgCosts };
+          if (parsed.pkgStock) state.pkgStock = { ...state.pkgStock, ...parsed.pkgStock };
+          if (parsed.listPrices) state.listPrices = { ...state.listPrices, ...parsed.listPrices };
+          saveState();
+          renderAll();
+          showToast('JSON yedeği geri yüklendi.');
+        } catch (_) {
+          showToast('Geçersiz JSON dosyası.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      state = structuredClone(DEFAULT_STATE);
+      saveState();
+      renderAll();
+      showToast('Örnek verilere dönüldü.');
+    });
+
+
+    const PKG_OPTIONS = {
+      'Zeytinyağı': ['3L PET Şişe', '5L PET Şişe', '5L Teneke'],
+      'Kuru İncir': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap']
+    };
+
+    function getWalnutBagText(kg) {
+      const n = Math.max(0, Number(kg) || 0);
+      const count = n <= 5 ? 1 : (n <= 10 ? 2 : Math.ceil(n / 5));
+      const rule = n <= 5 ? '5 kg’a kadar kuralı' : (n <= 10 ? '5–10 kg kuralı' : '10 kg üzeri kuralı');
+      return `${count} poşet (${rule})`;
+    }
+
+    function syncOrderPackagingUI() {
+      const prod = document.getElementById('orderProduct').value;
+      const qty = parseFloat(document.getElementById('orderQty').value) || 0;
+      const qtyLabel = document.getElementById('orderQtyLabel');
+      const pkgSelect = document.getElementById('orderPkg');
+      const summary = document.getElementById('orderAutoSummary');
+
+      if (prod === 'Ceviz') {
+        qtyLabel.textContent = 'Miktar (kg)';
+        pkgSelect.innerHTML = `<option value="${escapeHtml(getWalnutBagText(qty))}">${escapeHtml(getWalnutBagText(qty))}</option>`;
+        pkgSelect.disabled = true;
+        summary.textContent = `Ceviz seçildi: ${qty} kg için otomatik ${getWalnutBagText(qty)} eklendi.`;
+      } else {
+        qtyLabel.textContent = prod === 'Zeytinyağı' ? 'Miktar (Adet/Litre)' : 'Miktar (kg/Adet)';
+        const opts = PKG_OPTIONS[prod] || [];
+        const prev = pkgSelect.value;
+        pkgSelect.disabled = false;
+        pkgSelect.innerHTML = opts.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
+        if (opts.includes(prev)) pkgSelect.value = prev;
+        summary.textContent = `${prod} seçildi: ${pkgSelect.value || opts[0] || ''} ambalajı aktif.`;
+      }
+    }
+
+    function calcOrderPkgCost(product, qty, pkgLabel) {
+      const costs = state.pkgCosts || DEFAULT_STATE.pkgCosts;
+      const n = Math.max(0, Number(qty) || 0);
+      if (product === 'Ceviz') {
+        const bags = n <= 5 ? 1 : (n <= 10 ? 2 : Math.ceil(n / 5));
+        return { bags, totalPkg: bags * (Number(costs['Poşet']) || 0) };
+      }
+      const unitPkg = Number(costs[pkgLabel]) || 0;
+      return { bags: 0, totalPkg: unitPkg };
+    }
+
+    function applyFifoStockDelta(product, qty, sign) {
+      let rem = Math.max(0, Number(qty) || 0);
+      const matches = state.stock.filter(s => s.category === product);
+      if (sign < 0) {
+        for (const item of matches) {
+          if (rem <= 0) break;
+          const take = Math.min(item.qty, rem);
+          item.qty = Number((item.qty - take).toFixed(2));
+          rem = Number((rem - take).toFixed(2));
+        }
+      } else if (matches.length) {
+        matches[0].qty = Number((matches[0].qty + rem).toFixed(2));
+      }
+    }
+
+    function applyOrderStockDelta(order, sign) {
+      const qty = Math.max(0, Number(order.qty) || 0);
+      state.pkgStock = state.pkgStock || structuredClone(DEFAULT_STATE.pkgStock);
+      const prodAvail = state.stock.filter(s => s.category === order.product).reduce((a, s) => a + (Number(s.qty) || 0), 0);
+      if (sign < 0 && prodAvail < qty) {
+        showToast(`${order.product} stoğu yetersiz (${prodAvail} < ${qty}). Teslim düşümü engellendi.`);
+        return false;
+      }
+      let pkgKey = null;
+      let pkgUnits = 0;
+      if (order.product === 'Ceviz') {
+        pkgKey = 'Poşet';
+        pkgUnits = qty <= 5 ? 1 : (qty <= 10 ? 2 : Math.ceil(qty / 5));
+      } else if (order.pkg && Object.prototype.hasOwnProperty.call(state.pkgStock, order.pkg)) {
+        pkgKey = order.pkg;
+        pkgUnits = Math.max(1, Math.ceil(qty));
+      }
+      if (sign < 0 && pkgKey && (Number(state.pkgStock[pkgKey]) || 0) < pkgUnits) {
+        showToast(`${pkgKey} stoğu yetersiz. Teslim düşümü engellendi.`);
+        return false;
+      }
+      applyFifoStockDelta(order.product, qty, sign);
+      if (pkgKey) {
+        state.pkgStock[pkgKey] = Math.max(0, (Number(state.pkgStock[pkgKey]) || 0) + sign * pkgUnits);
+      }
+      order.stockDeducted = sign < 0;
+      return true;
+    }
+
+    function renderPackagingCosts() {
+      const grid = document.getElementById('pkgCostGrid');
+      if (!grid) return;
+      const entries = Object.entries(state.pkgCosts || DEFAULT_STATE.pkgCosts);
+      const stockMap = state.pkgStock || DEFAULT_STATE.pkgStock;
+      grid.innerHTML = entries.map(([name, val]) => {
+        const st = Number(stockMap[name]) || 0;
+        return `
+        <div class="p-4 rounded-xl border border-[#e7e5de] bg-[#f8f7f4] space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold text-[#4b5249]">${escapeHtml(name)}</label>
+            <span class="text-xs font-medium ${st <= (Number(state.pkgAlertThreshold) || 0) ? 'text-amberwarm-700' : 'text-olive-800'}">Stok: ${st} ad.</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <span class="block text-[11px] text-[#60675e] mb-1">Birim Maliyet (₺)</span>
+              <input type="number" step="1" min="0" data-pkg-cost="${escapeHtml(name)}" value="${Number(val) || 0}" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+            </div>
+            <div>
+              <span class="block text-[11px] text-[#60675e] mb-1">Stok (Adet)</span>
+              <input type="number" step="1" min="0" data-pkg-stock="${escapeHtml(name)}" value="${st}" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+            </div>
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+
+    function renderCustomerSelect(selectedName) {
+      const sel = document.getElementById('orderCustomer');
+      if (!sel) return;
+      const list = state.customers || DEFAULT_STATE.customers;
+      sel.innerHTML = list.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}${c.note ? ' (' + escapeHtml(c.note) + ')' : ''}</option>`).join('');
+      if (selectedName && list.some(c => c.name === selectedName)) sel.value = selectedName;
+    }
+
+    function computeOrderNetProfit(order) {
+      const stockItem = state.stock.find(s => s.category === order.product);
+      const unitStockCost = stockItem ? (Number(stockItem.cost) || 0) : 0;
+      const factor = order.product === 'Zeytinyağı' ? (Number(state.oilKgPerLiter) || 0.916) : 1;
+      const productCost = (Number(order.qty) || 0) * unitStockCost * factor;
+      const pkgInfo = calcOrderPkgCost(order.product, order.qty, order.pkg);
+      const pkgCost = typeof order.pkgCost === 'number' ? order.pkgCost : pkgInfo.totalPkg;
+      const saleTotal = Number(order.saleTotal) || 0;
+      const feeRate = 0;
+      const listUnit = Number((state.listPrices || {})[order.product]) || saleTotal;
+      const listTotal = Math.max(saleTotal, (Number(order.qty) || 0) * listUnit);
+      const discountPct = listTotal > 0 ? Math.max(0, ((listTotal - saleTotal) / listTotal) * 100) : 0;
+      const ship = Number(order.shippingCost) || 0;
+      const net = saleTotal - productCost - pkgCost - ship - (saleTotal * feeRate);
+      return { net, pkgCost, ship, discountPct };
+    }
+
+    function syncOrderFromListAndPct() {
+      const prod = document.getElementById('orderProduct').value;
+      const qty = parseFloat(document.getElementById('orderQty').value) || 0;
+      const pct = Math.max(0, Math.min(99, parseFloat(document.getElementById('orderDiscountPct').value) || 0));
+      const listUnit = Number((state.listPrices || {})[prod]) || 0;
+      const unitPrice = Number((listUnit * (1 - pct / 100)).toFixed(2));
+      document.getElementById('orderUnitPrice').value = String(unitPrice);
+      document.getElementById('orderSaleTotal').value = String(Math.round(unitPrice * qty));
+      updateDiscountPreview();
+    }
+
+    function syncOrderFromUnitPrice() {
+      const prod = document.getElementById('orderProduct').value;
+      const qty = parseFloat(document.getElementById('orderQty').value) || 0;
+      const unitPrice = Math.max(0, parseFloat(document.getElementById('orderUnitPrice').value) || 0);
+      const listUnit = Number((state.listPrices || {})[prod]) || 0;
+      const pct = listUnit > 0 ? Math.max(0, ((listUnit - unitPrice) / listUnit) * 100) : 0;
+      document.getElementById('orderDiscountPct').value = pct.toFixed(1);
+      document.getElementById('orderSaleTotal').value = String(Math.round(unitPrice * qty));
+      updateDiscountPreview();
+    }
+
+    function updateDiscountPreview() {
+      const el = document.getElementById('orderDiscountSummary');
+      if (!el) return;
+      const prod = document.getElementById('orderProduct').value;
+      const qty = parseFloat(document.getElementById('orderQty').value) || 0;
+      const saleTotal = parseFloat(document.getElementById('orderSaleTotal').value) || 0;
+      const shippingCost = parseFloat(document.getElementById('orderShipping').value) || 0;
+      const collectedAmount = payment === 'Ödendi' ? saleTotal : (payment === 'Kısmen Ödendi' ? Math.round(saleTotal * 0.5) : 0);
+      const orderDate = document.getElementById('orderDate').value || new Date().toISOString().slice(0, 10);
+      const deliveryDate = document.getElementById('orderDeliveryDate').value || (delivery === 'Teslim Edildi' ? orderDate : '');
+      const unitPrice = qty > 0 ? saleTotal / qty : 0;
+      const listUnit = Number((state.listPrices || {})[prod]) || 0;
+      const listTotal = qty * listUnit;
+      const disc = listTotal > 0 ? Math.max(0, ((listTotal - saleTotal) / listTotal) * 100) : 0;
+      el.textContent = `Liste: ${fmtTRY(listUnit)}/br · Birim: ${fmtTRY(unitPrice)} · İndirim: %${disc.toFixed(1)}`;
+    }
+
+    function renderAnalyticsSummary() {
+      const oilKg = state.stock.filter(s => s.category === 'Zeytinyağı').reduce((a, s) => a + (Number(s.qty) || 0), 0);
+      const factor = Number(state.oilKgPerLiter) || 0.916;
+      const oilLitres = factor > 0 ? oilKg / factor : oilKg;
+      const banner = document.getElementById('oilConversionBanner');
+      if (banner) {
+        banner.textContent = `Zeytinyağı Kalan Stok: ${oilKg.toFixed(1)} kg ≈ ${oilLitres.toFixed(1)} Litre (Çevrim: ${factor} kg/L)`;
+      }
+
+      const tbody = document.getElementById('analyticsTableBody');
+      if (!tbody) return;
+      const prods = ['Zeytinyağı', 'Kuru İncir', 'Ceviz'];
+      tbody.innerHTML = prods.map(p => {
+        const listP = Number((state.listPrices || {})[p]) || 0;
+        const pOrders = state.orders.filter(o => o.product === p);
+        const rev = pOrders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
+        const avgDisc = pOrders.length
+          ? pOrders.reduce((a, o) => a + computeOrderNetProfit(o).discountPct, 0) / pOrders.length
+          : 0;
+        const netSum = pOrders.reduce((a, o) => a + computeOrderNetProfit(o).net, 0);
+        return `
+          <tr>
+            <td class="py-2 pr-2 font-medium">${escapeHtml(p)}</td>
+            <td class="py-2 px-2 text-right">${fmtTRY(listP)}</td>
+            <td class="py-2 px-2 text-right">${fmtTRY(rev)}</td>
+            <td class="py-2 px-2 text-right">%${avgDisc.toFixed(1)}</td>
+            <td class="py-2 pl-2 text-right font-semibold ${netSum >= 0 ? 'text-olive-800' : 'text-red-700'}">${fmtTRY(netSum)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filterOrdersByPeriod(orders) {
+      const p = state.orderPeriod || 'all';
+      if (p === 'all') return orders;
+      const days = p === '7d' ? 7 : 30;
+      const cutoff = Date.now() - days * 86400000;
+      return orders.filter(o => !o.createdAt || new Date(o.createdAt).getTime() >= cutoff);
+    }
+
+    function renderOrders() {
+      const tbody = document.getElementById('orderTableBody');
+      if (!tbody) return;
+      const periodSel = document.getElementById('orderPeriodFilter');
+      if (periodSel) periodSel.value = state.orderPeriod || 'all';
+      const visibleOrders = filterOrdersByPeriod(state.orders);
+      tbody.innerHTML = visibleOrders.map(o => {
+        const info = computeOrderNetProfit(o);
+        const s = Number(o.saleTotal) || 0;
+        const partialVal = typeof o.collectedAmount === 'number' ? o.collectedAmount : Math.round(s * 0.5);
+        return `
+          <tr>
+            <td class="py-3 pr-4 font-medium">${escapeHtml(o.customer)}</td>
+            <td class="py-3 px-3 text-[#60675e]">${escapeHtml(o.product)} <span class="text-[11px] text-amberwarm-700">(-%${info.discountPct.toFixed(1)})</span></td>
+            <td class="py-3 px-3 text-right">${o.qty} ${o.product === 'Zeytinyağı' ? 'L' : 'kg'}</td>
+            <td class="py-3 px-3">${escapeHtml(o.pkg)} <span class="text-xs text-[#60675e]">(${fmtTRY(info.pkgCost)} · Kargo ${fmtTRY(info.ship)})</span></td>
+            <td class="py-3 px-3 space-y-1 text-xs">
+              <div class="text-[#60675e]">Sip: ${escapeHtml((o.orderDate || (o.createdAt || '').slice(0, 10) || '-'))}</div>
+              <input type="date" data-order-delivery-date="${o.id}" value="${escapeHtml(o.deliveryDate || '')}" class="px-1.5 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white" />
+            </td>
+            <td class="py-3 px-3">
+              <select data-order-delivery="${o.id}" class="px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white">
+                <option value="Teslim Edilmedi" ${o.delivery === 'Teslim Edilmedi' ? 'selected' : ''}>Teslim Edilmedi</option>
+                <option value="Teslim Edildi" ${o.delivery === 'Teslim Edildi' ? 'selected' : ''}>Teslim Edildi</option>
+              </select>
+            </td>
+            <td class="py-3 px-3 space-y-1">
+              <select data-order-payment="${o.id}" class="px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white">
+                <option value="Ödenmedi" ${o.payment === 'Ödenmedi' ? 'selected' : ''}>Ödenmedi</option>
+                <option value="Kısmen Ödendi" ${o.payment === 'Kısmen Ödendi' ? 'selected' : ''}>Kısmen Ödendi</option>
+                <option value="Ödendi" ${o.payment === 'Ödendi' ? 'selected' : ''}>Ödendi</option>
+              </select>
+              ${o.payment === 'Kısmen Ödendi' ? `<input type="number" min="0" max="${s}" step="10" data-order-partial="${o.id}" value="${partialVal}" class="block w-24 px-2 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white" title="Tahsil edilen ₺" />` : ''}
+            </td>
+            <td class="py-3 px-3 text-right font-semibold ${info.net >= 0 ? 'text-olive-800' : 'text-red-700'}">${fmtTRY(info.net)}</td>
+            <td class="py-3 pl-3 text-right whitespace-nowrap space-x-2">
+              <button type="button" data-copy-order="${o.id}" class="text-xs text-olive-700 hover:underline">Fiş</button>
+              <button type="button" data-del-order="${o.id}" class="text-xs text-red-700 hover:underline">Sil</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="8" class="py-4 text-sm text-[#60675e]">Bu dönemde sipariş yok.</td></tr>';
+      renderAnalyticsSummary();
+    }
+
+    document.getElementById('pkgCostGrid').addEventListener('input', e => {
+      const cKey = e.target.dataset.pkgCost;
+      const sKey = e.target.dataset.pkgStock;
+      if (cKey) {
+        state.pkgCosts[cKey] = parseFloat(e.target.value) || 0;
+      } else if (sKey) {
+        state.pkgStock = state.pkgStock || structuredClone(DEFAULT_STATE.pkgStock);
+        state.pkgStock[sKey] = Math.max(0, parseInt(e.target.value, 10) || 0);
+      } else {
+        return;
+      }
+      saveState();
+      renderAll();
+      renderPackagingCosts();
+      renderCustomerSelect();
+      updateDiscountPreview();
+      const odEl = document.getElementById('orderDate');
+      if (odEl && !odEl.value) odEl.value = new Date().toISOString().slice(0, 10);
+      renderOrders();
+      renderRemindersUI();
+      renderWeeklyClosing();
+      renderProcurements();
+      renderWasteAndCrm();
+    });
+
+    document.getElementById('orderProduct').addEventListener('change', syncOrderPackagingUI);
+    document.getElementById('orderProduct').addEventListener('change', syncOrderFromListAndPct);
+    document.getElementById('orderQty').addEventListener('input', syncOrderFromListAndPct);
+    document.getElementById('orderDiscountPct').addEventListener('input', syncOrderFromListAndPct);
+    document.getElementById('orderUnitPrice').addEventListener('input', syncOrderFromUnitPrice);
+    document.getElementById('orderSaleTotal').addEventListener('input', updateDiscountPreview);
+    const custModal = document.getElementById('customerModal');
+    document.getElementById('addCustomerBtn').addEventListener('click', () => { custModal.classList.remove('hidden'); custModal.classList.add('flex'); });
+    document.getElementById('closeCustomerBtn').addEventListener('click', () => { custModal.classList.add('hidden'); custModal.classList.remove('flex'); });
+    document.getElementById('customerForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('newCustomerName').value.trim();
+      const note = document.getElementById('newCustomerNote').value.trim();
+      if (!name) return;
+      state.customers.push({ id: 'c_' + Date.now(), name, note });
+      saveState();
+      renderCustomerSelect(name);
+      e.target.reset();
+      custModal.classList.add('hidden'); custModal.classList.remove('flex');
+      showToast('Müşteri kaydedildi.');
+    });
+    document.getElementById('orderQty').addEventListener('input', syncOrderPackagingUI);
+
+    document.getElementById('orderForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const customer = document.getElementById('orderCustomer').value.trim();
+      const product = document.getElementById('orderProduct').value;
+      const qty = parseFloat(document.getElementById('orderQty').value) || 0;
+      const pkg = product === 'Ceviz' ? getWalnutBagText(qty) : document.getElementById('orderPkg').value;
+      const delivery = document.getElementById('orderDelivery').value;
+      const payment = document.getElementById('orderPayment').value;
+      const saleTotal = parseFloat(document.getElementById('orderSaleTotal').value) || 0;
+      const pkgInfo = calcOrderPkgCost(product, qty, pkg);
+      if (!customer) return;
+      const newOrder = { id: 'o_' + Date.now(), customer, product, qty, pkg, pkgCost: pkgInfo.totalPkg, shippingCost, orderDate, deliveryDate, delivery, payment, saleTotal, collectedAmount, stockDeducted: false, createdAt: new Date().toISOString() };
+      if (delivery === 'Teslim Edildi') applyOrderStockDelta(newOrder, -1);
+      state.orders.unshift(newOrder);
+      saveState();
+      renderAll();
+      renderOrders();
+      e.target.reset();
+      document.getElementById('orderQty').value = '4';
+      document.getElementById('orderSaleTotal').value = '2350';
+      syncOrderPackagingUI();
+      showToast('Sipariş eklendi.');
+    });
+
+    const orderPeriodEl = document.getElementById('orderPeriodFilter');
+    if (orderPeriodEl) {
+      orderPeriodEl.addEventListener('change', e => {
+        state.orderPeriod = e.target.value;
+        saveState();
+        renderOrders();
+      });
+    }
+
+    document.getElementById('orderTableBody').addEventListener('change', e => {
+      const dId = e.target.dataset.orderDelivery;
+      const ddId = e.target.dataset.orderDeliveryDate;
+      const pId = e.target.dataset.orderPayment;
+      const partId = e.target.dataset.orderPartial;
+      if (dId) {
+        const item = state.orders.find(o => o.id === dId);
+        if (item) {
+          const nextStatus = e.target.value;
+          if (nextStatus === 'Teslim Edildi' && !item.stockDeducted) {
+            if (applyOrderStockDelta(item, -1)) item.delivery = nextStatus;
+          } else if (nextStatus === 'Teslim Edilmedi' && item.stockDeducted) {
+            applyOrderStockDelta(item, 1);
+            item.delivery = nextStatus;
+          } else {
+            item.delivery = nextStatus;
+          }
+          if (item.delivery === 'Teslim Edildi' && !item.deliveryDate) item.deliveryDate = new Date().toISOString().slice(0, 10);
+        }
+      } else if (ddId) {
+        const item = state.orders.find(o => o.id === ddId);
+        if (item) item.deliveryDate = e.target.value;
+      } else if (pId) {
+        const item = state.orders.find(o => o.id === pId);
+        if (item) {
+          item.payment = e.target.value;
+          if (item.payment === 'Ödendi') item.collectedAmount = Number(item.saleTotal) || 0;
+          else if (item.payment === 'Ödenmedi') item.collectedAmount = 0;
+          else if (typeof item.collectedAmount !== 'number') item.collectedAmount = Math.round((Number(item.saleTotal) || 0) * 0.5);
+        }
+      } else if (partId) {
+        const item = state.orders.find(o => o.id === partId);
+        if (item) item.collectedAmount = Math.max(0, parseFloat(e.target.value) || 0);
+      }
+      saveState();
+      renderAll();
+      renderOrders();
+    });
+
+    document.getElementById('orderTableBody').addEventListener('click', e => {
+      const copyId = e.target.dataset.copyOrder;
+      const delId = e.target.dataset.delOrder;
+      if (copyId) {
+        const o = state.orders.find(x => x.id === copyId);
+        if (!o) return;
+        const text = `HasatDefter Fişi — ${o.customer} | ${o.product} (${o.qty}) | Ambalaj: ${o.pkg} | Tutar: ${fmtTRY(o.saleTotal)} | Teslim: ${o.delivery} | Ödeme: ${o.payment}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        showToast('Sipariş fişi kopyalandı.');
+        return;
+      }
+      if (delId) {
+        const item = state.orders.find(x => x.id === delId);
+        if (item && item.stockDeducted) applyOrderStockDelta(item, 1);
+        state.orders = state.orders.filter(x => x.id !== delId);
+        saveState();
+        renderAll();
+        renderOrders();
+        showToast('Sipariş silindi.');
+      }
+    });
+
+    document.getElementById('orderTableBody').addEventListener('click', e => {
+      const id = e.target.dataset.delOrder;
+      if (!id) return;
+      state.orders = state.orders.filter(o => o.id !== id);
+      saveState();
+      renderOrders();
+      showToast('Sipariş silindi.');
+    });
+
+
+    function renderRemindersUI() {
+      const groupSel = document.getElementById('remGroupSelect');
+      const assignWrap = document.getElementById('groupAssignments');
+      const listEl = document.getElementById('reminderList');
+      if (!groupSel || !assignWrap || !listEl) return;
+
+      const groups = state.customerGroups || [];
+      const customers = state.customers || [];
+
+      groupSel.innerHTML = groups.map(g => `<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)}</option>`).join('');
+
+      assignWrap.innerHTML = groups.map(g => {
+        const checks = customers.map(c => {
+          const checked = (g.members || []).includes(c.name) ? 'checked' : '';
+          return `
+            <label class="flex items-center gap-2 text-xs py-0.5 cursor-pointer">
+              <input type="checkbox" data-grp-member="${g.id}" data-cust-name="${escapeHtml(c.name)}" ${checked} class="accent-olive-800" />
+              <span>${escapeHtml(c.name)}</span>
+            </label>
+          `;
+        }).join('') || '<p class="text-xs text-[#8a9188]">Henüz kayıtlı müşteri yok.</p>';
+        return `
+          <div class="p-3 rounded-xl border border-[#e7e5de] bg-[#f8f7f4] space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-semibold">${escapeHtml(g.name)}</span>
+              <span class="text-[11px] text-[#60675e]">${(g.members || []).length} kişi</span>
+            </div>
+            ${checks}
+          </div>
+        `;
+      }).join('');
+
+      listEl.innerHTML = (state.reminders || []).map(r => {
+        const grp = groups.find(g => g.name === r.groupName);
+        const members = grp && grp.members && grp.members.length ? grp.members.join(', ') : 'Müşteri atanmamış';
+        const msg = `Merhaba, HasatDefter ${r.product} siparişinizin ${r.periodDays} günlük tekrar zamanı yaklaştı. Yeni sipariş veya ambalaj tercihiniz için dönüş yapabilirsiniz.`;
+        return `
+          <li class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-0.5">
+              <p class="text-sm font-semibold">${escapeHtml(r.groupName)} · ${escapeHtml(r.product)}</p>
+              <p class="text-xs text-[#60675e]">Periyot: ${r.periodDays} gün · Sonraki tarih: ${escapeHtml(r.nextDate)} · Kişiler: ${escapeHtml(members)}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-copy-rem="${r.id}" data-rem-msg="${escapeHtml(msg)}" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Mesaj Kopyala</button>
+              <button type="button" data-del-rem="${r.id}" class="text-xs text-red-700 hover:underline">Sil</button>
+            </div>
+          </li>
+        `;
+      }).join('') || '<li class="py-4 text-sm text-[#60675e]">Henüz hatırlatma girdisi yok.</li>';
+    }
+
+    document.getElementById('groupForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const inp = document.getElementById('groupNameInput');
+      const name = inp.value.trim();
+      if (!name) return;
+      state.customerGroups.push({ id: 'g_' + Date.now(), name, members: [] });
+      inp.value = '';
+      saveState();
+      renderRemindersUI();
+      showToast('Grup eklendi.');
+    });
+
+    document.getElementById('groupAssignments').addEventListener('change', e => {
+      const gId = e.target.dataset.grpMember;
+      const cName = e.target.dataset.custName;
+      if (!gId || !cName) return;
+      const grp = state.customerGroups.find(g => g.id === gId);
+      if (!grp) return;
+      grp.members = grp.members || [];
+      if (e.target.checked) {
+        if (!grp.members.includes(cName)) grp.members.push(cName);
+      } else {
+        grp.members = grp.members.filter(m => m !== cName);
+      }
+      saveState();
+      renderRemindersUI();
+    });
+
+    document.getElementById('reminderForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const groupName = document.getElementById('remGroupSelect').value || 'Genel';
+      const product = document.getElementById('remProduct').value;
+      const periodDays = parseInt(document.getElementById('remPeriodDays').value, 10) || 30;
+      const nextDate = new Date(Date.now() + periodDays * 86400000).toISOString().slice(0, 10);
+      state.reminders.unshift({ id: 'r_' + Date.now(), groupName, product, periodDays, nextDate });
+      saveState();
+      renderRemindersUI();
+      showToast('Hatırlatma eklendi.');
+    });
+
+    document.getElementById('reminderList').addEventListener('click', e => {
+      const msg = e.target.dataset.remMsg;
+      const delId = e.target.dataset.delRem;
+      if (msg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg).catch(() => {});
+        }
+        showToast('Hatırlatma mesajı kopyalandı.');
+        return;
+      }
+      if (delId) {
+        state.reminders = state.reminders.filter(r => r.id !== delId);
+        saveState();
+        renderRemindersUI();
+        showToast('Hatırlatma silindi.');
+      }
+    });
+
+
+    function buildWeeklyReceiptText() {
+      const rev = state.orders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
+      const col = state.orders.reduce((a, o) => {
+        const s = Number(o.saleTotal) || 0;
+        if (o.payment === 'Ödendi') return a + s;
+        if (o.payment === 'Kısmen Ödendi') return a + (typeof o.collectedAmount === 'number' ? o.collectedAmount : s * 0.5);
+        return a;
+      }, 0);
+      const rem = Math.max(0, rev - col);
+      return [
+        `HASATDEFTER BULUT — HAFTALIK KAPANIŞ FİŞİ`,
+        `Hafta: ${state.activeWeek || '2026-W50'}`,
+        `Sipariş Adedi: ${state.orders.length}`,
+        `Ciro: ${fmtTRY(rev)} | Tahsilat: ${fmtTRY(col)} | Kalan: ${fmtTRY(rem)}`,
+        `Durum: ${state.weekReceiptPrinted ? 'Fiş Basıldı (Yeni haftaya hazır)' : 'Fiş Henüz Basılmadı'}`
+      ].join('\n');
+    }
+
+    function renderWeeklyClosing() {
+      const st = document.getElementById('weekStatusText');
+      const pre = document.getElementById('weekReceiptPreview');
+      if (!st || !pre) return;
+      const doneCount = (state.weeklyClosings || []).length;
+      st.textContent = `Aktif Hafta: ${state.activeWeek || '2026-W50'} · Tamamlanan kapanış: ${doneCount} · Fiş: ${state.weekReceiptPrinted ? 'Basıldı' : 'Bekliyor'}`;
+      pre.textContent = buildWeeklyReceiptText();
+    }
+
+    document.getElementById('printWeekReceiptBtn').addEventListener('click', () => {
+      state.weekReceiptPrinted = true;
+      const txt = buildWeeklyReceiptText();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).catch(() => {});
+      }
+      saveState();
+      renderWeeklyClosing();
+      showToast('Haftalık kapanış fişi basıldı ve kopyalandı.');
+    });
+
+    document.getElementById('nextWeekBtn').addEventListener('click', () => {
+      const override = document.getElementById('overrideWeekLock').checked;
+      if (!state.weekReceiptPrinted && !override) {
+        showToast('Önce haftalık kapanış fişini basın veya istisnai geçişi işaretleyin.');
+        return;
+      }
+      const rev = state.orders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
+      state.weeklyClosings.push({ week: state.activeWeek || '2026-W50', revenue: rev, forced: !state.weekReceiptPrinted, closedAt: new Date().toISOString() });
+      const parts = String(state.activeWeek || '2026-W50').split('-W');
+      const yr = parseInt(parts[0], 10) || 2026;
+      const wk = (parseInt(parts[1], 10) || 50) + 1;
+      state.activeWeek = `${yr}-W${String(wk).padStart(2, '0')}`;
+      state.weekReceiptPrinted = false;
+      document.getElementById('overrideWeekLock').checked = false;
+      saveState();
+      renderWeeklyClosing();
+      showToast(`Yeni haftaya geçildi: ${state.activeWeek}`);
+    });
+
+
+    document.getElementById('alertProductMin').addEventListener('input', e => {
+      state.minStockThreshold = Math.max(0, parseFloat(e.target.value) || 0);
+      saveState();
+      renderAll();
+    });
+    document.getElementById('alertPkgMin').addEventListener('input', e => {
+      state.pkgAlertThreshold = Math.max(0, parseFloat(e.target.value) || 0);
+      saveState();
+      renderAll();
+      renderPackagingCosts();
+    });
+
+
+    function renderProcurements() {
+      const tbody = document.getElementById('procTableBody');
+      if (!tbody) return;
+      const list = state.procurements || [];
+      tbody.innerHTML = list.map(p => {
+        const total = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
+        const debt = Math.max(0, total - (Number(p.paidAmount) || 0));
+        const unit = p.qty > 0 ? total / p.qty : 0;
+        return `
+          <tr>
+            <td class="py-3 pr-4 font-medium">${escapeHtml(p.supplier || 'Üretici')} · ${escapeHtml(p.product)}</td>
+            <td class="py-3 px-3 text-right">${p.qty} kg</td>
+            <td class="py-3 px-3 text-right">${fmtTRY(total)}</td>
+            <td class="py-3 px-3 text-right ${debt > 0 ? 'text-amberwarm-700 font-semibold' : 'text-olive-800'}">${fmtTRY(debt)}</td>
+            <td class="py-3 px-3">${escapeHtml(p.dueDate || '-')}</td>
+            <td class="py-3 px-3 text-right font-semibold text-olive-800">${fmtTRY(unit)}</td>
+            <td class="py-3 pl-3 text-right">
+              <button type="button" data-del-proc="${p.id}" class="text-xs text-red-700 hover:underline">Sil</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="7" class="py-4 text-sm text-[#60675e]">Henüz tedarik kaydı yok.</td></tr>';
+    }
+
+    function renderWasteAndCrm() {
+      const wList = document.getElementById('wasteList');
+      if (wList) {
+        const logs = state.wasteLogs || [];
+        wList.innerHTML = logs.map(w => `
+          <li class="py-2 flex items-center justify-between">
+            <span><strong>${escapeHtml(w.type)}</strong> · ${escapeHtml(w.product)} (${w.qty} kg)</span>
+            <span class="text-xs text-amberwarm-700 font-medium">${fmtTRY(w.costImpact)}</span>
+          </li>
+        `).join('') || '<li class="py-2 text-xs text-[#60675e]">Fire, hediye veya numune çıkışı yok.</li>';
+      }
+      const cBody = document.getElementById('customerAnalyticsBody');
+      if (cBody) {
+        const customers = state.customers || [];
+        cBody.innerHTML = customers.map(c => {
+          const rows = state.orders.filter(o => o.customer === c.name);
+          const rev = rows.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
+          const col = rows.reduce((a, o) => {
+            const s = Number(o.saleTotal) || 0;
+            if (o.payment === 'Ödendi') return a + s;
+            if (o.payment === 'Kısmen Ödendi') return a + (typeof o.collectedAmount === 'number' ? o.collectedAmount : s * 0.5);
+            return a;
+          }, 0);
+          const avgDisc = rows.length ? rows.reduce((a, o) => a + computeOrderNetProfit(o).discountPct, 0) / rows.length : 0;
+          return `
+            <tr>
+              <td class="py-2 pr-3 font-medium">${escapeHtml(c.name)}</td>
+              <td class="py-2 px-2 text-right">${rows.length}</td>
+              <td class="py-2 px-2 text-right">${fmtTRY(rev)}</td>
+              <td class="py-2 px-2 text-right">%${avgDisc.toFixed(1)}</td>
+              <td class="py-2 px-2 text-right">${fmtTRY(col)}</td>
+              <td class="py-2 pl-2 text-right font-semibold ${rev - col > 0 ? 'text-amberwarm-700' : 'text-olive-800'}">${fmtTRY(Math.max(0, rev - col))}</td>
+            </tr>
+          `;
+        }).join('') || '<tr><td colspan="6" class="py-3 text-xs text-[#60675e]">Müşteri kaydı yok.</td></tr>';
+      }
+    }
+
+    document.getElementById('procForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const product = document.getElementById('procProduct').value;
+      const qty = Math.max(0.5, parseFloat(document.getElementById('procQty').value) || 0);
+      const goodsCost = Math.max(0, parseFloat(document.getElementById('procGoodsCost').value) || 0);
+      const shipCost = Math.max(0, parseFloat(document.getElementById('procShipCost').value) || 0);
+      const pkgCost = Math.max(0, parseFloat(document.getElementById('procPkgCost').value) || 0);
+      const total = goodsCost + shipCost + pkgCost;
+      const unitCost = Number((total / qty).toFixed(2));
+      const procId = 'p_' + Date.now();
+      state.procurements = state.procurements || [];
+      const supplier = document.getElementById('procSupplier').value.trim() || 'Üretici';
+      const paidAmount = Math.max(0, parseFloat(document.getElementById('procPaid').value) || 0);
+      const dueDate = document.getElementById('procDueDate').value || '';
+      state.procurements.unshift({ id: procId, supplier, product, qty, goodsCost, shipCost, pkgCost, paidAmount, dueDate });
+      const target = state.stock.find(s => s.category === product);
+      const prevSnapshot = target ? { id: target.id, qty: target.qty, cost: target.cost } : null;
+      const rec = state.procurements[0];
+      if (rec) rec.prevSnapshot = prevSnapshot;
+      if (target) {
+        const prevTotal = target.qty * target.cost;
+        const nextQty = target.qty + qty;
+        target.cost = nextQty > 0 ? Number(((prevTotal + total) / nextQty).toFixed(2)) : unitCost;
+        target.qty = Number(nextQty.toFixed(2));
+      } else {
+        state.stock.unshift({ id: 's_' + Date.now(), name: `${product} (Tedarik)`, category: product, qty, cost: unitCost });
+      }
+      saveState();
+      renderAll();
+      renderProcurements();
+      renderOrders();
+      showToast('Tedarik kaydedildi ve stok/maliyet güncellendi.');
+    });
+
+    document.getElementById('procTableBody').addEventListener('click', e => {
+      const id = e.target.dataset.delProc;
+      if (!id) return;
+      const target = (state.procurements || []).find(p => p.id === id);
+      if (target) {
+        if (target.prevSnapshot) {
+          const st = state.stock.find(s => s.id === target.prevSnapshot.id);
+          if (st) {
+            st.qty = target.prevSnapshot.qty;
+            st.cost = target.prevSnapshot.cost;
+          } else {
+            applyFifoStockDelta(target.product, target.qty, -1);
+          }
+        } else {
+          applyFifoStockDelta(target.product, target.qty, -1);
+        }
+      }
+      state.procurements = (state.procurements || []).filter(p => p.id !== id);
+      saveState();
+      renderAll();
+      renderProcurements();
+      renderOrders();
+      showToast('Tedarik kaydı silindi.');
+    });
+
+
+    document.getElementById('wasteForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const type = document.getElementById('wasteType').value;
+      const product = document.getElementById('wasteProduct').value;
+      const qty = Math.max(0.5, parseFloat(document.getElementById('wasteQty').value) || 0);
+      applyFifoStockDelta(product, qty, -1);
+      const stItem = state.stock.find(s => s.category === product);
+      const costImpact = Number((qty * (stItem ? stItem.cost : 0)).toFixed(2));
+      state.wasteLogs = state.wasteLogs || [];
+      state.wasteLogs.unshift({ id: 'w_' + Date.now(), type, product, qty, costImpact });
+      saveState();
+      renderAll();
+      renderWasteAndCrm();
+      showToast(`${type} çıkışı FIFO stoktan düşüldü.`);
+    });
+
+
+    function renderExecutiveReport() {
+      const grid = document.getElementById('execReportGrid');
+      if (!grid) return;
+      const rev = state.orders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
+      const col = state.orders.reduce((a, o) => {
+        const s = Number(o.saleTotal) || 0;
+        if (o.payment === 'Ödendi') return a + s;
+        if (o.payment === 'Kısmen Ödendi') return a + (typeof o.collectedAmount === 'number' ? o.collectedAmount : s * 0.5);
+        return a;
+      }, 0);
+      const debt = (state.procurements || []).reduce((a, p) => {
+        const t = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
+        return a + Math.max(0, t - (Number(p.paidAmount) || 0));
+      }, 0);
+      const avgDisc = state.orders.length
+        ? state.orders.reduce((a, o) => a + computeOrderNetProfit(o).discountPct, 0) / state.orders.length
+        : 0;
+      const cards = [
+        { title: 'Nakit Akışı & Tahsilat Oranı', val: `%${rev > 0 ? ((col / rev) * 100).toFixed(1) : '0.0'}`, note: `Tahsilat ${fmtTRY(col)} / Ciro ${fmtTRY(rev)}` },
+        { title: 'Fiyatlama & İndirim Disiplini', val: `%${avgDisc.toFixed(1)}`, note: 'Sipariş başına ortalama liste sapması' },
+        { title: 'Tedarik Riski & Borç Dengesi', val: fmtTRY(debt), note: `${(state.procurements || []).length} tedarik kaydı izleniyor` },
+        { title: 'Müşteri & Tekrar Potansiyeli', val: `${(state.reminders || []).length} plan`, note: `${(state.customerGroups || []).length} aktif segment grubu` }
+      ];
+      grid.innerHTML = cards.map(c => `
+        <div class="p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] space-y-1">
+          <p class="font-semibold text-olive-800">${escapeHtml(c.title)}</p>
+          <p class="text-lg font-bold text-[#1c221b]">${escapeHtml(c.val)}</p>
+          <p class="text-[#60675e]">${escapeHtml(c.note)}</p>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('copyExecReportBtn').addEventListener('click', () => {
+      const text = Array.from(document.querySelectorAll('#execReportGrid > div'))
+        .map(d => d.innerText.replace(/\n+/g, ' — '))
+        .join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {});
+      }
+      showToast('Yönetici analiz raporu kopyalandı.');
+    });
+
+
+    function answerAdvisorQuestion(q) {
+      const s = q.toLowerCase();
+      const rev = state.orders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
+      const col = state.orders.reduce((a, o) => {
+        const x = Number(o.saleTotal) || 0;
+        if (o.payment === 'Ödendi') return a + x;
+        if (o.payment === 'Kısmen Ödendi') return a + (typeof o.collectedAmount === 'number' ? o.collectedAmount : x * 0.5);
+        return a;
+      }, 0);
+      const debt = (state.procurements || []).reduce((a, p) => {
+        const t = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
+        return a + Math.max(0, t - (Number(p.paidAmount) || 0));
+      }, 0);
+      const waste = (state.wasteLogs || []).reduce((a, w) => a + (Number(w.costImpact) || 0), 0);
+      const lowSt = state.stock.filter(x => x.qty <= (Number(state.minStockThreshold) || 0)).map(x => `${x.name} (${x.qty})`);
+
+      if (s.includes('borç') || s.includes('tedarik') || s.includes('vade')) {
+        return `Toplam açık üretici borcunuz ${fmtTRY(debt)}. Tedarik sekmesinden vade tarihlerini kontrol edebilirsiniz.`;
+      }
+      if (s.includes('alacak') || s.includes('tahsilat') || s.includes('ciro')) {
+        return `Ciro ${fmtTRY(rev)}, tahsilat ${fmtTRY(col)}, kalan alacak ${fmtTRY(Math.max(0, rev - col))}.`;
+      }
+      if (s.includes('fire') || s.includes('hediye') || s.includes('numune')) {
+        return `Fire/hediye/numune çıkışlarının tahmini maliyet etkisi ${fmtTRY(waste)}.`;
+      }
+      if (s.includes('müşteri') || s.includes('bakiye') || s.includes('indirim')) {
+        const rows = (state.customers || []).map(c => {
+          const ord = state.orders.filter(o => o.customer === c.name);
+          const r = ord.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
+          const p = ord.reduce((a, o) => {
+            const x = Number(o.saleTotal) || 0;
+            if (o.payment === 'Ödendi') return a + x;
+            if (o.payment === 'Kısmen Ödendi') return a + (typeof o.collectedAmount === 'number' ? o.collectedAmount : x * 0.5);
+            return a;
+          }, 0);
+          return { name: c.name, bal: Math.max(0, r - p) };
+        }).sort((a, b) => b.bal - a.bal);
+        const top = rows.slice(0, 3).map(x => `${x.name}: ${fmtTRY(x.bal)}`).join(' · ');
+        return top ? `Tahsilat önceliği (en yüksek açık bakiye): ${top}.` : 'Kayıtlı müşteri bulunmuyor.';
+      }
+      if (s.includes('stok') || s.includes('alarm')) {
+        return lowSt.length ? `Kritik stoktaki kalemler: ${lowSt.join(', ')}.` : 'Eşik altında ürün stoğu görünmüyor.';
+      }
+      return `Özet: Ciro ${fmtTRY(rev)}, tahsilat ${fmtTRY(col)}, üretici borcu ${fmtTRY(debt)}, fire/hediye/numune etkisi ${fmtTRY(waste)}.`;
+    }
+
+    function renderAiAdvisor() {
+      const alertsEl = document.getElementById('aiAlertsList');
+      const priceEl = document.getElementById('aiPricingBox');
+      if (!alertsEl || !priceEl) return;
+
+      const prodMin = Number(state.minStockThreshold) || 0;
+      const pkgMin = Number(state.pkgAlertThreshold) || 0;
+      const lowProds = state.stock.filter(x => x.qty <= prodMin).map(x => `${x.name} (${x.qty})`);
+      const lowPkgs = Object.entries(state.pkgStock || {}).filter(([, v]) => (Number(v) || 0) <= pkgMin).map(([k, v]) => `${k} (${v})`);
+      const rev = state.orders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
+      const col = state.orders.reduce((a, o) => {
+        const x = Number(o.saleTotal) || 0;
+        if (o.payment === 'Ödendi') return a + x;
+        if (o.payment === 'Kısmen Ödendi') return a + (typeof o.collectedAmount === 'number' ? o.collectedAmount : x * 0.5);
+        return a;
+      }, 0);
+      const openReceivable = Math.max(0, rev - col);
+      const debt = (state.procurements || []).reduce((a, p) => {
+        const t = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
+        return a + Math.max(0, t - (Number(p.paidAmount) || 0));
+      }, 0);
+
+      const alerts = [
+        lowProds.length ? `Kritik ürün: ${lowProds.join(', ')}` : 'Ürün stokları alarm eşiğinin üzerinde.',
+        lowPkgs.length ? `Kritik ambalaj: ${lowPkgs.join(', ')}` : 'Ambalaj stokları yeterli.',
+        openReceivable > 0 ? `Açık alacak hatırlatması: ${fmtTRY(openReceivable)} tahsil edilmeyi bekliyor.` : 'Açık müşteri alacağı yok.',
+        !state.weekReceiptPrinted ? 'Haftalık kapanış fişi henüz basılmadı.' : 'Haftalık kapanış fişi hazır.'
+      ];
+      alertsEl.innerHTML = alerts.map(a => `<div class="p-3 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">${escapeHtml(a)}</div>`).join('');
+
+      const targetMargin = Math.max(5, Math.min(80, parseFloat(document.getElementById('aiTargetMargin').value) || 25));
+      const c = state.calc;
+      const baseCost = (Number(c.raw) || 0) + (Number(c.pack) || 0) + (Number(c.label) || 0) + (Number(c.shipping) || 0);
+      const recPrice = baseCost / (1 - targetMargin / 100);
+      const listPrice = Number((state.listPrices || {})['Zeytinyağı']) || recPrice;
+      const maxDisc = listPrice > 0 ? Math.max(0, ((listPrice - baseCost) / listPrice) * 100) : 0;
+      priceEl.textContent = `Fiyat Önerisi (%${targetMargin} net marj): Önerilen satış ${fmtTRY(recPrice)} · Güvenli tavan indirim ~%${maxDisc.toFixed(1)} · Açık üretici borcu ${fmtTRY(debt)}.`;
+    }
+
+    document.getElementById('aiTargetMargin').addEventListener('input', renderAiAdvisor);
+    document.getElementById('aiAskForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const inp = document.getElementById('aiAskInput');
+      const q = inp.value.trim();
+      if (!q) return;
+      document.getElementById('aiAnswerBox').textContent = answerAdvisorQuestion(q);
+      inp.value = '';
+    });
+
+
+    function renderConsignments() {
+      const el = document.getElementById('consList');
+      if (!el) return;
+      const list = state.consignments || [];
+      el.innerHTML = list.map(c => {
+        const rem = Math.max(0, (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0));
+        return `
+          <li class="py-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p class="font-semibold">${escapeHtml(c.partner)} · ${escapeHtml(c.product)}</p>
+              <p class="text-xs text-[#60675e]">Verilen: ${c.sentQty} · Satılan: ${c.soldQty || 0} · İade: ${c.returnedQty || 0} · Kalan: ${rem}</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <button type="button" data-cons-sell="${c.id}" class="px-2.5 py-1 rounded-lg bg-olive-800 text-white hover:bg-olive-700">+1 Satış İşle</button>
+              <button type="button" data-cons-return="${c.id}" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">+1 İade Al</button>
+            </div>
+          </li>
+        `;
+      }).join('') || '<li class="py-3 text-xs text-[#60675e]">Konsinye kaydı yok.</li>';
+    }
+
+    document.getElementById('consForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const partner = document.getElementById('consPartner').value.trim();
+      const product = document.getElementById('consProduct').value;
+      const sentQty = Math.max(0.5, parseFloat(document.getElementById('consQty').value) || 0);
+      if (!partner) return;
+      applyFifoStockDelta(product, sentQty, -1);
+      state.consignments = state.consignments || [];
+      state.consignments.unshift({ id: 'cn_' + Date.now(), partner, product, sentQty, soldQty: 0, returnedQty: 0 });
+      saveState();
+      renderAll();
+      renderConsignments();
+      e.target.reset();
+      document.getElementById('consQty').value = '10';
+      showToast('Konsinye çıkışı FIFO stoktan düşüldü.');
+    });
+
+    document.getElementById('consList').addEventListener('click', e => {
+      const sellId = e.target.dataset.consSell;
+      const retId = e.target.dataset.consReturn;
+      const list = state.consignments || [];
+      if (sellId) {
+        const c = list.find(x => x.id === sellId);
+        if (!c) return;
+        const rem = (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0);
+        if (rem < 1) { showToast('Kalan konsinye yok.'); return; }
+        c.soldQty = (Number(c.soldQty) || 0) + 1;
+        const unitPrice = Number((state.listPrices || {})[c.product]) || 400;
+        state.orders.unshift({
+          id: 'o_' + Date.now(),
+          customer: c.partner + ' (Konsinye)',
+          product: c.product,
+          qty: 1,
+          pkg: 'Konsinye Satış',
+          pkgCost: 0,
+          shippingCost: 0,
+          orderDate: new Date().toISOString().slice(0, 10),
+          deliveryDate: new Date().toISOString().slice(0, 10),
+          delivery: 'Teslim Edildi',
+          payment: 'Ödendi',
+          saleTotal: unitPrice,
+          collectedAmount: unitPrice,
+          discountPct: 0,
+          stockDeducted: true,
+          createdAt: new Date().toISOString()
+        });
+      } else if (retId) {
+        const c = list.find(x => x.id === retId);
+        if (!c) return;
+        const rem = (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0);
+        if (rem < 1) { showToast('İade alınacak konsinye yok.'); return; }
+        c.returnedQty = (Number(c.returnedQty) || 0) + 1;
+        applyFifoStockDelta(c.product, 1, 1);
+      } else {
+        return;
+      }
+      saveState();
+      renderAll();
+      renderOrders();
+      renderConsignments();
+    });
+
+    window.addEventListener('load', () => {
+      if (window.lucide) window.lucide.createIcons();
+      renderAll();
+      renderPackagingCosts();
+      syncOrderPackagingUI();
+      renderOrders();
+    });
+  </script>
+</body>
+</html>
+```

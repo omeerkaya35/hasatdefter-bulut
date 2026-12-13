@@ -2765,6 +2765,30 @@
     });
   </script>
   <script>
+    // Independent fallback for essential navigation and cloud modal controls.
+    (() => {
+      document.getElementById('openCloudBtn')?.addEventListener('click', () => {
+        const modal = document.getElementById('cloudModal');
+        if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+      });
+      document.getElementById('closeCloudBtn')?.addEventListener('click', () => {
+        const modal = document.getElementById('cloudModal');
+        if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      });
+      document.addEventListener('click', event => {
+        const tab = event.target.closest('[role="tab"], [data-goto]');
+        if (!tab) return;
+        const name = tab.dataset.tab || tab.dataset.goto;
+        if (!name) return;
+        document.querySelectorAll('[role="tab"]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.tab === name)));
+        ['overview','stock','procurement','orders','packaging','calculator','tasks','reminders'].forEach(key => {
+          const panel = document.getElementById('panel-' + key);
+          if (panel) panel.classList.toggle('hidden', key !== name);
+        });
+      });
+    })();
+  </script>
+  <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/service-worker.js').catch(error => console.error('Service worker registration failed:', error));

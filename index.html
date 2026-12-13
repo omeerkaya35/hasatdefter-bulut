@@ -462,6 +462,16 @@
             <select id="orderCustomer" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
           </div>
           <div class="sm:col-span-2 lg:col-span-5 p-3 rounded-xl border border-[#e7e5de] bg-white">
+            <div class="flex items-center justify-between mb-2"><div><p class="text-sm font-semibold">Ürün Liste Fiyatları</p><p class="text-xs text-[#60675e]">Birim liste fiyatını burada belirleyin. Yeni sipariş satırlarına otomatik aktarılır; siparişte değiştirebilirsiniz.</p></div><span class="text-xs text-[#60675e]">₺ / birim</span></div>
+            <div id="listPriceSettings" class="grid grid-cols-2 md:grid-cols-5 gap-2">
+              <label class="text-xs">Zeytinyağı<input data-list-price="Zeytinyağı" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
+              <label class="text-xs">Kuru İncir - Duble<input data-list-price="Kuru İncir - Duble" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
+              <label class="text-xs">Kuru İncir - A3<input data-list-price="Kuru İncir - A3" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
+              <label class="text-xs">Kuru İncir (Genel)<input data-list-price="Kuru İncir" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
+              <label class="text-xs">Ceviz<input data-list-price="Ceviz" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
+            </div>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-5 p-3 rounded-xl border border-[#e7e5de] bg-white">
             <div class="flex items-center justify-between mb-3"><div><p class="text-sm font-semibold">Sipariş ürünleri</p><p class="text-xs text-[#60675e]">Aynı ürünü farklı ambalaj ve miktarlarla ayrı satırlarda ekleyin.</p></div><button id="addOrderItemBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg bg-olive-800 text-white">+ Ürün Ekle</button></div>
             <div id="orderItemsList" class="space-y-3"></div><div class="text-right text-sm font-semibold mt-3">Ürünler toplamı: <span id="orderItemsTotal">₺0</span></div>
           </div>
@@ -1469,6 +1479,17 @@
       document.getElementById("orderSaleTotal").value=String(Math.round(total*100)/100);
       updateDiscountPreview();
     }
+    function renderListPriceSettings(){
+      const host=document.getElementById('listPriceSettings');if(!host)return;
+      host.querySelectorAll('[data-list-price]').forEach(input=>{const key=input.dataset.listPrice;input.value=Number((state.listPrices||{})[key])||0;});
+    }
+    document.getElementById('listPriceSettings').addEventListener('change',e=>{
+      const key=e.target.dataset.listPrice;if(!key)return;
+      state.listPrices=state.listPrices||{};
+      state.listPrices[key]=Math.max(0,Number(e.target.value)||0);
+      saveState();
+      showToast('Liste fiyatı kaydedildi. Yeni sipariş satırlarında uygulanır.');
+    });
     function initOrderItems(items){orderDraftItems=(items||[]).map(x=>newOrderLine(x.product,x.qty,x.pkg,x.unitPrice!=null?x.unitPrice:(Number(x.saleTotal)||0)/(Number(x.qty)||1),x.discountPct));if(!orderDraftItems.length)orderDraftItems=[newOrderLine("Zeytinyağı",1)];renderOrderItemRows();}
     document.getElementById("addOrderItemBtn").addEventListener("click",()=>{orderDraftItems.push(newOrderLine("Zeytinyağı",1));renderOrderItemRows();});
     document.getElementById("orderItemsList").addEventListener("input",e=>{const i=Number(e.target.dataset.lineIndex),k=e.target.dataset.lineField;if(!k||!orderDraftItems[i])return;orderDraftItems[i][k]=Math.max(0,Number(e.target.value)||0);const row=e.target.closest("[data-order-line]");if(row){const amount=row.querySelector("[data-line-total]");if(amount)amount.textContent=fmtTRY(orderLineTotal(orderDraftItems[i]));}const total=orderDraftItems.reduce((a,x)=>a+orderLineTotal(x),0);document.getElementById("orderItemsTotal").textContent=fmtTRY(total);document.getElementById("orderSaleTotal").value=String(Math.round(total*100)/100);});
@@ -1796,7 +1817,11 @@
       const tbody=document.getElementById('orderTableBody');if(!tbody)return;const period=document.getElementById('orderPeriodFilter');if(period)period.value=state.orderPeriod||'all';
       tbody.innerHTML=filterOrdersByPeriod(state.orders).map(o=>{
         const info=computeOrderNetProfit(o),lines=orderLines(o),sale=lines.reduce((a,x)=>a+(Number(x.saleTotal)||0),0),partial=typeof o.collectedAmount==='number'?o.collectedAmount:Math.round(sale*.5);
-        const detail=lines.map(x=>escapeHtml(x.product)+' · '+x.qty+(x.product==='Zeytinyağı'?' L':' kg')+' · '+escapeHtml(x.pkg||'Ambalajsız')).join('<br>');
+        const detail=lines.map(x=>{
+          const q=Number(x.qty)||0,unit=Number(x.unitPrice)||0,discount=Math.max(0,Number(x.discountPct)||0),list=getListPrice(x.product),effective=unit*(1-discount/100);
+          return escapeHtml(x.product)+' · '+q+(x.product==='Zeytinyağı'?' L':' kg')+' · '+escapeHtml(x.pkg||'Ambalajsız')+
+            '<div class="text-[11px] text-[#60675e]">Liste: '+fmtTRY(list)+' / birim · Verilen: '+fmtTRY(unit)+' / birim · İndirim: %'+discount.toFixed(1)+' · Net birim: '+fmtTRY(effective)+'</div>';
+        }).join('<br>');
         const quantities=lines.map(x=>String(x.qty)+(x.product==='Zeytinyağı'?' L':' kg')).join('<br>');
         return '<tr><td class="py-3 pr-4 font-medium">'+escapeHtml(o.customer)+'</td><td class="py-3 px-3 text-[#60675e]">'+detail+'<div class="text-[11px] text-amberwarm-700">İndirim: %'+info.discountPct.toFixed(1)+' · Satır toplamı: '+fmtTRY(sale)+'</div></td><td class="py-3 px-3 text-right">'+quantities+'</td><td class="py-3 px-3">'+fmtTRY(info.pkgCost)+' · Kargo '+fmtTRY(info.ship)+'</td><td class="py-3 px-3 space-y-1 text-xs"><div>Sip: '+escapeHtml(o.orderDate||(o.createdAt||'').slice(0,10)||'-')+'</div><input type="date" data-order-delivery-date="'+o.id+'" value="'+escapeHtml(o.deliveryDate||'')+'" class="px-1.5 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white"></td><td class="py-3 px-3"><select data-order-delivery="'+o.id+'" class="px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white"><option value="Teslim Edilmedi" '+(o.delivery==='Teslim Edilmedi'?'selected':'')+'>Teslim Edilmedi</option><option value="Teslim Edildi" '+(o.delivery==='Teslim Edildi'?'selected':'')+'>Teslim Edildi</option></select></td><td class="py-3 px-3"><select data-order-payment="'+o.id+'" class="px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white"><option value="Ödenmedi" '+(o.payment==='Ödenmedi'?'selected':'')+'>Ödenmedi</option><option value="Kısmen Ödendi" '+(o.payment==='Kısmen Ödendi'?'selected':'')+'>Kısmen Ödendi</option><option value="Ödendi" '+(o.payment==='Ödendi'?'selected':'')+'>Ödendi</option></select>'+(o.payment==='Kısmen Ödendi'?'<input type="number" min="0" max="'+sale+'" step="10" data-order-partial="'+o.id+'" value="'+partial+'" class="block w-24 px-2 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white">':'')+'</td><td class="py-3 px-3 text-right font-semibold '+(info.net>=0?'text-olive-800':'text-red-700')+'">'+fmtTRY(info.net)+'</td><td class="py-3 pl-3 text-right whitespace-nowrap space-x-2"><button type="button" data-edit-order="'+o.id+'" class="text-xs text-olive-700">Düzenle</button><button type="button" data-copy-order="'+o.id+'" class="text-xs text-olive-700">Fiş</button><button type="button" data-del-order="'+o.id+'" class="text-xs text-red-700">Sil</button></td></tr>';
       }).join('')||'<tr><td colspan="9" class="py-4 text-sm text-[#60675e]">Bu dönemde sipariş yok.</td></tr>';renderAnalyticsSummary();
@@ -2538,7 +2563,8 @@
       renderAll();
       renderPackagingCosts();
       syncOrderPackagingUI();
-      initOrderItems();
+      renderListPriceSettings();
+    initOrderItems();
       ["orderUnitPrice","orderDiscountPct","orderSaleTotal"].forEach(id=>{const el=document.getElementById(id);if(el&&el.parentElement)el.parentElement.classList.add("hidden");});
       renderOrders();
     });

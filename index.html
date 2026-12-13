@@ -462,7 +462,7 @@
             <select id="orderCustomer" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
           </div>
           <div class="sm:col-span-2 lg:col-span-5 p-3 rounded-xl border border-[#e7e5de] bg-white">
-            <div class="flex items-center justify-between mb-2"><div><p class="text-sm font-semibold">Ürün Liste Fiyatları</p><p class="text-xs text-[#60675e]">Birim liste fiyatını burada belirleyin. Yeni sipariş satırlarına otomatik aktarılır; siparişte değiştirebilirsiniz.</p></div><span class="text-xs text-[#60675e]">₺ / birim</span></div>
+            <div class="flex items-center justify-between mb-2"><div><p class="text-sm font-semibold">Ürün Liste Fiyatları</p><p class="text-xs text-[#60675e]">Birim liste fiyatını burada belirleyin. Yeni sipariş satırlarına otomatik aktarılır; siparişte değiştirebilirsiniz.</p></div><span class="text-xs text-[#60675e]">₺ / litre (zeytinyağı), kg (incir/ceviz)</span></div>
             <div id="listPriceSettings" class="grid grid-cols-2 md:grid-cols-5 gap-2">
               <label class="text-xs">Zeytinyağı<input data-list-price="Zeytinyağı" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
               <label class="text-xs">Kuru İncir - Duble<input data-list-price="Kuru İncir - Duble" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
@@ -1466,7 +1466,7 @@
           "<label class='text-xs md:col-span-2'>Ürün<select data-line-field='product' data-line-index='"+i+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'>"+ORDER_PRODUCTS.map(p=>"<option value='"+p+"' "+(p===x.product?"selected":"")+">"+(p==="Kuru İncir"?"Kuru İncir (Sınıflandırılmamış)":p)+"</option>").join("")+"</select></label>"+
           "<label class='text-xs'>"+(x.product==="Zeytinyağı"?"Miktar (litre)":"Miktar (kg)")+"<input data-line-field='qty' data-line-index='"+i+"' type='number' min='0.01' step='0.01' value='"+x.qty+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
           "<label class='text-xs'>Ambalaj"+pkg+"</label>"+
-          "<label class='text-xs'>Birim fiyat (₺)<input data-line-field='unitPrice' data-line-index='"+i+"' type='number' min='0' step='0.01' value='"+x.unitPrice+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
+          "<label class='text-xs'>"+(x.product==="Zeytinyağı"?"Birim fiyat (₺/L)":"Birim fiyat (₺/kg)")+"<input data-line-field='unitPrice' data-line-index='"+i+"' type='number' min='0' step='0.01' value='"+x.unitPrice+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
           "<label class='text-xs'>İndirim (%)<input data-line-field='discountPct' data-line-index='"+i+"' type='number' min='0' max='99' step='0.1' value='"+x.discountPct+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
           "<div class='col-span-2 md:col-span-6 flex justify-between'><span class='text-xs text-[#60675e]'>"+(x.product==="Zeytinyağı"?(x.qty+" L · "+getOrderPkgUnits(x.product,x.qty,x.pkg,x.qtyMode)+" adet ambalaj"):(x.qty+" kg · "+getOrderPkgUnits(x.product,x.qty,x.pkg,x.qtyMode)+" adet ambalaj"))+"</span><b data-line-total>"+fmtTRY(orderLineTotal(x))+"</b><button type='button' data-remove-line='"+i+"' class='text-xs text-red-700'>Satırı kaldır</button></div></div>";
       }).join("");

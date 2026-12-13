@@ -467,7 +467,6 @@
               <label class="text-xs">Zeytinyağı<input data-list-price="Zeytinyağı" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
               <label class="text-xs">Kuru İncir - Duble<input data-list-price="Kuru İncir - Duble" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
               <label class="text-xs">Kuru İncir - A3<input data-list-price="Kuru İncir - A3" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
-              <label class="text-xs">Kuru İncir (Genel)<input data-list-price="Kuru İncir" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
               <label class="text-xs">Ceviz<input data-list-price="Ceviz" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
             </div>
           </div>
@@ -482,7 +481,7 @@
               <option value="Zeytinyağı">Zeytinyağı</option>
               <option value="Kuru İncir - Duble">Kuru İncir - Duble</option>
               <option value="Kuru İncir - A3">Kuru İncir - A3</option>
-              <option value="Kuru İncir">Kuru İncir (Eski / Sınıflandırılmamış)</option>
+              
               <option value="Ceviz">Ceviz</option>
             </select>
           </div>
@@ -578,7 +577,7 @@
             <option value="Zeytinyağı">Zeytinyağı</option>
             <option value="Kuru İncir - Duble">Kuru İncir - Duble</option>
             <option value="Kuru İncir - A3">Kuru İncir - A3</option>
-            <option value="Kuru İncir">Kuru İncir (Eski / Sınıflandırılmamış)</option>
+            
             <option value="Ceviz">Ceviz</option>
           </select>
           <input id="consQty" type="number" step="0.5" min="0.5" required value="10" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
@@ -665,7 +664,7 @@
             <option value="Zeytinyağı">Zeytinyağı</option>
             <option value="Kuru İncir - Duble">Kuru İncir - Duble</option>
             <option value="Kuru İncir - A3">Kuru İncir - A3</option>
-            <option value="Kuru İncir">Kuru İncir (Eski / Sınıflandırılmamış)</option>
+            
             <option value="Ceviz">Ceviz</option>
           </select>
           <input id="wasteQty" type="number" step="0.5" min="0.5" required value="1" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
@@ -689,7 +688,7 @@
               <option value="Zeytinyağı">Zeytinyağı</option>
               <option value="Kuru İncir - Duble">Kuru İncir - Duble</option>
             <option value="Kuru İncir - A3">Kuru İncir - A3</option>
-            <option value="Kuru İncir">Kuru İncir (Eski / Sınıflandırılmamış)</option>
+            
               <option value="Ceviz">Ceviz</option>
             </select>
           </div>
@@ -1443,7 +1442,6 @@
 
     const PKG_OPTIONS = {
       'Zeytinyağı': ['750 ml Cam Şişe', '1L PET Şişe', '3L PET Şişe', '3L Teneke', '5L Teneke'],
-      'Kuru İncir': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap'],
       'Kuru İncir - Duble': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap'],
       'Kuru İncir - A3': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap']
     };
@@ -1457,7 +1455,7 @@
 
 
     let orderDraftItems = [];
-    const ORDER_PRODUCTS = ["Zeytinyağı","Kuru İncir - Duble","Kuru İncir - A3","Kuru İncir","Ceviz"];
+    const ORDER_PRODUCTS = ["Zeytinyağı","Kuru İncir - Duble","Kuru İncir - A3","Ceviz"];
     function orderLineTotal(x){return Math.max(0,Number(x.qty)||0)*Math.max(0,Number(x.unitPrice)||0)*(1-Math.min(99,Math.max(0,Number(x.discountPct)||0))/100);}
     function newOrderLine(product,qty,pkg,price,discount,listPrice){const n=Number(qty)||1,opts=PKG_OPTIONS[product]||[],lp=listPrice==null?getListPrice(product):Math.max(0,Number(listPrice)||0);return {product:product,qty:n,pkg:product==="Ceviz"?getWalnutBagText(n):(opts.includes(pkg)?pkg:(opts[0]||"")),listPrice:lp,unitPrice:price==null?lp:(Number(price)||0),discountPct:Number(discount)||0};}
     function orderLines(o){return Array.isArray(o.items)&&o.items.length?o.items:[{product:o.product,qty:o.qty,pkg:o.pkg,pkgCost:o.pkgCost,saleTotal:o.saleTotal,discountPct:o.discountPct,stockAllocation:o.stockAllocation}];}
@@ -1720,7 +1718,7 @@
       const prices = state.listPrices || {};
       const direct = Number(prices[product]);
       if (Number.isFinite(direct) && direct > 0) return direct;
-      return String(product || '').startsWith('Kuru İncir') ? (Number(prices['Kuru İncir']) || 0) : 0;
+      return 0;
     }
 
     function computeOrderNetProfit(order){
@@ -1786,7 +1784,7 @@
 
       const tbody = document.getElementById('analyticsTableBody');
       if (!tbody) return;
-      const prods = ['Zeytinyağı', 'Kuru İncir - Duble', 'Kuru İncir - A3', 'Kuru İncir', 'Ceviz'];
+      const prods = ['Zeytinyağı', 'Kuru İncir - Duble', 'Kuru İncir - A3', 'Ceviz'];
       tbody.innerHTML = prods.map(p => {
         const listP = getListPrice(p);
         const pLines = state.orders.flatMap(o => orderLines(o).filter(x => x.product === p).map(x => ({order:o,line:x,ship:(Number(o.shippingCost)||0)/Math.max(1,orderLines(o).length)})));

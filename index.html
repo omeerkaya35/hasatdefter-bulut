@@ -2265,6 +2265,18 @@
     });
 
 
+    function removeUndefinedFirestoreValues(value) {
+      if (Array.isArray(value)) return value.map(item => item === undefined ? null : removeUndefinedFirestoreValues(item));
+      if (value && typeof value === 'object') {
+        const clean = {};
+        Object.entries(value).forEach(([key, item]) => {
+          if (item !== undefined) clean[key] = removeUndefinedFirestoreValues(item);
+        });
+        return clean;
+      }
+      return value;
+    }
+
     document.getElementById('clearStockBtn').addEventListener('click', async () => {
       if (!fbAuth.currentUser || !cloudReady || cloudConflict) {
         showToast('Bulut bağlantısı hazır değil. Stok temizliği yapılmadı.');
@@ -2299,7 +2311,7 @@
             throw err;
           }
           tx.set(ref, {
-            state: structuredClone(state),
+            state: removeUndefinedFirestoreValues(structuredClone(state)),
             revision: serverRevision + 1,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
             schemaVersion: 1

@@ -1453,15 +1453,28 @@
       }
     }
 
+    function getOrderPkgUnits(product, qty, pkgLabel) {
+      const n = Math.max(0, Number(qty) || 0);
+      if (!n || !pkgLabel) return 0;
+      if (product === 'Ceviz') return n <= 5 ? 1 : (n <= 10 ? 2 : Math.ceil(n / 5));
+      let capacity = 1;
+      if (product === 'Zeytinyağı') {
+        if (pkgLabel.startsWith('750 ml')) capacity = 0.75;
+        else if (pkgLabel.startsWith('3L')) capacity = 3;
+        else if (pkgLabel.startsWith('5L')) capacity = 5;
+      } else if (product === 'Kuru İncir') {
+        if (pkgLabel.startsWith('500g')) capacity = 0.5;
+        else if (pkgLabel.startsWith('1 kg')) capacity = 1;
+        else if (pkgLabel.startsWith('2 kg')) capacity = 2;
+      }
+      return Math.max(1, Math.ceil((n / capacity) - 1e-9));
+    }
+
     function calcOrderPkgCost(product, qty, pkgLabel) {
       const costs = state.pkgCosts || DEFAULT_STATE.pkgCosts;
-      const n = Math.max(0, Number(qty) || 0);
-      if (product === 'Ceviz') {
-        const bags = n <= 5 ? 1 : (n <= 10 ? 2 : Math.ceil(n / 5));
-        return { bags, totalPkg: bags * (Number(costs['Poşet']) || 0) };
-      }
-      const unitPkg = Number(costs[pkgLabel]) || 0;
-      return { bags: 0, totalPkg: unitPkg };
+      const units = getOrderPkgUnits(product, qty, pkgLabel);
+      const unitCost = product === 'Ceviz' ? (Number(costs['Poşet']) || 0) : (Number(costs[pkgLabel]) || 0);
+      return { bags: units, totalPkg: units * unitCost };
     }
 
     function applyFifoStockDelta(product, qty, sign) {
@@ -1491,10 +1504,10 @@
       let pkgUnits = 0;
       if (order.product === 'Ceviz') {
         pkgKey = 'Poşet';
-        pkgUnits = qty <= 5 ? 1 : (qty <= 10 ? 2 : Math.ceil(qty / 5));
+        pkgUnits = getOrderPkgUnits(order.product, qty, pkgKey);
       } else if (order.pkg && Object.prototype.hasOwnProperty.call(state.pkgStock, order.pkg)) {
         pkgKey = order.pkg;
-        pkgUnits = Math.max(1, Math.ceil(qty));
+        pkgUnits = getOrderPkgUnits(order.product, qty, order.pkg);
       }
       if (sign < 0 && pkgKey && (Number(state.pkgStock[pkgKey]) || 0) < pkgUnits) {
         showToast(`${pkgKey} stoğu yetersiz. Teslim düşümü engellendi.`);

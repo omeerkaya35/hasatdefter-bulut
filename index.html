@@ -863,6 +863,15 @@
       if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return base;
       const merged = { ...base, ...saved };
       for (const key of ['calc', 'pkgCosts', 'pkgStock', 'listPrices']) merged[key] = { ...(base[key] || {}), ...(saved[key] || {}) };
+      // Backfill stock movement state for orders created before the stockDeducted flag existed.
+      // Historically, delivered orders had already reduced stock; preserve that state so edits/deletes
+      // can reverse the original movement exactly once.
+      if (Array.isArray(merged.orders)) {
+        merged.orders = merged.orders.map(order => {
+          if (!order || typeof order !== 'object' || typeof order.stockDeducted === 'boolean') return order;
+          return { ...order, stockDeducted: order.delivery === 'Teslim Edildi' };
+        });
+      }
       return merged;
     }
     function applyRemoteState(remoteState) {
@@ -1813,7 +1822,7 @@
       document.getElementById('orderQty').value = '4';
       document.getElementById('orderSaleTotal').value = '2350';
       syncOrderPackagingUI();
-      showToast('Sipariş eklendi.');
+      showToast(previousOrder ? 'Sipariş güncellendi.' : 'Sipariş eklendi.');
     });
 
     const orderPeriodEl = document.getElementById('orderPeriodFilter');

@@ -463,12 +463,13 @@
           </div>
           <div class="sm:col-span-2 lg:col-span-5 p-3 rounded-xl border border-[#e7e5de] bg-white">
             <div class="flex items-center justify-between mb-2"><div><p class="text-sm font-semibold">Ürün Liste Fiyatları</p><p class="text-xs text-[#60675e]">Birim liste fiyatını burada belirleyin. Yeni sipariş satırlarına otomatik aktarılır; siparişte değiştirebilirsiniz.</p></div><span class="text-xs text-[#60675e]">₺ / litre (zeytinyağı), kg (incir/ceviz)</span></div>
-            <div id="listPriceSettings" class="grid grid-cols-2 md:grid-cols-5 gap-2">
-              <label class="text-xs">Zeytinyağı<input data-list-price="Zeytinyağı" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
-              <label class="text-xs">Kuru İncir - Duble<input data-list-price="Kuru İncir - Duble" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
-              <label class="text-xs">Kuru İncir - A3<input data-list-price="Kuru İncir - A3" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
-              <label class="text-xs">Ceviz<input data-list-price="Ceviz" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"></label>
+            <div id="listPriceSettings" class="grid grid-cols-2 md:grid-cols-4 gap-2">
+              <label class="text-xs">Zeytinyağı (₺/L)<input data-list-price="Zeytinyağı" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"><span class="block mt-1 text-[11px] text-[#60675e]">Geçerlilik başlangıcı</span><input data-list-price-from="Zeytinyağı" type="date" class="w-full mt-1 px-2 py-2 text-xs rounded-lg border bg-white"></label>
+              <label class="text-xs">Kuru İncir - Duble (₺/kg)<input data-list-price="Kuru İncir - Duble" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"><span class="block mt-1 text-[11px] text-[#60675e]">Geçerlilik başlangıcı</span><input data-list-price-from="Kuru İncir - Duble" type="date" class="w-full mt-1 px-2 py-2 text-xs rounded-lg border bg-white"></label>
+              <label class="text-xs">Kuru İncir - A3 (₺/kg)<input data-list-price="Kuru İncir - A3" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"><span class="block mt-1 text-[11px] text-[#60675e]">Geçerlilik başlangıcı</span><input data-list-price-from="Kuru İncir - A3" type="date" class="w-full mt-1 px-2 py-2 text-xs rounded-lg border bg-white"></label>
+              <label class="text-xs">Ceviz (₺/kg)<input data-list-price="Ceviz" type="number" min="0" step="0.01" class="w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white"><span class="block mt-1 text-[11px] text-[#60675e]">Geçerlilik başlangıcı</span><input data-list-price-from="Ceviz" type="date" class="w-full mt-1 px-2 py-2 text-xs rounded-lg border bg-white"></label>
             </div>
+            <div class="mt-3 border-t pt-3"><p class="text-xs font-semibold mb-2">Liste Fiyatı Geçmişi</p><div id="listPriceHistoryView" class="overflow-x-auto text-xs text-[#4b5249]"></div></div>
           </div>
           <div class="sm:col-span-2 lg:col-span-5 p-3 rounded-xl border border-[#e7e5de] bg-white">
             <div class="flex items-center justify-between mb-3"><div><p class="text-sm font-semibold">Sipariş ürünleri</p><p class="text-xs text-[#60675e]">Aynı ürünü farklı ambalaj ve miktarlarla ayrı satırlarda ekleyin.</p></div><button id="addOrderItemBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg bg-olive-800 text-white">+ Ürün Ekle</button></div>
@@ -1475,16 +1476,32 @@
       document.getElementById("orderSaleTotal").value=String(Math.round(total*100)/100);
       updateDiscountPreview();
     }
+    function todayISO(){return new Date().toISOString().slice(0,10);}
     function renderListPriceSettings(){
       const host=document.getElementById('listPriceSettings');if(!host)return;
-      host.querySelectorAll('[data-list-price]').forEach(input=>{const key=input.dataset.listPrice;input.value=Number((state.listPrices||{})[key])||0;});
+      state.listPrices=state.listPrices||{};state.listPriceSince=state.listPriceSince||{};state.listPriceHistory=state.listPriceHistory||[];
+      host.querySelectorAll('[data-list-price]').forEach(input=>{const key=input.dataset.listPrice;input.value=Number(state.listPrices[key])||0;const date=host.querySelector('[data-list-price-from="'+key+'"]');if(date)date.value=state.listPriceSince[key]||todayISO();});
+      const history=document.getElementById('listPriceHistoryView');
+      if(history){const rows=[...state.listPriceHistory].sort((a,b)=>(b.from||'').localeCompare(a.from||''));history.innerHTML=rows.length?"<table class='w-full'><thead><tr><th class='text-left p-2'>Ürün</th><th class='text-right p-2'>Liste fiyatı</th><th class='text-left p-2'>Başlangıç</th><th class='text-left p-2'>Bitiş</th></tr></thead><tbody>"+rows.map(x=>"<tr class='border-t'><td class='p-2'>"+escapeHtml(x.product)+"</td><td class='p-2 text-right'>"+fmtTRY(x.price)+"</td><td class='p-2'>"+escapeHtml(x.from||'—')+"</td><td class='p-2'>"+escapeHtml(x.to||'—')+"</td></tr>").join("")+"</tbody></table>":"<p>Henüz fiyat değişikliği geçmişi yok.</p>";}
     }
     document.getElementById('listPriceSettings').addEventListener('change',e=>{
       const key=e.target.dataset.listPrice;if(!key)return;
-      state.listPrices=state.listPrices||{};
-      state.listPrices[key]=Math.max(0,Number(e.target.value)||0);
-      saveState();
-      showToast('Liste fiyatı kaydedildi. Yeni sipariş satırlarında uygulanır.');
+      state.listPrices=state.listPrices||{};state.listPriceSince=state.listPriceSince||{};state.listPriceHistory=state.listPriceHistory||[];
+      const next=Math.max(0,Number(e.target.value)||0),previous=Number(state.listPrices[key])||0;
+      const fromInput=document.querySelector('[data-list-price-from="'+key+'"]'),newFrom=(fromInput&&fromInput.value)||todayISO(),oldFrom=state.listPriceSince[key]||todayISO();
+      if(next!==previous&&previous>0){
+        const end=new Date(newFrom+'T00:00:00');end.setDate(end.getDate()-1);
+        const to=end.toISOString().slice(0,10);
+        if(newFrom<oldFrom){showToast('Yeni geçerlilik tarihi mevcut dönemin başlangıcından önce olamaz.');e.target.value=previous;return;}
+        state.listPriceHistory.push({product:key,price:previous,from:oldFrom,to:to});
+      }
+      state.listPrices[key]=next;state.listPriceSince[key]=newFrom;
+      saveState();renderListPriceSettings();
+      showToast('Liste fiyatı ve geçerlilik tarihi kaydedildi.');
+    });
+    document.getElementById('listPriceSettings').addEventListener('change',e=>{
+      const key=e.target.dataset.listPriceFrom;if(!key)return;
+      state.listPriceSince=state.listPriceSince||{};state.listPriceSince[key]=e.target.value||todayISO();saveState();renderListPriceSettings();
     });
     function initOrderItems(items){orderDraftItems=(items||[]).map(x=>newOrderLine(x.product,x.qty,x.pkg,x.unitPrice!=null?x.unitPrice:(Number(x.saleTotal)||0)/(Number(x.qty)||1),x.discountPct,x.listPrice));if(!orderDraftItems.length)orderDraftItems=[newOrderLine("Zeytinyağı",1)];renderOrderItemRows();}
     document.getElementById("addOrderItemBtn").addEventListener("click",()=>{orderDraftItems.push(newOrderLine("Zeytinyağı",1));renderOrderItemRows();});

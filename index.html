@@ -842,6 +842,13 @@
           return { ...order, stockDeducted: order.delivery === 'Teslim Edildi' };
         });
       }
+      if (!Array.isArray(merged.procurements)) merged.procurements = [];
+      // Assign stable sequential numbers to historical procurement records (newest-first list).
+      let nextProcNumber = merged.procurements.reduce((max, p) => Math.max(max, Number(p && p.number) || 0), 0);
+      for (let i = merged.procurements.length - 1; i >= 0; i--) {
+        const p = merged.procurements[i];
+        if (p && typeof p === 'object' && !(Number(p.number) > 0)) p.number = ++nextProcNumber;
+      }
       return merged;
     }
     function applyRemoteState(remoteState) {
@@ -2253,7 +2260,9 @@
         target.cost = nextQty > 0 ? Number(((prevTotal + total) / nextQty).toFixed(2)) : unitCost;
         target.qty = Number(nextQty.toFixed(2));
       } else {
-        state.stock.unshift({ id: 's_' + Date.now(), name: `${product} (Tedarik)`, category: product, qty, cost: unitCost });
+        const createdStock = { id: 's_' + Date.now(), name: `${product} (Tedarik)`, category: product, qty, cost: unitCost };
+        state.stock.unshift(createdStock);
+        if (rec) rec.createdStockId = createdStock.id;
       }
       saveState();
       renderAll();
@@ -2267,9 +2276,12 @@
       if (editId) {
         const p = (state.procurements || []).find(x => x.id === editId);
         if (!p) return;
-        if (!p.prevSnapshot) { showToast('Bu eski tedarik kaydının stok bağlantısı bulunmuyor; güvenli düzenleme yapılamaz.'); return; }
-        const st = state.stock.find(x => x.id === p.prevSnapshot.id);
-        const expectedQty = Number((Number(p.prevSnapshot.qty) + Number(p.qty)).toFixed(2));
+        const st = p.prevSnapshot
+          ? state.stock.find(x => x.id === p.prevSnapshot.id)
+          : state.stock.find(x => x.id === p.createdStockId) || state.stock.find(x => x.category === p.product && x.name === `${p.product} (Tedarik)`);
+        const baseQty = p.prevSnapshot ? Number(p.prevSnapshot.qty) || 0 : 0;
+        const baseCost = p.prevSnapshot ? Number(p.prevSnapshot.cost) || 0 : 0;
+        const expectedQty = Number((baseQty + Number(p.qty)).toFixed(2));
         if (!st || Math.abs(Number(st.qty) - expectedQty) > 0.001) {
           showToast('Bu tedarikten sonra stok hareketi yapılmış. Önce sonraki stok hareketlerini düzeltmelisin.'); return;
         }
@@ -2287,7 +2299,7 @@
           showToast('Geçersiz değer. Hiçbir değişiklik yapılmadı.'); return;
         }
         const total = goodsCost + shipCost + pkgCost;
-        const baseQty = Number(p.prevSnapshot.qty) || 0, baseValue = baseQty * (Number(p.prevSnapshot.cost) || 0);
+        const baseValue = baseQty * baseCost;
         st.qty = Number((baseQty + qty).toFixed(2));
         st.cost = st.qty > 0 ? Number(((baseValue + total) / st.qty).toFixed(2)) : 0;
         Object.assign(p, { supplier: supplier.trim() || 'Üretici', qty, goodsCost, shipCost, pkgCost, paidAmount, dueDate: dueDate.trim() });
@@ -2308,7 +2320,7 @@
           st.qty = target.prevSnapshot.qty;
           st.cost = target.prevSnapshot.cost;
         } else {
-          const st = state.stock.find(s => s.category === target.product && s.name === `${target.product} (Tedarik)`);
+          const st = state.stock.find(s => s.id === target.createdStockId) || state.stock.find(s => s.category === target.product && s.name === `${target.product} (Tedarik)`);
           if (!st || Math.abs(Number(st.qty) - Number(target.qty)) > 0.001) {
             showToast('Bu tedarikten sonra stok hareketi yapılmış. Stok geçmişini bozmamak için kayıt silinmedi.');
             return;

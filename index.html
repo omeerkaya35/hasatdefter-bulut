@@ -500,6 +500,7 @@
               <option value="Ödendi">Ödendi</option>
             </select>
           </div>
+          <div class="hidden" aria-hidden="true">
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Birim Fiyat (₺)</label>
             <input id="orderUnitPrice" type="number" step="1" min="0" value="620" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
@@ -511,6 +512,7 @@
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Satış Tutarı (₺)</label>
             <input id="orderSaleTotal" type="number" step="10" min="0" value="2480" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Kargo Gideri (₺)</label>
@@ -1454,13 +1456,13 @@
       host.innerHTML=orderDraftItems.map((x,i)=>{
         const opts=PKG_OPTIONS[x.product]||[];
         const pkg=x.product==="Ceviz"?"<div class='text-xs py-2'>Ambalaj seçimi yok · "+escapeHtml(getWalnutBagText(x.qty))+"</div>":"<select data-line-field='pkg' data-line-index='"+i+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'>"+opts.map(v=>"<option value='"+escapeHtml(v)+"' "+(v===x.pkg?"selected":"")+">"+escapeHtml(v)+"</option>").join("")+"</select>";
-        return "<div class='grid grid-cols-2 md:grid-cols-6 gap-2 p-3 rounded-lg bg-[#f8f7f4] border'>"+
+        return "<div data-order-line class='grid grid-cols-2 md:grid-cols-6 gap-2 p-3 rounded-lg bg-[#f8f7f4] border'>"+
           "<label class='text-xs md:col-span-2'>Ürün<select data-line-field='product' data-line-index='"+i+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'>"+ORDER_PRODUCTS.map(p=>"<option value='"+p+"' "+(p===x.product?"selected":"")+">"+(p==="Kuru İncir"?"Kuru İncir (Sınıflandırılmamış)":p)+"</option>").join("")+"</select></label>"+
           "<label class='text-xs'>Miktar<input data-line-field='qty' data-line-index='"+i+"' type='number' min='0.01' step='0.01' value='"+x.qty+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
           "<label class='text-xs'>Ambalaj"+pkg+"</label>"+
           "<label class='text-xs'>Birim fiyat (₺)<input data-line-field='unitPrice' data-line-index='"+i+"' type='number' min='0' step='0.01' value='"+x.unitPrice+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
           "<label class='text-xs'>İndirim (%)<input data-line-field='discountPct' data-line-index='"+i+"' type='number' min='0' max='99' step='0.1' value='"+x.discountPct+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
-          "<div class='col-span-2 md:col-span-6 flex justify-between'><b>"+fmtTRY(orderLineTotal(x))+"</b><button type='button' data-remove-line='"+i+"' class='text-xs text-red-700'>Satırı kaldır</button></div></div>";
+          "<div class='col-span-2 md:col-span-6 flex justify-between'><b data-line-total>"+fmtTRY(orderLineTotal(x))+"</b><button type='button' data-remove-line='"+i+"' class='text-xs text-red-700'>Satırı kaldır</button></div></div>";
       }).join("");
       const total=orderDraftItems.reduce((a,x)=>a+orderLineTotal(x),0);
       document.getElementById("orderItemsTotal").textContent=fmtTRY(total);
@@ -1469,7 +1471,7 @@
     }
     function initOrderItems(items){orderDraftItems=(items||[]).map(x=>newOrderLine(x.product,x.qty,x.pkg,x.unitPrice!=null?x.unitPrice:(Number(x.saleTotal)||0)/(Number(x.qty)||1),x.discountPct));if(!orderDraftItems.length)orderDraftItems=[newOrderLine("Zeytinyağı",1)];renderOrderItemRows();}
     document.getElementById("addOrderItemBtn").addEventListener("click",()=>{orderDraftItems.push(newOrderLine("Zeytinyağı",1));renderOrderItemRows();});
-    document.getElementById("orderItemsList").addEventListener("input",e=>{const i=Number(e.target.dataset.lineIndex),k=e.target.dataset.lineField;if(!k||!orderDraftItems[i])return;orderDraftItems[i][k]=Math.max(0,Number(e.target.value)||0);const total=orderDraftItems.reduce((a,x)=>a+orderLineTotal(x),0);document.getElementById("orderItemsTotal").textContent=fmtTRY(total);document.getElementById("orderSaleTotal").value=String(Math.round(total*100)/100);});
+    document.getElementById("orderItemsList").addEventListener("input",e=>{const i=Number(e.target.dataset.lineIndex),k=e.target.dataset.lineField;if(!k||!orderDraftItems[i])return;orderDraftItems[i][k]=Math.max(0,Number(e.target.value)||0);const row=e.target.closest("[data-order-line]");if(row){const amount=row.querySelector("[data-line-total]");if(amount)amount.textContent=fmtTRY(orderLineTotal(orderDraftItems[i]));}const total=orderDraftItems.reduce((a,x)=>a+orderLineTotal(x),0);document.getElementById("orderItemsTotal").textContent=fmtTRY(total);document.getElementById("orderSaleTotal").value=String(Math.round(total*100)/100);});
     document.getElementById("orderItemsList").addEventListener("change",e=>{const i=Number(e.target.dataset.lineIndex),k=e.target.dataset.lineField;if(!k||!orderDraftItems[i])return;if(k==="product"){const x=orderDraftItems[i];orderDraftItems[i]=newOrderLine(e.target.value,x.qty);renderOrderItemRows();}else if(k==="pkg"){orderDraftItems[i].pkg=e.target.value;renderOrderItemRows();}else if(k==="qty"){if(orderDraftItems[i].product==="Ceviz")orderDraftItems[i].pkg=getWalnutBagText(orderDraftItems[i].qty);renderOrderItemRows();}});
     document.getElementById("orderItemsList").addEventListener("click",e=>{const v=e.target.dataset.removeLine;if(v===undefined)return;if(orderDraftItems.length===1){showToast("En az bir ürün satırı bulunmalı.");return;}orderDraftItems.splice(Number(v),1);renderOrderItemRows();});
     function applyMultiOrderStock(order,sign){

@@ -2206,14 +2206,20 @@
       if (target) {
         if (target.prevSnapshot) {
           const st = state.stock.find(s => s.id === target.prevSnapshot.id);
-          if (st) {
-            st.qty = target.prevSnapshot.qty;
-            st.cost = target.prevSnapshot.cost;
-          } else {
-            applyFifoStockDelta(target.product, target.qty, -1);
+          const expectedQty = Number((Number(target.prevSnapshot.qty) + Number(target.qty)).toFixed(2));
+          if (!st || Math.abs(Number(st.qty) - expectedQty) > 0.001) {
+            showToast('Bu tedarikten sonra stok hareketi yapılmış. Stok geçmişini bozmamak için kayıt silinmedi.');
+            return;
           }
+          st.qty = target.prevSnapshot.qty;
+          st.cost = target.prevSnapshot.cost;
         } else {
-          applyFifoStockDelta(target.product, target.qty, -1);
+          const st = state.stock.find(s => s.category === target.product && s.name === `${target.product} (Tedarik)`);
+          if (!st || Math.abs(Number(st.qty) - Number(target.qty)) > 0.001) {
+            showToast('Bu tedarikten sonra stok hareketi yapılmış. Stok geçmişini bozmamak için kayıt silinmedi.');
+            return;
+          }
+          state.stock = state.stock.filter(s => s.id !== st.id);
         }
       }
       state.procurements = (state.procurements || []).filter(p => p.id !== id);
@@ -2230,6 +2236,8 @@
       const type = document.getElementById('wasteType').value;
       const product = document.getElementById('wasteProduct').value;
       const qty = Math.max(0.5, parseFloat(document.getElementById('wasteQty').value) || 0);
+      const available = state.stock.filter(s => s.category === product).reduce((sum, s) => sum + (Number(s.qty) || 0), 0);
+      if (available < qty) { showToast(`Yetersiz stok: ${available.toFixed(2)} kg mevcut.`); return; }
       applyFifoStockDelta(product, qty, -1);
       const stItem = state.stock.find(s => s.category === product);
       const costImpact = Number((qty * (stItem ? stItem.cost : 0)).toFixed(2));
@@ -2408,6 +2416,8 @@
       const product = document.getElementById('consProduct').value;
       const sentQty = Math.max(0.5, parseFloat(document.getElementById('consQty').value) || 0);
       if (!partner) return;
+      const available = state.stock.filter(s => s.category === product).reduce((sum, s) => sum + (Number(s.qty) || 0), 0);
+      if (available < sentQty) { showToast(`Yetersiz stok: ${available.toFixed(2)} kg mevcut.`); return; }
       applyFifoStockDelta(product, sentQty, -1);
       state.consignments = state.consignments || [];
       state.consignments.unshift({ id: 'cn_' + Date.now(), partner, product, sentQty, soldQty: 0, returnedQty: 0 });

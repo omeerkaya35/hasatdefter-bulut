@@ -2,13 +2,28 @@
   "name": "HasatDefter Bulut",
   "short_name": "HasatDefter",
   "description": "Zeytinyağı, kuru incir ve ceviz ticaret kayıtları",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
   "background_color": "#f4f1ea",
   "theme_color": "#2f4326",
   "lang": "tr",
+  "categories": [
+    "business",
+    "productivity"
+  ],
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }

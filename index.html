@@ -1049,13 +1049,18 @@
         const remote = await fetchMyCloudState();
         if (!remote) return;
         const revision = Number(remote.revision) || 0;
-        if (revision <= cloudRevision) return;
         if (localChangesPending) {
-          cloudConflict = true;
-          cloudStatus('Diğer cihazda yeni kayıt var; bu cihazda da bekleyen değişiklik bulundu. Veri ezilmedi. Bulut sürümünü inceleyin.', true);
-          showToast('SENKRONİZASYON ÇAKIŞMASI: Önce bulut sürümünü inceleyin.');
+          if (revision > cloudRevision) {
+            cloudConflict = true;
+            cloudStatus('Diğer cihazda yeni kayıt var; bu cihazda da bekleyen değişiklik bulundu. Veri ezilmedi. Bulut sürümünü inceleyin.', true);
+            showToast('SENKRONİZASYON ÇAKIŞMASI: Önce bulut sürümünü inceleyin.');
+          } else if (revision === cloudRevision) {
+            const saved = await saveMyCloudState(cloudRevision);
+            if (saved) cloudStatus('Bekleyen değişiklikler buluta aktarıldı · sürüm ' + cloudRevision);
+          }
           return;
         }
+        if (revision <= cloudRevision) return;
         applyRemoteCloudPayload(remote);
         showToast('Diğer cihazdaki değişiklikler bu cihaza aktarıldı.');
       } catch (e) {

@@ -1916,7 +1916,7 @@
         if(idx>=0)state.orders[idx]=next;else state.orders.unshift(next);
         editingOrderId=null;
         const btn=document.querySelector('#orderForm button[type="submit"]');if(btn)btn.textContent='Sipariş Ekle';
-        saveState();renderAll();renderOrders();e.target.reset();document.getElementById('orderShipping').value='0';initOrderItems();syncOrderPackagingUI();
+        saveState();renderAll();renderOrders();orderFormEl.reset();document.getElementById('orderShipping').value='0';initOrderItems();syncOrderPackagingUI();
         showToast((prev?'Sipariş güncellendi.':'Sipariş eklendi.')+(next.stockShortages&&next.stockShortages.length?' Stok/ambalaj eksiği: '+next.stockShortages.join('; '):''));
       }catch(err){
         state.stock=stockBefore;state.pkgStock=pkgBefore;

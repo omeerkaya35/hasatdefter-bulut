@@ -540,7 +540,7 @@
             <input id="orderDeliveryDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           </div>
           <div class="flex items-end sm:col-span-2 lg:col-span-2">
-            <button type="submit" class="w-full py-2 px-4 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700 transition">Sipariş Ekle</button>
+            <button id="orderSaveBtn" type="button" class="w-full py-2 px-4 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700 transition">Sipariş Ekle</button>
           </div>
         </form>
 
@@ -1892,8 +1892,8 @@
     });
     document.getElementById('orderQty').addEventListener('input', syncOrderPackagingUI);
 
-    document.getElementById('orderForm').addEventListener('submit',e=>{
-      e.preventDefault();
+    function handleOrderSave(e){
+      if(e&&e.preventDefault)e.preventDefault();
       const customer=document.getElementById('orderCustomer').value.trim(),delivery=document.getElementById('orderDelivery').value,payment=document.getElementById('orderPayment').value;
       const shippingCost=Math.max(0,Number(document.getElementById('orderShipping').value)||0),orderDate=document.getElementById('orderDate').value||new Date().toISOString().slice(0,10),deliveryDate=document.getElementById('orderDeliveryDate').value||(delivery==='Teslim Edildi'?orderDate:'');
       if(!Array.isArray(orderDraftItems)||!orderDraftItems.length){showToast('Siparişe en az bir ürün ekleyin.');return;}
@@ -1924,7 +1924,11 @@
         console.error('Çoklu sipariş kaydı hatası:',err);
         showToast('Sipariş kaydedilemedi: '+(err&&err.message?err.message:'Ürün satırları işlenirken hata oluştu.'));
       }
-    });;
+    }
+    const orderFormEl=document.getElementById('orderForm');
+    const orderSaveBtn=document.getElementById('orderSaveBtn')||orderFormEl.querySelector('button[type="submit"]');
+    if(orderFormEl)orderFormEl.addEventListener('submit',handleOrderSave);
+    if(orderSaveBtn)orderSaveBtn.addEventListener('click',e=>{e.preventDefault();handleOrderSave(e);});
 
         const orderPeriodEl = document.getElementById('orderPeriodFilter');
     if (orderPeriodEl) {

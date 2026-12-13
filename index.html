@@ -1021,6 +1021,7 @@
       saveCloudState();
     }
 
+    let editingOrderId = null;
     let state = loadState();
     let profitChart = null;
     let costDonutChart = null;
@@ -1437,12 +1438,15 @@
       const pkgSelect = document.getElementById('orderPkg');
       const summary = document.getElementById('orderAutoSummary');
 
+      const pkgWrap = document.getElementById('orderPkgWrap');
       if (prod === 'Ceviz') {
         qtyLabel.textContent = 'Miktar (kg)';
         pkgSelect.innerHTML = `<option value="${escapeHtml(getWalnutBagText(qty))}">${escapeHtml(getWalnutBagText(qty))}</option>`;
         pkgSelect.disabled = true;
-        summary.textContent = `Ceviz seçildi: ${qty} kg için otomatik ${getWalnutBagText(qty)} eklendi.`;
+        if (pkgWrap) pkgWrap.classList.add('hidden');
+        summary.textContent = `Ceviz seçildi: ${qty} kg için ambalaj seçimi yok; poşet ihtiyacı otomatik hesaplanır.`;
       } else {
+        if (pkgWrap) pkgWrap.classList.remove('hidden');
         qtyLabel.textContent = prod === 'Zeytinyağı' ? 'Miktar (Adet/Litre)' : 'Miktar (kg/Adet)';
         const opts = PKG_OPTIONS[prod] || [];
         const prev = pkgSelect.value;
@@ -1710,6 +1714,7 @@
             </td>
             <td class="py-3 px-3 text-right font-semibold ${info.net >= 0 ? 'text-olive-800' : 'text-red-700'}">${fmtTRY(info.net)}</td>
             <td class="py-3 pl-3 text-right whitespace-nowrap space-x-2">
+              <button type="button" data-edit-order="${o.id}" class="text-xs text-olive-700 hover:underline">Düzenle</button>
               <button type="button" data-copy-order="${o.id}" class="text-xs text-olive-700 hover:underline">Fiş</button>
               <button type="button" data-del-order="${o.id}" class="text-xs text-red-700 hover:underline">Sil</button>
             </td>
@@ -1788,9 +1793,19 @@
       const collectedAmount = payment === 'Ödendi' ? saleTotal : (payment === 'Kısmen Ödendi' ? Math.round(saleTotal * 0.5) : 0);
       const pkgInfo = calcOrderPkgCost(product, qty, pkg);
       if (!customer || qty <= 0 || saleTotal < 0) return;
-      const newOrder = { id: 'o_' + Date.now(), customer, product, qty, pkg, pkgCost: pkgInfo.totalPkg, shippingCost, orderDate, deliveryDate, delivery, payment, saleTotal, collectedAmount, stockDeducted: false, createdAt: new Date().toISOString() };
-      if (delivery === 'Teslim Edildi' && !applyOrderStockDelta(newOrder, -1)) return;
-      state.orders.unshift(newOrder);
+      const existingIndex = editingOrderId ? state.orders.findIndex(o => o.id === editingOrderId) : -1;
+      const previousOrder = existingIndex >= 0 ? state.orders[existingIndex] : null;
+      const newOrder = { id: editingOrderId || ('o_' + Date.now()), customer, product, qty, pkg, pkgCost: pkgInfo.totalPkg, shippingCost, orderDate, deliveryDate, delivery, payment, saleTotal, collectedAmount, stockDeducted: false, createdAt: previousOrder?.createdAt || new Date().toISOString() };
+      if (previousOrder?.stockDeducted && !applyOrderStockDelta(previousOrder, 1)) return;
+      if (delivery === 'Teslim Edildi' && !applyOrderStockDelta(newOrder, -1)) {
+        if (previousOrder?.stockDeducted) applyOrderStockDelta(previousOrder, -1);
+        return;
+      }
+      if (existingIndex >= 0) state.orders[existingIndex] = newOrder;
+      else state.orders.unshift(newOrder);
+      editingOrderId = null;
+      const submitBtn = document.querySelector('#orderForm button[type="submit"]');
+      if (submitBtn) submitBtn.textContent = 'Sipariş Ekle';
       saveState();
       renderAll();
       renderOrders();
@@ -1850,8 +1865,31 @@
     });
 
     document.getElementById('orderTableBody').addEventListener('click', e => {
+      const editId = e.target.dataset.editOrder;
       const copyId = e.target.dataset.copyOrder;
       const delId = e.target.dataset.delOrder;
+      if (editId) {
+        const item = state.orders.find(x => x.id === editId);
+        if (!item) return;
+        editingOrderId = item.id;
+        renderCustomerSelect(item.customer);
+        document.getElementById('orderProduct').value = item.product;
+        document.getElementById('orderQty').value = String(item.qty);
+        syncOrderPackagingUI();
+        if (item.product !== 'Ceviz') document.getElementById('orderPkg').value = item.pkg;
+        document.getElementById('orderDelivery').value = item.delivery || 'Teslim Edilmedi';
+        document.getElementById('orderPayment').value = item.payment || 'Ödenmedi';
+        document.getElementById('orderSaleTotal').value = String(item.saleTotal || 0);
+        document.getElementById('orderUnitPrice').value = String(item.qty ? item.saleTotal / item.qty : 0);
+        document.getElementById('orderShipping').value = String(item.shippingCost || 0);
+        document.getElementById('orderDate').value = item.orderDate || '';
+        document.getElementById('orderDeliveryDate').value = item.deliveryDate || '';
+        const submitBtn = document.querySelector('#orderForm button[type="submit"]');
+        if (submitBtn) submitBtn.textContent = 'Siparişi Güncelle';
+        document.getElementById('orderForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        showToast('Sipariş düzenleme modunda. Değişiklikleri kaydedebilirsin.');
+        return;
+      }
       if (copyId) {
         const o = state.orders.find(x => x.id === copyId);
         if (!o) return;

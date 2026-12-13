@@ -1502,15 +1502,32 @@
     function applyFifoStockDelta(product, qty, sign) {
       let rem = Math.max(0, Number(qty) || 0);
       const matches = state.stock.filter(s => s.category === product);
+      const allocation = [];
       if (sign < 0) {
         for (const item of matches) {
           if (rem <= 0) break;
-          const take = Math.min(item.qty, rem);
+          const take = Math.min(Number(item.qty) || 0, rem);
+          if (take <= 0) continue;
           item.qty = Number((item.qty - take).toFixed(3));
           rem = Number((rem - take).toFixed(3));
+          allocation.push({ stockId: item.id, qty: Number(take.toFixed(3)) });
         }
       } else if (matches.length) {
         matches[0].qty = Number((matches[0].qty + rem).toFixed(3));
+      }
+      return allocation;
+    }
+
+    function restoreOrderStockAllocation(order, product, qty) {
+      const allocation = Array.isArray(order.stockAllocation) ? order.stockAllocation : null;
+      if (!allocation || !allocation.length) {
+        applyFifoStockDelta(product, qty, 1);
+        return;
+      }
+      for (const part of allocation) {
+        const stockItem = state.stock.find(item => item.id === part.stockId);
+        if (stockItem) stockItem.qty = Number(((Number(stockItem.qty) || 0) + (Number(part.qty) || 0)).toFixed(3));
+        else state.stock.push({ id: part.stockId, category: product, name: product + ' (Geri yüklenen parti)', qty: Number(part.qty) || 0, cost: 0 });
       }
     }
 
@@ -1537,7 +1554,12 @@
         showToast(`${pkgKey} stoğu yetersiz. Teslim düşümü engellendi.`);
         return false;
       }
-      applyFifoStockDelta(stockCategory, stockQty, sign);
+      if (sign < 0) {
+        order.stockAllocation = applyFifoStockDelta(stockCategory, stockQty, -1);
+      } else {
+        restoreOrderStockAllocation(order, stockCategory, stockQty);
+        order.stockAllocation = [];
+      }
       if (pkgKey) {
         state.pkgStock[pkgKey] = Math.max(0, (Number(state.pkgStock[pkgKey]) || 0) + sign * pkgUnits);
       }

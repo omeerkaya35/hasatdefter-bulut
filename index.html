@@ -849,6 +849,7 @@
     const fbAuth = firebase.auth();
     const fbDb = firebase.firestore();
     let cloudReady = false, cloudWriteTimer = null, cloudWriteInProgress = false, cloudUnsubscribe = null;
+    let cloudRevision = 0, cloudConflict = false, cloudSaveSequence = 0;
     function setAuthError(message) {
       const el = document.getElementById('authError'); if (!el) return;
       el.textContent = message; el.classList.toggle('hidden', !message);
@@ -880,35 +881,75 @@
       renderAll(); renderPackagingCosts(); renderCustomerSelect(); syncOrderPackagingUI(); renderOrders(); renderConsignments();
     }
     async function saveCloudState() {
-      if (!fbAuth.currentUser || !cloudReady) return;
+      if (!fbAuth.currentUser || !cloudReady || cloudConflict) return;
       clearTimeout(cloudWriteTimer);
+      const saveSequence = ++cloudSaveSequence;
       cloudWriteTimer = setTimeout(async () => {
+        const user = fbAuth.currentUser;
+        if (!user || !cloudReady || cloudConflict || saveSequence !== cloudSaveSequence) return;
+        const ref = fbDb.collection('users').doc(user.uid).collection('app').doc('state');
+        const stateToSave = structuredClone(state);
+        const expectedRevision = cloudRevision;
         try {
           cloudWriteInProgress = true;
-          await fbDb.collection('users').doc(fbAuth.currentUser.uid).collection('app').doc('state').set({
-            state, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), schemaVersion: 1
-          }, { merge: true });
+          await fbDb.runTransaction(async tx => {
+            const snap = await tx.get(ref);
+            const data = snap.exists ? snap.data() : null;
+            const serverRevision = data && Number.isFinite(Number(data.revision)) ? Number(data.revision) : 0;
+            if (serverRevision !== expectedRevision) {
+              const conflict = new Error('Başka bir cihaz bulut verisini değiştirdi. Veri üzerine yazılmadı; güncel veriyi görmek için sayfayı yenileyin.');
+              conflict.code = 'cloud-conflict';
+              throw conflict;
+            }
+            tx.set(ref, {
+              state: stateToSave, revision: serverRevision + 1,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp(), schemaVersion: 1
+            }, { merge: true });
+          });
+          cloudRevision = expectedRevision + 1;
           setSyncStatus('Bulutla senkronize', true);
         } catch (err) {
-          setSyncStatus('Bulut kaydı başarısız', false);
-          showToast('Bulut kaydı yapılamadı: ' + (err.message || 'Bağlantıyı kontrol et'));
+          if (err && err.code === 'cloud-conflict') {
+            cloudConflict = true;
+            setSyncStatus('Cihazlar arası değişiklik çakışması', false);
+            showToast(err.message);
+          } else {
+            setSyncStatus('Bulut kaydı başarısız', false);
+            showToast('Bulut kaydı yapılamadı: ' + (err.message || 'Bağlantıyı kontrol et'));
+          }
         } finally { cloudWriteInProgress = false; }
       }, 650);
     }
     async function initializeUserCloud(user) {
-      cloudReady = false; setSyncStatus('Bulut yükleniyor…', false);
+      cloudReady = false; cloudConflict = false; cloudRevision = 0; setSyncStatus('Bulut yükleniyor…', false);
       const ref = fbDb.collection('users').doc(user.uid).collection('app').doc('state');
       try {
         const snap = await ref.get();
-        if (snap.exists && snap.data() && snap.data().state) applyRemoteState(snap.data().state);
-        else await ref.set({ state, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), schemaVersion: 1 });
+        if (snap.exists && snap.data() && snap.data().state) {
+          cloudRevision = Number(snap.data().revision) || 0;
+          applyRemoteState(snap.data().state);
+        } else {
+          await ref.set({ state, revision: 0, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), schemaVersion: 1 });
+          cloudRevision = 0;
+        }
         cloudReady = true; setSyncStatus('Bulutla senkronize', true);
         if (cloudUnsubscribe) cloudUnsubscribe();
         cloudUnsubscribe = ref.onSnapshot(snapshot => {
-          if (!snapshot.exists || cloudWriteInProgress) return;
+          if (!snapshot.exists || cloudWriteInProgress || snapshot.metadata?.hasPendingWrites) return;
           const data = snapshot.data();
-          if (data && data.state && JSON.stringify(data.state) !== JSON.stringify(state)) {
-            applyRemoteState(data.state); setSyncStatus('Diğer cihazdan güncellendi', true);
+          if (!data || !data.state) return;
+          const incomingRevision = Number(data.revision) || 0;
+          if (incomingRevision === cloudRevision) return;
+          if (incomingRevision > cloudRevision) {
+            if (cloudSaveTimerPending()) {
+              cloudConflict = true;
+              setSyncStatus('Cihazlar arası değişiklik çakışması', false);
+              showToast('Diğer cihazda değişiklik var. Yerel değişikliklerin korunması için otomatik üzerine yazma durduruldu; sayfayı yenileyerek bulut verisini yükleyin.');
+              return;
+            }
+            cloudRevision = incomingRevision;
+            applyRemoteState(data.state);
+            setSyncStatus('Diğer cihazdan güncellendi', true);
           }
         }, () => setSyncStatus('Senkronizasyon hatası', false));
         const gate = document.getElementById('authGate'); gate.classList.add('hidden'); gate.classList.remove('flex');
@@ -919,6 +960,9 @@
         cloudReady = false; setAuthError('Bulut verisine erişilemedi. UID: ' + user.uid + ' · Güvenlik kuralları veya bağlantı kontrol edilmeli. ' + (err.message || ''));
         const gate = document.getElementById('authGate'); gate.classList.remove('hidden'); gate.classList.add('flex');
       }
+    }
+    function cloudSaveTimerPending() {
+      return cloudWriteTimer !== null || cloudConflict;
     }
     document.addEventListener('DOMContentLoaded', () => {
       const gate = document.getElementById('authGate'); gate.classList.remove('hidden'); gate.classList.add('flex');

@@ -1455,7 +1455,7 @@
     let orderDraftItems = [];
     const ORDER_PRODUCTS = ["Zeytinyağı","Kuru İncir - Duble","Kuru İncir - A3","Ceviz"];
     function orderLineTotal(x){return Math.max(0,Number(x.qty)||0)*Math.max(0,Number(x.unitPrice)||0)*(1-Math.min(99,Math.max(0,Number(x.discountPct)||0))/100);}
-    function newOrderLine(product,qty,pkg,price,discount,listPrice){const n=Number(qty)||1,opts=PKG_OPTIONS[product]||[],lp=listPrice==null?getListPrice(product):Math.max(0,Number(listPrice)||0);return {product:product,qty:n,pkg:product==="Ceviz"?getWalnutBagText(n):(opts.includes(pkg)?pkg:(opts[0]||"")),listPrice:lp,unitPrice:price==null?lp:(Number(price)||0),discountPct:Number(discount)||0};}
+    function newOrderLine(product,qty,pkg,price,discount,listPrice){const n=Number(qty)||1,opts=PKG_OPTIONS[product]||[],lp=listPrice==null?getListPrice(product):Math.max(0,Number(listPrice)||0),selected=product==="Ceviz"?getWalnutBagText(n):(opts.includes(pkg)?pkg:(opts[0]||""));return {product:product,qty:n,pkg:selected,qtyMode:product==="Zeytinyağı"?"packages":"units",listPrice:lp,unitPrice:price==null?lp:(Number(price)||0),discountPct:Number(discount)||0};}
     function orderLines(o){return Array.isArray(o.items)&&o.items.length?o.items:[{product:o.product,qty:o.qty,pkg:o.pkg,pkgCost:o.pkgCost,saleTotal:o.saleTotal,discountPct:o.discountPct,stockAllocation:o.stockAllocation}];}
     function renderOrderItemRows(){
       const host=document.getElementById("orderItemsList");if(!host)return;
@@ -1494,13 +1494,13 @@
     function applyMultiOrderStock(order,sign){
       const stockBackup=structuredClone(state.stock),pkgBackup=structuredClone(state.pkgStock||{}),lines=orderLines(order),allocationBackup=lines.map(x=>structuredClone(x.stockAllocation||[]));
       for(const line of lines){
-        const q=Math.max(0,Number(line.qty)||0),cat=getStockCategory(line.product),stockQty=getOrderStockQty(line.product,q),available=state.stock.filter(z=>z.category===cat).reduce((a,z)=>a+(Number(z.qty)||0),0);
-        const pkgKey=line.product==="Ceviz"?"Poşet":line.pkg,pkgUnits=getOrderPkgUnits(line.product,q,pkgKey);
+        const q=Math.max(0,Number(line.qty)||0),cat=getStockCategory(line.product),stockQty=getOrderStockQty(line.product,q,line.pkg,line.qtyMode),available=state.stock.filter(z=>z.category===cat).reduce((a,z)=>a+(Number(z.qty)||0),0);
+        const pkgKey=line.product==="Ceviz"?"Poşet":line.pkg,pkgUnits=getOrderPkgUnits(line.product,q,pkgKey,line.qtyMode);
         if(sign<0&&available+1e-9<stockQty){state.stock=stockBackup;state.pkgStock=pkgBackup;lines.forEach((x,i)=>x.stockAllocation=allocationBackup[i]);showToast(line.product+" stoğu yetersiz; sipariş kaydedilmedi.");return false;}
         if(sign<0&&pkgKey&&Object.prototype.hasOwnProperty.call(state.pkgStock||{},pkgKey)&&(Number(state.pkgStock[pkgKey])||0)<pkgUnits){state.stock=stockBackup;state.pkgStock=pkgBackup;lines.forEach((x,i)=>x.stockAllocation=allocationBackup[i]);showToast(pkgKey+" ambalaj stoğu yetersiz; sipariş kaydedilmedi.");return false;}
         if(sign<0)line.stockAllocation=applyFifoStockDelta(cat,stockQty,-1);else{restoreOrderStockAllocation(line,cat,stockQty);line.stockAllocation=[];}
         if(pkgKey&&Object.prototype.hasOwnProperty.call(state.pkgStock||{},pkgKey))state.pkgStock[pkgKey]=Math.max(0,(Number(state.pkgStock[pkgKey])||0)+sign*pkgUnits);
-        line.pkgCost=calcOrderPkgCost(line.product,q,pkgKey).totalPkg;
+        line.pkgCost=calcOrderPkgCost(line.product,q,pkgKey,line.qtyMode).totalPkg;
       }
       order.stockDeducted=sign<0;return true;
     }
@@ -1531,27 +1531,31 @@
       }
     }
 
-    function getOrderPkgUnits(product, qty, pkgLabel) {
+    function getOilPackageCapacity(pkgLabel) {
+      if (!pkgLabel) return 1;
+      if (pkgLabel.startsWith('750 ml')) return 0.75;
+      if (pkgLabel.startsWith('1L')) return 1;
+      if (pkgLabel.startsWith('3L')) return 3;
+      if (pkgLabel.startsWith('5L')) return 5;
+      return 1;
+    }
+    function getOrderPkgUnits(product, qty, pkgLabel, qtyMode) {
       const n = Math.max(0, Number(qty) || 0);
       if (!n || !pkgLabel) return 0;
       if (product === 'Ceviz') return n <= 5 ? 1 : (n <= 10 ? 2 : Math.ceil(n / 5));
+      if (product === 'Zeytinyağı' && qtyMode === 'packages') return n;
       let capacity = 1;
-      if (product === 'Zeytinyağı') {
-        if (pkgLabel.startsWith('750 ml')) capacity = 0.75;
-        else if (pkgLabel.startsWith('1L')) capacity = 1;
-        else if (pkgLabel.startsWith('3L')) capacity = 3;
-        else if (pkgLabel.startsWith('5L')) capacity = 5;
-      } else if (String(product).startsWith('Kuru İncir')) {
+      if (product === 'Zeytinyağı') capacity = getOilPackageCapacity(pkgLabel);
+      else if (String(product).startsWith('Kuru İncir')) {
         if (pkgLabel.startsWith('500g')) capacity = 0.5;
         else if (pkgLabel.startsWith('1 kg')) capacity = 1;
         else if (pkgLabel.startsWith('2 kg')) capacity = 2;
       }
       return Math.max(1, Math.ceil((n / capacity) - 1e-9));
     }
-
-    function calcOrderPkgCost(product, qty, pkgLabel) {
+    function calcOrderPkgCost(product, qty, pkgLabel, qtyMode) {
       const costs = state.pkgCosts || DEFAULT_STATE.pkgCosts;
-      const units = getOrderPkgUnits(product, qty, pkgLabel);
+      const units = getOrderPkgUnits(product, qty, pkgLabel, qtyMode);
       const unitCost = product === 'Ceviz' ? (Number(costs['Poşet']) || 0) : (Number(costs[pkgLabel]) || 0);
       return { bags: units, totalPkg: units * unitCost };
     }
@@ -1560,9 +1564,12 @@
       // New Duble/A3 sales consume their own lots; legacy generic records remain isolated.
       return product;
     }
-    function getOrderStockQty(product, qty) {
+    function getOrderStockQty(product, qty, pkgLabel, qtyMode) {
       const n = Math.max(0, Number(qty) || 0);
-      if (product === 'Zeytinyağı') return n * (Number(state.oilKgPerLiter) || 0.916);
+      if (product === 'Zeytinyağı') {
+        const litres = qtyMode === 'packages' ? n * getOilPackageCapacity(pkgLabel) : n;
+        return litres * (Number(state.oilKgPerLiter) || 0.916);
+      }
       return n;
     }
 
@@ -1881,7 +1888,7 @@
       e.preventDefault();
       const customer=document.getElementById('orderCustomer').value.trim(),delivery=document.getElementById('orderDelivery').value,payment=document.getElementById('orderPayment').value;
       const shippingCost=Math.max(0,Number(document.getElementById('orderShipping').value)||0),orderDate=document.getElementById('orderDate').value||new Date().toISOString().slice(0,10),deliveryDate=document.getElementById('orderDeliveryDate').value||(delivery==='Teslim Edildi'?orderDate:'');
-      const items=orderDraftItems.map(x=>{const q=Number(x.qty)||0,pkg=x.product==='Ceviz'?getWalnutBagText(q):x.pkg,pc=calcOrderPkgCost(x.product,q,pkg).totalPkg,sale=orderLineTotal(x);return {product:x.product,qty:q,pkg:pkg,listPrice:Number(x.listPrice)||getListPrice(x.product),unitPrice:Number(x.unitPrice)||0,discountPct:Number(x.discountPct)||0,saleTotal:sale,pkgCost:pc,stockAllocation:[]};});
+      const items=orderDraftItems.map(x=>{const q=Number(x.qty)||0,pkg=x.product==='Ceviz'?getWalnutBagText(q):x.pkg,pc=calcOrderPkgCost(x.product,q,pkg,x.qtyMode).totalPkg,sale=orderLineTotal(x);return {product:x.product,qty:q,pkg:pkg,qtyMode:x.qtyMode||(x.product==="Zeytinyağı"?"packages":"units"),listPrice:Number(x.listPrice)||getListPrice(x.product),unitPrice:Number(x.unitPrice)||0,discountPct:Number(x.discountPct)||0,saleTotal:sale,pkgCost:pc,stockAllocation:[]};});
       if(!customer||!items.length||items.some(x=>!x.product||x.qty<=0||x.saleTotal<0||(x.product!=='Ceviz'&&!x.pkg))){showToast('Müşteri ve geçerli ürün satırlarını kontrol edin.');return;}
       const saleTotal=items.reduce((a,x)=>a+x.saleTotal,0),idx=editingOrderId?state.orders.findIndex(x=>x.id===editingOrderId):-1,prev=idx>=0?state.orders[idx]:null,prevSnapshot=prev?structuredClone(prev):null;
       const next={id:editingOrderId||('o_'+Date.now()),customer,items,product:items.length===1?items[0].product:'Çoklu Ürün',qty:items.reduce((a,x)=>a+x.qty,0),pkg:items.length===1?items[0].pkg:'Çoklu Ambalaj',pkgCost:items.reduce((a,x)=>a+x.pkgCost,0),shippingCost,orderDate,deliveryDate,delivery,payment,saleTotal,collectedAmount:payment==='Ödendi'?saleTotal:(payment==='Kısmen Ödendi'?Math.round(saleTotal*.5):0),stockDeducted:false,createdAt:prev?prev.createdAt:new Date().toISOString()};

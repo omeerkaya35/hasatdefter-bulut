@@ -3,10 +3,6 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#2f4326" />
-  <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/icon.svg" />
   <title>HasatDefter Bulut — Stok, Reçete &amp; Kâr Paneli</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,7 +10,6 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -412,7 +407,6 @@
 
         <div class="card p-5 flex flex-col justify-between space-y-4 bg-olive-50/60">
           <div class="space-y-3">
-
             <h3 class="text-sm font-semibold uppercase tracking-wider text-olive-800">Birim Kârlılık Özeti</h3>
             <div class="flex justify-between text-sm">
               <span class="text-[#60675e]">Sabit &amp; Ambalaj Toplamı</span>
@@ -516,7 +510,8 @@
 
           <div class="space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[#4b5249]">Sipariş Ürünü ve Miktarı</span>
+              <span class="text-xs font-semibold text-[#4b5249]">Sipariş Kalemleri (Çoklu)</span>
+              <button id="addOrderLineBtn" type="button" class="px-3 py-1 text-xs font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">+ Ürün Ekle</button>
             </div>
             <div id="orderLinesContainer" class="space-y-2"></div>
             <div class="flex justify-end text-sm font-semibold text-olive-800">
@@ -727,7 +722,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Toptan Temin (₺)</label>
-            <input id="procGoodsCost" type="number" step="0.01" min="0" required value="30000" readonly class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-[#f1f0eb] font-semibold" /><p class="text-[11px] text-[#777]">Miktar × birim tedarik ücreti</p>
+            <input id="procGoodsCost" type="number" step="1" min="0" required value="30000" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Nakliye (₺)</label>
@@ -785,23 +780,7 @@
         Google One depolaması dosya yedekleme içindir; canlı veri tabanı için <strong>Supabase</strong> veya <strong>Firebase</strong> önerilir. Bu ön izleme verileri tarayıcıda tutar; JSON yedeğini indirip Google Drive'a atabilirsiniz.
       </p>
       <div class="space-y-3">
-        <div class="rounded-xl border border-[#e3dfd4] bg-[#f8f7f4] p-3 space-y-2">
-          <div class="text-sm font-semibold">Güvenli hesap ve cihaz senkronizasyonu</div>
-          <p id="cloudAuthStatus" class="text-xs text-[#60675e]">Supabase hesabınızla giriş yapın. Yerel kayıtlarınız otomatik olarak üzerine yazılmaz.</p>
-          <input id="cloudAuthEmail" type="email" autocomplete="email" placeholder="E-posta" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
-          <input id="cloudAuthPassword" type="password" autocomplete="current-password" placeholder="Şifre (en az 8 karakter)" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
-          <div class="flex flex-wrap gap-2">
-            <button id="cloudSignInBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-olive-700 text-white">Giriş yap</button>
-            <button id="cloudSignUpBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[#dcd9cf]">Hesap oluştur</button>
-            <button id="cloudSignOutBtn" type="button" class="hidden px-3 py-1.5 text-xs font-medium rounded-lg border border-[#dcd9cf]">Çıkış yap</button>
-          </div>
-          <div class="flex flex-wrap gap-2 pt-1">
-            <button id="safeCloudSyncBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-olive-800 text-white">Güvenli eşitle</button>
-            <button id="safeCloudRestoreBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[#dcd9cf]">Bulut sürümünü incele / yükle</button>
-          </div>
-          <p class="text-[11px] text-[#60675e]">İlk eşitlemede yerel veya bulut verisini seçmeniz istenir. Çakışan kayıtlar otomatik ezilmez.</p>
-        </div>
-        <div class="hidden space-y-2.5">
+        <div class="space-y-2.5">
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Supabase Project URL</label>
             <input id="supabaseUrlInput" type="text" placeholder="https://bvtkjagpblurhkzqyevj.supabase.co" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
@@ -813,6 +792,7 @@
           <div class="flex flex-wrap gap-2">
             <button id="supabasePushBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-olive-700 text-white hover:bg-olive-800">Buluta Gönder</button>
             <button id="supabasePullBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Buluttan Çek</button>
+            <span id="cloudSyncStatusText" class="self-center text-[11px] text-[#60675e]">Yerel modda</span>
           </div>
         </div>
         <div class="flex flex-wrap gap-2 pt-2">
@@ -827,7 +807,31 @@
     </div>
   </div>
 
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-olive-800 text-white text-sm font-medium shadow-lg"></div>
+  <!-- Toast -->
+  
+      </div>
+
+      <div class="card p-5 space-y-3">
+        <h2 class="text-base font-semibold">Müşteri Bazlı Detaylı Analiz</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead>
+              <tr class="border-b border-[#e7e5de] text-[#60675e]">
+                <th class="py-2 pr-3">Müşteri</th>
+                <th class="py-2 px-2 text-right">Sipariş</th>
+                <th class="py-2 px-2 text-right">Ciro</th>
+                <th class="py-2 px-2 text-right">Ort. İnd.</th>
+                <th class="py-2 px-2 text-right">Tahsilat</th>
+                <th class="py-2 pl-2 text-right">Açık Bakiye</th>
+              </tr>
+            </thead>
+            <tbody id="customerAnalyticsBody" class="divide-y divide-[#efede7]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOAST -->
 
   <!-- Customer Modal -->
   <div id="customerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4">
@@ -927,223 +931,40 @@
       walnut1: { raw: 390, pack: 45, label: 12, shipping: 95, price: 690 }
     };
 
-    let localStateRecoveryRequired = false;
-    const SUPABASE_URL = 'https://bvtkjagpblurhkzqyevj.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_CNwuwOfxz62Is6PAl0YMUA_tsOq9vYq';
-    const supabaseClient = window.supabase?.createClient
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
-      : null;
-    let cloudRevision = 0, cloudSyncTimer = null, cloudSyncBusy = false, cloudConflict = false, applyingCloudState = false, localChangesPending = false, cloudPollTimer = null, cloudPollBusy = false;
-    const deviceId = (() => {
-      const k = 'hasatdefter_device_id'; let v = localStorage.getItem(k);
-      if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : 'device-' + Date.now()); localStorage.setItem(k, v); }
-      return v;
-    })();
-
-    function cloudStatus(message, error = false) {
-      const el = document.getElementById('cloudAuthStatus');
-      if (el) { el.textContent = message; el.className = error ? 'text-xs text-red-700' : 'text-xs text-[#60675e]'; }
-    }
-    async function currentCloudSession() {
-      if (!supabaseClient) throw new Error('Supabase kitaplığı yüklenemedi.');
-      const { data, error } = await supabaseClient.auth.getSession();
-      if (error) throw error; return data.session;
-    }
-    function renderCloudAuth(session) {
-      const signedIn = !!session;
-      cloudStatus(signedIn ? 'Bağlı hesap: ' + (session.user.email || '') + ' · Bulut sürümü: ' + cloudRevision : 'Supabase hesabına giriş yapılmadı.');
-      document.getElementById('cloudSignInBtn').classList.toggle('hidden', signedIn);
-      document.getElementById('cloudSignUpBtn').classList.toggle('hidden', signedIn);
-      document.getElementById('cloudSignOutBtn').classList.toggle('hidden', !signedIn);
-      document.getElementById('safeCloudSyncBtn').disabled = !signedIn;
-      document.getElementById('safeCloudRestoreBtn').disabled = !signedIn;
-    }
-    async function fetchMyCloudState() {
-      const session = await currentCloudSession();
-      if (!session) throw new Error('Önce Supabase hesabınıza giriş yapın.');
-      const { data, error } = await supabaseClient.from('hasat_user_state')
-        .select('payload, revision, updated_at').eq('user_id', session.user.id).maybeSingle();
-      if (error) throw error; return data;
-    }
-    async function saveMyCloudState(expectedRevision) {
-      if (applyingCloudState || cloudSyncBusy || cloudConflict || localStateRecoveryRequired) return false;
-      const session = await currentCloudSession(); if (!session) return false;
-      cloudSyncBusy = true;
-      const payloadSnapshot = JSON.parse(JSON.stringify(state));
-      try {
-        const { data, error } = await supabaseClient.rpc('save_my_hasat_state', {
-          p_payload: payloadSnapshot, p_expected_revision: expectedRevision, p_device_id: deviceId
-        });
-        if (error) throw error;
-        const result = Array.isArray(data) ? data[0] : data;
-        if (result?.conflict) {
-          cloudConflict = true; cloudRevision = Number(result.revision) || 0;
-          cloudStatus('Başka cihazda daha yeni kayıt var. Otomatik yazma durduruldu; bulut sürümünü inceleyin.', true);
-          showToast('SENKRONİZASYON ÇAKIŞMASI: Veri ezilmedi.'); return false;
-        }
-        if (!result?.saved) throw new Error('Bulut kaydı doğrulanamadı.');
-        cloudRevision = Number(result.revision);
-        if (JSON.stringify(state) === JSON.stringify(payloadSnapshot)) localChangesPending = false;
-        else scheduleCloudSync();
-        renderCloudAuth(session); return true;
-      } finally { cloudSyncBusy = false; }
-    }
-    function scheduleCloudSync() {
-      if (applyingCloudState || !supabaseClient || cloudConflict || localStateRecoveryRequired) return;
-      localChangesPending = true;
-      clearTimeout(cloudSyncTimer);
-      cloudSyncTimer = setTimeout(async () => {
-        try {
-          const session = await currentCloudSession();
-          if (session && cloudRevision > 0) {
-            const ok = await saveMyCloudState(cloudRevision);
-            if (ok) cloudStatus('Bulutla eşitlendi · sürüm ' + cloudRevision);
-          }
-        } catch (e) { cloudStatus('Bulut eşitleme bekliyor: ' + (e.message || 'bağlantı hatası'), true); }
-      }, 1500);
-    }
-
-    function applyRemoteCloudPayload(remote) {
-      if (!remote?.payload || typeof remote.payload !== 'object' || Array.isArray(remote.payload)) throw new Error('Bulut kayıt biçimi geçersiz.');
-      applyingCloudState = true;
-      try {
-        state = { ...structuredClone(DEFAULT_STATE), ...remote.payload };
-        if (!saveState()) throw new Error('Yerel kayıt doğrulanamadı.');
-        localChangesPending = false;
-      } finally { applyingCloudState = false; }
-      cloudRevision = Number(remote.revision) || 0;
-      cloudConflict = false;
-      renderAll(); renderPackagingCosts(); syncOrderPackagingUI(); renderOrders(); renderRemindersUI();
-      renderWeeklyClosing(); renderProcurements(); renderWasteAndCrm(); renderExecutiveReport(); renderAiAdvisor(); renderConsignments();
-      cloudStatus('Bulutla otomatik eşitlendi · sürüm ' + cloudRevision);
-    }
-    async function refreshCloudFromRemote() {
-      if (cloudPollBusy || !supabaseClient || cloudConflict || localStateRecoveryRequired || document.hidden) return;
-      cloudPollBusy = true;
-      try {
-        const remote = await fetchMyCloudState();
-        if (!remote) return;
-        const revision = Number(remote.revision) || 0;
-        if (localChangesPending) {
-          if (revision > cloudRevision) {
-            cloudConflict = true;
-            cloudStatus('Diğer cihazda yeni kayıt var; bu cihazda da bekleyen değişiklik bulundu. Veri ezilmedi. Bulut sürümünü inceleyin.', true);
-            showToast('SENKRONİZASYON ÇAKIŞMASI: Önce bulut sürümünü inceleyin.');
-          } else if (revision === cloudRevision) {
-            const saved = await saveMyCloudState(cloudRevision);
-            if (saved) cloudStatus('Bekleyen değişiklikler buluta aktarıldı · sürüm ' + cloudRevision);
-          }
-          return;
-        }
-        if (revision <= cloudRevision) return;
-        applyRemoteCloudPayload(remote);
-        showToast('Diğer cihazdaki değişiklikler bu cihaza aktarıldı.');
-      } catch (e) {
-        cloudStatus('Bulut eşitlemesi bekliyor: ' + (e.message || 'bağlantı hatası'), true);
-      } finally { cloudPollBusy = false; }
-    }
-    function startCloudPolling() {
-      clearInterval(cloudPollTimer);
-      cloudPollTimer = setInterval(refreshCloudFromRemote, 5000);
-    }
-    async function safeCloudRestore() {
-      try {
-        const remote = await fetchMyCloudState();
-        if (!remote) { cloudRevision = 0; cloudConflict = false; cloudStatus('Bulutta kayıt yok. Yerel veriyi eşitle düğmesiyle yükleyebilirsiniz.'); showToast('Bulutta kayıt bulunamadı; yerel veriniz korundu.'); return; }
-        const yes = confirm('Bulutta sürüm ' + remote.revision + ' bulundu. Bu sürüm yerel verinizin yerine yüklensin mi? İptal ederseniz yerel kayıt korunur.');
-        cloudRevision = Number(remote.revision) || 0; cloudConflict = false;
-        if (!yes) { cloudStatus('Yerel kayıt korundu. Bulut sürümü ' + cloudRevision + ' mevcut.'); return; }
-        applyRemoteCloudPayload(remote);
-        showToast('Bulut sürümü yüklendi.');
-      } catch (e) { applyingCloudState = false; cloudStatus('Bulut okuma hatası: ' + e.message, true); showToast('Bulut verisi alınamadı.'); }
-    }
-    async function safeCloudSync() {
-      try {
-        const remote = await fetchMyCloudState();
-        if (!remote) {
-          cloudRevision = 0;
-          if (confirm('Bu hesapta henüz bulut kaydı yok. Bu cihazdaki veriyi ilk bulut kaydı olarak yüklemek istiyor musunuz?')) {
-            if (await saveMyCloudState(0)) showToast('İlk bulut kaydı oluşturuldu.');
-          } return;
-        }
-        cloudRevision = Number(remote.revision) || 0;
-        if (JSON.stringify(state) === JSON.stringify(remote.payload)) { cloudStatus('Cihaz ve bulut zaten aynı · sürüm ' + cloudRevision); showToast('Veriler zaten eşit.'); return; }
-        if (confirm('Bulutta sürüm ' + cloudRevision + ' var. Yerel veriyi buluta yazmak için Tamam; bulut verisini bu cihaza almak için İptal seçin.')) {
-          if (await saveMyCloudState(cloudRevision)) showToast('Yerel veri buluta kaydedildi.');
-        } else await safeCloudRestore();
-      } catch (e) { cloudStatus('Eşitleme hatası: ' + e.message, true); showToast('Bulut eşitleme başarısız.'); }
-    }
-    async function cloudSignIn() {
-      const email = document.getElementById('cloudAuthEmail').value.trim(), password = document.getElementById('cloudAuthPassword').value;
-      if (!email || !password) return cloudStatus('E-posta ve şifre girin.', true);
-      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error) return cloudStatus(error.message, true);
-      const remote = await fetchMyCloudState(); cloudRevision = Number(remote?.revision) || 0; cloudConflict = false;
-      if (remote && JSON.stringify(state) === JSON.stringify(DEFAULT_STATE)) applyRemoteCloudPayload(remote);
-      startCloudPolling();
-      renderCloudAuth(data.session);
-      cloudStatus(remote ? 'Giriş başarılı. Otomatik bulut eşitlemesi etkin · sürüm ' + cloudRevision : 'Giriş başarılı. Bu hesapta henüz bulut kaydı yok; ilk eşitleme için Güvenli eşitle düğmesini kullanın.');
-    }
-    async function cloudSignUp() {
-      const email = document.getElementById('cloudAuthEmail').value.trim(), password = document.getElementById('cloudAuthPassword').value;
-      if (!email || password.length < 8) return cloudStatus('E-posta girin; şifre en az 8 karakter olmalı.', true);
-      const { data, error } = await supabaseClient.auth.signUp({ email, password });
-      if (error) return cloudStatus(error.message, true);
-      if (data.session) renderCloudAuth(data.session);
-      cloudStatus(data.session ? 'Hesap oluşturuldu. Mevcut yerel veriyi kontrol edip eşitleyin.' : 'Hesap oluşturuldu. E-posta doğrulaması gerekiyorsa gelen kutunuzu kontrol edin.');
-    }
-    async function cloudSignOut() {
-      const { error } = await supabaseClient.auth.signOut();
-      if (error) return cloudStatus(error.message, true);
-      cloudRevision = 0; cloudConflict = false; renderCloudAuth(null);
-    }
-
     function loadState() {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return structuredClone(DEFAULT_STATE);
       try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          throw new Error('Yerel kayıt biçimi geçersiz.');
-        }
-        const merged = { ...structuredClone(DEFAULT_STATE), ...parsed };
-        merged.stock = Array.isArray(parsed.stock) ? parsed.stock : structuredClone(DEFAULT_STATE.stock);
-        merged.calc = { ...DEFAULT_STATE.calc, ...(parsed.calc || {}) };
-        merged.tasks = Array.isArray(parsed.tasks) ? parsed.tasks : structuredClone(DEFAULT_STATE.tasks);
-        merged.pkgCosts = { ...DEFAULT_STATE.pkgCosts, ...(parsed.pkgCosts || {}) };
-        merged.pkgStock = { ...DEFAULT_STATE.pkgStock, ...(parsed.pkgStock || {}) };
-        merged.listPrices = { ...DEFAULT_STATE.listPrices, ...(parsed.listPrices || {}) };
-        merged.customers = Array.isArray(parsed.customers) ? parsed.customers : structuredClone(DEFAULT_STATE.customers);
-        merged.orders = Array.isArray(parsed.orders) ? parsed.orders : structuredClone(DEFAULT_STATE.orders);
-        merged.oilKgPerLiter = Number(parsed.oilKgPerLiter) > 0 ? Number(parsed.oilKgPerLiter) : DEFAULT_STATE.oilKgPerLiter;
-        merged.taskFilter = parsed.taskFilter || 'all';
-        merged.cloudLabel = parsed.cloudLabel || '';
-        merged.supabaseUrl = parsed.supabaseUrl || '';
-        return merged;
-      } catch (error) {
-        localStateRecoveryRequired = true;
-        console.error('Yerel veri okunamadı; mevcut kayıt korunuyor ve üzerine yazma engellendi.', error);
+        return {
+          stock: Array.isArray(parsed.stock) ? parsed.stock : structuredClone(DEFAULT_STATE.stock),
+          calc: { ...DEFAULT_STATE.calc, ...(parsed.calc || {}) },
+          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : structuredClone(DEFAULT_STATE.tasks),
+          taskFilter: parsed.taskFilter || 'all',
+          cloudLabel: parsed.cloudLabel || '',
+          supabaseUrl: parsed.supabaseUrl || '',
+          pkgCosts: { ...DEFAULT_STATE.pkgCosts, ...(parsed.pkgCosts || {}) },
+          pkgStock: { ...DEFAULT_STATE.pkgStock, ...(parsed.pkgStock || {}) },
+                    oilKgPerLiter: Number(parsed.oilKgPerLiter) > 0 ? Number(parsed.oilKgPerLiter) : 0.910,
+          listPrices: { ...DEFAULT_STATE.listPrices, ...(parsed.listPrices || {}) },
+          customers: Array.isArray(parsed.customers) && parsed.customers.length ? parsed.customers : structuredClone(DEFAULT_STATE.customers),
+          orders: Array.isArray(parsed.orders) ? parsed.orders : structuredClone(DEFAULT_STATE.orders)
+        };
+      } catch (_) {
         return structuredClone(DEFAULT_STATE);
       }
     }
 
+    let _cloudPushTimer = null;
     function saveState() {
-      if (localStateRecoveryRequired) {
-        showToast('Yerel kayıt okunamadı. Veri kaybını önlemek için üzerine yazma durduruldu; destek almadan sayfayı sıfırlamayın.');
-        return false;
-      }
       try {
-        const serialized = JSON.stringify(state);
-        localStorage.setItem(STORAGE_KEY, serialized);
-        if (localStorage.getItem(STORAGE_KEY) !== serialized) {
-          throw new Error('Yerel kayıt doğrulaması başarısız.');
-        }
-        if (!applyingCloudState) scheduleCloudSync();
-        return true;
-      } catch (error) {
-        console.error('Yerel kayıt başarısız.', error);
-        showToast('KAYIT HATASI: Değişiklikler kalıcı kaydedilemedi. JSON yedeği almadan uygulamayı kapatmayın.');
-        return false;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+      if (state.supabaseUrl && state.cloudLabel) {
+        clearTimeout(_cloudPushTimer);
+        _cloudPushTimer = setTimeout(() => {
+          supabasePush().catch(() => {});
+        }, 800);
       }
     }
 
@@ -1185,6 +1006,7 @@
       });
       renderCharts();
     }
+
     function renderAll() {
       const rawStockVal = state.stock.reduce((acc, item) => acc + item.qty * item.cost, 0);
       const pkgCatalogVal = Object.keys(state.pkgCosts || {}).reduce((a, k) => a + (Number(state.pkgCosts[k]) || 0) * (Number((state.pkgStock || {})[k]) || 0), 0);
@@ -1758,6 +1580,7 @@
       state.pkgStock['750 ml Cam Şişe'] = state.pkgStock['750 ml Cam Şişe'] ?? 100;
       state.pkgStock['1L PET Şişe'] = state.pkgStock['1L PET Şişe'] ?? 140;
       renderAll();
+      refreshCloudBadge();
       renderPackagingCosts();
       renderCustomerSelect();
       updateDiscountPreview();
@@ -1819,27 +1642,17 @@
         const lineTotal = (Number(line.qty) || 0) * (Number(line.unitPrice) || 0);
         sum += lineTotal;
         return `
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 p-3 rounded-lg bg-[#f8f7f4] border border-[#e7e5de] items-end">
-            <label class="block text-xs font-medium text-[#4b5249]">Ürün
-              <select data-line-idx="${idx}" data-line-field="product" class="mt-1 w-full px-2.5 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
-                <option value="Zeytinyağı" ${line.product === 'Zeytinyağı' ? 'selected' : ''}>Zeytinyağı</option>
-                <option value="Kuru İncir Duble Premium" ${line.product === 'Kuru İncir Duble Premium' ? 'selected' : ''}>Kuru İncir Duble Premium</option>
-                <option value="Kuru İncir A3" ${line.product === 'Kuru İncir A3' ? 'selected' : ''}>Kuru İncir A3</option>
-                <option value="Ceviz" ${line.product === 'Ceviz' ? 'selected' : ''}>Ceviz</option>
-              </select>
-            </label>
-            <label class="block text-xs font-medium text-[#4b5249]">Miktar (ambalaj adedi / kg)
-              <input type="number" step="0.5" min="0.5" data-line-idx="${idx}" data-line-field="qty" value="${line.qty}" title="${line.product === 'Zeytinyağı' ? 'Ambalaj adedi; litre miktarı ambalaj kapasitesinden hesaplanır.' : 'Miktar (kg)'}" class="mt-1 w-full px-2.5 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-            </label>
-            <label class="block text-xs font-medium text-[#4b5249]">Ambalaj
-              <select data-line-idx="${idx}" data-line-field="pkg" ${line.product === 'Ceviz' ? 'disabled' : ''} class="mt-1 w-full px-2.5 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">${pkgOpts}</select>
-            </label>
-            <label class="block text-xs font-medium text-[#4b5249]">Birim fiyat (₺)
-              <input type="number" step="1" min="0" data-line-idx="${idx}" data-line-field="unitPrice" value="${line.unitPrice}" class="mt-1 w-full px-2.5 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-            </label>
-            <label class="block text-xs font-medium text-[#4b5249]">İndirim (%)
-              <input type="number" step="0.5" min="0" max="99" data-line-idx="${idx}" data-line-field="discountPct" value="${Number(line.discountPct || 0).toFixed(1)}" class="mt-1 w-full px-2.5 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-            </label>
+          <div class="grid grid-cols-1 sm:grid-cols-6 gap-2 p-2.5 rounded-lg bg-[#f8f7f4] border border-[#e7e5de] items-end">
+            <select data-line-idx="${idx}" data-line-field="product" class="px-2.5 py-1.5 text-xs rounded-lg border border-[#dcd9cf] bg-white">
+              <option value="Zeytinyağı" ${line.product === 'Zeytinyağı' ? 'selected' : ''}>Zeytinyağı</option>
+              <option value="Kuru İncir Duble Premium" ${line.product === 'Kuru İncir Duble Premium' ? 'selected' : ''}>Kuru İncir Duble Premium</option>
+              <option value="Kuru İncir A3" ${line.product === 'Kuru İncir A3' ? 'selected' : ''}>Kuru İncir A3</option>
+              <option value="Ceviz" ${line.product === 'Ceviz' ? 'selected' : ''}>Ceviz</option>
+            </select>
+            <input type="number" step="0.5" min="0.5" data-line-idx="${idx}" data-line-field="qty" value="${line.qty}" title="${line.product === 'Zeytinyağı' ? 'Ambalaj Adedi (L = Adet × Kapasite)' : 'Miktar (kg)'}" class="px-2.5 py-1.5 text-xs rounded-lg border border-[#dcd9cf] bg-white" />
+            <select data-line-idx="${idx}" data-line-field="pkg" ${line.product === 'Ceviz' ? 'disabled' : ''} class="px-2.5 py-1.5 text-xs rounded-lg border border-[#dcd9cf] bg-white">${pkgOpts}</select>
+            <input type="number" step="1" min="0" data-line-idx="${idx}" data-line-field="unitPrice" value="${line.unitPrice}" class="px-2.5 py-1.5 text-xs rounded-lg border border-[#dcd9cf] bg-white" />
+            <input type="number" step="0.5" min="0" max="99" data-line-idx="${idx}" data-line-field="discountPct" value="${Number(line.discountPct || 0).toFixed(1)}" class="px-2.5 py-1.5 text-xs rounded-lg border border-[#dcd9cf] bg-white" />
             <div class="flex items-center justify-between gap-2 text-xs">
               <span class="font-semibold">${fmtTRY(lineTotal)}${line.product === 'Zeytinyağı' ? ' · ' + computeOilPackagingCombo(line.qty).map(c => c.count + '×' + c.key.split(' ')[0]).join('+') : ''}</span>
               ${draftOrderLines.length > 1 ? `<button type="button" data-del-line="${idx}" class="text-red-700 hover:underline">Kaldır</button>` : ''}
@@ -1850,6 +1663,12 @@
       const totEl = document.getElementById('orderLinesTotal');
       if (totEl) totEl.textContent = fmtTRY(sum);
     }
+
+    document.getElementById('addOrderLineBtn').addEventListener('click', () => {
+      const lp = state.listPrices || {};
+      draftOrderLines.push({ product: 'Zeytinyağı', qty: 1, pkg: '5L Teneke', unitPrice: Number(lp['Zeytinyağı']) || 380, discountPct: 0 });
+      renderDraftOrderLines();
+    });
 
     document.getElementById('orderLinesContainer').addEventListener('input', e => {
       const idx = parseInt(e.target.dataset.lineIdx, 10);
@@ -2187,7 +2006,8 @@
       pre.textContent = buildWeeklyReceiptText();
     }
 
-    document.getElementById('printWeekReceiptBtn').addEventListener('click', () => {      state.weekReceiptPrinted = true;
+    document.getElementById('printWeekReceiptBtn').addEventListener('click', () => {
+      state.weekReceiptPrinted = true;
       const txt = buildWeeklyReceiptText();
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(txt).catch(() => {});
@@ -2307,24 +2127,11 @@
     document.getElementById('procGoodsCost').addEventListener('input', syncProcFromTotal);
     document.getElementById('procQty').addEventListener('input', syncProcFromUnit);
 
-    function updateProcurementTotal() {
-      const qty = Math.max(0, parseFloat(document.getElementById('procQty').value) || 0);
-      const unit = Math.max(0, parseFloat(document.getElementById('procUnitGoodsCost').value) || 0);
-      const total = Number((qty * unit).toFixed(2));
-      document.getElementById('procGoodsCost').value = total.toFixed(2);
-    }
-    ['procQty', 'procUnitGoodsCost'].forEach(id => {
-      document.getElementById(id).addEventListener('input', updateProcurementTotal);
-      document.getElementById(id).addEventListener('change', updateProcurementTotal);
-    });
-    updateProcurementTotal();
-
     document.getElementById('procForm').addEventListener('submit', e => {
       e.preventDefault();
       const product = document.getElementById('procProduct').value;
       const qty = Math.max(0.5, parseFloat(document.getElementById('procQty').value) || 0);
-      const unitGoodsCost = Math.max(0, parseFloat(document.getElementById('procUnitGoodsCost').value) || 0);
-      const goodsCost = Number((qty * unitGoodsCost).toFixed(2));\n      document.getElementById('procGoodsCost').value = goodsCost.toFixed(2);
+      const goodsCost = Math.max(0, parseFloat(document.getElementById('procGoodsCost').value) || 0);
       const shipCost = Math.max(0, parseFloat(document.getElementById('procShipCost').value) || 0);
       const pkgCost = Math.max(0, parseFloat(document.getElementById('procPkgCost').value) || 0);
       const total = goodsCost + shipCost + pkgCost;
@@ -2337,11 +2144,11 @@
       if (editingProcId) {
         const idx = state.procurements.findIndex(x => x.id === editingProcId);
         if (idx !== -1) {
-          state.procurements[idx] = { ...state.procurements[idx], supplier, product, qty, unitGoodsCost, goodsCost, shipCost, pkgCost, paidAmount, dueDate };
+          state.procurements[idx] = { ...state.procurements[idx], supplier, product, qty, goodsCost, shipCost, pkgCost, paidAmount, dueDate };
         }
         editingProcId = null;
       } else {
-        state.procurements.unshift({ id: procId, supplier, product, qty, unitGoodsCost, goodsCost, shipCost, pkgCost, paidAmount, dueDate });
+        state.procurements.unshift({ id: procId, supplier, product, qty, goodsCost, shipCost, pkgCost, paidAmount, dueDate });
       }
       const target = state.stock.find(s => s.category === product);
       const prevSnapshot = target ? { id: target.id, qty: target.qty, cost: target.cost } : null;
@@ -2371,7 +2178,7 @@
         editingProcId = editId;
         document.getElementById('procProduct').value = p.product;
         document.getElementById('procQty').value = String(p.qty);
-        document.getElementById('procUnitGoodsCost').value = String(p.unitGoodsCost ?? (Number(p.qty) ? Number(p.goodsCost) / Number(p.qty) : 0));\n        document.getElementById('procGoodsCost').value = String(p.goodsCost);
+        document.getElementById('procGoodsCost').value = String(p.goodsCost);
         document.getElementById('procUnitGoodsCost').value = p.qty > 0 ? (Number(p.goodsCost) / Number(p.qty)).toFixed(2) : '0';
         document.getElementById('procShipCost').value = String(p.shipCost || 0);
         document.getElementById('procPkgCost').value = String(p.pkgCost || 0);
@@ -2643,6 +2450,9 @@
       renderAll();
       renderOrders();
       renderConsignments();
+      if (state.supabaseUrl && state.cloudLabel) {
+        supabasePull().catch(() => {});
+      }
     });
 
 
@@ -2677,6 +2487,7 @@
           },
           body: JSON.stringify([{ id: 'main', payload: state, updated_at: new Date().toISOString() }])
         });
+        if (res.ok) { state.lastCloudSync = new Date().toLocaleTimeString('tr-TR'); try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {} refreshCloudBadge(); }
         showToast(res.ok ? 'Veriler Supabase bulutuna gönderildi.' : 'Supabase yazma hatası (RLS/tablo kontrol edin).');
       } catch (_) {
         showToast('Bulut bağlantısı kurulamadı.');
@@ -2718,82 +2529,19 @@
     }
 
     document.getElementById('supabaseUrlInput').addEventListener('input', e => {
-      state.supabaseUrl = e.target.value.trim();
-      saveState();
-    });
-    document.getElementById('cloudEndpointInput').addEventListener('input', e => {
-      state.cloudLabel = e.target.value.trim();
+      state.supabaseUrl = e.target.value;
       saveState();
     });
     document.getElementById('supabasePushBtn').addEventListener('click', supabasePush);
     document.getElementById('supabasePullBtn').addEventListener('click', supabasePull);
 
-    document.getElementById('cloudSignInBtn').addEventListener('click', cloudSignIn);
-    document.getElementById('cloudSignUpBtn').addEventListener('click', cloudSignUp);
-    document.getElementById('cloudSignOutBtn').addEventListener('click', cloudSignOut);
-    document.getElementById('safeCloudSyncBtn').addEventListener('click', safeCloudSync);
-    document.getElementById('safeCloudRestoreBtn').addEventListener('click', safeCloudRestore);
-    if (supabaseClient) {
-      supabaseClient.auth.onAuthStateChange((_event, session) => renderCloudAuth(session));
-      currentCloudSession().then(async session => {
-        renderCloudAuth(session);
-        if (session) {
-          try {
-            const remote = await fetchMyCloudState();
-            if (remote) {
-              const localIsPristine = JSON.stringify(state) === JSON.stringify(DEFAULT_STATE);
-              if (localIsPristine) applyRemoteCloudPayload(remote);
-              else cloudRevision = Number(remote.revision) || 0;
-            } else cloudRevision = 0;
-            renderCloudAuth(session);
-            startCloudPolling();
-          } catch (e) { cloudStatus('Bulut durumu okunamadı: ' + e.message, true); }
-        }
-      }).catch(e => cloudStatus('Supabase başlatılamadı: ' + e.message, true));
-    } else cloudStatus('Supabase kitaplığı yüklenemedi. İnternet bağlantısını kontrol edin.', true);
-    window.addEventListener('focus', refreshCloudFromRemote);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCloudFromRemote(); });
-
     window.addEventListener('load', () => {
-      document.getElementById('supabaseUrlInput').value = state.supabaseUrl || '';
-      document.getElementById('cloudEndpointInput').value = state.cloudLabel || '';
       if (window.lucide) window.lucide.createIcons();
       renderAll();
       renderPackagingCosts();
       syncOrderPackagingUI();
       renderOrders();
     });
-  </script>
-  <script>
-    // Independent fallback for essential navigation and cloud modal controls.
-    (() => {
-      document.getElementById('openCloudBtn')?.addEventListener('click', () => {
-        const modal = document.getElementById('cloudModal');
-        if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
-      });
-      document.getElementById('closeCloudBtn')?.addEventListener('click', () => {
-        const modal = document.getElementById('cloudModal');
-        if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
-      });
-      document.addEventListener('click', event => {
-        const tab = event.target.closest('[role="tab"], [data-goto]');
-        if (!tab) return;
-        const name = tab.dataset.tab || tab.dataset.goto;
-        if (!name) return;
-        document.querySelectorAll('[role="tab"]').forEach(button => button.setAttribute('aria-selected', String(button.dataset.tab === name)));
-        ['overview','stock','procurement','orders','packaging','calculator','tasks','reminders'].forEach(key => {
-          const panel = document.getElementById('panel-' + key);
-          if (panel) panel.classList.toggle('hidden', key !== name);
-        });
-      });
-    })();
-  </script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/service-worker.js').catch(error => console.error('Service worker registration failed:', error));
-      });
-    }
   </script>
 </body>
 </html>

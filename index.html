@@ -1510,7 +1510,7 @@
           if (take <= 0) continue;
           item.qty = Number((item.qty - take).toFixed(3));
           rem = Number((rem - take).toFixed(3));
-          allocation.push({ stockId: item.id, qty: Number(take.toFixed(3)) });
+          allocation.push({ stockId: item.id, qty: Number(take.toFixed(3)), stockSnapshot: { ...item, qty: Number(take.toFixed(3)) } });
         }
       } else if (matches.length) {
         matches[0].qty = Number((matches[0].qty + rem).toFixed(3));
@@ -1527,7 +1527,7 @@
       for (const part of allocation) {
         const stockItem = state.stock.find(item => item.id === part.stockId);
         if (stockItem) stockItem.qty = Number(((Number(stockItem.qty) || 0) + (Number(part.qty) || 0)).toFixed(3));
-        else state.stock.push({ id: part.stockId, category: product, name: product + ' (Geri yüklenen parti)', qty: Number(part.qty) || 0, cost: 0 });
+        else { const snapshot = part.stockSnapshot && typeof part.stockSnapshot === 'object' ? part.stockSnapshot : null; state.stock.push({ ...(snapshot || {}), id: part.stockId, category: product, name: snapshot && snapshot.name ? snapshot.name : product + ' (Geri yüklenen parti)', qty: Number(part.qty) || 0, cost: snapshot && Number.isFinite(Number(snapshot.cost)) ? Number(snapshot.cost) : 0 }); }
       }
     }
 

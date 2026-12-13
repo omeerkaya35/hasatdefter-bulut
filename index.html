@@ -1896,17 +1896,35 @@
       e.preventDefault();
       const customer=document.getElementById('orderCustomer').value.trim(),delivery=document.getElementById('orderDelivery').value,payment=document.getElementById('orderPayment').value;
       const shippingCost=Math.max(0,Number(document.getElementById('orderShipping').value)||0),orderDate=document.getElementById('orderDate').value||new Date().toISOString().slice(0,10),deliveryDate=document.getElementById('orderDeliveryDate').value||(delivery==='Teslim Edildi'?orderDate:'');
-      const items=orderDraftItems.map(x=>{const q=Number(x.qty)||0,pkg=x.product==='Ceviz'?getWalnutBagText(q):x.pkg,pc=calcOrderPkgCost(x.product,q,pkg,x.qtyMode).totalPkg,sale=orderLineTotal(x);return {product:x.product,qty:q,pkg:pkg,qtyMode:x.qtyMode||(x.product==="Zeytinyağı"?"packages":"units"),listPrice:Number(x.listPrice)||getListPrice(x.product),unitPrice:Number(x.unitPrice)||0,discountPct:Number(x.discountPct)||0,saleTotal:sale,pkgCost:pc,stockAllocation:[]};});
-      if(!customer||!items.length||items.some(x=>!x.product||x.qty<=0||x.saleTotal<0||(x.product!=='Ceviz'&&!x.pkg))){showToast('Müşteri ve geçerli ürün satırlarını kontrol edin.');return;}
+      if(!Array.isArray(orderDraftItems)||!orderDraftItems.length){showToast('Siparişe en az bir ürün ekleyin.');return;}
+      const items=[];
+      for(let i=0;i<orderDraftItems.length;i++){
+        const x=orderDraftItems[i],q=Number(x.qty),product=String(x.product||''),pkg=product==='Ceviz'?getWalnutBagText(q):String(x.pkg||'');
+        if(!product||!Number.isFinite(q)||q<=0||(product!=='Ceviz'&&!pkg)){showToast((i+1)+'. ürün satırında ürün, miktar veya ambalaj eksik.');return;}
+        const unitPrice=Number(x.unitPrice),discountPct=Math.max(0,Math.min(99,Number(x.discountPct)||0));
+        if(!Number.isFinite(unitPrice)||unitPrice<0){showToast((i+1)+'. ürün satırının birim fiyatını kontrol edin.');return;}
+        const pc=calcOrderPkgCost(product,q,pkg,x.qtyMode),sale=Math.round(orderLineTotal({...x,qty:q,unitPrice,discountPct})*100)/100;
+        items.push({product,qty:q,pkg,qtyMode:'units',listPrice:Number(x.listPrice)||getListPrice(product),unitPrice,discountPct,saleTotal:sale,pkgCost:Number(pc.totalPkg)||0,stockAllocation:[]});
+      }
+      if(!customer){showToast('Önce müşteri seçin.');return;}
       const saleTotal=items.reduce((a,x)=>a+x.saleTotal,0),idx=editingOrderId?state.orders.findIndex(x=>x.id===editingOrderId):-1,prev=idx>=0?state.orders[idx]:null,prevSnapshot=prev?structuredClone(prev):null;
-      const note=(document.getElementById('orderNote').value||'').trim();const next={id:editingOrderId||('o_'+Date.now()),customer,items,product:items.length===1?items[0].product:'Çoklu Ürün',qty:items.reduce((a,x)=>a+x.qty,0),pkg:items.length===1?items[0].pkg:'Çoklu Ambalaj',pkgCost:items.reduce((a,x)=>a+x.pkgCost,0),shippingCost,orderDate,deliveryDate,delivery,payment,saleTotal,collectedAmount:payment==='Ödendi'?saleTotal:(payment==='Kısmen Ödendi'?Math.round(saleTotal*.5):0),note,stockDeducted:false,createdAt:prev?prev.createdAt:new Date().toISOString()};
+      const note=(document.getElementById('orderNote').value||'').trim(),next={id:editingOrderId||('o_'+Date.now()),customer,items,product:items.length===1?items[0].product:'Çoklu Ürün',qty:items.reduce((a,x)=>a+x.qty,0),pkg:items.length===1?items[0].pkg:'Çoklu Ambalaj',pkgCost:items.reduce((a,x)=>a+x.pkgCost,0),shippingCost,orderDate,deliveryDate,delivery,payment,saleTotal,collectedAmount:payment==='Ödendi'?saleTotal:(payment==='Kısmen Ödendi'?Math.round(saleTotal*.5):0),note,stockDeducted:false,createdAt:prev?prev.createdAt:new Date().toISOString()};
       const stockBefore=structuredClone(state.stock),pkgBefore=structuredClone(state.pkgStock||{});
-      if(prev&&prev.stockDeducted&&!applyMultiOrderStock(prev,1)){state.stock=stockBefore;state.pkgStock=pkgBefore;if(idx>=0)state.orders[idx]=prevSnapshot;return;}
-      if(delivery==='Teslim Edildi'&&!applyMultiOrderStock(next,-1)){state.stock=stockBefore;state.pkgStock=pkgBefore;if(idx>=0)state.orders[idx]=prevSnapshot;return;}
-      if(idx>=0)state.orders[idx]=next;else state.orders.unshift(next);
-      editingOrderId=null;const btn=document.querySelector('#orderForm button[type="submit"]');if(btn)btn.textContent='Sipariş Ekle';
-      saveState();renderAll();renderOrders();e.target.reset();document.getElementById('orderShipping').value='0';initOrderItems();syncOrderPackagingUI();showToast((prev?'Sipariş güncellendi.':'Sipariş eklendi.')+(next.stockShortages&&next.stockShortages.length?' Stok/ambalaj eksiği: '+next.stockShortages.join('; '):''));
-    });
+      try{
+        if(prev&&prev.stockDeducted)applyMultiOrderStock(prev,1);
+        if(delivery==='Teslim Edildi')applyMultiOrderStock(next,-1);
+        if(idx>=0)state.orders[idx]=next;else state.orders.unshift(next);
+        editingOrderId=null;
+        const btn=document.querySelector('#orderForm button[type="submit"]');if(btn)btn.textContent='Sipariş Ekle';
+        saveState();renderAll();renderOrders();e.target.reset();document.getElementById('orderShipping').value='0';initOrderItems();syncOrderPackagingUI();
+        showToast((prev?'Sipariş güncellendi.':'Sipariş eklendi.')+(next.stockShortages&&next.stockShortages.length?' Stok/ambalaj eksiği: '+next.stockShortages.join('; '):''));
+      }catch(err){
+        state.stock=stockBefore;state.pkgStock=pkgBefore;
+        if(idx>=0)state.orders[idx]=prevSnapshot;else state.orders=state.orders.filter(o=>o.id!==next.id);
+        console.error('Çoklu sipariş kaydı hatası:',err);
+        showToast('Sipariş kaydedilemedi: '+(err&&err.message?err.message:'Ürün satırları işlenirken hata oluştu.'));
+      }
+    });;
 
         const orderPeriodEl = document.getElementById('orderPeriodFilter');
     if (orderPeriodEl) {

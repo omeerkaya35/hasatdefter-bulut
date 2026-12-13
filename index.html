@@ -932,34 +932,54 @@
       walnut1: { raw: 390, pack: 45, label: 12, shipping: 95, price: 690 }
     };
 
+    let localStateRecoveryRequired = false;
+
     function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(DEFAULT_STATE);
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
-        return {
-          stock: Array.isArray(parsed.stock) ? parsed.stock : structuredClone(DEFAULT_STATE.stock),
-          calc: { ...DEFAULT_STATE.calc, ...(parsed.calc || {}) },
-          tasks: Array.isArray(parsed.tasks) ? parsed.tasks : structuredClone(DEFAULT_STATE.tasks),
-          taskFilter: parsed.taskFilter || 'all',
-          cloudLabel: parsed.cloudLabel || '',
-          supabaseUrl: parsed.supabaseUrl || '',
-          pkgCosts: { ...DEFAULT_STATE.pkgCosts, ...(parsed.pkgCosts || {}) },
-          pkgStock: { ...DEFAULT_STATE.pkgStock, ...(parsed.pkgStock || {}) },
-                    oilKgPerLiter: Number(parsed.oilKgPerLiter) > 0 ? Number(parsed.oilKgPerLiter) : 0.910,
-          listPrices: { ...DEFAULT_STATE.listPrices, ...(parsed.listPrices || {}) },
-          customers: Array.isArray(parsed.customers) && parsed.customers.length ? parsed.customers : structuredClone(DEFAULT_STATE.customers),
-          orders: Array.isArray(parsed.orders) ? parsed.orders : structuredClone(DEFAULT_STATE.orders)
-        };
-      } catch (_) {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          throw new Error('Yerel kayıt biçimi geçersiz.');
+        }
+        const merged = { ...structuredClone(DEFAULT_STATE), ...parsed };
+        merged.stock = Array.isArray(parsed.stock) ? parsed.stock : structuredClone(DEFAULT_STATE.stock);
+        merged.calc = { ...DEFAULT_STATE.calc, ...(parsed.calc || {}) };
+        merged.tasks = Array.isArray(parsed.tasks) ? parsed.tasks : structuredClone(DEFAULT_STATE.tasks);
+        merged.pkgCosts = { ...DEFAULT_STATE.pkgCosts, ...(parsed.pkgCosts || {}) };
+        merged.pkgStock = { ...DEFAULT_STATE.pkgStock, ...(parsed.pkgStock || {}) };
+        merged.listPrices = { ...DEFAULT_STATE.listPrices, ...(parsed.listPrices || {}) };
+        merged.customers = Array.isArray(parsed.customers) ? parsed.customers : structuredClone(DEFAULT_STATE.customers);
+        merged.orders = Array.isArray(parsed.orders) ? parsed.orders : structuredClone(DEFAULT_STATE.orders);
+        merged.oilKgPerLiter = Number(parsed.oilKgPerLiter) > 0 ? Number(parsed.oilKgPerLiter) : DEFAULT_STATE.oilKgPerLiter;
+        merged.taskFilter = parsed.taskFilter || 'all';
+        merged.cloudLabel = parsed.cloudLabel || '';
+        merged.supabaseUrl = parsed.supabaseUrl || '';
+        return merged;
+      } catch (error) {
+        localStateRecoveryRequired = true;
+        console.error('Yerel veri okunamadı; mevcut kayıt korunuyor ve üzerine yazma engellendi.', error);
         return structuredClone(DEFAULT_STATE);
       }
     }
 
     function saveState() {
+      if (localStateRecoveryRequired) {
+        showToast('Yerel kayıt okunamadı. Veri kaybını önlemek için üzerine yazma durduruldu; destek almadan sayfayı sıfırlamayın.');
+        return false;
+      }
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (_) {}
+        const serialized = JSON.stringify(state);
+        localStorage.setItem(STORAGE_KEY, serialized);
+        if (localStorage.getItem(STORAGE_KEY) !== serialized) {
+          throw new Error('Yerel kayıt doğrulaması başarısız.');
+        }
+        return true;
+      } catch (error) {
+        console.error('Yerel kayıt başarısız.', error);
+        showToast('KAYIT HATASI: Değişiklikler kalıcı kaydedilemedi. JSON yedeği almadan uygulamayı kapatmayın.');
+        return false;
+      }
     }
 
     let state = loadState();

@@ -1497,11 +1497,11 @@
         for (const item of matches) {
           if (rem <= 0) break;
           const take = Math.min(item.qty, rem);
-          item.qty = Number((item.qty - take).toFixed(2));
-          rem = Number((rem - take).toFixed(2));
+          item.qty = Number((item.qty - take).toFixed(3));
+          rem = Number((rem - take).toFixed(3));
         }
       } else if (matches.length) {
-        matches[0].qty = Number((matches[0].qty + rem).toFixed(2));
+        matches[0].qty = Number((matches[0].qty + rem).toFixed(3));
       }
     }
 

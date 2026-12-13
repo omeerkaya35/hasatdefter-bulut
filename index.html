@@ -987,8 +987,9 @@
       cloudLabel: '',
       pkgCosts: {
         '750 ml Cam Şişe': 0,
+        '1L PET Şişe': 0,
         '3L PET Şişe': 55,
-        '5L PET Şişe': 75,
+        '3L Teneke': 0,
         '5L Teneke': 145,
         '500g Sızdırmaz Kap': 22,
         '1 kg Sızdırmaz Kap': 34,
@@ -997,8 +998,9 @@
       },
       pkgStock: {
         '750 ml Cam Şişe': 0,
+        '1L PET Şişe': 0,
         '3L PET Şişe': 120,
-        '5L PET Şişe': 90,
+        '3L Teneke': 0,
         '5L Teneke': 60,
         '500g Sızdırmaz Kap': 150,
         '1 kg Sızdırmaz Kap': 120,
@@ -1430,7 +1432,7 @@
 
 
     const PKG_OPTIONS = {
-      'Zeytinyağı': ['750 ml Cam Şişe', '3L PET Şişe', '5L PET Şişe', '5L Teneke'],
+      'Zeytinyağı': ['750 ml Cam Şişe', '1L PET Şişe', '3L PET Şişe', '3L Teneke', '5L Teneke'],
       'Kuru İncir': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap'],
       'Kuru İncir - Duble': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap'],
       'Kuru İncir - A3': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap']
@@ -1519,6 +1521,7 @@
       let capacity = 1;
       if (product === 'Zeytinyağı') {
         if (pkgLabel.startsWith('750 ml')) capacity = 0.75;
+        else if (pkgLabel.startsWith('1L')) capacity = 1;
         else if (pkgLabel.startsWith('3L')) capacity = 3;
         else if (pkgLabel.startsWith('5L')) capacity = 5;
       } else if (String(product).startsWith('Kuru İncir')) {
@@ -1764,10 +1767,10 @@
       const prods = ['Zeytinyağı', 'Kuru İncir - Duble', 'Kuru İncir - A3', 'Kuru İncir', 'Ceviz'];
       tbody.innerHTML = prods.map(p => {
         const listP = getListPrice(p);
-        const pLines = state.orders.flatMap(o => orderLines(o).filter(x => x.product === p).map(x => ({line:x,ship:(Number(o.shippingCost)||0)/Math.max(1,orderLines(o).length)})));
+        const pLines = state.orders.flatMap(o => orderLines(o).filter(x => x.product === p).map(x => ({order:o,line:x,ship:(Number(o.shippingCost)||0)/Math.max(1,orderLines(o).length)})));
         const rev = pLines.reduce((a,x)=>a+(Number(x.line.saleTotal)||0),0);
         const avgDisc = pLines.length?pLines.reduce((a,x)=>{const q=Number(x.line.qty)||0,lt=q*getListPrice(p),st=Number(x.line.saleTotal)||0;return a+(lt>0?Math.max(0,(lt-st)/lt*100):0);},0)/pLines.length:0;
-        const netSum = pLines.reduce((a,x)=>{const q=Number(x.line.qty)||0,lots=state.stock.filter(z=>z.category===getStockCategory(p)),sq=lots.reduce((n,z)=>n+(Number(z.qty)||0),0),wc=sq?lots.reduce((n,z)=>n+(Number(z.qty)||0)*(Number(z.cost)||0),0)/sq:0,f=p==='Zeytinyağı'?(Number(state.oilKgPerLiter)||0.916):1,pc=typeof x.line.pkgCost==='number'?x.line.pkgCost:calcOrderPkgCost(p,q,x.line.pkg).totalPkg;return a+(Number(x.line.saleTotal)||0)-q*wc*f-pc-x.ship;},0);
+        const netSum = pLines.reduce((a,x)=>a+computeOrderNetProfit({...x.order,items:[x.line],shippingCost:x.ship}).net,0);
         return `
           <tr>
             <td class="py-2 pr-2 font-medium">${escapeHtml(p)}</td>

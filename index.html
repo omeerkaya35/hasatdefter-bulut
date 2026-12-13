@@ -1477,6 +1477,12 @@
       return { bags: units, totalPkg: units * unitCost };
     }
 
+    function getOrderStockQty(product, qty) {
+      const n = Math.max(0, Number(qty) || 0);
+      if (product === 'Zeytinyağı') return n * (Number(state.oilKgPerLiter) || 0.916);
+      return n;
+    }
+
     function applyFifoStockDelta(product, qty, sign) {
       let rem = Math.max(0, Number(qty) || 0);
       const matches = state.stock.filter(s => s.category === product);
@@ -1494,10 +1500,11 @@
 
     function applyOrderStockDelta(order, sign) {
       const qty = Math.max(0, Number(order.qty) || 0);
+      const stockQty = getOrderStockQty(order.product, qty);
       state.pkgStock = state.pkgStock || structuredClone(DEFAULT_STATE.pkgStock);
       const prodAvail = state.stock.filter(s => s.category === order.product).reduce((a, s) => a + (Number(s.qty) || 0), 0);
-      if (sign < 0 && prodAvail < qty) {
-        showToast(`${order.product} stoğu yetersiz (${prodAvail} < ${qty}). Teslim düşümü engellendi.`);
+      if (sign < 0 && prodAvail < stockQty) {
+        showToast(`${order.product} stoğu yetersiz (${prodAvail.toFixed(2)} < ${stockQty.toFixed(2)} kg). Teslim düşümü engellendi.`);
         return false;
       }
       let pkgKey = null;
@@ -1513,7 +1520,7 @@
         showToast(`${pkgKey} stoğu yetersiz. Teslim düşümü engellendi.`);
         return false;
       }
-      applyFifoStockDelta(order.product, qty, sign);
+      applyFifoStockDelta(order.product, stockQty, sign);
       if (pkgKey) {
         state.pkgStock[pkgKey] = Math.max(0, (Number(state.pkgStock[pkgKey]) || 0) + sign * pkgUnits);
       }

@@ -2529,7 +2529,7 @@
         const rem = (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0);
         if (rem < 1) { showToast('Kalan konsinye yok.'); return; }
         c.soldQty = (Number(c.soldQty) || 0) + 1;
-        const unitPrice = Number((state.listPrices || {})[c.product]) || 400;
+        const unitPrice = getListPrice(c.product) || 400;
         state.orders.unshift({
           id: 'o_' + Date.now(),
           customer: c.partner + ' (Konsinye)',

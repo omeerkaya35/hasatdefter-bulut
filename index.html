@@ -876,7 +876,7 @@
       cloudWriteTimer = setTimeout(async () => {
         try {
           cloudWriteInProgress = true;
-          await fbDb.collection('users').doc(fbAuth.currentUser.uid).collection('documents').doc('appState').set({
+          await fbDb.collection('users').doc(fbAuth.currentUser.uid).collection('app').doc('state').set({
             state, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), schemaVersion: 1
           }, { merge: true });
           setSyncStatus('Bulutla senkronize', true);
@@ -888,7 +888,7 @@
     }
     async function initializeUserCloud(user) {
       cloudReady = false; setSyncStatus('Bulut yükleniyor…', false);
-      const ref = fbDb.collection('users').doc(user.uid).collection('documents').doc('appState');
+      const ref = fbDb.collection('users').doc(user.uid).collection('app').doc('state');
       try {
         const snap = await ref.get();
         if (snap.exists && snap.data() && snap.data().state) applyRemoteState(snap.data().state);

@@ -1189,6 +1189,7 @@
             <td class="py-3 px-3 text-right">${fmtTRY(item.cost)}</td>
             <td class="py-3 px-3 text-right font-medium">${fmtTRY(item.qty * item.cost)}</td>
             <td class="py-3 pl-3 text-right">
+              <button type="button" data-edit-stock="${item.id}" class="text-xs text-olive-800 hover:underline mr-3">Düzenle</button>
               <button type="button" data-del-stock="${item.id}" class="text-xs text-red-700 hover:underline">Sil</button>
             </td>
           </tr>
@@ -1360,6 +1361,30 @@
     });
 
     document.getElementById('stockTableBody').addEventListener('click', e => {
+      const editId = e.target.dataset.editStock;
+      if (editId) {
+        const item = state.stock.find(s => s.id === editId);
+        if (!item) return;
+        const name = window.prompt('Ürün / parti adı', item.name);
+        if (name === null) return;
+        const qtyText = window.prompt('Mevcut miktar', String(item.qty));
+        if (qtyText === null) return;
+        const costText = window.prompt('Birim maliyet (₺)', String(item.cost));
+        if (costText === null) return;
+        const qty = Number(qtyText.replace(',', '.'));
+        const cost = Number(costText.replace(',', '.'));
+        if (!name.trim() || !Number.isFinite(qty) || qty < 0 || !Number.isFinite(cost) || cost < 0) {
+          showToast('Geçersiz stok bilgisi. Değişiklik yapılmadı.');
+          return;
+        }
+        item.name = name.trim();
+        item.qty = qty;
+        item.cost = cost;
+        saveState();
+        renderAll();
+        showToast('Stok bilgileri güncellendi.');
+        return;
+      }
       const id = e.target.dataset.delStock;
       if (!id) return;
       state.stock = state.stock.filter(s => s.id !== id);

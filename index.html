@@ -849,7 +849,7 @@
     const fbAuth = firebase.auth();
     const fbDb = firebase.firestore();
     let cloudReady = false, cloudWriteTimer = null, cloudWriteInProgress = false, cloudUnsubscribe = null;
-    let cloudRevision = 0, cloudConflict = false, cloudSaveSequence = 0;
+    let cloudRevision = 0, cloudConflict = false, cloudSaveSequence = 0, cloudLocalDirty = false;
     function setAuthError(message) {
       const el = document.getElementById('authError'); if (!el) return;
       el.textContent = message; el.classList.toggle('hidden', !message);
@@ -882,6 +882,7 @@
     }
     async function saveCloudState() {
       if (!fbAuth.currentUser || !cloudReady || cloudConflict) return;
+      cloudLocalDirty = true;
       clearTimeout(cloudWriteTimer);
       const saveSequence = ++cloudSaveSequence;
       cloudWriteTimer = setTimeout(async () => {
@@ -907,6 +908,7 @@
             }, { merge: true });
           });
           cloudRevision = expectedRevision + 1;
+          if (saveSequence === cloudSaveSequence) cloudLocalDirty = false;
           setSyncStatus('Bulutla senkronize', true);
         } catch (err) {
           if (err && err.code === 'cloud-conflict') {
@@ -921,7 +923,7 @@
       }, 650);
     }
     async function initializeUserCloud(user) {
-      cloudReady = false; cloudConflict = false; cloudRevision = 0; setSyncStatus('Bulut yükleniyor…', false);
+      cloudReady = false; cloudConflict = false; cloudLocalDirty = false; cloudRevision = 0; setSyncStatus('Bulut yükleniyor…', false);
       const ref = fbDb.collection('users').doc(user.uid).collection('app').doc('state');
       try {
         const snap = await ref.get();
@@ -941,7 +943,7 @@
           const incomingRevision = Number(data.revision) || 0;
           if (incomingRevision === cloudRevision) return;
           if (incomingRevision > cloudRevision) {
-            if (cloudSaveTimerPending()) {
+            if (cloudLocalDirty) {
               cloudConflict = true;
               setSyncStatus('Cihazlar arası değişiklik çakışması', false);
               showToast('Diğer cihazda değişiklik var. Yerel değişikliklerin korunması için otomatik üzerine yazma durduruldu; sayfayı yenileyerek bulut verisini yükleyin.');
@@ -960,9 +962,6 @@
         cloudReady = false; setAuthError('Bulut verisine erişilemedi. UID: ' + user.uid + ' · Güvenlik kuralları veya bağlantı kontrol edilmeli. ' + (err.message || ''));
         const gate = document.getElementById('authGate'); gate.classList.remove('hidden'); gate.classList.add('flex');
       }
-    }
-    function cloudSaveTimerPending() {
-      return cloudWriteTimer !== null || cloudConflict;
     }
     document.addEventListener('DOMContentLoaded', () => {
       const gate = document.getElementById('authGate'); gate.classList.remove('hidden'); gate.classList.add('flex');

@@ -727,7 +727,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Toptan Temin (₺)</label>
-            <input id="procGoodsCost" type="number" step="1" min="0" required value="30000" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+            <input id="procGoodsCost" type="number" step="0.01" min="0" required value="30000" readonly class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-[#f1f0eb] font-semibold" /><p class="text-[11px] text-[#777]">Miktar × birim tedarik ücreti</p>
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Nakliye (₺)</label>
@@ -2331,11 +2331,23 @@
     document.getElementById('procGoodsCost').addEventListener('input', syncProcFromTotal);
     document.getElementById('procQty').addEventListener('input', syncProcFromUnit);
 
+    function updateProcurementTotal() {
+      const qty = Math.max(0, parseFloat(document.getElementById('procQty').value) || 0);
+      const unit = Math.max(0, parseFloat(document.getElementById('procUnitGoodsCost').value) || 0);
+      const total = Number((qty * unit).toFixed(2));
+      document.getElementById('procGoodsCost').value = total.toFixed(2);
+    }
+    ['procQty', 'procUnitGoodsCost'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateProcurementTotal);
+      document.getElementById(id).addEventListener('change', updateProcurementTotal);
+    });
+    updateProcurementTotal();
+
     document.getElementById('procForm').addEventListener('submit', e => {
       e.preventDefault();
       const product = document.getElementById('procProduct').value;
       const qty = Math.max(0.5, parseFloat(document.getElementById('procQty').value) || 0);
-      const goodsCost = Math.max(0, parseFloat(document.getElementById('procGoodsCost').value) || 0);
+      const unitGoodsCost = Math.max(0, parseFloat(document.getElementById('procUnitGoodsCost').value) || 0);\n      const goodsCost = Number((qty * unitGoodsCost).toFixed(2));\n      document.getElementById('procGoodsCost').value = goodsCost.toFixed(2);
       const shipCost = Math.max(0, parseFloat(document.getElementById('procShipCost').value) || 0);
       const pkgCost = Math.max(0, parseFloat(document.getElementById('procPkgCost').value) || 0);
       const total = goodsCost + shipCost + pkgCost;
@@ -2348,11 +2360,11 @@
       if (editingProcId) {
         const idx = state.procurements.findIndex(x => x.id === editingProcId);
         if (idx !== -1) {
-          state.procurements[idx] = { ...state.procurements[idx], supplier, product, qty, goodsCost, shipCost, pkgCost, paidAmount, dueDate };
+          state.procurements[idx] = { ...state.procurements[idx], supplier, product, qty, unitGoodsCost, goodsCost, shipCost, pkgCost, paidAmount, dueDate };
         }
         editingProcId = null;
       } else {
-        state.procurements.unshift({ id: procId, supplier, product, qty, goodsCost, shipCost, pkgCost, paidAmount, dueDate });
+        state.procurements.unshift({ id: procId, supplier, product, qty, unitGoodsCost, goodsCost, shipCost, pkgCost, paidAmount, dueDate });
       }
       const target = state.stock.find(s => s.category === product);
       const prevSnapshot = target ? { id: target.id, qty: target.qty, cost: target.cost } : null;
@@ -2382,7 +2394,7 @@
         editingProcId = editId;
         document.getElementById('procProduct').value = p.product;
         document.getElementById('procQty').value = String(p.qty);
-        document.getElementById('procGoodsCost').value = String(p.goodsCost);
+        document.getElementById('procUnitGoodsCost').value = String(p.unitGoodsCost ?? (Number(p.qty) ? Number(p.goodsCost) / Number(p.qty) : 0));\n        document.getElementById('procGoodsCost').value = String(p.goodsCost);
         document.getElementById('procUnitGoodsCost').value = p.qty > 0 ? (Number(p.goodsCost) / Number(p.qty)).toFixed(2) : '0';
         document.getElementById('procShipCost').value = String(p.shipCost || 0);
         document.getElementById('procPkgCost').value = String(p.pkgCost || 0);

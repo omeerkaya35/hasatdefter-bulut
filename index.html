@@ -600,7 +600,9 @@
           <input id="consPartner" type="text" required placeholder="Bayi / Yer adı" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           <select id="consProduct" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
             <option value="Zeytinyağı">Zeytinyağı</option>
-            <option value="Kuru İncir">Kuru İncir</option>
+            <option value="Kuru İncir - Duble">Kuru İncir - Duble</option>
+            <option value="Kuru İncir - A3">Kuru İncir - A3</option>
+            <option value="Kuru İncir">Kuru İncir (Eski / Sınıflandırılmamış)</option>
             <option value="Ceviz">Ceviz</option>
           </select>
           <input id="consQty" type="number" step="0.5" min="0.5" required value="10" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
@@ -685,7 +687,9 @@
           </select>
           <select id="wasteProduct" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
             <option value="Zeytinyağı">Zeytinyağı</option>
-            <option value="Kuru İncir">Kuru İncir</option>
+            <option value="Kuru İncir - Duble">Kuru İncir - Duble</option>
+            <option value="Kuru İncir - A3">Kuru İncir - A3</option>
+            <option value="Kuru İncir">Kuru İncir (Eski / Sınıflandırılmamış)</option>
             <option value="Ceviz">Ceviz</option>
           </select>
           <input id="wasteQty" type="number" step="0.5" min="0.5" required value="1" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
@@ -707,7 +711,9 @@
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Ürün Grubu</label>
             <select id="procProduct" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
               <option value="Zeytinyağı">Zeytinyağı</option>
-              <option value="Kuru İncir">Kuru İncir</option>
+              <option value="Kuru İncir - Duble">Kuru İncir - Duble</option>
+            <option value="Kuru İncir - A3">Kuru İncir - A3</option>
+            <option value="Kuru İncir">Kuru İncir (Eski / Sınıflandırılmamış)</option>
               <option value="Ceviz">Ceviz</option>
             </select>
           </div>
@@ -2328,9 +2334,11 @@
       const qty = Math.max(0.5, parseFloat(document.getElementById('wasteQty').value) || 0);
       const available = state.stock.filter(s => s.category === product).reduce((sum, s) => sum + (Number(s.qty) || 0), 0);
       if (available < qty) { showToast(`Yetersiz stok: ${available.toFixed(2)} kg mevcut.`); return; }
-      applyFifoStockDelta(product, qty, -1);
-      const stItem = state.stock.find(s => s.category === product);
-      const costImpact = Number((qty * (stItem ? stItem.cost : 0)).toFixed(2));
+      const allocation = applyFifoStockDelta(product, qty, -1);
+      const costImpact = Number(allocation.reduce((sum, part) => {
+        const unitCost = Number(part.stockSnapshot && part.stockSnapshot.cost) || 0;
+        return sum + (Number(part.qty) || 0) * unitCost;
+      }, 0).toFixed(2));
       state.wasteLogs = state.wasteLogs || [];
       state.wasteLogs.unshift({ id: 'w_' + Date.now(), type, product, qty, costImpact });
       saveState();

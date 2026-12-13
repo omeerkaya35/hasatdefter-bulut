@@ -2347,7 +2347,8 @@
       e.preventDefault();
       const product = document.getElementById('procProduct').value;
       const qty = Math.max(0.5, parseFloat(document.getElementById('procQty').value) || 0);
-      const unitGoodsCost = Math.max(0, parseFloat(document.getElementById('procUnitGoodsCost').value) || 0);\n      const goodsCost = Number((qty * unitGoodsCost).toFixed(2));\n      document.getElementById('procGoodsCost').value = goodsCost.toFixed(2);
+      const unitGoodsCost = Math.max(0, parseFloat(document.getElementById('procUnitGoodsCost').value) || 0);
+      const goodsCost = Number((qty * unitGoodsCost).toFixed(2));\n      document.getElementById('procGoodsCost').value = goodsCost.toFixed(2);
       const shipCost = Math.max(0, parseFloat(document.getElementById('procShipCost').value) || 0);
       const pkgCost = Math.max(0, parseFloat(document.getElementById('procPkgCost').value) || 0);
       const total = goodsCost + shipCost + pkgCost;

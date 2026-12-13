@@ -686,8 +686,12 @@
             <input id="procQty" type="number" step="0.5" min="0.5" required value="100" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-[#4b5249] mb-1">Toptan Temin (₺)</label>
-            <input id="procGoodsCost" type="number" step="1" min="0" required value="30000" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Birim Temin Ücreti (₺/kg)</label>
+            <input id="procUnitCost" type="number" step="0.01" min="0" value="300" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Toplam Temin Ücreti (₺)</label>
+            <input id="procGoodsCost" type="number" step="0.01" min="0" required value="30000" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Nakliye (₺)</label>
@@ -2160,6 +2164,24 @@
         }).join('') || '<tr><td colspan="6" class="py-3 text-xs text-[#60675e]">Müşteri kaydı yok.</td></tr>';
       }
     }
+
+    const procQtyInput = document.getElementById('procQty');
+    const procUnitCostInput = document.getElementById('procUnitCost');
+    const procTotalCostInput = document.getElementById('procGoodsCost');
+    let procurementCostEditMode = 'unit';
+    function syncProcurementCost(source) {
+      const qty = Math.max(0, Number(procQtyInput.value) || 0);
+      if (source === 'total') {
+        procurementCostEditMode = 'total';
+        if (qty > 0) procUnitCostInput.value = (Math.max(0, Number(procTotalCostInput.value) || 0) / qty).toFixed(2);
+      } else {
+        procurementCostEditMode = 'unit';
+        procTotalCostInput.value = (Math.max(0, Number(procUnitCostInput.value) || 0) * qty).toFixed(2);
+      }
+    }
+    procUnitCostInput.addEventListener('input', () => syncProcurementCost('unit'));
+    procTotalCostInput.addEventListener('input', () => syncProcurementCost('total'));
+    procQtyInput.addEventListener('input', () => syncProcurementCost(procurementCostEditMode));
 
     document.getElementById('procForm').addEventListener('submit', e => {
       e.preventDefault();

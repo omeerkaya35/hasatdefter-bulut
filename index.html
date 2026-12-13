@@ -311,6 +311,7 @@
             <h2 class="text-base font-semibold">Stok &amp; Parti Yönetimi</h2>
             <p class="text-xs text-[#60675e]">Erken hasat 0,4 asit zeytinyağı, A1 Aydın Sarılop incir ve Chandler ceviz</p>
           </div>
+          <button id="clearStockBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-xl border border-red-300 text-red-700 hover:bg-red-50 transition self-start sm:self-auto">Stokları Tamamen Temizle</button>
           <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-xl border border-[#dcd9cf] hover:bg-[#f2f0ea] transition self-start sm:self-auto">
             <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>CSV İndir
           </button>
@@ -972,11 +973,7 @@
 
     const STORAGE_KEY = 'hasatdefter_bulut_v1';
     const DEFAULT_STATE = {
-      stock: [
-        { id: 's1', name: 'Erken Hasat 0,4 Asit Zeytinyağı', category: 'Zeytinyağı', qty: 420, cost: 310 },
-        { id: 's2', name: 'A1 Aydın Sarılop Kuru İncir', category: 'Kuru İncir', qty: 85, cost: 460 },
-        { id: 's3', name: 'Chandler Ceviz (İç/Kabuklu)', category: 'Ceviz', qty: 18, cost: 390 },
-      ],
+      stock: [],
       calc: { raw: 1550, pack: 145, label: 18, shipping: 135, price: 2350 },
       tasks: [
         { id: 't1', text: 'Müstahsil makbuzu ve stopaj oranlarını teyit et', done: false },
@@ -999,13 +996,13 @@
       pkgStock: {
         '750 ml Cam Şişe': 0,
         '1L PET Şişe': 0,
-        '3L PET Şişe': 120,
+        '3L PET Şişe': 0,
         '3L Teneke': 0,
-        '5L Teneke': 60,
-        '500g Sızdırmaz Kap': 150,
-        '1 kg Sızdırmaz Kap': 120,
-        '2 kg Sızdırmaz Kap': 80,
-        'Poşet': 200
+        '5L Teneke': 0,
+        '500g Sızdırmaz Kap': 0,
+        '1 kg Sızdırmaz Kap': 0,
+        '2 kg Sızdırmaz Kap': 0,
+        'Poşet': 0
       },
       oilKgPerLiter: 0.916,
       listPrices: {
@@ -1571,6 +1568,7 @@
     }
 
     function restoreConsignmentStockAllocation(consignment, qty) {
+      if (consignment && consignment.stockReset === true) return;
       const amount = Math.max(0, Number(qty) || 0);
       const allocation = Array.isArray(consignment.stockAllocation) ? consignment.stockAllocation : null;
       if (!allocation || !allocation.length) {
@@ -2266,6 +2264,69 @@
       showToast('Tedarik kaydı silindi.');
     });
 
+
+    document.getElementById('clearStockBtn').addEventListener('click', async () => {
+      if (!fbAuth.currentUser || !cloudReady || cloudConflict) {
+        showToast('Bulut bağlantısı hazır değil. Stok temizliği yapılmadı.');
+        return;
+      }
+      const ok = window.confirm('Yalnızca stok verileri silinecek: ürün stok kartları ve miktarları, tüm ambalaj stokları, tedarik kayıtları, fire/numune hareketleri temizlenecek. Siparişler, müşteriler, tahsilatlar ve diğer işletme kayıtları korunacak. Bu işlem geri alınamaz. Devam edilsin mi?');
+      if (!ok) return;
+      const previousState = structuredClone(state);
+      state.stock = [];
+      state.pkgStock = Object.fromEntries(Object.keys(state.pkgStock || DEFAULT_STATE.pkgStock).map(key => [key, 0]));
+      state.procurements = [];
+      state.wasteLogs = [];
+      state.orders = (state.orders || []).map(order => ({
+        ...order,
+        stockDeducted: false,
+        stockAllocation: [],
+        items: Array.isArray(order.items) ? order.items.map(line => ({ ...line, stockAllocation: [] })) : order.items
+      }));
+      state.consignments = (state.consignments || []).map(item => ({
+        ...item, stockReset: true, stockAllocation: [], returnedStockAllocation: {}
+      }));
+      try {
+        const ref = fbDb.collection('users').doc(fbAuth.currentUser.uid).collection('app').doc('state');
+        const expectedRevision = cloudRevision;
+        await fbDb.runTransaction(async tx => {
+          const snap = await tx.get(ref);
+          const data = snap.exists ? snap.data() : null;
+          const serverRevision = data && Number.isFinite(Number(data.revision)) ? Number(data.revision) : 0;
+          if (serverRevision !== expectedRevision) {
+            const err = new Error('Bulut verisi başka bir cihazda değişmiş. Sayfayı yenileyip tekrar deneyin.');
+            err.code = 'cloud-conflict';
+            throw err;
+          }
+          tx.set(ref, {
+            state: structuredClone(state),
+            revision: serverRevision + 1,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            schemaVersion: 1
+          }, { merge: true });
+        });
+        cloudRevision = expectedRevision + 1;
+        cloudLocalDirty = false;
+        cloudSaveSequence++;
+        clearTimeout(cloudWriteTimer);
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+        renderAll();
+        renderPackagingCosts();
+        renderOrders();
+        renderConsignments();
+        renderWasteAndCrm();
+        showToast('Stoklar tamamen temizlendi ve buluta kaydedildi.');
+      } catch (err) {
+        state = previousState;
+        if (err && err.code === 'cloud-conflict') {
+          cloudConflict = true;
+          setSyncStatus('Cihazlar arası değişiklik çakışması', false);
+        }
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+        renderAll();
+        showToast('Stok temizlenemedi: ' + (err.message || 'Bulut kaydı başarısız'));
+      }
+    });
 
     document.getElementById('wasteForm').addEventListener('submit', e => {
       e.preventDefault();

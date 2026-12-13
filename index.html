@@ -2536,13 +2536,19 @@
     }
 
     document.getElementById('supabaseUrlInput').addEventListener('input', e => {
-      state.supabaseUrl = e.target.value;
+      state.supabaseUrl = e.target.value.trim();
+      saveState();
+    });
+    document.getElementById('cloudEndpointInput').addEventListener('input', e => {
+      state.cloudLabel = e.target.value.trim();
       saveState();
     });
     document.getElementById('supabasePushBtn').addEventListener('click', supabasePush);
     document.getElementById('supabasePullBtn').addEventListener('click', supabasePull);
 
     window.addEventListener('load', () => {
+      document.getElementById('supabaseUrlInput').value = state.supabaseUrl || '';
+      document.getElementById('cloudEndpointInput').value = state.cloudLabel || '';
       if (window.lucide) window.lucide.createIcons();
       renderAll();
       renderPackagingCosts();

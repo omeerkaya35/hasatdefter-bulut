@@ -1745,7 +1745,7 @@
       const orderDate = document.getElementById('orderDate').value || new Date().toISOString().slice(0, 10);
       const deliveryDate = document.getElementById('orderDeliveryDate').value || (delivery === 'Teslim Edildi' ? orderDate : '');
       const unitPrice = qty > 0 ? saleTotal / qty : 0;
-      const listUnit = Number((state.listPrices || {})[prod]) || 0;
+      const listUnit = getListPrice(prod);
       const listTotal = qty * listUnit;
       const disc = listTotal > 0 ? Math.max(0, ((listTotal - saleTotal) / listTotal) * 100) : 0;
       el.textContent = `Liste: ${fmtTRY(listUnit)}/br · Birim: ${fmtTRY(unitPrice)} · İndirim: %${disc.toFixed(1)}`;

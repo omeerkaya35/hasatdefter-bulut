@@ -1099,8 +1099,10 @@
       const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
       if (error) return cloudStatus(error.message, true);
       const remote = await fetchMyCloudState(); cloudRevision = Number(remote?.revision) || 0; cloudConflict = false;
+      if (remote && JSON.stringify(state) === JSON.stringify(DEFAULT_STATE)) applyRemoteCloudPayload(remote);
+      startCloudPolling();
       renderCloudAuth(data.session);
-      cloudStatus(remote ? 'Giriş başarılı. Bulutta sürüm ' + cloudRevision + ' var; eşitlemeden önce veriyi inceleyin.' : 'Giriş başarılı. Bu hesapta henüz bulut kaydı yok.');
+      cloudStatus(remote ? 'Giriş başarılı. Otomatik bulut eşitlemesi etkin · sürüm ' + cloudRevision : 'Giriş başarılı. Bu hesapta henüz bulut kaydı yok; ilk eşitleme için Güvenli eşitle düğmesini kullanın.');
     }
     async function cloudSignUp() {
       const email = document.getElementById('cloudAuthEmail').value.trim(), password = document.getElementById('cloudAuthPassword').value;

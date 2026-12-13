@@ -1698,30 +1698,17 @@
       return String(product || '').startsWith('Kuru İncir') ? (Number(prices['Kuru İncir']) || 0) : 0;
     }
 
-    function computeOrderNetProfit(order) {
-      const stockCategory = getStockCategory(order.product);
-      const factor = order.product === 'Zeytinyağı' ? (Number(state.oilKgPerLiter) || 0.916) : 1;
-      const allocatedCost = Array.isArray(order.stockAllocation) && order.stockAllocation.length
-        ? order.stockAllocation.reduce((sum, part) => sum + (Number(part.qty) || 0) * (Number(part.stockSnapshot && part.stockSnapshot.cost) || 0), 0)
-        : null;
-      const stockLots = state.stock.filter(item => item.category === stockCategory);
-      const stockQty = stockLots.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-      const weightedUnitCost = stockQty > 0
-        ? stockLots.reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.cost) || 0), 0) / stockQty
-        : 0;
-      const productCost = allocatedCost !== null
-        ? allocatedCost
-        : (Number(order.qty) || 0) * weightedUnitCost * factor;
-      const pkgInfo = calcOrderPkgCost(order.product, order.qty, order.pkg);
-      const pkgCost = typeof order.pkgCost === 'number' ? order.pkgCost : pkgInfo.totalPkg;
-      const saleTotal = Number(order.saleTotal) || 0;
-      const feeRate = 0;
-      const listUnit = getListPrice(order.product) || (Number(order.qty) > 0 ? saleTotal / Number(order.qty) : 0);
-      const listTotal = Math.max(saleTotal, (Number(order.qty) || 0) * listUnit);
-      const discountPct = listTotal > 0 ? Math.max(0, ((listTotal - saleTotal) / listTotal) * 100) : 0;
-      const ship = Number(order.shippingCost) || 0;
-      const net = saleTotal - productCost - pkgCost - ship - (saleTotal * feeRate);
-      return { net, pkgCost, ship, discountPct };
+    function computeOrderNetProfit(order){
+      let net=0,pkgCost=0,listValue=0,discountValue=0;
+      for(const line of orderLines(order)){
+        const q=Number(line.qty)||0,cat=getStockCategory(line.product),factor=line.product==="Zeytinyağı"?(Number(state.oilKgPerLiter)||0.916):1;
+        const allocated=Array.isArray(line.stockAllocation)&&line.stockAllocation.length?line.stockAllocation.reduce((a,p)=>a+(Number(p.qty)||0)*(Number(p.stockSnapshot&&p.stockSnapshot.cost)||0),0):null;
+        const lots=state.stock.filter(z=>z.category===cat),sq=lots.reduce((a,z)=>a+(Number(z.qty)||0),0),wc=sq?lots.reduce((a,z)=>a+(Number(z.qty)||0)*(Number(z.cost)||0),0)/sq:0;
+        const cost=allocated!==null?allocated:q*wc*factor,pc=typeof line.pkgCost==="number"?line.pkgCost:calcOrderPkgCost(line.product,q,line.pkg).totalPkg,sale=Number(line.saleTotal)||0,lt=q*(getListPrice(line.product)||(q?sale/q:0));
+        net+=sale-cost-pc;pkgCost+=pc;listValue+=lt;discountValue+=Math.max(0,lt-sale);
+      }
+      const ship=Number(order.shippingCost)||0;net-=ship;
+      return {net:net,pkgCost:pkgCost,ship:ship,discountPct:listValue?discountValue/listValue*100:0};
     }
 
     function syncOrderFromListAndPct() {
@@ -1777,12 +1764,10 @@
       const prods = ['Zeytinyağı', 'Kuru İncir - Duble', 'Kuru İncir - A3', 'Kuru İncir', 'Ceviz'];
       tbody.innerHTML = prods.map(p => {
         const listP = getListPrice(p);
-        const pOrders = state.orders.filter(o => o.product === p);
-        const rev = pOrders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
-        const avgDisc = pOrders.length
-          ? pOrders.reduce((a, o) => a + computeOrderNetProfit(o).discountPct, 0) / pOrders.length
-          : 0;
-        const netSum = pOrders.reduce((a, o) => a + computeOrderNetProfit(o).net, 0);
+        const pLines = state.orders.flatMap(o => orderLines(o).filter(x => x.product === p).map(x => ({line:x,ship:(Number(o.shippingCost)||0)/Math.max(1,orderLines(o).length)})));
+        const rev = pLines.reduce((a,x)=>a+(Number(x.line.saleTotal)||0),0);
+        const avgDisc = pLines.length?pLines.reduce((a,x)=>{const q=Number(x.line.qty)||0,lt=q*getListPrice(p),st=Number(x.line.saleTotal)||0;return a+(lt>0?Math.max(0,(lt-st)/lt*100):0);},0)/pLines.length:0;
+        const netSum = pLines.reduce((a,x)=>{const q=Number(x.line.qty)||0,lots=state.stock.filter(z=>z.category===getStockCategory(p)),sq=lots.reduce((n,z)=>n+(Number(z.qty)||0),0),wc=sq?lots.reduce((n,z)=>n+(Number(z.qty)||0)*(Number(z.cost)||0),0)/sq:0,f=p==='Zeytinyağı'?(Number(state.oilKgPerLiter)||0.916):1,pc=typeof x.line.pkgCost==='number'?x.line.pkgCost:calcOrderPkgCost(p,q,x.line.pkg).totalPkg;return n+(Number(x.line.saleTotal)||0)-q*wc*f-pc-x.ship;},0);
         return `
           <tr>
             <td class="py-2 pr-2 font-medium">${escapeHtml(p)}</td>
@@ -1803,53 +1788,16 @@
       return orders.filter(o => !o.createdAt || new Date(o.createdAt).getTime() >= cutoff);
     }
 
-    function renderOrders() {
-      const tbody = document.getElementById('orderTableBody');
-      if (!tbody) return;
-      const periodSel = document.getElementById('orderPeriodFilter');
-      if (periodSel) periodSel.value = state.orderPeriod || 'all';
-      const visibleOrders = filterOrdersByPeriod(state.orders);
-      tbody.innerHTML = visibleOrders.map(o => {
-        const info = computeOrderNetProfit(o);
-        const s = Number(o.saleTotal) || 0;
-        const partialVal = typeof o.collectedAmount === 'number' ? o.collectedAmount : Math.round(s * 0.5);
-        return `
-          <tr>
-            <td class="py-3 pr-4 font-medium">${escapeHtml(o.customer)}</td>
-            <td class="py-3 px-3 text-[#60675e]">${escapeHtml(o.product)} <span class="text-[11px] text-amberwarm-700">(-%${info.discountPct.toFixed(1)})</span></td>
-            <td class="py-3 px-3 text-right">${o.qty} ${o.product === 'Zeytinyağı' ? 'L' : 'kg'}</td>
-            <td class="py-3 px-3">${escapeHtml(o.pkg)} <span class="text-xs text-[#60675e]">(${fmtTRY(info.pkgCost)} · Kargo ${fmtTRY(info.ship)})</span></td>
-            <td class="py-3 px-3 space-y-1 text-xs">
-              <div class="text-[#60675e]">Sip: ${escapeHtml((o.orderDate || (o.createdAt || '').slice(0, 10) || '-'))}</div>
-              <input type="date" data-order-delivery-date="${o.id}" value="${escapeHtml(o.deliveryDate || '')}" class="px-1.5 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white" />
-            </td>
-            <td class="py-3 px-3">
-              <select data-order-delivery="${o.id}" class="px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white">
-                <option value="Teslim Edilmedi" ${o.delivery === 'Teslim Edilmedi' ? 'selected' : ''}>Teslim Edilmedi</option>
-                <option value="Teslim Edildi" ${o.delivery === 'Teslim Edildi' ? 'selected' : ''}>Teslim Edildi</option>
-              </select>
-            </td>
-            <td class="py-3 px-3 space-y-1">
-              <select data-order-payment="${o.id}" class="px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white">
-                <option value="Ödenmedi" ${o.payment === 'Ödenmedi' ? 'selected' : ''}>Ödenmedi</option>
-                <option value="Kısmen Ödendi" ${o.payment === 'Kısmen Ödendi' ? 'selected' : ''}>Kısmen Ödendi</option>
-                <option value="Ödendi" ${o.payment === 'Ödendi' ? 'selected' : ''}>Ödendi</option>
-              </select>
-              ${o.payment === 'Kısmen Ödendi' ? `<input type="number" min="0" max="${s}" step="10" data-order-partial="${o.id}" value="${partialVal}" class="block w-24 px-2 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white" title="Tahsil edilen ₺" />` : ''}
-            </td>
-            <td class="py-3 px-3 text-right font-semibold ${info.net >= 0 ? 'text-olive-800' : 'text-red-700'}">${fmtTRY(info.net)}</td>
-            <td class="py-3 pl-3 text-right whitespace-nowrap space-x-2">
-              <button type="button" data-edit-order="${o.id}" class="text-xs text-olive-700 hover:underline">Düzenle</button>
-              <button type="button" data-copy-order="${o.id}" class="text-xs text-olive-700 hover:underline">Fiş</button>
-              <button type="button" data-del-order="${o.id}" class="text-xs text-red-700 hover:underline">Sil</button>
-            </td>
-          </tr>
-        `;
-      }).join('') || '<tr><td colspan="8" class="py-4 text-sm text-[#60675e]">Bu dönemde sipariş yok.</td></tr>';
-      renderAnalyticsSummary();
+    function renderOrders(){
+      const tbody=document.getElementById('orderTableBody');if(!tbody)return;const period=document.getElementById('orderPeriodFilter');if(period)period.value=state.orderPeriod||'all';
+      tbody.innerHTML=filterOrdersByPeriod(state.orders).map(o=>{
+        const info=computeOrderNetProfit(o),lines=orderLines(o),sale=lines.reduce((a,x)=>a+(Number(x.saleTotal)||0),0),partial=typeof o.collectedAmount==='number'?o.collectedAmount:Math.round(sale*.5);
+        const detail=lines.map(x=>escapeHtml(x.product)+' · '+x.qty+(x.product==='Zeytinyağı'?' L':' kg')+' · '+escapeHtml(x.pkg||'Ambalajsız')).join('<br>');
+        return '<tr><td class="py-3 pr-4 font-medium">'+escapeHtml(o.customer)+'</td><td class="py-3 px-3 text-[#60675e]">'+detail+'<div class="text-[11px] text-amberwarm-700">İndirim: %'+info.discountPct.toFixed(1)+'</div></td><td class="py-3 px-3 text-right">'+fmtTRY(sale)+'</td><td class="py-3 px-3">'+fmtTRY(info.pkgCost)+' · Kargo '+fmtTRY(info.ship)+'</td><td class="py-3 px-3 space-y-1 text-xs"><div>Sip: '+escapeHtml(o.orderDate||(o.createdAt||'').slice(0,10)||'-')+'</div><input type="date" data-order-delivery-date="'+o.id+'" value="'+escapeHtml(o.deliveryDate||'')+'" class="px-1.5 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white"></td><td class="py-3 px-3"><select data-order-delivery="'+o.id+'" class="px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white"><option value="Teslim Edilmedi" '+(o.delivery==='Teslim Edilmedi'?'selected':'')+'>Teslim Edilmedi</option><option value="Teslim Edildi" '+(o.delivery==='Teslim Edildi'?'selected':'')+'>Teslim Edildi</option></select></td><td class="py-3 px-3"><select data-order-payment="'+o.id+'" class="px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white"><option value="Ödenmedi" '+(o.payment==='Ödenmedi'?'selected':'')+'>Ödenmedi</option><option value="Kısmen Ödendi" '+(o.payment==='Kısmen Ödendi'?'selected':'')+'>Kısmen Ödendi</option><option value="Ödendi" '+(o.payment==='Ödendi'?'selected':'')+'>Ödendi</option></select>'+(o.payment==='Kısmen Ödendi'?'<input type="number" min="0" max="'+sale+'" step="10" data-order-partial="'+o.id+'" value="'+partial+'" class="block w-24 px-2 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white">':'')+'</td><td class="py-3 px-3 text-right font-semibold '+(info.net>=0?'text-olive-800':'text-red-700')+'">'+fmtTRY(info.net)+'</td><td class="py-3 pl-3 text-right whitespace-nowrap space-x-2"><button type="button" data-edit-order="'+o.id+'" class="text-xs text-olive-700">Düzenle</button><button type="button" data-copy-order="'+o.id+'" class="text-xs text-olive-700">Fiş</button><button type="button" data-del-order="'+o.id+'" class="text-xs text-red-700">Sil</button></td></tr>';
+      }).join('')||'<tr><td colspan="9" class="py-4 text-sm text-[#60675e]">Bu dönemde sipariş yok.</td></tr>';renderAnalyticsSummary();
     }
 
-    // Keep the active input mounted while the user types. Re-render only after editing ends.
+        // Keep the active input mounted while the user types. Re-render only after editing ends.
     document.getElementById('pkgCostGrid').addEventListener('input', e => {
       const cKey = e.target.dataset.pkgCost;
       const sKey = e.target.dataset.pkgStock;
@@ -1903,45 +1851,23 @@
     });
     document.getElementById('orderQty').addEventListener('input', syncOrderPackagingUI);
 
-    document.getElementById('orderForm').addEventListener('submit', e => {
+    document.getElementById('orderForm').addEventListener('submit',e=>{
       e.preventDefault();
-      const customer = document.getElementById('orderCustomer').value.trim();
-      const product = document.getElementById('orderProduct').value;
-      const qty = parseFloat(document.getElementById('orderQty').value) || 0;
-      const pkg = product === 'Ceviz' ? getWalnutBagText(qty) : document.getElementById('orderPkg').value;
-      const delivery = document.getElementById('orderDelivery').value;
-      const payment = document.getElementById('orderPayment').value;
-      const saleTotal = parseFloat(document.getElementById('orderSaleTotal').value) || 0;
-      const shippingCost = Math.max(0, parseFloat(document.getElementById('orderShipping').value) || 0);
-      const orderDate = document.getElementById('orderDate').value || new Date().toISOString().slice(0, 10);
-      const deliveryDate = document.getElementById('orderDeliveryDate').value || (delivery === 'Teslim Edildi' ? orderDate : '');
-      const collectedAmount = payment === 'Ödendi' ? saleTotal : (payment === 'Kısmen Ödendi' ? Math.round(saleTotal * 0.5) : 0);
-      const pkgInfo = calcOrderPkgCost(product, qty, pkg);
-      if (!customer || qty <= 0 || saleTotal < 0) return;
-      const existingIndex = editingOrderId ? state.orders.findIndex(o => o.id === editingOrderId) : -1;
-      const previousOrder = existingIndex >= 0 ? state.orders[existingIndex] : null;
-      const newOrder = { id: editingOrderId || ('o_' + Date.now()), customer, product, qty, pkg, pkgCost: pkgInfo.totalPkg, shippingCost, orderDate, deliveryDate, delivery, payment, saleTotal, collectedAmount, stockDeducted: false, createdAt: previousOrder?.createdAt || new Date().toISOString() };
-      if (previousOrder?.stockDeducted && !applyOrderStockDelta(previousOrder, 1)) return;
-      if (delivery === 'Teslim Edildi' && !applyOrderStockDelta(newOrder, -1)) {
-        if (previousOrder?.stockDeducted) applyOrderStockDelta(previousOrder, -1);
-        return;
-      }
-      if (existingIndex >= 0) state.orders[existingIndex] = newOrder;
-      else state.orders.unshift(newOrder);
-      editingOrderId = null;
-      const submitBtn = document.querySelector('#orderForm button[type="submit"]');
-      if (submitBtn) submitBtn.textContent = 'Sipariş Ekle';
-      saveState();
-      renderAll();
-      renderOrders();
-      e.target.reset();
-      document.getElementById('orderQty').value = '4';
-      document.getElementById('orderSaleTotal').value = '2350';
-      syncOrderPackagingUI();
-      showToast(previousOrder ? 'Sipariş güncellendi.' : 'Sipariş eklendi.');
+      const customer=document.getElementById('orderCustomer').value.trim(),delivery=document.getElementById('orderDelivery').value,payment=document.getElementById('orderPayment').value;
+      const shippingCost=Math.max(0,Number(document.getElementById('orderShipping').value)||0),orderDate=document.getElementById('orderDate').value||new Date().toISOString().slice(0,10),deliveryDate=document.getElementById('orderDeliveryDate').value||(delivery==='Teslim Edildi'?orderDate:'');
+      const items=orderDraftItems.map(x=>{const q=Number(x.qty)||0,pkg=x.product==='Ceviz'?getWalnutBagText(q):x.pkg,pc=calcOrderPkgCost(x.product,q,pkg).totalPkg,sale=orderLineTotal(x);return {product:x.product,qty:q,pkg:pkg,unitPrice:Number(x.unitPrice)||0,discountPct:Number(x.discountPct)||0,saleTotal:sale,pkgCost:pc,stockAllocation:[]};});
+      if(!customer||!items.length||items.some(x=>!x.product||x.qty<=0||x.saleTotal<0||(x.product!=='Ceviz'&&!x.pkg))){showToast('Müşteri ve geçerli ürün satırlarını kontrol edin.');return;}
+      const saleTotal=items.reduce((a,x)=>a+x.saleTotal,0),idx=editingOrderId?state.orders.findIndex(x=>x.id===editingOrderId):-1,prev=idx>=0?state.orders[idx]:null;
+      const next={id:editingOrderId||('o_'+Date.now()),customer,items,product:items.length===1?items[0].product:'Çoklu Ürün',qty:items.reduce((a,x)=>a+x.qty,0),pkg:items.length===1?items[0].pkg:'Çoklu Ambalaj',pkgCost:items.reduce((a,x)=>a+x.pkgCost,0),shippingCost,orderDate,deliveryDate,delivery,payment,saleTotal,collectedAmount:payment==='Ödendi'?saleTotal:(payment==='Kısmen Ödendi'?Math.round(saleTotal*.5):0),stockDeducted:false,createdAt:prev?prev.createdAt:new Date().toISOString()};
+      const stockBefore=structuredClone(state.stock),pkgBefore=structuredClone(state.pkgStock||{});
+      if(prev&&prev.stockDeducted&&!applyMultiOrderStock(prev,1)){state.stock=stockBefore;state.pkgStock=pkgBefore;return;}
+      if(delivery==='Teslim Edildi'&&!applyMultiOrderStock(next,-1)){state.stock=stockBefore;state.pkgStock=pkgBefore;return;}
+      if(idx>=0)state.orders[idx]=next;else state.orders.unshift(next);
+      editingOrderId=null;const btn=document.querySelector('#orderForm button[type="submit"]');if(btn)btn.textContent='Sipariş Ekle';
+      saveState();renderAll();renderOrders();e.target.reset();document.getElementById('orderShipping').value='0';initOrderItems();syncOrderPackagingUI();showToast(prev?'Sipariş güncellendi.':'Sipariş eklendi.');
     });
 
-    const orderPeriodEl = document.getElementById('orderPeriodFilter');
+        const orderPeriodEl = document.getElementById('orderPeriodFilter');
     if (orderPeriodEl) {
       orderPeriodEl.addEventListener('change', e => {
         state.orderPeriod = e.target.value;
@@ -1950,75 +1876,28 @@
       });
     }
 
-    document.getElementById('orderTableBody').addEventListener('change', e => {
-      const dId = e.target.dataset.orderDelivery;
-      const ddId = e.target.dataset.orderDeliveryDate;
-      const pId = e.target.dataset.orderPayment;
-      const partId = e.target.dataset.orderPartial;
-      if (dId) {
-        const item = state.orders.find(o => o.id === dId);
-        if (item) {
-          const nextStatus = e.target.value;
-          if (nextStatus === 'Teslim Edildi' && !item.stockDeducted) {
-            if (applyOrderStockDelta(item, -1)) item.delivery = nextStatus;
-          } else if (nextStatus === 'Teslim Edilmedi' && item.stockDeducted) {
-            applyOrderStockDelta(item, 1);
-            item.delivery = nextStatus;
-          } else {
-            item.delivery = nextStatus;
-          }
-          if (item.delivery === 'Teslim Edildi' && !item.deliveryDate) item.deliveryDate = new Date().toISOString().slice(0, 10);
-        }
-      } else if (ddId) {
-        const item = state.orders.find(o => o.id === ddId);
-        if (item) item.deliveryDate = e.target.value;
-      } else if (pId) {
-        const item = state.orders.find(o => o.id === pId);
-        if (item) {
-          item.payment = e.target.value;
-          if (item.payment === 'Ödendi') item.collectedAmount = Number(item.saleTotal) || 0;
-          else if (item.payment === 'Ödenmedi') item.collectedAmount = 0;
-          else if (typeof item.collectedAmount !== 'number') item.collectedAmount = Math.round((Number(item.saleTotal) || 0) * 0.5);
-        }
-      } else if (partId) {
-        const item = state.orders.find(o => o.id === partId);
-        if (item) item.collectedAmount = Math.max(0, parseFloat(e.target.value) || 0);
-      }
-      saveState();
-      renderAll();
-      renderOrders();
+    document.getElementById('orderTableBody').addEventListener('change',e=>{
+      const d=e.target.dataset.orderDelivery,dd=e.target.dataset.orderDeliveryDate,p=e.target.dataset.orderPayment,part=e.target.dataset.orderPartial;
+      if(d){const o=state.orders.find(x=>x.id===d);if(o){const next=e.target.value;if(next==='Teslim Edildi'&&!o.stockDeducted){if(applyMultiOrderStock(o,-1))o.delivery=next;}else if(next==='Teslim Edilmedi'&&o.stockDeducted){if(applyMultiOrderStock(o,1))o.delivery=next;}else o.delivery=next;if(o.delivery==='Teslim Edildi'&&!o.deliveryDate)o.deliveryDate=new Date().toISOString().slice(0,10);}}
+      else if(dd){const o=state.orders.find(x=>x.id===dd);if(o)o.deliveryDate=e.target.value;}
+      else if(p){const o=state.orders.find(x=>x.id===p);if(o){o.payment=e.target.value;if(o.payment==='Ödendi')o.collectedAmount=Number(o.saleTotal)||0;else if(o.payment==='Ödenmedi')o.collectedAmount=0;else if(typeof o.collectedAmount!=='number')o.collectedAmount=Math.round((Number(o.saleTotal)||0)*.5);}}
+      else if(part){const o=state.orders.find(x=>x.id===part);if(o)o.collectedAmount=Math.max(0,Number(e.target.value)||0);}
+      saveState();renderAll();renderOrders();
     });
 
-    document.getElementById('orderTableBody').addEventListener('click', e => {
+        document.getElementById('orderTableBody').addEventListener('click', e => {
       const editId = e.target.dataset.editOrder;
       const copyId = e.target.dataset.copyOrder;
       const delId = e.target.dataset.delOrder;
       if (editId) {
-        const item = state.orders.find(x => x.id === editId);
-        if (!item) return;
-        editingOrderId = item.id;
-        renderCustomerSelect(item.customer);
-        document.getElementById('orderProduct').value = item.product;
-        document.getElementById('orderQty').value = String(item.qty);
-        syncOrderPackagingUI();
-        if (item.product !== 'Ceviz') document.getElementById('orderPkg').value = item.pkg;
-        document.getElementById('orderDelivery').value = item.delivery || 'Teslim Edilmedi';
-        document.getElementById('orderPayment').value = item.payment || 'Ödenmedi';
-        document.getElementById('orderSaleTotal').value = String(item.saleTotal || 0);
-        document.getElementById('orderUnitPrice').value = String(item.qty ? item.saleTotal / item.qty : 0);
-        document.getElementById('orderShipping').value = String(item.shippingCost || 0);
-        document.getElementById('orderDate').value = item.orderDate || '';
-        document.getElementById('orderDeliveryDate').value = item.deliveryDate || '';
-        const submitBtn = document.querySelector('#orderForm button[type="submit"]');
-        if (submitBtn) submitBtn.textContent = 'Siparişi Güncelle';
-        document.getElementById('orderForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        showToast('Sipariş düzenleme modunda. Değişiklikleri kaydedebilirsin.');
-        return;
+        const item=state.orders.find(x=>x.id===editId);if(!item)return;editingOrderId=item.id;renderCustomerSelect(item.customer);initOrderItems(orderLines(item));
+        document.getElementById('orderDelivery').value=item.delivery||'Teslim Edilmedi';document.getElementById('orderPayment').value=item.payment||'Ödenmedi';document.getElementById('orderSaleTotal').value=String(item.saleTotal||0);document.getElementById('orderShipping').value=String(item.shippingCost||0);document.getElementById('orderDate').value=item.orderDate||'';document.getElementById('orderDeliveryDate').value=item.deliveryDate||'';
+        const btn=document.querySelector('#orderForm button[type="submit"]');if(btn)btn.textContent='Siparişi Güncelle';document.getElementById('orderForm').scrollIntoView({behavior:'smooth',block:'center'});showToast('Sipariş düzenleme modunda.');return;
       }
       if (copyId) {
         const o = state.orders.find(x => x.id === copyId);
         if (!o) return;
-        const text = `HasatDefter Fişi — ${o.customer} | ${o.product} (${o.qty}) | Ambalaj: ${o.pkg} | Tutar: ${fmtTRY(o.saleTotal)} | Teslim: ${o.delivery} | Ödeme: ${o.payment}`;
+        const text = `HasatDefter Fişi — ${o.customer} | ${orderLines(o).map(x=>x.product+" ("+x.qty+") "+x.pkg+" "+fmtTRY(x.saleTotal)).join(" ; ")} | Toplam: ${fmtTRY(o.saleTotal)} | Teslim: ${o.delivery} | Ödeme: ${o.payment}`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).catch(() => {});
         }

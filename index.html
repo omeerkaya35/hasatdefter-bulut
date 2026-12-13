@@ -1455,7 +1455,7 @@
     let orderDraftItems = [];
     const ORDER_PRODUCTS = ["Zeytinyağı","Kuru İncir - Duble","Kuru İncir - A3","Ceviz"];
     function orderLineTotal(x){return Math.max(0,Number(x.qty)||0)*Math.max(0,Number(x.unitPrice)||0)*(1-Math.min(99,Math.max(0,Number(x.discountPct)||0))/100);}
-    function newOrderLine(product,qty,pkg,price,discount,listPrice){const n=Number(qty)||1,opts=PKG_OPTIONS[product]||[],lp=listPrice==null?getListPrice(product):Math.max(0,Number(listPrice)||0),selected=product==="Ceviz"?getWalnutBagText(n):(opts.includes(pkg)?pkg:(opts[0]||""));return {product:product,qty:n,pkg:selected,qtyMode:product==="Zeytinyağı"?"packages":"units",listPrice:lp,unitPrice:price==null?lp:(Number(price)||0),discountPct:Number(discount)||0};}
+    function newOrderLine(product,qty,pkg,price,discount,listPrice){const n=Number(qty)||1,opts=PKG_OPTIONS[product]||[],lp=listPrice==null?getListPrice(product):Math.max(0,Number(listPrice)||0),selected=product==="Ceviz"?getWalnutBagText(n):(opts.includes(pkg)?pkg:(opts[0]||""));return {product:product,qty:n,pkg:selected,qtyMode:"units",listPrice:lp,unitPrice:price==null?lp:(Number(price)||0),discountPct:Number(discount)||0};}
     function orderLines(o){return Array.isArray(o.items)&&o.items.length?o.items:[{product:o.product,qty:o.qty,pkg:o.pkg,pkgCost:o.pkgCost,saleTotal:o.saleTotal,discountPct:o.discountPct,stockAllocation:o.stockAllocation}];}
     function renderOrderItemRows(){
       const host=document.getElementById("orderItemsList");if(!host)return;
@@ -1464,11 +1464,11 @@
         const pkg=x.product==="Ceviz"?"<div class='text-xs py-2'>Ambalaj seçimi yok · "+escapeHtml(getWalnutBagText(x.qty))+"</div>":"<select data-line-field='pkg' data-line-index='"+i+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'>"+opts.map(v=>"<option value='"+escapeHtml(v)+"' "+(v===x.pkg?"selected":"")+">"+escapeHtml(v)+"</option>").join("")+"</select>";
         return "<div data-order-line class='grid grid-cols-2 md:grid-cols-6 gap-2 p-3 rounded-lg bg-[#f8f7f4] border'>"+
           "<label class='text-xs md:col-span-2'>Ürün<select data-line-field='product' data-line-index='"+i+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'>"+ORDER_PRODUCTS.map(p=>"<option value='"+p+"' "+(p===x.product?"selected":"")+">"+(p==="Kuru İncir"?"Kuru İncir (Sınıflandırılmamış)":p)+"</option>").join("")+"</select></label>"+
-          "<label class='text-xs'>Miktar<input data-line-field='qty' data-line-index='"+i+"' type='number' min='0.01' step='0.01' value='"+x.qty+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
+          "<label class='text-xs'>"+(x.product==="Zeytinyağı"?"Miktar (litre)":"Miktar (kg)")+"<input data-line-field='qty' data-line-index='"+i+"' type='number' min='0.01' step='0.01' value='"+x.qty+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
           "<label class='text-xs'>Ambalaj"+pkg+"</label>"+
           "<label class='text-xs'>Birim fiyat (₺)<input data-line-field='unitPrice' data-line-index='"+i+"' type='number' min='0' step='0.01' value='"+x.unitPrice+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
           "<label class='text-xs'>İndirim (%)<input data-line-field='discountPct' data-line-index='"+i+"' type='number' min='0' max='99' step='0.1' value='"+x.discountPct+"' class='w-full mt-1 px-2 py-2 text-sm rounded-lg border bg-white'></label>"+
-          "<div class='col-span-2 md:col-span-6 flex justify-between'><b data-line-total>"+fmtTRY(orderLineTotal(x))+"</b><button type='button' data-remove-line='"+i+"' class='text-xs text-red-700'>Satırı kaldır</button></div></div>";
+          "<div class='col-span-2 md:col-span-6 flex justify-between'><span class='text-xs text-[#60675e]'>"+(x.product==="Zeytinyağı"?(x.qty+" L · "+getOrderPkgUnits(x.product,x.qty,x.pkg,x.qtyMode)+" adet ambalaj"):(x.qty+" kg · "+getOrderPkgUnits(x.product,x.qty,x.pkg,x.qtyMode)+" adet ambalaj"))+"</span><b data-line-total>"+fmtTRY(orderLineTotal(x))+"</b><button type='button' data-remove-line='"+i+"' class='text-xs text-red-700'>Satırı kaldır</button></div></div>";
       }).join("");
       const total=orderDraftItems.reduce((a,x)=>a+orderLineTotal(x),0);
       document.getElementById("orderItemsTotal").textContent=fmtTRY(total);

@@ -958,7 +958,7 @@
     const supabaseClient = window.supabase?.createClient
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
       : null;
-    let cloudRevision = 0, cloudSyncTimer = null, cloudSyncBusy = false, cloudConflict = false, applyingCloudState = false;
+    let cloudRevision = 0, cloudSyncTimer = null, cloudSyncBusy = false, cloudConflict = false, applyingCloudState = false, localChangesPending = false, cloudPollTimer = null, cloudPollBusy = false;
     const deviceId = (() => {
       const k = 'hasatdefter_device_id'; let v = localStorage.getItem(k);
       if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : 'device-' + Date.now()); localStorage.setItem(k, v); }
@@ -994,9 +994,10 @@
       if (applyingCloudState || cloudSyncBusy || cloudConflict || localStateRecoveryRequired) return false;
       const session = await currentCloudSession(); if (!session) return false;
       cloudSyncBusy = true;
+      const payloadSnapshot = JSON.parse(JSON.stringify(state));
       try {
         const { data, error } = await supabaseClient.rpc('save_my_hasat_state', {
-          p_payload: state, p_expected_revision: expectedRevision, p_device_id: deviceId
+          p_payload: payloadSnapshot, p_expected_revision: expectedRevision, p_device_id: deviceId
         });
         if (error) throw error;
         const result = Array.isArray(data) ? data[0] : data;
@@ -1006,11 +1007,15 @@
           showToast('SENKRONİZASYON ÇAKIŞMASI: Veri ezilmedi.'); return false;
         }
         if (!result?.saved) throw new Error('Bulut kaydı doğrulanamadı.');
-        cloudRevision = Number(result.revision); renderCloudAuth(session); return true;
+        cloudRevision = Number(result.revision);
+        if (JSON.stringify(state) === JSON.stringify(payloadSnapshot)) localChangesPending = false;
+        else scheduleCloudSync();
+        renderCloudAuth(session); return true;
       } finally { cloudSyncBusy = false; }
     }
     function scheduleCloudSync() {
       if (applyingCloudState || !supabaseClient || cloudConflict || localStateRecoveryRequired) return;
+      localChangesPending = true;
       clearTimeout(cloudSyncTimer);
       cloudSyncTimer = setTimeout(async () => {
         try {
@@ -1022,6 +1027,45 @@
         } catch (e) { cloudStatus('Bulut eşitleme bekliyor: ' + (e.message || 'bağlantı hatası'), true); }
       }, 1500);
     }
+
+    function applyRemoteCloudPayload(remote) {
+      if (!remote?.payload || typeof remote.payload !== 'object' || Array.isArray(remote.payload)) throw new Error('Bulut kayıt biçimi geçersiz.');
+      applyingCloudState = true;
+      try {
+        state = { ...structuredClone(DEFAULT_STATE), ...remote.payload };
+        if (!saveState()) throw new Error('Yerel kayıt doğrulanamadı.');
+        localChangesPending = false;
+      } finally { applyingCloudState = false; }
+      cloudRevision = Number(remote.revision) || 0;
+      cloudConflict = false;
+      renderAll(); renderPackagingCosts(); syncOrderPackagingUI(); renderOrders(); renderRemindersUI();
+      renderWeeklyClosing(); renderProcurements(); renderWasteAndCrm(); renderExecutiveReport(); renderAiAdvisor(); renderConsignments();
+      cloudStatus('Bulutla otomatik eşitlendi · sürüm ' + cloudRevision);
+    }
+    async function refreshCloudFromRemote() {
+      if (cloudPollBusy || !supabaseClient || cloudConflict || localStateRecoveryRequired || document.hidden) return;
+      cloudPollBusy = true;
+      try {
+        const remote = await fetchMyCloudState();
+        if (!remote) return;
+        const revision = Number(remote.revision) || 0;
+        if (revision <= cloudRevision) return;
+        if (localChangesPending) {
+          cloudConflict = true;
+          cloudStatus('Diğer cihazda yeni kayıt var; bu cihazda da bekleyen değişiklik bulundu. Veri ezilmedi. Bulut sürümünü inceleyin.', true);
+          showToast('SENKRONİZASYON ÇAKIŞMASI: Önce bulut sürümünü inceleyin.');
+          return;
+        }
+        applyRemoteCloudPayload(remote);
+        showToast('Diğer cihazdaki değişiklikler bu cihaza aktarıldı.');
+      } catch (e) {
+        cloudStatus('Bulut eşitlemesi bekliyor: ' + (e.message || 'bağlantı hatası'), true);
+      } finally { cloudPollBusy = false; }
+    }
+    function startCloudPolling() {
+      clearInterval(cloudPollTimer);
+      cloudPollTimer = setInterval(refreshCloudFromRemote, 5000);
+    }
     async function safeCloudRestore() {
       try {
         const remote = await fetchMyCloudState();
@@ -1029,13 +1073,8 @@
         const yes = confirm('Bulutta sürüm ' + remote.revision + ' bulundu. Bu sürüm yerel verinizin yerine yüklensin mi? İptal ederseniz yerel kayıt korunur.');
         cloudRevision = Number(remote.revision) || 0; cloudConflict = false;
         if (!yes) { cloudStatus('Yerel kayıt korundu. Bulut sürümü ' + cloudRevision + ' mevcut.'); return; }
-        if (!remote.payload || typeof remote.payload !== 'object' || Array.isArray(remote.payload)) throw new Error('Bulut kayıt biçimi geçersiz.');
-        applyingCloudState = true; state = { ...structuredClone(DEFAULT_STATE), ...remote.payload };
-        const ok = saveState(); applyingCloudState = false;
-        if (!ok) throw new Error('Yerel kayıt doğrulanamadı.');
-        renderAll(); renderPackagingCosts(); syncOrderPackagingUI(); renderOrders(); renderRemindersUI();
-        renderWeeklyClosing(); renderProcurements(); renderWasteAndCrm(); renderExecutiveReport(); renderAiAdvisor(); renderConsignments();
-        cloudStatus('Bulut verisi yüklendi · sürüm ' + cloudRevision); showToast('Bulut sürümü yüklendi.');
+        applyRemoteCloudPayload(remote);
+        showToast('Bulut sürümü yüklendi.');
       } catch (e) { applyingCloudState = false; cloudStatus('Bulut okuma hatası: ' + e.message, true); showToast('Bulut verisi alınamadı.'); }
     }
     async function safeCloudSync() {
@@ -2700,11 +2739,21 @@
       currentCloudSession().then(async session => {
         renderCloudAuth(session);
         if (session) {
-          try { const remote = await fetchMyCloudState(); cloudRevision = Number(remote?.revision) || 0; renderCloudAuth(session); }
-          catch (e) { cloudStatus('Bulut durumu okunamadı: ' + e.message, true); }
+          try {
+            const remote = await fetchMyCloudState();
+            if (remote) {
+              const localIsPristine = JSON.stringify(state) === JSON.stringify(DEFAULT_STATE);
+              if (localIsPristine) applyRemoteCloudPayload(remote);
+              else cloudRevision = Number(remote.revision) || 0;
+            } else cloudRevision = 0;
+            renderCloudAuth(session);
+            startCloudPolling();
+          } catch (e) { cloudStatus('Bulut durumu okunamadı: ' + e.message, true); }
         }
       }).catch(e => cloudStatus('Supabase başlatılamadı: ' + e.message, true));
     } else cloudStatus('Supabase kitaplığı yüklenemedi. İnternet bağlantısını kontrol edin.', true);
+    window.addEventListener('focus', refreshCloudFromRemote);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshCloudFromRemote(); });
 
     window.addEventListener('load', () => {
       document.getElementById('supabaseUrlInput').value = state.supabaseUrl || '';

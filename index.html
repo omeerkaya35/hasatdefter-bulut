@@ -1585,6 +1585,34 @@
       return allocation;
     }
 
+    function restoreConsignmentStockAllocation(consignment, qty) {
+      const amount = Math.max(0, Number(qty) || 0);
+      const allocation = Array.isArray(consignment.stockAllocation) ? consignment.stockAllocation : null;
+      if (!allocation || !allocation.length) {
+        applyFifoStockDelta(consignment.product, amount, 1);
+        return;
+      }
+      const restored = consignment.returnedStockAllocation || {};
+      let remaining = amount;
+      for (const part of allocation) {
+        if (remaining <= 0) break;
+        const alreadyReturned = Number(restored[part.stockId]) || 0;
+        const available = Math.max(0, (Number(part.qty) || 0) - alreadyReturned);
+        const take = Math.min(available, remaining);
+        if (take <= 0) continue;
+        const stockItem = state.stock.find(item => item.id === part.stockId);
+        if (stockItem) stockItem.qty = Number(((Number(stockItem.qty) || 0) + take).toFixed(3));
+        else {
+          const snapshot = part.stockSnapshot && typeof part.stockSnapshot === 'object' ? part.stockSnapshot : null;
+          state.stock.push({ ...(snapshot || {}), id: part.stockId, category: consignment.product, name: snapshot && snapshot.name ? snapshot.name : consignment.product + ' (Konsinye iadesi)', qty: Number(take.toFixed(3)), cost: snapshot && Number.isFinite(Number(snapshot.cost)) ? Number(snapshot.cost) : 0 });
+        }
+        restored[part.stockId] = Number((alreadyReturned + take).toFixed(3));
+        remaining = Number((remaining - take).toFixed(3));
+      }
+      if (remaining > 0.001) applyFifoStockDelta(consignment.product, remaining, 1);
+      consignment.returnedStockAllocation = restored;
+    }
+
     function restoreOrderStockAllocation(order, product, qty) {
       const allocation = Array.isArray(order.stockAllocation) ? order.stockAllocation : null;
       if (!allocation || !allocation.length) {
@@ -2524,9 +2552,9 @@
       if (!partner) return;
       const available = state.stock.filter(s => s.category === product).reduce((sum, s) => sum + (Number(s.qty) || 0), 0);
       if (available < sentQty) { showToast(`Yetersiz stok: ${available.toFixed(2)} kg mevcut.`); return; }
-      applyFifoStockDelta(product, sentQty, -1);
+      const stockAllocation = applyFifoStockDelta(product, sentQty, -1);
       state.consignments = state.consignments || [];
-      state.consignments.unshift({ id: 'cn_' + Date.now(), partner, product, sentQty, soldQty: 0, returnedQty: 0 });
+      state.consignments.unshift({ id: 'cn_' + Date.now(), partner, product, sentQty, soldQty: 0, returnedQty: 0, stockAllocation, returnedStockAllocation: {} });
       saveState();
       renderAll();
       renderConsignments();
@@ -2570,7 +2598,7 @@
         const rem = (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0);
         if (rem < 1) { showToast('İade alınacak konsinye yok.'); return; }
         c.returnedQty = (Number(c.returnedQty) || 0) + 1;
-        applyFifoStockDelta(c.product, 1, 1);
+        restoreConsignmentStockAllocation(c, 1);
       } else {
         return;
       }

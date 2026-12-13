@@ -2477,20 +2477,29 @@
       const key = (state.cloudLabel || '').trim();
       if (!url || !key) { showToast('Önce Supabase URL ve Anahtar girin.'); return; }
       try {
-        const res = await fetch(`${url}/rest/v1/hasat_state`, {
+        const cleanPayload = JSON.parse(JSON.stringify(state));
+        const headers = {
+          'apikey': key,
+          'Authorization': `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'resolution=merge-duplicates,return=minimal'
+        };
+        let res = await fetch(`${url}/rest/v1/hasat_state?on_conflict=id`, {
           method: 'POST',
-          headers: {
-            'apikey': key,
-            'Authorization': `Bearer ${key}`,
-            'Content-Type': 'application/json',
-            'Prefer': 'resolution=merge-duplicates'
-          },
-          body: JSON.stringify([{ id: 'main', payload: state, updated_at: new Date().toISOString() }])
+          headers,
+          body: JSON.stringify([{ id: 'main', payload: cleanPayload, updated_at: new Date().toISOString() }])
         });
-        if (res.ok) { state.lastCloudSync = new Date().toLocaleTimeString('tr-TR'); try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {} refreshCloudBadge(); }
-        showToast(res.ok ? 'Veriler Supabase bulutuna gönderildi.' : 'Supabase yazma hatası (RLS/tablo kontrol edin).');
-      } catch (_) {
-        showToast('Bulut bağlantısı kurulamadı.');
+        if (!res.ok) {
+          const errTxt = await res.text().catch(() => '');
+          showToast(`Supabase ${res.status}: ${errTxt.slice(0, 90) || 'Yazma hatası'}`);
+          return;
+        }
+        state.lastCloudSync = new Date().toLocaleTimeString('tr-TR');
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+        refreshCloudBadge();
+        showToast('Veriler Supabase bulutuna gönderildi.');
+      } catch (err) {
+        showToast(`Bağlantı hatası: ${(err && err.message) ? err.message.slice(0, 80) : 'Ağ erişimi engellendi'}`);
       }
     }
 

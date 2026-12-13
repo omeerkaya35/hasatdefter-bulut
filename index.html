@@ -1452,22 +1452,27 @@
         try {
           const parsed = JSON.parse(String(reader.result || ''));
           if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Geçersiz yedek yapısı');
+          const requiredArrays = ['stock', 'orders', 'customers', 'procurements'];
+          const malformed = requiredArrays.some(key => parsed[key] !== undefined && !Array.isArray(parsed[key]));
+          if (malformed) throw new Error('Yedek içeriğindeki kayıt listeleri geçersiz.');
+          if (!window.confirm('Bu yedek mevcut cihazdaki ve buluttaki uygulama verilerinin yerine geçecek. Önce mevcut verilerinizin JSON yedeğini indirdiniz mi? Devam edilsin mi?')) return;
           state = mergeAppState(parsed);
           saveState();
           renderAll();
-          showToast('JSON yedeği geri yüklendi.');
-        } catch (_) {
-          showToast('Geçersiz JSON dosyası.');
-        }
+          showToast('JSON yedeği geri yüklendi. Bulut kaydı sürüm kontrolünden geçecek.');
+        } catch (err) {
+          showToast(err && err.message ? err.message : 'Geçersiz JSON dosyası.');
+        } finally { e.target.value = ''; }
       };
       reader.readAsText(file);
     });
 
     document.getElementById('resetDemoBtn').addEventListener('click', () => {
+      if (!window.confirm('DİKKAT: Mevcut stok, sipariş, müşteri ve diğer kayıtlar silinerek örnek veriler yüklenecek. Bu işlem buluta da kaydedilir. Devam etmek istiyor musunuz?')) return;
       state = structuredClone(DEFAULT_STATE);
       saveState();
       renderAll();
-      showToast('Örnek verilere dönüldü.');
+      showToast('Örnek veriler yüklendi.');
     });
 
 

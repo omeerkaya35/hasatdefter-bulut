@@ -1875,12 +1875,6 @@
       if (totEl) totEl.textContent = fmtTRY(sum);
     }
 
-    document.getElementById('addOrderLineBtn').addEventListener('click', () => {
-      const lp = state.listPrices || {};
-      draftOrderLines.push({ product: 'Zeytinyağı', qty: 1, pkg: '5L Teneke', unitPrice: Number(lp['Zeytinyağı']) || 380, discountPct: 0 });
-      renderDraftOrderLines();
-    });
-
     document.getElementById('orderLinesContainer').addEventListener('input', e => {
       const idx = parseInt(e.target.dataset.lineIdx, 10);
       const field = e.target.dataset.lineField;

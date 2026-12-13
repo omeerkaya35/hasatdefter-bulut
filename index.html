@@ -1688,10 +1688,18 @@
 
     function computeOrderNetProfit(order) {
       const stockCategory = getStockCategory(order.product);
-      const stockItem = state.stock.find(s => s.category === stockCategory);
-      const unitStockCost = stockItem ? (Number(stockItem.cost) || 0) : 0;
       const factor = order.product === 'Zeytinyağı' ? (Number(state.oilKgPerLiter) || 0.916) : 1;
-      const productCost = (Number(order.qty) || 0) * unitStockCost * factor;
+      const allocatedCost = Array.isArray(order.stockAllocation) && order.stockAllocation.length
+        ? order.stockAllocation.reduce((sum, part) => sum + (Number(part.qty) || 0) * (Number(part.stockSnapshot && part.stockSnapshot.cost) || 0), 0)
+        : null;
+      const stockLots = state.stock.filter(item => item.category === stockCategory);
+      const stockQty = stockLots.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+      const weightedUnitCost = stockQty > 0
+        ? stockLots.reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.cost) || 0), 0) / stockQty
+        : 0;
+      const productCost = allocatedCost !== null
+        ? allocatedCost
+        : (Number(order.qty) || 0) * weightedUnitCost * factor;
       const pkgInfo = calcOrderPkgCost(order.product, order.qty, order.pkg);
       const pkgCost = typeof order.pkgCost === 'number' ? order.pkgCost : pkgInfo.totalPkg;
       const saleTotal = Number(order.saleTotal) || 0;

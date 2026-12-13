@@ -1562,6 +1562,10 @@
         }
       } else if (matches.length) {
         matches[0].qty = Number((matches[0].qty + rem).toFixed(3));
+      } else if (sign > 0 && rem > 0) {
+        // Never lose a stock restoration/return merely because its original category lot is absent.
+        // Cost is intentionally zero because the original lot cost is unknown; the generated lot is visible for correction.
+        state.stock.push({ id: 'restored_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8), name: product + ' (Geri yüklenen stok - maliyet teyit edilmeli)', category: product, qty: Number(rem.toFixed(3)), cost: 0 });
       }
       return allocation;
     }

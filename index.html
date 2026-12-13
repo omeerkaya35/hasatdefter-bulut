@@ -1499,10 +1499,6 @@
       saveState();renderListPriceSettings();
       showToast('Liste fiyatı ve geçerlilik tarihi kaydedildi.');
     });
-    document.getElementById('listPriceSettings').addEventListener('change',e=>{
-      const key=e.target.dataset.listPriceFrom;if(!key)return;
-      state.listPriceSince=state.listPriceSince||{};state.listPriceSince[key]=e.target.value||todayISO();saveState();renderListPriceSettings();
-    });
     function initOrderItems(items){orderDraftItems=(items||[]).map(x=>newOrderLine(x.product,x.qty,x.pkg,x.unitPrice!=null?x.unitPrice:(Number(x.saleTotal)||0)/(Number(x.qty)||1),x.discountPct,x.listPrice));if(!orderDraftItems.length)orderDraftItems=[newOrderLine("Zeytinyağı",1)];renderOrderItemRows();}
     document.getElementById("addOrderItemBtn").addEventListener("click",()=>{orderDraftItems.push(newOrderLine("Zeytinyağı",1));renderOrderItemRows();});
     document.getElementById("orderItemsList").addEventListener("input",e=>{const i=Number(e.target.dataset.lineIndex),k=e.target.dataset.lineField;if(!k||!orderDraftItems[i])return;orderDraftItems[i][k]=Math.max(0,Number(e.target.value)||0);const row=e.target.closest("[data-order-line]");if(row){const amount=row.querySelector("[data-line-total]");if(amount)amount.textContent=fmtTRY(orderLineTotal(orderDraftItems[i]));}const total=orderDraftItems.reduce((a,x)=>a+orderLineTotal(x),0);document.getElementById("orderItemsTotal").textContent=fmtTRY(total);document.getElementById("orderSaleTotal").value=String(Math.round(total*100)/100);});

@@ -12,7 +12,8 @@
     '3L PET Şişe': 3,
     '3L Teneke': 3,
     '5L PET Şişe': 5,
-    '5L Teneke': 5
+    '5L Teneke': 5,
+    'Ambalajsız': 1
   });
   const FIG_PACKAGE_CAPACITIES = Object.freeze({
     '500g Sızdırmaz Kap': 0.5,
@@ -62,8 +63,8 @@
   function getPackageCount(product, qty, packageLabel) {
     const quantity = Math.max(0, Number(qty) || 0);
     if (quantity <= 0) return 0;
-    // Walnut sales are deliberately recorded without a packaging option.
-    if (product === 'Ceviz') return 0;
+    // Walnut sales and explicitly unpackaged oil deliveries have no package units.
+    if (product === 'Ceviz' || (product === 'Zeytinyağı' && String(packageLabel || '').trim() === 'Ambalajsız')) return 0;
     const capacity = product === 'Zeytinyağı'
       ? getOilPkgCapacity(packageLabel)
       : (String(product || '').startsWith('Kuru İncir') ? getFigPkgCapacity(packageLabel) : 1);
@@ -216,7 +217,7 @@
       const product = line.product || (order && order.product) || '';
       const qty = Math.max(0, Number(line.qty) || 0);
       if (qty <= 0 || product === 'Ceviz') return false;
-      return Boolean(line.pkg) && !isReturnableContainer(line.pkg);
+      return Boolean(line.pkg) && line.pkg !== 'Ambalajsız' && !isReturnableContainer(line.pkg);
     });
     const cost = order && order.pkgCost;
     const hasNumericCost = cost !== null && cost !== '' && Number.isFinite(Number(cost)) && Number(cost) >= 0;

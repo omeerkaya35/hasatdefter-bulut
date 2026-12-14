@@ -1711,7 +1711,7 @@
 
     function fmtTRY(val) {
       const n = Number.isFinite(val) ? val : 0;
-      return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(n);
+      return new Intl.NumberFormat('tr-TR', { style: 'currency', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
     }
 
     function showToast(msg) {
@@ -1907,7 +1907,7 @@
       if (productBody) {
         productBody.innerHTML = productRows.map(row => {
           const unit = row.product === 'Zeytinyağı' ? 'L' : 'kg';
-          const qty = `${Number(row.quantity).toLocaleString('tr-TR',{maximumFractionDigits:2})} ${unit}`;
+          const qty = `${Number(row.quantity).toLocaleString('tr-TR',{minimumFractionDigits:0,maximumFractionDigits:2})} ${unit}`;
           const profit = row.profit === null ? 'Maliyet eksik' : fmtTRY(row.profit);
           const unitProfit = row.unitProfit === null ? '—' : `${fmtTRY(row.unitProfit)} / ${unit}`;
           const profitOnCost = row.profitOnCostPct === null ? '—' : `%${row.profitOnCostPct.toFixed(1)}`;
@@ -2756,7 +2756,7 @@
               </select>
             </div>
             <div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Miktar (${isOil ? 'Litre' : 'kg'})</label>
-              <input type="number" step="0.01" min="0.01" data-line-idx="${idx}" data-line-field="qty" data-line-unit="${isOil ? 'L' : 'kg'}" value="${line.qty}" aria-label="Miktar ${isOil ? 'litre' : 'kilogram'}" title="${isOil ? 'Satış miktarı litre; stoktan kg karşılığı düşülür.' : 'Satış miktarı kilogram.'}" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" />
+              <input type="number" step="${line.product.startsWith('Kuru İncir') ? '0.5' : '1'}" min="${line.product.startsWith('Kuru İncir') ? '0.5' : '1'}" data-line-idx="${idx}" data-line-field="qty" data-line-unit="${isOil ? 'L' : 'kg'}" value="${line.qty}" aria-label="Miktar ${isOil ? 'litre' : 'kilogram'}" title="${isOil ? 'Satış miktarı litre; stoktan kg karşılığı düşülür.' : 'Satış miktarı kilogram.'}" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" />
             </div>
             <div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Ambalaj</label>${pkgControl}</div>
             <div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Birim fiyat (₺/${isOil ? 'L' : 'kg'})</label>
@@ -2812,7 +2812,7 @@
       const line = draftOrderLines[idx];
       if (field === 'qty') {
         const rawQty = parseFloat(e.target.value);
-        line.qty = Number.isFinite(rawQty) && rawQty > 0 ? Number(rawQty.toFixed(3)) : 0;
+        line.qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 0;
         line.qtyUnit = line.product === 'Zeytinyağı' ? 'L' : 'kg';
         line.listUnitPriceSnapshot = getOrderListUnitPrice(line.product, line.pkg, line.qty);
         line.unitPrice = Number((line.listUnitPriceSnapshot * (1 - (Number(line.discountPct) || 0) / 100)).toFixed(2));
@@ -2844,7 +2844,7 @@
       const line = draftOrderLines[idx];
       if (field === 'qty') {
         const parsed = Math.max(0, parseFloat(e.target.value) || 0);
-        line.qty = Number(parsed.toFixed(3));
+        line.qty = parsed > 0 ? Number((Math.round(parsed / (line.product.startsWith('Kuru İncir') ? 0.5 : 1)) * (line.product.startsWith('Kuru İncir') ? 0.5 : 1)).toFixed(2)) : 0;
         e.target.value = String(line.qty);
       } else if (field === 'product') {
         line.product = e.target.value;
@@ -2926,8 +2926,8 @@
       for (const line of draftOrderLines) {
         const qty = Number(line.qty);
         const unitPrice = Number(line.unitPrice);
-        if (!line.product || !Number.isFinite(qty) || qty <= 0) {
-          showToast('Her sipariş kaleminde ürün ve sıfırdan büyük, geçerli miktar bulunmalıdır.');
+        const qtyStep = line.product && line.product.startsWith('Kuru İncir') ? 0.5 : 1;\n        const validQtyStep = Number.isFinite(qty) && Math.abs(qty / qtyStep - Math.round(qty / qtyStep)) < 0.000001;\n        if (!line.product || !Number.isFinite(qty) || qty <= 0 || !validQtyStep) {
+          showToast('İncirde miktar 0,5 kg; ceviz ve zeytinyağında 1 kg/L adımlarıyla girilmelidir.');
           return;
         }
         if (line.unitPrice === '' || line.unitPrice === null || !Number.isFinite(unitPrice) || unitPrice < 0) {

@@ -647,7 +647,7 @@
                 <label class="block text-xs font-medium text-[#4b5249]">Müşteri</label>
                 <button id="addCustomerBtn" type="button" class="text-[11px] font-semibold text-olive-700 hover:underline">+ Yeni</button>
               </div>
-              <select id="orderCustomer" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
+              <select id="orderCustomer" required class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
             </div>
             <div>
               <label class="block text-xs font-medium text-[#4b5249] mb-1">Sipariş Notu (en fazla 100 karakter)</label>
@@ -1947,10 +1947,10 @@
       const sel = document.getElementById('orderCustomer');
       if (!sel) return;
       const list = Array.isArray(state.customers) ? state.customers : [];
-      sel.innerHTML = list.length
+      sel.innerHTML = '<option value="">Müşteri seçin…</option>' + (list.length
         ? list.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}${c.note ? ' (' + escapeHtml(c.note) + ')' : ''}</option>`).join('')
-        : '<option value="">Henüz müşteri yok — önce “+ Yeni” ile ekleyin</option>';
-      if (selectedName && list.some(c => c.name === selectedName)) sel.value = selectedName;
+        : '<option value="" disabled>Henüz müşteri yok — önce “+ Yeni” ile ekleyin</option>');
+      sel.value = selectedName && list.some(c => c.name === selectedName) ? selectedName : '';
     }
 
     function computeOrderNetProfit(order) {
@@ -2389,7 +2389,12 @@
 
     document.getElementById('orderForm').addEventListener('submit', e => {
       e.preventDefault();
-      const customer = (document.getElementById('orderCustomer').value || '').trim() || 'Genel Müşteri';
+      const customer = (document.getElementById('orderCustomer').value || '').trim();
+      if (!customer) {
+        showToast('Siparişi kaydetmeden önce müşteri seçin.');
+        document.getElementById('orderCustomer').focus();
+        return;
+      }
       const note = (document.getElementById('orderNote').value || '').trim().slice(0, 100);
       const delivery = document.getElementById('orderDelivery').value;
       const payment = document.getElementById('orderPayment').value === 'Ödendi' ? 'Ödendi' : 'Ödenmedi';
@@ -2502,6 +2507,7 @@
       renderAll();
       renderOrders();
       document.getElementById('orderNote').value = '';
+      document.getElementById('orderCustomer').value = '';
       draftOrderLines = [{ product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', unitPrice: getOrderListUnitPrice('Zeytinyağı', '5L Teneke', 5), listUnitPriceSnapshot: getOrderListUnitPrice('Zeytinyağı', '5L Teneke', 5), discountPct: 0 }];
       renderDraftOrderLines();
       document.getElementById('orderDelivery').value = 'Teslim Edilmedi';

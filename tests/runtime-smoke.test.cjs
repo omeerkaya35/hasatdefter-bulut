@@ -959,6 +959,9 @@ test('üç günlük aynı müşteri siparişleri tek kayıtta birleşir ve tahsi
   harness.el('orderLinesContainer').handlers.input({
     target: { value: '2', dataset: { lineIdx: '0', lineField: 'qty' } }
   });
+  harness.el('orderLinesContainer').handlers.input({
+    target: { value: '100', dataset: { lineIdx: '0', lineField: 'unitPrice' } }
+  });
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
 
   const state = harness.getState();

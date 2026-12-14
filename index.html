@@ -3843,7 +3843,7 @@
         '<p>Konsinye kaydı: <strong>'+report.consignments.length+'</strong></p>' +
         '<p>Fire/hediye/numune maliyet etkisi: <strong>'+fmtTRY(k.wasteGiftSampleCost)+'</strong></p>' +
         '<p>Açık üretici borcu: <strong>'+fmtTRY(k.supplierDebt)+'</strong></p>';
-      document.getElementById('aiReportGeneratedAt').textContent = 'Ekran özeti · '+new Date(report.generatedAt).toLocaleString('tr-TR')+' · '+k.orderCount+' sipariş, '+report.procurements.length+' tedarik kaydı.';
+      document.getElementById('aiReportGeneratedAt').textContent = 'Ekran özeti · '+HasatLogic.getIstanbulDateTime(report.generatedAt)+' · '+k.orderCount+' sipariş, '+report.procurements.length+' tedarik kaydı.';
     }
 
     document.getElementById('downloadAiSourceReportBtn').addEventListener('click', () => {
@@ -3854,7 +3854,7 @@
         const md = [
           '# '+report.reportTitle,
           '',
-          '**Oluşturulma:** '+new Date(report.generatedAt).toLocaleString('tr-TR'),
+          '**Oluşturulma:** '+HasatLogic.getIstanbulDateTime(report.generatedAt),
           '**Kapsam:** '+report.period,
           '',
           '## Yönetici özeti',
@@ -3893,7 +3893,7 @@
         const blob = new Blob([md], {type:'text/markdown;charset=utf-8'});
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
-        link.href = url; link.download = 'HasatDefter-Yapay-Zeka-Analiz-Kaynagi-'+new Date().toISOString().slice(0,10)+'.md';
+        link.href = url; link.download = 'HasatDefter-Yapay-Zeka-Analiz-Kaynagi-'+HasatLogic.toLocalDateKey(new Date())+'.md';
         document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
         showToast('Yapay zekâ analiz kaynak raporu indirildi.');
       } catch (error) {
@@ -3921,7 +3921,7 @@
     function answerCatalogQuestion(q){
       const orders=state.orders||[],procs=state.procurements||[],stock=state.stock||[];const sum=(a,b)=>a+(Number(b)||0);
       const revenue=orders.reduce((a,o)=>a+(Number(o.saleTotal)||0),0),collected=orders.reduce((a,o)=>a+(o.payment==='Ödendi'?(Number(o.saleTotal)||0):0),0),receivable=Math.max(0,revenue-collected),buy=procs.reduce((a,p)=>a+procurementTotal(p),0),stockValue=stock.reduce((a,x)=>a+(Number(x.qty)||0)*(Number(x.cost)||0),0),pkgValue=Object.keys(state.pkgStock||{}).reduce((a,k)=>a+(Number(state.pkgStock[k])||0)*(Number(state.pkgCosts[k])||0),0);
-      const money=fmtTRY, ql=q.toLocaleLowerCase('tr'),today=new Date(),month=today.toISOString().slice(0,7),thisMonth=orders.filter(o=>String(o.date||'').slice(0,7)===month);
+      const money=fmtTRY, ql=q.toLocaleLowerCase('tr'),today=new Date(),month=HasatLogic.toLocalDateKey(today).slice(0,7),thisMonth=orders.filter(o=>String(o.date||'').slice(0,7)===month);
       const customers={};orders.forEach(o=>{const n=o.customer||'Belirtilmemiş';customers[n]=(customers[n]||0)+(Number(o.saleTotal)||0);});
       // Fail closed: only questions with an explicit, reviewable calculation are answered.
       // Other catalog prompts must not fall through to a vaguely related keyword branch.

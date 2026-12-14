@@ -2825,7 +2825,7 @@
           : 'Ambalaj adedi × ambalaj kg değeri = toplam kilogram.';
       }
       const capacity = CONS_PACKAGE_CAPACITY[pkg.value] || 0;
-      if (options.length) qty.value = (Number(count.value) * capacity).toFixed(3).replace(/\\.?0+$/, '');
+      if (options.length) qty.value = (Number(count.value) * capacity).toFixed(3).replace(/\.?0+$/, '');
       total.value = (Math.max(0, Number(qty.value) || 0) * Math.max(0, Number(price.value) || 0)).toFixed(2);
     }
     function renderConsignments() {

@@ -3008,7 +3008,7 @@
       };
     }
 
-    document.getElementById('aiAskForm').addEventListener('submit', async e => {
+    document.getElementById('aiAskForm').addEventListener('submit', e => {
       e.preventDefault();
       const form = e.currentTarget;
       const inp = document.getElementById('aiAskInput');
@@ -3020,33 +3020,17 @@
         inp.focus();
         return;
       }
-      if (!window.hasatCloudSync || !window.hasatCloudSync.isSignedIn()) {
-        answer.textContent = 'Yapay zekâ danışmanını kullanmak için önce HasatDefter bulut hesabınıza giriş yapın.';
-        return;
-      }
       const originalLabel = button.textContent;
       button.disabled = true;
       button.textContent = 'Analiz ediliyor…';
-      answer.textContent = 'Kayıtlarınız inceleniyor; yanıt hazırlanıyor…';
       try {
-        const token = await window.hasatCloudSync.getAccessToken();
-        const response = await fetch('https://bvtkjagpblurhkzqyevj.supabase.co/functions/v1/hasat-ai-advisor', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + token,
-            'apikey': 'sb_publishable_CNwuwOfxz62Is6PAl0YMUA_tsOq9vYq'
-          },
-          body: JSON.stringify({ question: q, context: buildAiAdvisorContext() })
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || payload.message || ('Sunucu hatası (' + response.status + ').'));
-        if (!payload.answer) throw new Error('Yapay zekâ boş yanıt döndürdü. Lütfen tekrar deneyin.');
-        answer.textContent = payload.answer;
+        const result = answerAdvisorQuestion(q);
+        if (!result || !String(result).trim()) throw new Error('Analiz sonucu üretilemedi.');
+        answer.textContent = result;
         inp.value = '';
       } catch (error) {
-        console.error('Hasat AI danışman hatası:', error);
-        answer.textContent = 'Analiz yapılamadı: ' + (error && error.message ? error.message : 'Beklenmeyen bağlantı hatası.');
+        console.error('HasatDefter danışman hatası:', error);
+        answer.textContent = 'Analiz yapılamadı. Soruyu daha açık ifade ederek tekrar deneyin.';
       } finally {
         button.disabled = false;
         button.textContent = originalLabel;

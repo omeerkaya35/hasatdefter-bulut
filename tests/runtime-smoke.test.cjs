@@ -558,6 +558,7 @@ test('aynı müşterinin üç günlük siparişleri çoklu ürün kalemleriyle b
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
 
   harness.el('orderCustomer').value = 'Ali';
+  harness.el('orderDelivery').value = 'Teslim Edildi';
   harness.el('orderDate').value = '2026-12-15';
   harness.el('addOrderLineBtn').handlers.click();
   harness.el('orderLinesContainer').handlers.change({
@@ -566,6 +567,7 @@ test('aynı müşterinin üç günlük siparişleri çoklu ürün kalemleriyle b
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
 
   harness.el('orderCustomer').value = 'Ali';
+  harness.el('orderDelivery').value = 'Teslim Edildi';
   harness.el('orderDate').value = '2026-12-16';
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
 

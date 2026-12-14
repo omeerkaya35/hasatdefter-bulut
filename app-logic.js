@@ -196,6 +196,20 @@
     return stock.filter(item => item.category === product || item.category === category);
   }
 
+  function hasRecordedPackageCost(order) {
+    const lines = Array.isArray(order && order.lines) && order.lines.length ? order.lines : [order || {}];
+    const packagingUsed = lines.some(line => {
+      const product = line.product || (order && order.product) || '';
+      const qty = Math.max(0, Number(line.qty) || 0);
+      if (qty <= 0) return false;
+      return product === 'Ceviz' || Boolean(line.pkg);
+    });
+    const cost = order && order.pkgCost;
+    const hasNumericCost = cost !== null && cost !== '' && Number.isFinite(Number(cost)) && Number(cost) >= 0;
+    // A used package with a zero recorded cost is treated as missing data, not free stock.
+    return hasNumericCost && (!packagingUsed || Number(cost) > 0);
+  }
+
   function calculateSalesFinancials(orders = [], operatingExpenses = [], wasteLogs = []) {
     const rows = Array.isArray(orders) ? orders : [];
     const delivered = rows.filter(order => order && order.delivery === 'Teslim Edildi');
@@ -213,7 +227,7 @@
       collected += getOrderCollected(order);
       const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
       const hasFifoCost = order.stockDeducted === true && movements.length > 0;
-      const hasPackageCost = Number.isFinite(Number(order.pkgCost)) && order.pkgCost !== null && order.pkgCost !== '';
+      const hasPackageCost = hasRecordedPackageCost(order);
       if (!hasFifoCost || !hasPackageCost) incompleteCostOrders += 1;
       if (hasFifoCost) {
         productCost += movements.reduce((sum, movement) =>
@@ -271,7 +285,7 @@
       const row = byDate.get(date), revenue = Math.max(0, Number(order.saleTotal) || 0);
       const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
       const hasFifo = order.stockDeducted === true && movements.length > 0;
-      const hasPackage = order.pkgCost !== null && order.pkgCost !== '' && Number.isFinite(Number(order.pkgCost));
+      const hasPackage = hasRecordedPackageCost(order);
       const productCost = hasFifo ? movements.reduce((sum, m) => sum + Math.max(0, Number(m.qty) || 0) * Math.max(0, Number(m.cost) || 0), 0) : 0;
       const packageCost = hasPackage ? Math.max(0, Number(order.pkgCost) || 0) : 0;
       const shippingCost = Math.max(0, Number(order.shippingCost) || 0);
@@ -446,6 +460,7 @@
     addISOWeeks,
     getOrderCollected,
     calculateSalesFinancials,
+    hasRecordedPackageCost,
     aggregateDailySales,
     aggregateSalesByProduct,
     mergeHistoricalOrders,

@@ -2949,13 +2949,108 @@
     }
 
     document.getElementById('aiTargetMargin').addEventListener('input', renderAiAdvisor);
-    document.getElementById('aiAskForm').addEventListener('submit', e => {
+
+    function buildAiAdvisorContext() {
+      const orders = (state.orders || []).slice(-100).map(o => ({
+        date: o.date || o.orderDate || '',
+        customer: o.customer || '',
+        product: o.product || '',
+        qty: Number(o.qty) || 0,
+        qtyUnit: o.qtyUnit || '',
+        saleTotal: Number(o.saleTotal) || 0,
+        payment: o.payment || 'Ödenmedi',
+        delivery: o.delivery || o.deliveryStatus || '',
+        discountPct: Number(o.discountPct) || 0,
+        lines: Array.isArray(o.lines) ? o.lines.slice(0, 12).map(l => ({
+          product: l.product || '', qty: Number(l.qty) || 0, qtyUnit: l.qtyUnit || '',
+          pkg: l.pkg || '', unitPrice: Number(l.unitPrice) || 0,
+          total: Number(l.total) || 0
+        })) : []
+      }));
+      const procurements = (state.procurements || []).slice(-100).map(p => ({
+        date: p.date || p.orderDate || '', supplier: p.supplier || '', product: p.product || '',
+        qty: Number(p.qty) || 0, unitPrice: Number(p.unitPrice) || 0,
+        goodsCost: Number(p.goodsCost) || 0, shipCost: Number(p.shipCost) || 0,
+        pkgCost: Number(p.pkgCost) || 0, paidAmount: Number(p.paidAmount) || 0,
+        dueDate: p.dueDate || ''
+      }));
+      const customers = (state.customers || []).map(c => ({
+        name: c.name || '', note: c.note || ''
+      }));
+      const stock = (state.stock || []).map(s => ({
+        name: s.name || '', qty: Number(s.qty) || 0, unit: s.unit || '',
+        cost: Number(s.cost) || 0, date: s.date || ''
+      }));
+      const consignments = (state.consignments || []).slice(-60).map(c => ({
+        partner: c.partner || c.location || '', date: c.date || '', product: c.product || '',
+        sentQty: Number(c.sentQty) || 0, soldQty: Number(c.soldQty) || 0,
+        returnedQty: Number(c.returnedQty) || 0, unitPrice: Number(c.unitPrice) || 0,
+        payment: c.payment || 'Ödenmedi'
+      }));
+      const wasteLogs = (state.wasteLogs || []).slice(-60).map(w => ({
+        type: w.type || '', product: w.product || '', qty: Number(w.qty) || 0,
+        costImpact: Number(w.costImpact) || 0
+      }));
+      return {
+        currency: 'TRY',
+        oilKgPerLiter: Number(state.oilKgPerLiter) || 0.91,
+        listPrices: state.listPrices || {},
+        packagingStock: state.pkgStock || {},
+        packagingCosts: state.pkgCosts || {},
+        stockThreshold: Number(state.minStockThreshold) || 0,
+        packagingThreshold: Number(state.pkgAlertThreshold) || 0,
+        stock, orders, procurements, customers, consignments, wasteLogs,
+        counts: {
+          orders: (state.orders || []).length,
+          procurements: (state.procurements || []).length,
+          customers: (state.customers || []).length
+        }
+      };
+    }
+
+    document.getElementById('aiAskForm').addEventListener('submit', async e => {
       e.preventDefault();
+      const form = e.currentTarget;
       const inp = document.getElementById('aiAskInput');
+      const answer = document.getElementById('aiAnswerBox');
+      const button = form.querySelector('button[type="submit"]');
       const q = inp.value.trim();
-      if (!q) return;
-      document.getElementById('aiAnswerBox').textContent = answerAdvisorQuestion(q);
-      inp.value = '';
+      if (!q) {
+        answer.textContent = 'Lütfen önce bir soru yazın.';
+        inp.focus();
+        return;
+      }
+      if (!window.hasatCloudSync || !window.hasatCloudSync.isSignedIn()) {
+        answer.textContent = 'Yapay zekâ danışmanını kullanmak için önce HasatDefter bulut hesabınıza giriş yapın.';
+        return;
+      }
+      const originalLabel = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Analiz ediliyor…';
+      answer.textContent = 'Kayıtlarınız inceleniyor; yanıt hazırlanıyor…';
+      try {
+        const token = await window.hasatCloudSync.getAccessToken();
+        const response = await fetch('https://bvtkjagpblurhkzqyevj.supabase.co/functions/v1/hasat-ai-advisor', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + token,
+            'apikey': 'sb_publishable_CNwuwOfxz62Is6PAl0YMUA_tsOq9vYq'
+          },
+          body: JSON.stringify({ question: q, context: buildAiAdvisorContext() })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || payload.message || ('Sunucu hatası (' + response.status + ').'));
+        if (!payload.answer) throw new Error('Yapay zekâ boş yanıt döndürdü. Lütfen tekrar deneyin.');
+        answer.textContent = payload.answer;
+        inp.value = '';
+      } catch (error) {
+        console.error('Hasat AI danışman hatası:', error);
+        answer.textContent = 'Analiz yapılamadı: ' + (error && error.message ? error.message : 'Beklenmeyen bağlantı hatası.');
+      } finally {
+        button.disabled = false;
+        button.textContent = originalLabel;
+      }
     });
 
 

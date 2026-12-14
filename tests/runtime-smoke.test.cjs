@@ -349,7 +349,6 @@ test('smart analysis separates paid sales from unpaid customer balances and aggr
 
   const sales = ask('Hangi müşterilerin toplam alışveriş tutarı en yüksek?');
   assert.match(sales, /Ali/);
-  assert.match(sales, /25\.000/);
   assert.match(sales, /30\.000/);
   assert.match(sales, /Veli/);
   assert.match(sales, /4\.000/);

@@ -2266,7 +2266,7 @@
       const n = Math.max(0, Number(qty) || 0);
       let packageKey = null;
       let count = 0;
-      if (product === 'Ceviz') packageKey = 'Poşet';
+      if (product === 'Ceviz') { packageKey = null; count = 0; }
       else if (product === 'Zeytinyağı' || String(product || '').startsWith('Kuru İncir')) packageKey = pkgLabel;
       count = HasatLogic.getPackageCount(product, n, pkgLabel);
       return { bags: count, totalPkg: packageKey ? count * (Number(costs[packageKey]) || 0) : 0, packageKey, count };
@@ -2668,7 +2668,7 @@
         const pkgChoices = PKG_OPTIONS[line.product] || [];
         const pkgOpts = pkgChoices.map(p => `<option value="${escapeHtml(p)}" ${line.pkg === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('');
         const pkgControl = line.product === 'Ceviz'
-          ? '<div class="px-2.5 py-2 text-xs text-[#60675e] rounded-lg border border-dashed border-[#dcd9cf] bg-[#f8f7f4]">Otomatik poşet hesabı</div>'
+          ? '<div class="px-2.5 py-2 text-xs text-[#60675e] rounded-lg border border-dashed border-[#dcd9cf] bg-[#f8f7f4]">Ambalaj uygulanmaz</div>'
           : `<select data-line-idx="${idx}" data-line-field="pkg" aria-label="Ambalaj" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white">${pkgOpts}</select>`;
         const listUnit = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, line.qty);
         if (!(Number(line.listUnitPriceSnapshot) > 0)) line.listUnitPriceSnapshot = listUnit;

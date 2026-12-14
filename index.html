@@ -2796,21 +2796,34 @@
       '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5,
       '500g Sızdırmaz Kap': 0.5, '1 kg Sızdırmaz Kap': 1, '2 kg Sızdırmaz Kap': 2
     };
-    function syncConsignmentForm() {
+    function updateConsignmentTotals() {
       const product = document.getElementById('consProduct').value;
       const pkg = document.getElementById('consPackage');
       const count = document.getElementById('consPackageCount');
       const qty = document.getElementById('consQty');
       const price = document.getElementById('consUnitPrice');
-      const total = document.getElementById('consTotal');
+      const options = product === 'Zeytinyağı' || product === 'Kuru İncir';
+      const capacity = CONS_PACKAGE_CAPACITY[pkg.value] || 0;
+      if (options) {
+        const amount = Number(count.value) * capacity;
+        qty.value = Number.isFinite(amount) ? String(Number(amount.toFixed(3))) : '';
+      }
+      document.getElementById('consTotal').value =
+        (Math.max(0, Number(qty.value) || 0) * Math.max(0, Number(price.value) || 0)).toFixed(2);
+    }
+    function syncConsignmentForm() {
+      const product = document.getElementById('consProduct').value;
+      const pkg = document.getElementById('consPackage');
+      const count = document.getElementById('consPackageCount');
+      const qty = document.getElementById('consQty');
       const oil = product === 'Zeytinyağı';
       const fig = product === 'Kuru İncir';
-      const selectedPackage = pkg.value;
+      const previousPackage = pkg.value;
       const options = oil
         ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke']
         : (fig ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'] : []);
       pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
-      if (options.includes(selectedPackage)) pkg.value = selectedPackage;
+      if (options.includes(previousPackage)) pkg.value = previousPackage;
       pkg.disabled = !options.length;
       count.disabled = !options.length;
       if (!options.length) {
@@ -2819,16 +2832,14 @@
         qty.placeholder = 'Miktar (kg)';
         document.getElementById('consQtyHelp').textContent = 'Ceviz ambalaj seçimi olmadan kilogram olarak kaydedilir.';
       } else {
-        count.value = count.value && Number(count.value) > 0 ? count.value : '1';
+        if (!Number(count.value) || Number(count.value) < 1) count.value = '1';
         qty.readOnly = true;
         qty.placeholder = oil ? 'Toplam litre' : 'Toplam kilogram';
         document.getElementById('consQtyHelp').textContent = oil
           ? 'Ambalaj adedi × ambalaj litresi = toplam litre. Stoktan kg karşılığı düşülür.'
           : 'Ambalaj adedi × ambalaj kg değeri = toplam kilogram.';
       }
-      const capacity = CONS_PACKAGE_CAPACITY[pkg.value] || 0;
-      if (options.length) qty.value = (Number(count.value) * capacity).toFixed(3).replace(/\.?0+$/, '');
-      total.value = (Math.max(0, Number(qty.value) || 0) * Math.max(0, Number(price.value) || 0)).toFixed(2);
+      updateConsignmentTotals();
     }
     function renderConsignments() {
       const el = document.getElementById('consList');
@@ -2849,13 +2860,11 @@
       }).join('') || '<li class="py-3 text-xs text-[#60675e]">Konsinye kaydı yok.</li>';
     }
 
-    ['consProduct','consPackage','consPackageCount','consQty','consUnitPrice'].forEach(id => {
-      const el = document.getElementById(id);
-      el.addEventListener(id === 'consQty' || id === 'consUnitPrice' ? 'input' : 'change', () => {
-        if (id === 'consProduct' || id === 'consPackage' || id === 'consPackageCount') syncConsignmentForm();
-        else document.getElementById('consTotal').value = (Math.max(0, Number(document.getElementById('consQty').value)||0) * Math.max(0, Number(document.getElementById('consUnitPrice').value)||0)).toFixed(2);
-      });
-    });
+    document.getElementById('consProduct').addEventListener('change', syncConsignmentForm);
+    document.getElementById('consPackage').addEventListener('change', updateConsignmentTotals);
+    document.getElementById('consPackageCount').addEventListener('input', updateConsignmentTotals);
+    document.getElementById('consQty').addEventListener('input', updateConsignmentTotals);
+    document.getElementById('consUnitPrice').addEventListener('input', updateConsignmentTotals);
     document.getElementById('consForm').addEventListener('submit', e => {
       e.preventDefault();
       const partner = document.getElementById('consPartner').value.trim();

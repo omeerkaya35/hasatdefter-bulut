@@ -2819,9 +2819,10 @@
         const priceInput = document.querySelector(`[data-line-idx="${idx}"][data-line-field="unitPrice"]`);
         if (priceInput) priceInput.value = String(line.unitPrice);
       } else if (field === 'unitPrice') {
-        line.unitPrice = Math.max(0, parseFloat(e.target.value) || 0);
-        const listUnit = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, line.qty) || line.unitPrice || 1;
-        line.discountPct = listUnit > 0 ? Math.max(0, Math.min(99, ((listUnit - line.unitPrice) / listUnit) * 100)) : 0;
+        line.unitPrice = e.target.value === '' ? NaN : Number(e.target.value);
+        const listUnit = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, line.qty) || 1;
+        line.discountPct = Number.isFinite(line.unitPrice) && line.unitPrice >= 0 && listUnit > 0
+          ? Math.max(0, Math.min(99, ((listUnit - line.unitPrice) / listUnit) * 100)) : 0;
         const discountInput = document.querySelector(`[data-line-idx="${idx}"][data-line-field="discountPct"]`);
         if (discountInput) discountInput.value = line.discountPct.toFixed(1);
       } else if (field === 'discountPct') {

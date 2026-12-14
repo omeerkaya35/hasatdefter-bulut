@@ -303,19 +303,14 @@
 
     <!-- Single-line Navigation -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 overflow-x-auto">
-      <nav role="tablist" aria-label="Ana sekmeler" class="inline-flex items-center gap-1 p-1 rounded-xl bg-[#efede7]">
-        <button role="tab" aria-selected="true" data-tab="overview" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Genel Bakış</button>
-        <button role="tab" aria-selected="false" data-tab="stock" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Stok &amp; Ürünler</button>
-        <button role="tab" aria-selected="false" data-tab="procurement" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Tedarik</button>
-        <button role="tab" aria-selected="false" data-tab="calculator" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Reçete &amp; Kâr</button>
-        <button role="tab" aria-selected="false" data-tab="orders" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Siparişler</button>
-        <button role="tab" aria-selected="false" data-tab="packaging" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Ambalaj</button>
-        <button role="tab" aria-selected="false" data-tab="tasks" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Görevler</button>
-        <button role="tab" aria-selected="false" data-tab="reminders" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Hatırlatmalar</button>
-        <button role="tab" aria-selected="false" data-tab="non-sales" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Satış Dışı Çıkışlar</button>
-        <button role="tab" aria-selected="false" data-tab="ai-report" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Yapay Zekâ Raporu</button>
-        <button role="tab" aria-selected="false" data-tab="cost-management" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Maliyet Yönetimi</button>
-        <button role="tab" aria-selected="false" data-tab="smart-analysis" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Akıllı İşletme Analizi</button>
+      <nav role="tablist" aria-label="Ana menü" class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#efede7]">
+        <button role="tab" aria-selected="true" data-tab="overview" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Genel Bakış</button>
+        <button role="tab" aria-selected="false" data-tab="orders" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Siparişler ve Satışlar</button>
+        <button role="tab" aria-selected="false" data-tab="stock" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Ürün ve Ambalaj Stoku</button>
+        <button role="tab" aria-selected="false" data-tab="procurement" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Tedarik</button>
+        <button role="tab" aria-selected="false" data-tab="cost-management" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Maliyet ve Kârlılık</button>
+        <button role="tab" aria-selected="false" data-tab="tasks" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Görev ve Hatırlatmalar</button>
+        <button role="tab" aria-selected="false" data-tab="reports" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Raporlar</button>
       </nav>
     </div>
   </header>
@@ -335,7 +330,7 @@
         </div>
         <div class="card p-5">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
-            <span>Seçili Reçete Brüt Katkısı</span>
+            <span>Seçili Ürün Tahmini Kârı</span>
             <i data-lucide="trending-up" class="w-4 h-4 text-olive-700"></i>
           </div>
           <p id="kpiNetProfit" class="text-2xl font-bold mt-2 tracking-tight text-olive-800">₺0</p>
@@ -343,7 +338,7 @@
         </div>
         <div class="card p-5">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
-            <span>Reçete Brüt Katkı Oranı</span>
+            <span>Tahmini Kâr Marjı</span>
             <i data-lucide="percent" class="w-4 h-4 text-amberwarm-600"></i>
           </div>
           <p id="kpiMargin" class="text-2xl font-bold mt-2 tracking-tight">0%</p>
@@ -381,7 +376,7 @@
         </div>
         <div class="card p-5">
           <div class="mb-4">
-            <h2 class="text-base font-semibold">Maliyet Dağılımı (Reçete)</h2>
+            <h2 class="text-base font-semibold">Birim Maliyet Dağılımı</h2>
             <p class="text-xs text-[#60675e]">Ham ürün, ambalaj, kargo ve kesintiler</p>
           </div>
           <div class="relative h-72">
@@ -499,7 +494,7 @@
       <div class="card p-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
           <div>
-            <h2 class="text-base font-semibold">Stok &amp; Parti Yönetimi</h2>
+            <h2 class="text-base font-semibold">Ürün Stoku</h2>
             <p class="text-xs text-[#60675e]">Erken hasat 0,4 asit zeytinyağı, A1 Aydın Sarılop incir ve Chandler ceviz</p>
           </div>
           <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-xl border border-[#dcd9cf] hover:bg-[#f2f0ea] transition self-start sm:self-auto">
@@ -518,7 +513,7 @@
             <input id="alertPkgMin" type="number" min="0" step="1" class="w-20 px-2 py-1 rounded-lg border border-[#dcd9cf] bg-white text-[#1c221b]" />
           </label>
         </div>
-        <p class="text-xs text-[#60675e] mb-4">Tüm fiziksel ürün stokları kilogram (kg) olarak tutulur. Zeytinyağı satışları litre (L) girilir ve teslimde ayarlanabilir katsayıyla kg karşılığı stoktan düşülür. Stok girişleri <strong>Tedarik</strong> sekmesinden yapılır.</p>
+        <p class="text-xs text-[#60675e] mb-4">Tüm fiziksel ürün stokları kilogram (kg) olarak tutulur. Zeytinyağı satışları litre (L) girilir ve teslimde ayarlanabilir katsayıyla kg karşılığı stoktan düşülür. Ürün girişleri <strong>Tedarik → Ürün Tedariki</strong> bölümünden yapılır. Ambalaj miktarları aşağıdaki ambalaj stok bölümünde izlenir.</p>
 
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left">
@@ -544,8 +539,8 @@
         <div class="card p-5 lg:col-span-2 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-semibold">Reçete, Ambalaj &amp; Net Kâr Hesaplayıcı</h2>
-              <p class="text-xs text-[#60675e]">Müstahsil makbuzu, stopaj, POS komisyonu ve ambalaj kalemlerini anlık hesaplar</p>
+              <h2 class="text-base font-semibold">Ürün Maliyet ve Kârlılık Analizi</h2>
+              <p class="text-xs text-[#60675e]">Ürün, ambalaj, etiket, nakliye ve kesinti varsayımlarıyla birim maliyet, başabaş fiyatı ve tahmini kârı hesaplar.</p>
             </div>
             <select id="presetSelect" class="px-3 py-1.5 text-sm rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
               <option value="oil5">5L Erken Hasat Teneke</option>
@@ -611,7 +606,7 @@
       <div class="card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-semibold">Operasyon &amp; Hasat Görevleri</h2>
+            <h2 class="text-base font-semibold">Görevler</h2>
             <p class="text-xs text-[#60675e]">Alım, dolum, etiketleme ve sevkiyat adımlarını takip edin</p>
           </div>
           <div class="flex items-center gap-1.5">
@@ -796,7 +791,7 @@
     <section id="panel-packaging" class="hidden space-y-6">
       <div class="card p-5 space-y-4">
         <div>
-          <h2 class="text-base font-semibold">Ambalaj Maliyetleri &amp; Stok Değeri</h2>
+          <h2 class="text-base font-semibold">Ambalaj Stoku ve Birim Maliyetleri</h2>
           <p class="text-xs text-[#60675e]">Birim ambalaj maliyetleri siparişlere, stok değerine ve kârlılık hesabına otomatik yansır</p>
         </div>
                 <form id="pkgAddForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
@@ -826,7 +821,7 @@
 
         <div class="card p-5 lg:col-span-2 space-y-4">
           <div>
-            <h2 class="text-base font-semibold">Hatırlatma Girdileri &amp; Mesajlar</h2>
+            <h2 class="text-base font-semibold">Müşteri Sipariş Hatırlatmaları</h2>
             <p class="text-xs text-[#60675e]">Tekrar periyodunu seçin, hatırlatma mesajını kopyalayın veya gönderin</p>
           </div>
           <form id="reminderForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
@@ -892,8 +887,8 @@
     <section id="panel-procurement" class="hidden space-y-6">
       <div class="card p-5 space-y-4">
         <div>
-          <h2 class="text-base font-semibold">Tedarik / Mal Alımları Defteri</h2>
-          <p class="text-xs text-[#60675e]">Toptan ürün temini, nakliye ve nakliye ambalajını ayrı girin; stok ve kârlılık otomatik güncellensin</p>
+          <h2 class="text-base font-semibold">Ürün Tedariki</h2>
+          <p class="text-xs text-[#60675e]">Ürün alımlarını, miktarı, birim fiyatı ve nakliye giderlerini kaydedin. FIFO ürün stoğu otomatik güncellenir.</p>
         </div>
         <form id="procForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
           <div>
@@ -959,6 +954,7 @@
           </table>
         </div>
       </div>
+      <div class="card p-5 space-y-3"><h3 class="font-semibold">Ambalaj Tedariki</h3><p class="text-xs text-[#60675e]">Ambalaj alımlarını adet, birim alış fiyatı ve tarih bilgisiyle kaydedin. Stok ve ağırlıklı ortalama maliyet güncellenir.</p><form id="costPackageForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><select id="costPackageName" required class="px-3 py-2 text-sm rounded-lg border"><option value="">Ambalaj seçin</option></select><input id="costPackageDate" type="date" required class="px-3 py-2 text-sm rounded-lg border"/><input id="costPackageQty" type="number" min="1" step="1" required placeholder="Adet" class="px-3 py-2 text-sm rounded-lg border"/><input id="costPackageUnitPrice" type="number" min="0.01" step="0.01" required placeholder="Birim alış fiyatı ₺" class="px-3 py-2 text-sm rounded-lg border"/><button class="sm:col-span-2 px-4 py-2 rounded-xl bg-olive-800 text-white" type="submit">Ambalaj alımını kaydet</button></form><div id="costPackageHistory" class="space-y-2 text-xs"></div></div>
     </section>
   </main>
 
@@ -1031,9 +1027,9 @@
 <section id="panel-cost-management" class="hidden space-y-6">
 <div class="card p-5 space-y-3"><h2 class="text-xl font-bold">Maliyet Yönetimi</h2><p class="text-sm text-[#60675e]">Tedarik kayıtları parti bazında listelenir. Yeni ambalaj alımları tarihçeye eklenir ve mevcut stok ile ağırlıklı ortalama birim maliyet güncellenir. Eski alım fiyatı kaydı olmayan ambalajların geçmiş fiyatı tahmin edilmez.</p><div id="costKpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div></div>
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-5"><div class="card p-5"><h3 class="font-semibold mb-3">Tedarik partileri</h3><div id="costLotTable" class="overflow-x-auto text-sm"></div></div><div class="card p-5"><h3 class="font-semibold mb-3">Mevcut stok maliyeti</h3><div id="costStockTable" class="space-y-2 text-sm"></div></div></div>
-<div class="grid grid-cols-1 xl:grid-cols-2 gap-5"><div class="card p-5 space-y-3"><h3 class="font-semibold">Ambalaj satın alma kaydı</h3><form id="costPackageForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><select id="costPackageName" required class="px-3 py-2 text-sm rounded-lg border"><option value="">Ambalaj seçin</option></select><input id="costPackageDate" type="date" required class="px-3 py-2 text-sm rounded-lg border"/><input id="costPackageQty" type="number" min="1" step="1" required placeholder="Adet" class="px-3 py-2 text-sm rounded-lg border"/><input id="costPackageUnitPrice" type="number" min="0.01" step="0.01" required placeholder="Birim alış fiyatı ₺" class="px-3 py-2 text-sm rounded-lg border"/><button class="sm:col-span-2 px-4 py-2 rounded-xl bg-olive-800 text-white" type="submit">Ambalaj alımını kaydet</button></form><div id="costPackageHistory" class="space-y-2 text-xs"></div></div>
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
 <div class="card p-5 space-y-3"><h3 class="font-semibold">Sabit işletme giderleri</h3><p class="text-xs text-[#60675e]">Elektrik, telefon, depolama, araç vb. giderleri kaydedin. Bu kayıtlar olmadan net kâr iddiasında bulunulmaz.</p><form id="operatingExpenseForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><input id="operatingExpenseDate" type="date" required class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseName" required placeholder="Gider adı" class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseAmount" type="number" min="0.01" step="0.01" required placeholder="Tutar ₺" class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseNote" placeholder="Açıklama (isteğe bağlı)" class="px-3 py-2 text-sm rounded-lg border"/><button class="sm:col-span-2 px-4 py-2 rounded-xl bg-olive-800 text-white" type="submit">Gideri kaydet</button></form><div id="operatingExpenseHistory" class="space-y-2 text-xs"></div></div></div></section>
-<section id="panel-smart-analysis" class="hidden space-y-6"><div class="card p-5 space-y-3"><h2 class="text-xl font-bold">Akıllı İşletme Analizi</h2><p class="text-sm text-[#60675e]">110 hazır soru. Yanıtlar uygulamadaki kayıtlar üzerinden yerel olarak hesaplanır; ücretli yapay zekâ servisi kullanılmaz. Eksik veri varsa açıkça belirtilir.</p><input id="analysisQuestionSearch" type="search" placeholder="Sorularda ara..." class="w-full px-3 py-2 rounded-lg border"/><div id="analysisQuestionGroups" class="space-y-3"></div></div></section>
+<section id="panel-smart-analysis" class="hidden space-y-6"><div class="card p-5 space-y-3"><h2 class="text-xl font-bold">Hazır İşletme Analizleri</h2><p class="text-sm text-[#60675e]">110 hazır soru. Yanıtlar uygulamadaki kayıtlar üzerinden yerel olarak hesaplanır; ücretli yapay zekâ servisi kullanılmaz. Eksik veri varsa açıkça belirtilir.</p><input id="analysisQuestionSearch" type="search" placeholder="Sorularda ara..." class="w-full px-3 py-2 rounded-lg border"/><div id="analysisQuestionGroups" class="space-y-3"></div></div></section>
     <section id="panel-ai-report" class="hidden space-y-6">
       <div class="card p-6 space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-4">
@@ -1375,12 +1371,22 @@
       document.querySelectorAll('[role="tab"]').forEach(btn => {
         btn.setAttribute('aria-selected', String(btn.dataset.tab === tabName));
       });
+      const panelGroups = {
+        overview: ['overview'],
+        orders: ['orders'],
+        stock: ['stock', 'packaging', 'non-sales'],
+        procurement: ['procurement'],
+        'cost-management': ['calculator', 'cost-management'],
+        tasks: ['tasks', 'reminders'],
+        reports: ['smart-analysis', 'ai-report']
+      };
+      const visiblePanels = new Set(panelGroups[tabName] || [tabName]);
       ['overview', 'stock', 'procurement', 'orders', 'packaging', 'calculator', 'tasks', 'reminders', 'non-sales', 'ai-report', 'cost-management', 'smart-analysis'].forEach(name => {
-        document.getElementById('panel-' + name).classList.toggle('hidden', name !== tabName);
+        document.getElementById('panel-' + name).classList.toggle('hidden', !visiblePanels.has(name));
       });
       renderCharts();
       if (tabName === 'cost-management') renderCostManagement();
-      if (tabName === 'smart-analysis') renderAnalysisQuestions();
+      if (tabName === 'reports') renderAnalysisQuestions();
     }
 
     function renderAll() {

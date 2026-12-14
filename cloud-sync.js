@@ -42,6 +42,7 @@
     let disposed = false;
     let applyingRemote = false;
     let handledUserId = null;
+    let cloudInitialized = false;
 
     const deviceId = getOrCreateDeviceId();
 
@@ -91,12 +92,13 @@
 
       if (data && data.payload && typeof data.payload === 'object') {
         revision = Number(data.revision) || 0;
+        cloudInitialized = true;
         applyState(data.payload, { source: 'cloud', revision, updatedAt: data.updated_at });
         publishStatus('connected', 'Bulut verileri yüklendi.');
       } else {
         revision = 0;
-        publishStatus('syncing', 'İlk kayıt buluta aktarılıyor…');
-        await saveNow();
+        cloudInitialized = false;
+        publishStatus('empty', 'Bulutta henüz kayıt yok. Bu cihazdaki veriler otomatik yüklenmedi; önce doğru yedeği seçip elle eşitleyin.');
       }
       subscribeRealtime();
     }
@@ -155,12 +157,13 @@
       }
       const saved = Array.isArray(data) ? data[0] : data;
       if (saved && saved.revision !== undefined) revision = Number(saved.revision) || revision;
+      cloudInitialized = true;
       publishStatus('connected', 'Tüm değişiklikler buluta kaydedildi.');
       return saved;
     }
 
     function scheduleSave() {
-      if (!user || applyingRemote || disposed) return;
+      if (!user || !cloudInitialized || applyingRemote || disposed) return;
       if (saveTimer) clearTimeout(saveTimer);
       publishStatus('syncing', 'Değişiklikler sıraya alındı…');
       saveTimer = setTimeout(() => {
@@ -176,6 +179,7 @@
         user = null;
         handledUserId = null;
         revision = 0;
+        cloudInitialized = false;
         stopRealtime();
         onUser(null);
         publishStatus('local', 'Bu cihazda kayıt; bulut hesabına giriş yapılmadı.');

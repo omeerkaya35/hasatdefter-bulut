@@ -2251,8 +2251,16 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(String(reader.result || ''));
-          const candidate = parsed && parsed.state && typeof parsed.state === 'object' ? parsed.state : parsed;
+          const isWrappedBackup = parsed && Object.prototype.hasOwnProperty.call(parsed, 'state');
+          if (isWrappedBackup && (parsed.format !== 'HasatDefterBackup' || !parsed.state || typeof parsed.state !== 'object' || Array.isArray(parsed.state))) {
+            throw new Error('Yedek biçimi geçersiz');
+          }
+          const candidate = isWrappedBackup ? parsed.state : parsed;
           if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) throw new Error('Yedek biçimi geçersiz');
+          const collectionKeys = ['stock', 'orders', 'procurements', 'customers', 'consignments'];
+          const hasRecognizedCollection = collectionKeys.some(key => Array.isArray(candidate[key]));
+          const hasMalformedCollection = collectionKeys.some(key => Object.prototype.hasOwnProperty.call(candidate, key) && !Array.isArray(candidate[key]));
+          if (!hasRecognizedCollection || hasMalformedCollection) throw new Error('Yedek içeriği eksik veya bozuk');
           const previousState = structuredClone(state);
           localStorage.setItem(`${STORAGE_KEY}_before_import_${Date.now()}`, JSON.stringify(state));
           state = normalizeState(candidate);

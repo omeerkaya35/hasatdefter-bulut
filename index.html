@@ -1821,7 +1821,7 @@
           <tr>
             <td class="py-3 pr-4 font-medium">${escapeHtml(item.name)}</td>
             <td class="py-3 px-3 text-[#60675e]">${escapeHtml(item.category)}</td>
-            <td class="py-3 px-3 text-right ${isLow ? 'text-amberwarm-700 font-semibold' : ''}">${Number(item.qty).toFixed(3)} kg</td>
+            <td class="py-3 px-3 text-right ${isLow ? 'text-amberwarm-700 font-semibold' : ''}">${Number(item.qty).toFixed(2)} kg</td>
             <td class="py-3 px-3 text-right">${fmtTRY(item.cost)}</td>
             <td class="py-3 px-3 text-right font-medium">${fmtTRY(item.qty * item.cost)}</td>
             <td class="py-3 pl-3 text-right text-xs text-[#60675e]">Tedarikten yönetilir</td>

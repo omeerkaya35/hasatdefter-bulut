@@ -458,6 +458,7 @@ test('consignment deducts package inventory, records sold quantity, and returns 
   harness.el('consProduct').value = 'Zeytinyağı';
   harness.el('consPackage').value = '5L Teneke';
   harness.el('consPackageCount').value = '2';
+  harness.el('consQty').value = '10';
   harness.el('consUnitPrice').value = '400';
   harness.el('consPayment').value = 'Ödenmedi';
   harness.el('consDate').value = '2026-12-14';

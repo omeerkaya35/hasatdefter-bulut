@@ -115,3 +115,21 @@ test('cloud sync refuses to overwrite when the server reports a revision conflic
   assert.ok(statuses.some(status => status.state === 'conflict'));
   sync.dispose();
 });
+
+
+test('cloud sync does not auto-upload local data when the cloud account has no state', async () => {
+  const fake = makeClient();
+  fake.setCloudRow(null);
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => ({ stock: [{ id: 'stale-local-data', qty: 999 }] }),
+    applyState: () => {},
+    onStatus: status => statuses.push(status)
+  });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  assert.equal(fake.rpcCalls.length, 0);
+  assert.ok(statuses.some(status => status.state === 'empty'));
+  sync.dispose();
+});

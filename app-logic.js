@@ -193,10 +193,15 @@
     return (Array.isArray(stock) ? stock : []).filter(item => {
       const itemCategory = String(item.category || '').trim().toLocaleLowerCase('tr-TR');
       const itemName = String(item.name || '').trim().toLocaleLowerCase('tr-TR');
-      // A named product batch can match only its exact grade. A3 must not
-      // silently draw from Duble Premium (or the reverse).
-      return itemCategory === normalized || itemName.startsWith(normalized + ' ') ||
-        itemName === normalized || itemCategory === String(category).toLocaleLowerCase('tr-TR');
+      if (normalized === 'kuru incir duble premium') {
+        // Legacy generic/Duble batches are accepted as Premium only; A3 is excluded.
+        return itemCategory === normalized || itemCategory === 'kuru incir' ||
+          itemCategory === 'kuru incir duble' || itemName.startsWith(normalized + ' ') ||
+          itemName.startsWith('kuru incir duble ') ||
+          (itemName.startsWith('kuru incir ') && !itemName.includes(' a3'));
+      }
+      // A3 can draw only from explicitly identified A3 stock.
+      return itemCategory === normalized || itemName.startsWith(normalized + ' ') || itemName === normalized;
     });
   }
 

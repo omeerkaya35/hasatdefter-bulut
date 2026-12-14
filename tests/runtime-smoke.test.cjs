@@ -180,13 +180,13 @@ test('legacy data migration creates a recovery copy and preserves the oil sale a
     }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 4);
+  assert.equal(state.schemaVersion, 5);
   assert.equal(state.orders[0].qty, 10);
   assert.equal(state.orders[0].qtyUnit, 'L');
   assert.equal(state.orders[0].saleTotal, 4000);
   assert.equal(state.orders[0].payment, 'Ödenmedi');
   assert.equal(state.orders[0].legacyPartialCollectedAmount, 1000);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v4'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v5'));
   assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), JSON.stringify(state));
 });
 

@@ -34,8 +34,9 @@
   }
 
   function getStockCategory(product) {
-    const name = String(product || '');
-    return name.startsWith('Kuru İncir') ? 'Kuru İncir' : name;
+    // Product grades are separate inventory pools. Premium and A3 must never
+    // consume one another's stock unless an explicit conversion is recorded.
+    return String(product || '');
   }
 
   function oilLitresToKg(litres, kgPerLitre = 0.910) {
@@ -61,7 +62,8 @@
   function getPackageCount(product, qty, packageLabel) {
     const quantity = Math.max(0, Number(qty) || 0);
     if (quantity <= 0) return 0;
-    if (product === 'Ceviz') return getWalnutBagCount(quantity);
+    // Walnut sales are deliberately recorded without a packaging option.
+    if (product === 'Ceviz') return 0;
     const capacity = product === 'Zeytinyağı'
       ? getOilPkgCapacity(packageLabel)
       : (String(product || '').startsWith('Kuru İncir') ? getFigPkgCapacity(packageLabel) : 1);
@@ -187,13 +189,34 @@
 
   function stockMatches(stock, product) {
     const category = getStockCategory(product);
-    // Legacy fig batches may be stored as "Kuru İncir Duble" or
-    // "Kuru İncir Duble Premium", while current procurement stores "Kuru İncir".
-    // Treat every dry-fig grade/label as the same raw-material stock pool.
-    if (category === 'Kuru İncir') {
-      return stock.filter(item => String(item.category || '').startsWith('Kuru İncir'));
-    }
-    return stock.filter(item => item.category === product || item.category === category);
+    const normalized = String(product || '').trim().toLocaleLowerCase('tr-TR');
+    return (Array.isArray(stock) ? stock : []).filter(item => {
+      const itemCategory = String(item.category || '').trim().toLocaleLowerCase('tr-TR');
+      const itemName = String(item.name || '').trim().toLocaleLowerCase('tr-TR');
+      if (normalized === 'kuru incir duble premium') {
+        // Legacy generic/Duble batches are accepted as Premium only; A3 is excluded.
+        return itemCategory === normalized || itemCategory === 'kuru incir' ||
+          itemCategory === 'kuru incir duble' || itemName.startsWith(normalized + ' ') ||
+          itemName.startsWith('kuru incir duble ') ||
+          (itemName.startsWith('kuru incir ') && !itemName.includes(' a3'));
+      }
+      // A3 can draw only from explicitly identified A3 stock.
+      return itemCategory === normalized || itemName.startsWith(normalized + ' ') || itemName === normalized;
+    });
+  }
+
+  function hasRecordedPackageCost(order) {
+    const lines = Array.isArray(order && order.lines) && order.lines.length ? order.lines : [order || {}];
+    const packagingUsed = lines.some(line => {
+      const product = line.product || (order && order.product) || '';
+      const qty = Math.max(0, Number(line.qty) || 0);
+      if (qty <= 0) return false;
+      return product !== 'Ceviz' && Boolean(line.pkg);
+    });
+    const cost = order && order.pkgCost;
+    const hasNumericCost = cost !== null && cost !== '' && Number.isFinite(Number(cost)) && Number(cost) >= 0;
+    // A used package with a zero recorded cost is treated as missing data, not free stock.
+    return hasNumericCost && (!packagingUsed || Number(cost) > 0);
   }
 
   function calculateSalesFinancials(orders = [], operatingExpenses = [], wasteLogs = []) {
@@ -212,8 +235,11 @@
       revenue += saleTotal;
       collected += getOrderCollected(order);
       const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
-      const hasFifoCost = order.stockDeducted === true && movements.length > 0;
-      const hasPackageCost = Number.isFinite(Number(order.pkgCost)) && order.pkgCost !== null && order.pkgCost !== '';
+      const hasCostException = Array.isArray(order.costExceptions) && order.costExceptions.length > 0;
+      const hasFifoCost = order.stockDeducted === true && movements.length > 0 && !hasCostException &&
+        movements.every(m => !m.missingCost && m.cost !== null && m.cost !== '' &&
+          Number.isFinite(Number(m.cost)) && Number(m.cost) > 0);
+      const hasPackageCost = hasRecordedPackageCost(order);
       if (!hasFifoCost || !hasPackageCost) incompleteCostOrders += 1;
       if (hasFifoCost) {
         productCost += movements.reduce((sum, movement) =>
@@ -270,8 +296,11 @@
       if (!byDate.has(date)) byDate.set(date, { date, revenue: 0, productCost: 0, packageCost: 0, shippingCost: 0, salesCost: 0, salesProfit: 0, orderCount: 0, collected: 0, receivable: 0, incompleteCostOrders: 0 });
       const row = byDate.get(date), revenue = Math.max(0, Number(order.saleTotal) || 0);
       const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
-      const hasFifo = order.stockDeducted === true && movements.length > 0;
-      const hasPackage = order.pkgCost !== null && order.pkgCost !== '' && Number.isFinite(Number(order.pkgCost));
+      const hasFifo = order.stockDeducted === true && movements.length > 0 &&
+        !(Array.isArray(order.costExceptions) && order.costExceptions.length > 0) &&
+        movements.every(m => !m.missingCost && m.cost !== null && m.cost !== '' &&
+          Number.isFinite(Number(m.cost)) && Number(m.cost) > 0);
+      const hasPackage = hasRecordedPackageCost(order);
       const productCost = hasFifo ? movements.reduce((sum, m) => sum + Math.max(0, Number(m.qty) || 0) * Math.max(0, Number(m.cost) || 0), 0) : 0;
       const packageCost = hasPackage ? Math.max(0, Number(order.pkgCost) || 0) : 0;
       const shippingCost = Math.max(0, Number(order.shippingCost) || 0);
@@ -284,6 +313,140 @@
     return [...byDate.values()].sort((a,b) => a.date.localeCompare(b.date)).map(row => ({
       ...row, salesProfit: row.incompleteCostOrders ? null : row.revenue - row.salesCost
     }));
+  }
+
+  function aggregateSalesByProduct(orders = []) {
+    const result = {};
+    for (const order of (Array.isArray(orders) ? orders : [])) {
+      if (!order || typeof order !== 'object') continue;
+      const lines = Array.isArray(order.lines) && order.lines.length ? order.lines : [order];
+      for (const line of lines) {
+        const name = String(line.product || order.product || 'Belirtilmemiş');
+        const row = result[name] || (result[name] = { orderLines: 0, quantity: 0, revenue: 0 });
+        const qty = Math.max(0, Number(line.qty) || 0);
+        // unitPrice is already the realized, discounted price.
+        const hasRealizedUnitPrice = line.unitPrice !== null && line.unitPrice !== '' &&
+          Number.isFinite(Number(line.unitPrice));
+        const lineRevenue = hasRealizedUnitPrice
+          ? qty * Math.max(0, Number(line.unitPrice) || 0)
+          : (lines.length === 1 ? Math.max(0, Number(order.saleTotal) || 0) : 0);
+        row.orderLines += 1;
+        row.quantity += qty;
+        row.revenue += lineRevenue;
+      }
+    }
+    return result;
+  }
+
+  function applyOrderHeaderSummary(order) {
+    if (!order || typeof order !== 'object') return order;
+    const lines = Array.isArray(order.lines) ? order.lines.filter(Boolean) : [];
+    if (!lines.length) return order;
+    const products = [...new Set(lines.map(line => String(line.product || order.product || '').trim()).filter(Boolean))];
+    const packages = [...new Set(lines.map(line => String(line.pkg || '').trim()).filter(Boolean))];
+    order.pkgCount = lines.reduce((sum, line) => sum + Math.max(0, Number(line.pkgCount) || 0), 0);
+    if (products.length > 1) {
+      order.product = 'Çok kalemli sipariş';
+      order.qty = null;
+      order.qtyUnit = 'karma';
+      order.pkg = 'Çoklu ambalaj';
+    } else {
+      const product = products[0] || order.product || '';
+      order.product = product;
+      order.qty = Number(lines.reduce((sum, line) => sum + Math.max(0, Number(line.qty) || 0), 0).toFixed(3));
+      order.qtyUnit = lines.every(line => (line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg')) === 'L')
+        ? 'L' : (lines.every(line => (line.qtyUnit || 'kg') === 'kg') ? 'kg' : 'karma');
+      order.pkg = packages.length > 1 ? 'Çoklu ambalaj' : (packages[0] || (product === 'Ceviz' ? 'Ambalajsız' : ''));
+    }
+    return order;
+  }
+
+  function mergeHistoricalOrders(orders = [], maxDays = 3) {
+    const source = Array.isArray(orders) ? orders.filter(Boolean) : [];
+    const dayOf = order => String(order.orderDate || order.date || (order.createdAt || '').slice(0, 10)).slice(0, 10);
+    const ordinal = key => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return NaN;
+      const [y, m, d] = key.split('-').map(Number);
+      return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+    };
+    const snapshot = order => ({
+      ...order,
+      id: order.id || null,
+      orderDate: dayOf(order),
+      collected: getOrderCollected(order),
+      lines: (Array.isArray(order.lines) && order.lines.length ? order.lines : [order])
+        .map(line => ({ ...line })),
+      stockMovements: (Array.isArray(order.stockMovements) ? order.stockMovements : [])
+        .map(m => ({ ...m }))
+    });
+    const entries = source.map((order, index) => ({ order: { ...order }, index, day: ordinal(dayOf(order)) }))
+      .sort((a, b) => (Number.isFinite(a.day) ? a.day : Number.MAX_SAFE_INTEGER) -
+        (Number.isFinite(b.day) ? b.day : Number.MAX_SAFE_INTEGER) || a.index - b.index);
+    const groups = [];
+    for (const entry of entries) {
+      const order = entry.order;
+      const customer = String(order.customer || '').trim().toLocaleLowerCase('tr-TR');
+      const delivery = order.delivery || 'Teslim Edilmedi';
+      const deducted = order.stockDeducted === true;
+      const group = customer && Number.isFinite(entry.day) ? groups.find(g =>
+        g.customer === customer && g.delivery === delivery && g.stockDeducted === deducted &&
+        Math.max(g.endDay, entry.day) - Math.min(g.startDay, entry.day) <= Math.max(0, Number(maxDays) || 0)
+      ) : null;
+      if (!group) {
+        const firstLines = Array.isArray(order.lines) && order.lines.length
+          ? order.lines.map(line => ({ ...line })) : [snapshot(order).lines[0]];
+        const initial = { ...order, lines: firstLines };
+        groups.push({
+          order: initial, customer, delivery, stockDeducted: deducted,
+          startDay: entry.day, endDay: entry.day,
+          originals: Array.isArray(order.mergedOrderRecords)
+            ? order.mergedOrderRecords.map(item => ({ ...item })) : [snapshot(order)]
+        });
+        continue;
+      }
+      const target = group.order;
+      const incomingLines = Array.isArray(order.lines) && order.lines.length
+        ? order.lines : [snapshot(order).lines[0]];
+      const total = (Number(target.saleTotal) || 0) + (Number(order.saleTotal) || 0);
+      const collected = getOrderCollected(target) + getOrderCollected(order);
+      target.lines.push(...incomingLines.map(line => ({ ...line })));
+      target.saleTotal = Number(total.toFixed(2));
+      target.pkgCost = (Number(target.pkgCost) || 0) + (Number(order.pkgCost) || 0);
+      target.shippingCost = (Number(target.shippingCost) || 0) + (Number(order.shippingCost) || 0);
+      target.pkgCount = (Number(target.pkgCount) || 0) + (Number(order.pkgCount) || 0);
+      target.stockMovements = [...(Array.isArray(target.stockMovements) ? target.stockMovements : []), ...(Array.isArray(order.stockMovements) ? order.stockMovements : [])].map(m => ({ ...m }));
+      target.payment = collected + 0.005 >= total ? 'Ödendi' : 'Ödenmedi';
+      target.collectedAmount = target.payment === 'Ödendi' ? target.saleTotal : 0;
+      if (target.payment === 'Ödenmedi' && collected > 0) target.legacyPartialCollectedAmount = Number(collected.toFixed(2));
+      else delete target.legacyPartialCollectedAmount;
+      target.note = [target.note, order.note].filter(Boolean).join(' | ').slice(0, 500);
+      target.deliveryDate = [target.deliveryDate, order.deliveryDate].filter(Boolean).sort().slice(-1)[0] || '';
+      if (entry.day < group.startDay) target.orderDate = dayOf(order);
+      group.startDay = Math.min(group.startDay, entry.day);
+      group.endDay = Math.max(group.endDay, entry.day);
+      target.mergeWindowStart = dayOf({ orderDate: new Date(group.startDay * 86400000).toISOString().slice(0, 10) });
+      target.mergeWindowEnd = dayOf({ orderDate: new Date(group.endDay * 86400000).toISOString().slice(0, 10) });
+      group.originals.push(...(Array.isArray(order.mergedOrderRecords)
+        ? order.mergedOrderRecords.map(item => ({ ...item })) : [snapshot(order)]));
+      target.mergedOrderIds = group.originals.map(item => item.id).filter(Boolean);
+      target.mergedOrderRecords = group.originals;
+      const first = target.lines[0];
+      target.product = first.product || target.product;
+      target.qty = Number(first.qty) || 0;
+      target.qtyUnit = first.qtyUnit || target.qtyUnit;
+      target.pkg = first.pkg || target.pkg;
+      target.stockDeducted = deducted;
+    }
+    return groups.sort((a, b) => (a.startDay || 0) - (b.startDay || 0) || a.order.id?.localeCompare(b.order.id || '') || 0)
+      .map(group => {
+        if (group.originals.length > 1) {
+          group.order.mergedOrderIds = group.originals.map(item => item.id).filter(Boolean);
+          group.order.mergedOrderRecords = group.originals;
+          group.order.mergeWindowStart = group.order.mergeWindowStart || dayOf(group.order);
+          group.order.mergeWindowEnd = group.order.mergeWindowEnd || dayOf(group.order);
+        }
+        return applyOrderHeaderSummary(group.order);
+      });
   }
 
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
@@ -335,7 +498,11 @@
     addISOWeeks,
     getOrderCollected,
     calculateSalesFinancials,
+    hasRecordedPackageCost,
     aggregateDailySales,
+    aggregateSalesByProduct,
+    mergeHistoricalOrders,
+    applyOrderHeaderSummary,
     applyFifoStockDelta
   });
 });

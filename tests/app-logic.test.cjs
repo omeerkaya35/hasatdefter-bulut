@@ -36,15 +36,15 @@ test('ambalaj adetleri ürün ve gerçek miktara göre hesaplanır', () => {
   assert.equal(Logic.getPackageCount('Zeytinyağı', 6, '3L Teneke'), 2);
   assert.equal(Logic.getPackageCount('Zeytinyağı', 5, '750 ml Cam Şişe'), 7);
   assert.equal(Logic.getPackageCount('Kuru İncir Duble Premium', 1.2, '1 kg Sızdırmaz Kap'), 2);
-  assert.equal(Logic.getPackageCount('Ceviz', 4.5, ''), 1);
-  assert.equal(Logic.getPackageCount('Ceviz', 8, ''), 2);
-  assert.equal(Logic.getPackageCount('Ceviz', 12, ''), 3);
+  assert.equal(Logic.getPackageCount('Ceviz', 4.5, ''), 0);
+  assert.equal(Logic.getPackageCount('Ceviz', 8, ''), 0);
+  assert.equal(Logic.getPackageCount('Ceviz', 12, ''), 0);
 });
 
 // Keep historical procurement category labels compatible with current order product names.
-test('kuru incir çeşitleri ortak stok kategorisine bağlanır', () => {
-  assert.equal(Logic.getStockCategory('Kuru İncir Duble Premium'), 'Kuru İncir');
-  assert.equal(Logic.getStockCategory('Kuru İncir A3'), 'Kuru İncir');
+test('kuru incir stok kategorileri ürün derecesini ayrı korur', () => {
+  assert.equal(Logic.getStockCategory('Kuru İncir Duble Premium'), 'Kuru İncir Duble Premium');
+  assert.equal(Logic.getStockCategory('Kuru İncir A3'), 'Kuru İncir A3');
   assert.equal(Logic.getStockCategory('Ceviz'), 'Ceviz');
 });
 
@@ -100,4 +100,121 @@ test('eski kısmi tahsilat tutarı geçmiş raporlarda korunur', () => {
   assert.equal(Logic.getOrderCollected({ payment: 'Ödenmedi', saleTotal: 1000, legacyPartialCollectedAmount: 350 }), 350);
   assert.equal(Logic.getOrderCollected({ payment: 'Ödendi', saleTotal: 1000, legacyPartialCollectedAmount: 350 }), 1000);
   assert.equal(Logic.getOrderCollected({ payment: 'Ödenmedi', saleTotal: 1000 }), 0);
+});
+
+
+test('ürün cirosunda gerçekleşen birim fiyat kullanılır, indirim ikinci kez düşülmez', () => {
+  const rows = Logic.aggregateSalesByProduct([{
+    saleTotal: 800,
+    lines: [{ product: 'Kuru İncir Duble Premium', qty: 1, unitPrice: 800, discountPct: 5.88235294117647 }]
+  }]);
+  assert.equal(rows['Kuru İncir Duble Premium'].revenue, 800);
+  assert.equal(rows['Kuru İncir Duble Premium'].quantity, 1);
+});
+
+test('aynı müşterinin üç günlük siparişleri ödeme durumları farklı olsa da tahsilat korunarak birleşir', () => {
+  const orders = [
+    { id: 'unpaid', customer: 'Rukiye Hanım', orderDate: '2026-12-08', delivery: 'Teslim Edildi',
+      stockDeducted: true, payment: 'Ödenmedi', saleTotal: 1600, collectedAmount: 0, pkgCost: 10,
+      lines: [{ product: 'Kuru İncir Duble Premium', qty: 2, unitPrice: 800 }],
+      stockMovements: [{ qty: 2, cost: 566.8675 }] },
+    { id: 'paid', customer: 'Rukiye Hanım', orderDate: '2026-12-10', delivery: 'Teslim Edildi',
+      stockDeducted: true, payment: 'Ödendi', saleTotal: 2280, collectedAmount: 2280, pkgCost: 32,
+      lines: [{ product: 'Zeytinyağı', qty: 6, qtyUnit: 'L', unitPrice: 380 }],
+      stockMovements: [{ qty: 5.46, cost: 161.8868 }] }
+  ];
+  const grouped = Logic.mergeHistoricalOrders(orders, 3);
+  assert.equal(grouped.length, 1);
+  assert.equal(grouped[0].saleTotal, 3880);
+  assert.equal(grouped[0].payment, 'Ödenmedi');
+  assert.equal(Logic.getOrderCollected(grouped[0]), 2280);
+  assert.equal(grouped[0].legacyPartialCollectedAmount, 2280);
+  assert.equal(grouped[0].lines.length, 2);
+  assert.equal(grouped[0].stockMovements.length, 2);
+  assert.equal(grouped[0].pkgCost, 42);
+  assert.deepEqual(grouped[0].mergedOrderIds, ['unpaid', 'paid']);
+  assert.equal(orders.length, 2, 'source records must not be mutated');
+});
+
+test('üç günlük pencereyi aşan veya teslimat durumu farklı siparişler ayrı kalır', () => {
+  const base = { customer: 'Aynı Müşteri', delivery: 'Teslim Edildi', stockDeducted: true,
+    payment: 'Ödenmedi', saleTotal: 100, lines: [{ product: 'Ceviz', qty: 1, unitPrice: 100 }] };
+  const grouped = Logic.mergeHistoricalOrders([
+    { ...base, id: 'a', orderDate: '2026-12-01' },
+    { ...base, id: 'b', orderDate: '2026-12-05' },
+    { ...base, id: 'c', orderDate: '2026-12-03', delivery: 'Teslim Edilmedi', stockDeducted: false }
+  ], 3);
+  assert.equal(grouped.length, 3);
+});
+
+
+test('tek satırlı siparişte gerçekleşen birim fiyat ile sipariş toplamı uyuşmazsa fark gizlenmez', () => {
+  const rows = Logic.aggregateSalesByProduct([{
+    saleTotal: 90,
+    lines: [{ product: 'Ceviz', qty: 1, unitPrice: 100, discountPct: 0 }]
+  }]);
+  assert.equal(rows.Ceviz.revenue, 100);
+  assert.notEqual(rows.Ceviz.revenue, 90);
+});
+
+
+test('ambalaj kullanıldığı halde kayıtlı ambalaj maliyeti sıfırsa net kâr kesinleştirilmez', () => {
+  const order = {
+    id: 'zero-package-cost', orderDate: '2026-12-08', delivery: 'Teslim Edildi',
+    stockDeducted: true, saleTotal: 24000, pkgCost: 0, shippingCost: 0,
+    lines: [{ product: 'Zeytinyağı', qty: 80, qtyUnit: 'L', pkg: '5L PET Şişe', unitPrice: 300 }],
+    stockMovements: [{ qty: 72.8, cost: 160 }]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), false);
+  const financials = Logic.calculateSalesFinancials([order], [], []);
+  assert.equal(financials.costDataComplete, false);
+  assert.equal(financials.incompleteCostOrders, 1);
+  assert.equal(financials.salesProfit, null);
+  assert.equal(financials.netProfit, null);
+  assert.equal(Logic.aggregateDailySales([order])[0].salesProfit, null);
+});
+
+
+test('A3 ve Duble Premium ayrı stok havuzlarıdır', () => {
+  const batches = [
+    { id: 'premium', name: 'Kuru İncir Duble Premium (Tedarik)', category: 'Kuru İncir Duble Premium', qty: 10, cost: 500 },
+    { id: 'a3', name: 'Kuru İncir A3 (Tedarik)', category: 'Kuru İncir A3', qty: 2, cost: 400 }
+  ];
+  assert.deepEqual(Logic.stockMatches(batches, 'Kuru İncir A3').map(x => x.id), ['a3']);
+  assert.deepEqual(Logic.stockMatches(batches, 'Kuru İncir Duble Premium').map(x => x.id), ['premium']);
+  assert.equal(Logic.applyFifoStockDelta(batches, 'Kuru İncir A3', 3, -1), false);
+  assert.equal(batches[0].qty, 10);
+});
+
+test('ceviz için otomatik poşet maliyeti ve ambalaj adedi hesaplanmaz', () => {
+  assert.equal(Logic.getPackageCount('Ceviz', 10, ''), 0);
+  assert.equal(Logic.hasRecordedPackageCost({
+    pkgCost: 0, lines: [{ product: 'Ceviz', qty: 10, pkg: '', pkgCount: 0 }]
+  }), true);
+});
+
+test('A3 maliyet istisnası bulunan siparişten kesin kâr üretilmez', () => {
+  const order = {
+    delivery: 'Teslim Edildi', stockDeducted: true, saleTotal: 1000, pkgCost: 0,
+    lines: [{ product: 'Kuru İncir A3', qty: 1, qtyUnit: 'kg', unitPrice: 700 }],
+    stockMovements: [{ product: 'Ceviz', qty: 1, cost: 200 }],
+    costExceptions: [{ product: 'Kuru İncir A3', qty: 1, reason: 'Tedarik kaydı yok' }]
+  };
+  const result = Logic.calculateSalesFinancials([order], [], []);
+  assert.equal(result.costDataComplete, false);
+  assert.equal(result.salesProfit, null);
+  assert.equal(result.netProfit, null);
+});
+
+test('çok kalemli sipariş başlığı ilk satırı toplam sipariş gibi göstermez', () => {
+  const order = { lines: [
+    { product: 'Ceviz', qty: 2, qtyUnit: 'kg', pkg: '', pkgCount: 0 },
+    { product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', pkgCount: 1 }
+  ] };
+  Logic.applyOrderHeaderSummary(order);
+  assert.equal(order.product, 'Çok kalemli sipariş');
+  assert.equal(order.qty, null);
+  assert.equal(order.qtyUnit, 'karma');
+  assert.equal(order.pkg, 'Çoklu ambalaj');
+  assert.equal(order.pkgCount, 1);
 });

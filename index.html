@@ -607,11 +607,11 @@
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
-            <thead><tr><th>Ürün</th><th class="text-right">Satılan miktar</th><th class="text-right">Ciro</th><th class="text-right">Birim kâr</th><th class="text-right">Toplam kâr</th><th class="text-right">Net marj</th></tr></thead>
-            <tbody id="productProfitabilityBody"><tr><td colspan="6" class="py-4 text-center text-[#69766d]">Hesaplanıyor…</td></tr></tbody>
+            <thead><tr><th>Ürün</th><th class="text-right">Satılan miktar</th><th class="text-right">Ciro</th><th class="text-right">Birim kâr</th><th class="text-right">Toplam kâr</th><th class="text-right">Kâr / maliyet %</th><th class="text-right">Net marj %</th></tr></thead>
+            <tbody id="productProfitabilityBody"><tr><td colspan="7" class="py-4 text-center text-[#69766d]">Hesaplanıyor…</td></tr></tbody>
           </table>
         </div>
-        <p id="productProfitabilityNote" class="text-xs text-[#69766d] border-t border-[#edf1ec] pt-3">Birim kâr, zeytinyağında litre; incir ve cevizde kilogram üzerinden hesaplanır.</p>
+        <p id="productProfitabilityNote" class="text-xs text-[#69766d] border-t border-[#edf1ec] pt-3">Birim kâr zeytinyağında litre, incir ve cevizde kilogram başınadır. Kâr / maliyet %, toplam kârın toplam maliyete oranıdır; net marj % ise toplam kârın ciroya oranıdır.</p>
       </section>
 
       <section id="dailySalesAnalytics" class="card p-5 space-y-4">
@@ -1910,9 +1910,10 @@
           const qty = `${Number(row.quantity).toLocaleString('tr-TR',{maximumFractionDigits:2})} ${unit}`;
           const profit = row.profit === null ? 'Maliyet eksik' : fmtTRY(row.profit);
           const unitProfit = row.unitProfit === null ? '—' : `${fmtTRY(row.unitProfit)} / ${unit}`;
+          const profitOnCost = row.profitOnCostPct === null ? '—' : `%${row.profitOnCostPct.toFixed(1)}`;
           const margin = row.marginPct === null ? '—' : `%${row.marginPct.toFixed(1)}`;
-          return `<tr><td class="font-semibold whitespace-nowrap">${escapeHtml(row.product)}</td><td class="text-right whitespace-nowrap">${qty}</td><td class="text-right whitespace-nowrap">${fmtTRY(row.revenue)}</td><td class="text-right whitespace-nowrap">${unitProfit}</td><td class="text-right font-semibold whitespace-nowrap">${profit}</td><td class="text-right whitespace-nowrap">${margin}</td></tr>`;
-        }).join('') || '<tr><td colspan="6" class="py-4 text-center text-[#69766d]">Henüz teslim edilmiş satış bulunmuyor.</td></tr>';
+          return `<tr><td class="font-semibold whitespace-nowrap">${escapeHtml(row.product)}</td><td class="text-right whitespace-nowrap">${qty}</td><td class="text-right whitespace-nowrap">${fmtTRY(row.revenue)}</td><td class="text-right whitespace-nowrap">${unitProfit}</td><td class="text-right font-semibold whitespace-nowrap">${profit}</td><td class="text-right whitespace-nowrap">${profitOnCost}</td><td class="text-right whitespace-nowrap">${margin}</td></tr>`;
+        }).join('') || '<tr><td colspan="7" class="py-4 text-center text-[#69766d]">Henüz teslim edilmiş satış bulunmuyor.</td></tr>';
       }
       const productNote = document.getElementById('productProfitabilityNote');
       if (productNote) {

@@ -3448,16 +3448,18 @@
         return;
       }
       const previousState = structuredClone(state);
+      if (packageLabel && (Number(state.pkgStock?.[packageLabel]) || 0) < packageCount) { showToast(packageLabel + ' ambalaj stoğu yetersiz.'); return; }
       const stockQty = product === 'Zeytinyağı' ? HasatLogic.oilLitresToKg(sentQty, state.oilKgPerLiter) : sentQty;
       if (!applyFifoStockDelta(product, stockQty, -1)) {
         showToast('Konsinye çıkışı yapılamadı; yeterli stok bulunmuyor.');
         return;
       }
+      if (packageLabel) state.pkgStock[packageLabel] = (Number(state.pkgStock[packageLabel]) || 0) - packageCount;
       state.consignments = state.consignments || [];
       state.consignments.unshift({
         id: 'cn_' + Date.now(), partner, product, package: packageLabel,
         packageCount, sentQty, stockQty, qtyUnit: product === 'Zeytinyağı' ? 'L' : 'kg',
-        unitPrice, total, payment, date, soldQty: 0, returnedQty: 0,
+        unitPrice, total, payment, date, soldQty: 0, returnedQty: 0, returnedPackageCount: 0, packageStockDeducted: true,
         createdAt: new Date().toISOString()
       });
       if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
@@ -3505,8 +3507,11 @@
           packageLabel = ''; packageCount = 0;
           if (!Number.isFinite(sentQty) || sentQty <= 0) { showToast('Miktar sıfırdan büyük olmalı.'); return; }
         }
-        if (sentQty < (Number(c.soldQty)||0) + (Number(c.returnedQty)||0)) {
-          showToast('Miktar, daha önce satılan ve iade alınan toplamdan düşük olamaz.'); return;
+        const soldInput = prompt('Bayinin bugüne kadar sattığı toplam mikt (' + (c.product === 'Zeytinyağı' ? 'L' : 'kg') + '):', String(Number(c.soldQty) || 0));
+        if (soldInput === null) return;
+        const soldQty = Number(soldInput);
+        if (!Number.isFinite(soldQty) || soldQty < 0 || sentQty + 0.000001 < soldQty + (Number(c.returnedQty)||0)) {
+          showToast('Satılan + iade edilen miktar, verilen miktarı aşamaz.'); return;
         }
         const priceInput = prompt('Birim fiyat (₺):', String(c.unitPrice || 0));
         if (priceInput === null) return;
@@ -3531,7 +3536,19 @@
         c.date = date;
         c.package = packageLabel;
         c.packageCount = packageCount;
+        const oldPackage = String(c.package || '');
+        const oldCount = Math.max(0, Number(c.packageCount) || 0);
+        const wasDeducted = c.packageStockDeducted === true;
+        const deltaCount = packageCount - (wasDeducted && oldPackage === packageLabel ? oldCount : 0);
+        if (packageLabel && deltaCount > 0 && (Number(state.pkgStock[packageLabel]) || 0) < deltaCount) {
+          state = previousState; showToast('Ambalaj stoğu yetersiz; düzenleme uygulanmadı.'); return;
+        }
+        if (wasDeducted && oldPackage && oldPackage !== packageLabel) state.pkgStock[oldPackage] = (Number(state.pkgStock[oldPackage]) || 0) + oldCount;
+        if (packageLabel && deltaCount !== 0) state.pkgStock[packageLabel] = (Number(state.pkgStock[packageLabel]) || 0) - deltaCount;
+        c.packageStockDeducted = true;
+        c.returnedPackageCount = Number(c.returnedPackageCount) || 0;
         c.sentQty = sentQty;
+        c.soldQty = soldQty;
         c.stockQty = newStockQty;
         c.qtyUnit = c.product === 'Zeytinyağı' ? 'L' : 'kg';
         c.unitPrice = unitPrice;
@@ -3555,7 +3572,14 @@
       const stockQty = c.product === 'Zeytinyağı'
         ? HasatLogic.oilLitresToKg(remaining, state.oilKgPerLiter)
         : remaining;
+      const capacity = CONS_PACKAGE_CAPACITY[c.package] || 0;
+      const usedPackages = capacity ? Math.ceil(((Number(c.soldQty)||0) + (Number(c.returnedQty)||0)) / capacity) : 0;
+      const returnPackages = Math.max(0, Math.min(Math.max(0, (Number(c.packageCount)||0) - usedPackages - (Number(c.returnedPackageCount)||0)), capacity ? Math.ceil(remaining / capacity) : 0));
       if (!applyFifoStockDelta(c.product, stockQty, 1)) { showToast('İade stok kaydı oluşturulamadı.'); return; }
+      if (c.package && returnPackages > 0) {
+        state.pkgStock[c.package] = (Number(state.pkgStock[c.package]) || 0) + returnPackages;
+        c.returnedPackageCount = (Number(c.returnedPackageCount)||0) + returnPackages;
+      }
       c.returnedQty = (Number(c.returnedQty)||0) + remaining;
       if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
       renderAll(); renderConsignments();

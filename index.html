@@ -1205,7 +1205,26 @@
         }
         return o;
       });
-      merged.schemaVersion = 4;
+      // Schema 5: reconcile package stock for historical consignments once.
+      let consignmentPackagingMigration = false;
+      for (const consignment of merged.consignments) {
+        if (consignment.packageStockDeducted === true) continue;
+        const label = String(consignment.package || '');
+        const count = Math.max(0, Math.floor(Number(consignment.packageCount) || 0));
+        if (label && count > 0) {
+          const available = Math.max(0, Number(merged.pkgStock[label]) || 0);
+          if (available < count) {
+            consignment.packageStockMigrationPending = true;
+            continue;
+          }
+          merged.pkgStock[label] = available - count;
+        }
+        consignment.packageStockDeducted = true;
+        delete consignment.packageStockMigrationPending;
+        consignmentPackagingMigration = true;
+      }
+      merged.schemaVersion = 5;
+      merged.consignmentPackagingMigration = consignmentPackagingMigration;
       // A legacy stock aggregate can be linked to a purchase batch only when the
       // relationship is unambiguous (one purchase and one stock row in that group).
       const procurementGroups = new Map();
@@ -1233,16 +1252,16 @@
         if (!raw) return normalizeState(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
         // One-time recoverable snapshot before the first schema migration.
-        if (parsed && Number(parsed.schemaVersion || 0) < 4) {
+        if (parsed && Number(parsed.schemaVersion || 0) < 5) {
           try {
-            const backupKey = `${STORAGE_KEY}_migration_v4`;
+            const backupKey = `${STORAGE_KEY}_migration_v5`;
             if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, raw);
           } catch (backupError) {
             console.warn('Geçiş yedeği oluşturulamadı; mevcut kayıt yine de yükleniyor.', backupError);
           }
         }
         const normalized = normalizeState(parsed);
-        if (Number(parsed && parsed.schemaVersion) < 4) {
+        if (Number(parsed && parsed.schemaVersion) < 5) {
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); }
           catch (migrationSaveError) { console.warn('Geçiş verisi kaydedilemedi; ham geçiş yedeği korunuyor.', migrationSaveError); }
         }
@@ -3636,11 +3655,14 @@
               try { localStorage.setItem(`${STORAGE_KEY}_before_cloud_${Date.now()}`, JSON.stringify(state)); } catch (_) {}
             }
             state = normalizeState(payload || {});
+            const needsConsignmentPackagingSave = state.consignmentPackagingMigration === true;
+            delete state.consignmentPackagingMigration;
             delete state.cloudLabel;
             delete state.supabaseUrl;
             delete state.lastCloudSync;
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { console.error('Bulut verisi yerel kopyaya yazılamadı:', error); }
             renderAfterCloudLoad();
+            if (needsConsignmentPackagingSave && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
             if (meta && meta.source === 'cloud') showToast('Bulut kayıtları bu cihaza yüklendi.');
           },
           onStatus: status => updateCloudUI(status),

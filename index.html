@@ -1541,10 +1541,7 @@
     function getStockCategory(product) { return HasatLogic.getStockCategory(product); }
 
     function getStockMatches(product) {
-      const exact = state.stock.filter(item => item.category === product);
-      if (exact.length) return exact;
-      const category = getStockCategory(product);
-      return state.stock.filter(item => item.category === category);
+      return HasatLogic.stockMatches(state.stock, product);
     }
 
     function calcOrderPkgCost(product, qty, pkgLabel) {
@@ -1600,15 +1597,14 @@
       for (const line of lines) {
         const product = line.product || order.product;
         const stockQty = orderLineStockQty(line);
-        const matches = getStockMatches(product);
-        const category = matches.length ? matches[0].category : getStockCategory(product);
+        const category = getStockCategory(product);
         stockNeeds.set(category, (stockNeeds.get(category) || 0) + stockQty);
         const pkg = calcOrderPkgCost(product, line.qty, line.pkg);
         if (pkg.packageKey && pkg.count > 0) packageNeeds.set(pkg.packageKey, (packageNeeds.get(pkg.packageKey) || 0) + pkg.count);
       }
       if (sign < 0) {
         for (const [category, required] of stockNeeds) {
-          const available = state.stock.filter(item => item.category === category).reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0);
+          const available = getStockMatches(category).reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0);
           if (available + 0.000001 < required) {
             showToast(`${category} stoğu yetersiz (${available.toFixed(2)} kg / ${required.toFixed(2)} kg). Teslim kaydedilmedi.`);
             return false;

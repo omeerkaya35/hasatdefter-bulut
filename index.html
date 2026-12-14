@@ -2854,6 +2854,7 @@
             <p class="text-xs text-[#60675e]">Tarih: ${escapeHtml(c.date || '-')} · Ödeme: <strong>${escapeHtml(c.payment || 'Ödenmedi')}</strong> · Satılan: ${Number(c.soldQty)||0} · İade: ${Number(c.returnedQty)||0} · Kalan: ${remaining} ${qtyUnit}</p>
           </div>
           <div class="flex items-center gap-2 text-xs">
+            <button type="button" data-cons-edit="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Düzelt</button>
             <button type="button" data-cons-return="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Kalanı İade Al</button>
           </div>
         </li>`;
@@ -2902,7 +2903,83 @@
       showToast('Konsinye çıkışı kaydedildi; stok FIFO yöntemiyle düşüldü.');
     });
     document.getElementById('consList').addEventListener('click', e => {
-      const retId = e.target.dataset.consReturn;
+      const editId = e.target.closest('[data-cons-edit]')?.dataset.consEdit;
+      if (editId) {
+        const c = (state.consignments || []).find(x => x.id === editId);
+        if (!c) return;
+        const previousState = structuredClone(state);
+        const partner = prompt('Bayi / yer adı:', c.partner || '');
+        if (partner === null) return;
+        const date = prompt('Konsinye tarihi (YYYY-AA-GG):', c.date || '');
+        if (date === null) return;
+        let packageLabel = c.package || '';
+        let packageCount = Number(c.packageCount) || 0;
+        let sentQty = Number(c.sentQty) || 0;
+        if (c.product === 'Zeytinyağı' || c.product === 'Kuru İncir') {
+          const choices = c.product === 'Zeytinyağı'
+            ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke']
+            : ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'];
+          const currentIndex = Math.max(0, choices.indexOf(packageLabel));
+          const selected = prompt('Ambalajı seçin:\n' + choices.map((x,i) => (i+1) + '. ' + x).join('\n'), String(currentIndex + 1));
+          if (selected === null) return;
+          const choiceIndex = Number(selected) - 1;
+          if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= choices.length) {
+            showToast('Geçersiz ambalaj seçimi.'); return;
+          }
+          packageLabel = choices[choiceIndex];
+          const countInput = prompt('Ambalaj adedi:', String(packageCount || 1));
+          if (countInput === null) return;
+          packageCount = Number(countInput);
+          if (!Number.isInteger(packageCount) || packageCount < 1) { showToast('Ambalaj adedi en az 1 olmalı.'); return; }
+          sentQty = Number((packageCount * CONS_PACKAGE_CAPACITY[packageLabel]).toFixed(3));
+        } else {
+          const qtyInput = prompt('Miktar (kg):', String(sentQty));
+          if (qtyInput === null) return;
+          sentQty = Number(qtyInput);
+          packageLabel = ''; packageCount = 0;
+          if (!Number.isFinite(sentQty) || sentQty <= 0) { showToast('Miktar sıfırdan büyük olmalı.'); return; }
+        }
+        if (sentQty < (Number(c.soldQty)||0) + (Number(c.returnedQty)||0)) {
+          showToast('Miktar, daha önce satılan ve iade alınan toplamdan düşük olamaz.'); return;
+        }
+        const priceInput = prompt('Birim fiyat (₺):', String(c.unitPrice || 0));
+        if (priceInput === null) return;
+        const unitPrice = Number(priceInput);
+        if (!Number.isFinite(unitPrice) || unitPrice <= 0) { showToast('Birim fiyat sıfırdan büyük olmalı.'); return; }
+        const paymentInput = prompt('Ödeme durumu: 1 = Ödenmedi, 2 = Ödendi', c.payment === 'Ödendi' ? '2' : '1');
+        if (paymentInput === null) return;
+        if (!['1','2'].includes(paymentInput.trim())) { showToast('Ödeme durumu için 1 veya 2 girin.'); return; }
+        const oldStockQty = Number(c.stockQty) || (c.product === 'Zeytinyağı'
+          ? HasatLogic.oilLitresToKg(Number(c.sentQty)||0, state.oilKgPerLiter)
+          : Number(c.sentQty)||0);
+        const newStockQty = c.product === 'Zeytinyağı'
+          ? HasatLogic.oilLitresToKg(sentQty, state.oilKgPerLiter) : sentQty;
+        const delta = Number((newStockQty - oldStockQty).toFixed(3));
+        if (delta > 0 && !applyFifoStockDelta(c.product, delta, -1)) {
+          showToast('Miktar artırılamadı; yeterli stok bulunmuyor.'); return;
+        }
+        if (delta < 0 && !applyFifoStockDelta(c.product, Math.abs(delta), 1)) {
+          state = previousState; showToast('Stok düzeltmesi yapılamadı.'); return;
+        }
+        c.partner = partner.trim();
+        c.date = date;
+        c.package = packageLabel;
+        c.packageCount = packageCount;
+        c.sentQty = sentQty;
+        c.stockQty = newStockQty;
+        c.qtyUnit = c.product === 'Zeytinyağı' ? 'L' : 'kg';
+        c.unitPrice = unitPrice;
+        c.total = Number((sentQty * unitPrice).toFixed(2));
+        c.payment = paymentInput.trim() === '2' ? 'Ödendi' : 'Ödenmedi';
+        if (!c.partner || !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) {
+          state = previousState; showToast('Bayi adı veya tarih geçersiz.'); return;
+        }
+        if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
+        renderAll(); renderConsignments();
+        showToast('Konsinye kaydı düzeltildi; stok farkı otomatik işlendi.');
+        return;
+      }
+      const retId = e.target.closest('[data-cons-return]')?.dataset.consReturn;
       if (!retId) return;
       const previousState = structuredClone(state);
       const c = (state.consignments || []).find(x => x.id === retId);

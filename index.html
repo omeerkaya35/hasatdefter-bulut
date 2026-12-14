@@ -2837,7 +2837,7 @@
         return `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
             <p class="font-semibold">${escapeHtml(c.partner)} · ${escapeHtml(c.product)}</p>
-            <p class="text-xs text-[#60675e]">${escapeHtml(c.package || 'Ambalajsız')} · ${Number(c.packageCount)||0} adet · Verilen: ${Number(c.sentQty)||0} ${qtyUnit} · Birim: ${fmtTRY(Number(c.unitPrice)||0}/1)} / ${qtyUnit} · Toplam: ${fmtTRY(Number(c.total)||0)}</p>
+            <p class="text-xs text-[#60675e]">${escapeHtml(c.package || 'Ambalajsız')} · ${Number(c.packageCount)||0} adet · Verilen: ${Number(c.sentQty)||0} ${qtyUnit} · Birim: ${fmtTRY(Number(c.unitPrice)||0)} / ${qtyUnit} · Toplam: ${fmtTRY(Number(c.total)||0)}</p>
             <p class="text-xs text-[#60675e]">Tarih: ${escapeHtml(c.date || '-')} · Ödeme: <strong>${escapeHtml(c.payment || 'Ödenmedi')}</strong> · Satılan: ${Number(c.soldQty)||0} · İade: ${Number(c.returnedQty)||0} · Kalan: ${remaining} ${qtyUnit}</p>
           </div>
           <div class="flex items-center gap-2 text-xs">

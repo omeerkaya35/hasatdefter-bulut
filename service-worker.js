@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'hasatdefter-';
-const CACHE_NAME = `${CACHE_PREFIX}app-v9`;
+const CACHE_NAME = `${CACHE_PREFIX}app-v10`;
 const APP_SHELL = [
   './',
   './index.html',
@@ -66,7 +66,7 @@ self.addEventListener('fetch', event => {
   }
 
   // JavaScript must be fresh online so stock/accounting fixes are not masked by an older cached bundle.
-  if (isSameOrigin && /\\.js$/i.test(url.pathname)) {
+  if (isSameOrigin && /\.js$/i.test(url.pathname)) {
     event.respondWith(
       fetch(request)
         .then(response => {

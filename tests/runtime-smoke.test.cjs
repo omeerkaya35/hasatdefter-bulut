@@ -690,3 +690,33 @@ test('customer analytics shows note/region and filters by user-defined customer 
   assert.match(filtered, /Ayşe Yılmaz/);
   assert.doesNotMatch(filtered, /Mehmet Demir/);
 });
+
+
+test('schema six migration groups historical customer orders and preserves a recovery snapshot', () => {
+  const harness = createHarness({
+    schemaVersion: 5,
+    stock: [],
+    orders: [
+      { id: 'old-unpaid', customer: 'Rukiye Hanım', orderDate: '2026-12-08',
+        delivery: 'Teslim Edildi', stockDeducted: true, payment: 'Ödenmedi',
+        saleTotal: 1600, collectedAmount: 0, pkgCost: 10, shippingCost: 0,
+        lines: [{ product: 'Kuru İncir Duble Premium', qty: 2, qtyUnit: 'kg', unitPrice: 800 }],
+        stockMovements: [{ qty: 2, cost: 566.8675 }] },
+      { id: 'old-paid', customer: 'Rukiye Hanım', orderDate: '2026-12-10',
+        delivery: 'Teslim Edildi', stockDeducted: true, payment: 'Ödendi',
+        saleTotal: 2280, collectedAmount: 2280, pkgCost: 32, shippingCost: 0,
+        lines: [{ product: 'Zeytinyağı', qty: 6, qtyUnit: 'L', unitPrice: 380 }],
+        stockMovements: [{ qty: 5.46, cost: 161.8868 }] }
+    ]
+  });
+  const state = harness.getState();
+  assert.equal(state.schemaVersion, 6);
+  assert.equal(state.orders.length, 1);
+  assert.equal(state.orders[0].saleTotal, 3880);
+  assert.equal(state.orders[0].payment, 'Ödenmedi');
+  assert.equal(state.orders[0].legacyPartialCollectedAmount, 2280);
+  assert.equal(state.orders[0].lines.length, 2);
+  assert.equal(state.orders[0].stockMovements.length, 2);
+  assert.equal(state.orders[0].mergedOrderRecords.length, 2);
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v6'));
+});

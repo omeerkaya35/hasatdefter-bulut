@@ -146,3 +146,13 @@ test('üç günlük pencereyi aşan veya teslimat durumu farklı siparişler ayr
   ], 3);
   assert.equal(grouped.length, 3);
 });
+
+
+test('tek satırlı siparişte gerçekleşen birim fiyat ile sipariş toplamı uyuşmazsa fark gizlenmez', () => {
+  const rows = Logic.aggregateSalesByProduct([{
+    saleTotal: 90,
+    lines: [{ product: 'Ceviz', qty: 1, unitPrice: 100, discountPct: 0 }]
+  }]);
+  assert.equal(rows.Ceviz.revenue, 100);
+  assert.notEqual(rows.Ceviz.revenue, 90);
+});

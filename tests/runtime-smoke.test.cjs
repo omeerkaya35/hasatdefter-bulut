@@ -49,6 +49,7 @@ function createHarness(seedState = {}) {
     createElement(tag) { return makeElement(tag); }
   };
   const loadHandlers = [];
+  const promptResponses = [];
   const window = {
     lucide: null,
     addEventListener(type, callback) { if (type === 'load') loadHandlers.push(callback); }
@@ -66,6 +67,7 @@ function createHarness(seedState = {}) {
   }
   const context = {
     console, document, window, localStorage, FileReader: MockFileReader,
+    prompt: () => promptResponses.length ? promptResponses.shift() : null,
     navigator: {}, location: { protocol: 'http:' },
     tailwind: {}, HasatLogic, structuredClone,
     setTimeout: () => 1, clearTimeout: () => {},
@@ -82,6 +84,7 @@ function createHarness(seedState = {}) {
     getState() { return JSON.parse(storage.get('hasatdefter_bulut_v1')); },
     getStorageItem(key) { return storage.get(key) || null; },
     getStorageKeys() { return [...storage.keys()]; },
+    setPromptResponses(values) { promptResponses.push(...values); },
     el(id) { return document.getElementById(id); }
   };
 }
@@ -177,13 +180,13 @@ test('legacy data migration creates a recovery copy and preserves the oil sale a
     }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 4);
+  assert.equal(state.schemaVersion, 5);
   assert.equal(state.orders[0].qty, 10);
   assert.equal(state.orders[0].qtyUnit, 'L');
   assert.equal(state.orders[0].saleTotal, 4000);
   assert.equal(state.orders[0].payment, 'Ödenmedi');
   assert.equal(state.orders[0].legacyPartialCollectedAmount, 1000);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v4'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v5'));
   assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), JSON.stringify(state));
 });
 
@@ -441,4 +444,97 @@ test('ürün analizinde karma ürünlü eski siparişin cirosu ve kârı ürünl
   assert.match(report, /₺100/);
   assert.match(report, /₺104/);
   assert.match(report, /₺62/);
+});
+
+
+test('consignment deducts package inventory, records sold quantity, and returns remaining product plus packages', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-cons', name: 'Oil batch', category: 'Zeytinyağı', qty: 20, cost: 200 }],
+    pkgStock: { '5L Teneke': 10, '5L PET Şişe': 8 },
+    pkgCosts: { '5L Teneke': 120, '5L PET Şişe': 75 },
+    consignments: [], orders: [], procurements: [], oilKgPerLiter: 0.910
+  });
+  harness.el('consPartner').value = 'Bayi A';
+  harness.el('consProduct').value = 'Zeytinyağı';
+  harness.el('consPackage').value = '5L Teneke';
+  harness.el('consPackageCount').value = '2';
+  harness.el('consQty').value = '10';
+  harness.el('consUnitPrice').value = '400';
+  harness.el('consPayment').value = 'Ödenmedi';
+  harness.el('consDate').value = '2026-12-14';
+  harness.el('consForm').handlers.submit({ preventDefault() {}, target: harness.el('consForm') });
+
+  let state = harness.getState();
+  assert.equal(state.consignments.length, 1);
+  const id = state.consignments[0].id;
+  assert.equal(state.stock[0].qty, 10.9);
+  assert.equal(state.pkgStock['5L Teneke'], 8);
+  assert.equal(state.consignments[0].packageStockDeducted, true);
+
+  harness.setPromptResponses(['Bayi A', '2026-12-14', '5', '2', '3', '400', '1']);
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      if (selector === '[data-cons-edit]') return { dataset: { consEdit: id } };
+      return null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.consignments[0].soldQty, 3);
+  assert.equal(state.consignments[0].package, '5L PET Şişe');
+  assert.equal(state.pkgStock['5L Teneke'], 10);
+  assert.equal(state.pkgStock['5L PET Şişe'], 6);
+  assert.equal(state.stock[0].qty, 10.9);
+
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      if (selector === '[data-cons-edit]') return null;
+      if (selector === '[data-cons-return]') return { dataset: { consReturn: id } };
+      return null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.consignments[0].returnedQty, 7);
+  assert.equal(state.consignments[0].returnedPackageCount, 1);
+  assert.equal(state.stock[0].qty, 17.27);
+  assert.equal(state.pkgStock['5L PET Şişe'], 7);
+});
+
+
+test('order list and customer analytics filters and sort controls work independently', () => {
+  const harness=createHarness({
+    customers:[{id:'c1',name:'A Müşterisi'},{id:'c2',name:'B Müşterisi'},{id:'c3',name:'C Müşterisi'}],
+    orders:[
+      {id:'o1',customer:'A Müşterisi',product:'Zeytinyağı',qty:5,qtyUnit:'L',saleTotal:2000,unitPrice:400,orderDate:'2026-12-10',delivery:'Teslim Edildi',payment:'Ödendi',stockDeducted:false,lines:[{product:'Zeytinyağı',qty:5,unitPrice:400,pkg:'5L Teneke'}]},
+      {id:'o2',customer:'B Müşterisi',product:'Ceviz',qty:2,qtyUnit:'kg',saleTotal:1380,unitPrice:690,orderDate:'2026-12-12',delivery:'Teslim Edilmedi',payment:'Ödenmedi',stockDeducted:false,lines:[{product:'Ceviz',qty:2,unitPrice:690,pkg:''}]}
+    ],
+    stock:[],procurements:[],pkgStock:{},pkgCosts:{}
+  });
+  const orderBody=harness.el('orderTableBody');
+  harness.el('orderSortField').value='customer';
+  harness.el('orderSortDirection').value='asc';
+  harness.el('orderSortDirection').handlers.input();
+  harness.el('orderSortField').handlers.input();
+  assert.ok(orderBody.innerHTML.indexOf('A Müşterisi')<orderBody.innerHTML.indexOf('B Müşterisi'));
+  harness.el('orderPaymentFilter').value='Ödendi';
+  harness.el('orderPaymentFilter').handlers.input();
+  assert.ok(orderBody.innerHTML.includes('A Müşterisi'));
+  assert.ok(!orderBody.innerHTML.includes('B Müşterisi'));
+  harness.el('orderPaymentFilter').value='';
+  harness.el('orderPaymentFilter').handlers.input();
+  harness.el('orderSortField').value='amount';
+  harness.el('orderSortDirection').value='desc';
+  harness.el('orderSortDirection').handlers.input();
+  harness.el('orderSortField').handlers.input();
+  assert.ok(orderBody.innerHTML.indexOf('A Müşterisi')<orderBody.innerHTML.indexOf('B Müşterisi'));
+
+  const customerBody=harness.el('customerAnalyticsBody');
+  harness.el('customerAnalyticsSort').value='orders';
+  harness.el('customerAnalyticsDirection').value='desc';
+  harness.el('customerAnalyticsDirection').handlers.input();
+  harness.el('customerAnalyticsSort').handlers.input();
+  assert.ok(customerBody.innerHTML.indexOf('A Müşterisi')<customerBody.innerHTML.indexOf('C Müşterisi'));
+  harness.el('customerAnalyticsFilter').value='noorders';
+  harness.el('customerAnalyticsFilter').handlers.input();
+  assert.ok(customerBody.innerHTML.includes('C Müşterisi'));
+  assert.ok(!customerBody.innerHTML.includes('A Müşterisi'));
 });

@@ -2848,14 +2848,15 @@
       const qty = Math.max(0.5, parseFloat(document.getElementById('wasteQty').value) || 0);
       const previousState = structuredClone(state);
       const stMatches = getStockMatches(product);
-      const stockQty = stMatches.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-      const stockValue = stMatches.reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.cost) || 0), 0);
-      const unitCost = stockQty > 0 ? stockValue / stockQty : 0;
-      if (!applyFifoStockDelta(product, qty, -1)) {
+      const fifoMovements = [];
+      if (!applyFifoStockDelta(product, qty, -1, fifoMovements)) {
         showToast('Yetersiz stok. Fire/hediye/numune kaydı oluşturulmadı.');
         return;
       }
-      const costImpact = Number((qty * unitCost).toFixed(2));
+      // Cost impact must use the exact FIFO batches removed from inventory,
+      // not the weighted-average value of the remaining stock.
+      const costImpact = Number(fifoMovements.reduce((sum, movement) =>
+        sum + (Number(movement.qty) || 0) * (Number(movement.cost) || 0), 0).toFixed(2));
       state.wasteLogs = state.wasteLogs || [];
       state.wasteLogs.unshift({ id: 'w_' + Date.now(), type, product, qty, costImpact });
       if (!saveState()) { state = previousState; renderAll(); renderWasteAndCrm(); return; }

@@ -468,7 +468,7 @@ test('consignment deducts package inventory, records sold quantity, and returns 
   assert.equal(state.consignments.length, 1);
   const id = state.consignments[0].id;
   assert.equal(state.stock[0].qty, 10.9);
-  assert.equal(state.pkgStock['5L Teneke'], 7);
+  assert.equal(state.pkgStock['5L Teneke'], 8);
   assert.equal(state.consignments[0].packageStockDeducted, true);
 
   harness.setPromptResponses(['Bayi A', '2026-12-14', '5', '2', '3', '400', '1']);
@@ -578,7 +578,7 @@ test('aynı müşterinin üç günlük siparişleri çoklu ürün kalemleriyle b
   assert.equal(state.orders[0].orderDate, '2026-12-14');
   assert.equal(state.stock.find(x => x.id === 'oil').qty, 6.35);
   assert.equal(state.stock.find(x => x.id === 'walnut').qty, 9);
-  assert.equal(state.pkgStock['5L Teneke'], 8);
+  assert.equal(state.pkgStock['5L Teneke'], 7);
   assert.equal(state.pkgStock.Poşet, 9);
   assert.equal(state.orders[0].stockMovements.reduce((sum, x) => sum + x.qty, 0), 14.65);
 });

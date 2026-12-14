@@ -522,15 +522,15 @@
         </div>
         <div class="card p-5">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
-            <span>Seçili Ürün Tahmini Kârı</span>
+            <span>Gerçekleşen Net Kâr</span>
             <i data-lucide="trending-up" class="w-4 h-4 text-olive-700"></i>
           </div>
           <p id="kpiNetProfit" class="text-2xl font-bold mt-2 tracking-tight text-olive-800">₺0</p>
-          <p id="kpiProfitMeta" class="text-xs text-[#60675e] mt-1">Sabit işletme giderleri hariç</p>
+          <p id="kpiProfitMeta" class="text-xs text-[#60675e] mt-1">Teslim edilmiş satışlar · kayıtlı maliyetler</p>
         </div>
         <div class="card p-5">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
-            <span>Tahmini Kâr Marjı</span>
+            <span>Gerçekleşen Net Kâr Marjı</span>
             <i data-lucide="percent" class="w-4 h-4 text-amberwarm-600"></i>
           </div>
           <p id="kpiMargin" class="text-2xl font-bold mt-2 tracking-tight">0%</p>
@@ -598,6 +598,21 @@
         <p id="financialDataQualityNote" class="text-xs text-[#69766d] border-t border-[#edf1ec] pt-3">Maliyetler FIFO stok hareketlerinden hesaplanır.</p>
       </section>
 
+
+      <section id="productProfitabilityPanel" class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div><h2 class="text-base font-semibold">Ürün Bazında Gerçek Kârlılık</h2>
+            <p class="text-xs text-[#60675e] mt-1">Teslim edilmiş satışlar; FIFO ürün maliyeti, ambalaj, satış nakliyesi, kayıtlı gider ve fire dağıtımı.</p></div>
+          <span class="text-xs rounded-full px-2.5 py-1 bg-olive-50 text-olive-800 font-semibold">Birim + toplam kâr</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead><tr><th>Ürün</th><th class="text-right">Satılan miktar</th><th class="text-right">Ciro</th><th class="text-right">Birim kâr</th><th class="text-right">Toplam kâr</th><th class="text-right">Net marj</th></tr></thead>
+            <tbody id="productProfitabilityBody"><tr><td colspan="6" class="py-4 text-center text-[#69766d]">Hesaplanıyor…</td></tr></tbody>
+          </table>
+        </div>
+        <p id="productProfitabilityNote" class="text-xs text-[#69766d] border-t border-[#edf1ec] pt-3">Birim kâr, zeytinyağında litre; incir ve cevizde kilogram üzerinden hesaplanır.</p>
+      </section>
 
       <section id="dailySalesAnalytics" class="card p-5 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-base font-semibold">Günlük Satış ve Kârlılık Analizi</h2><p class="text-xs text-[#60675e] mt-1">Teslim edilmiş siparişler, sipariş tarihine göre gruplanır.</p></div><span id="dailyAnalyticsMeta" class="text-xs rounded-full px-2.5 py-1 bg-olive-50 text-olive-800 font-semibold">Gerçekleşen satışlar</span></div>
@@ -1765,10 +1780,19 @@
       }, 0);
       const wasteLoss = (state.wasteLogs || []).reduce((a, w) => a + (Number(w.costImpact) || 0), 0);
       document.getElementById('kpiStockMeta').textContent = `${state.stock.length} kayıt · Üretici Borcu: ${fmtTRY(supplierDebt)}`;
-      document.getElementById('kpiProfitMeta').textContent = `Fire/Hediye/Numune: -${fmtTRY(wasteLoss)}`;
-      document.getElementById('kpiNetProfit').textContent = fmtTRY(calcRes.netProfit);
-      document.getElementById('kpiMargin').textContent = `${calcRes.marginPct.toFixed(1)}%`;
-      document.getElementById('kpiBreakEven').textContent = `Başabaş: ${fmtTRY(calcRes.breakEven)}`;
+      const actualMetrics = HasatLogic.calculateSalesFinancials(
+        state.orders || [], state.operatingExpenses || [], state.wasteLogs || []
+      );
+      document.getElementById('kpiProfitMeta').textContent = actualMetrics.costDataComplete
+        ? `Kayıtlı gider + fire: ${fmtTRY(actualMetrics.operatingExpenseTotal + actualMetrics.wasteCost)}`
+        : `${actualMetrics.incompleteCostOrders} siparişte maliyet eksiği`;
+      document.getElementById('kpiNetProfit').textContent = actualMetrics.netProfit === null
+        ? 'Hesaplanamıyor' : fmtTRY(actualMetrics.netProfit);
+      document.getElementById('kpiMargin').textContent = actualMetrics.profitMarginPct === null
+        ? '—' : `%${actualMetrics.profitMarginPct.toFixed(1)}`;
+      document.getElementById('kpiBreakEven').textContent = actualMetrics.costDataComplete
+        ? `Satış kârı: ${fmtTRY(actualMetrics.salesProfit)}`
+        : 'Maliyet kayıtlarını tamamlayın';
       document.getElementById('kpiOpenTasks').textContent = String(openTasks.length);
       const totalRevenue = state.orders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
       const collected = state.orders.reduce((a, o) => {
@@ -1876,6 +1900,25 @@
       set('financialCollected', money(metrics.collected));
       set('financialReceivable', money(metrics.receivable));
       set('financialPendingValue', money(metrics.undeliveredValue));
+      const productRows = HasatLogic.aggregateProductProfitability(
+        state.orders || [], state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}
+      );
+      const productBody = document.getElementById('productProfitabilityBody');
+      if (productBody) {
+        productBody.innerHTML = productRows.map(row => {
+          const unit = row.product === 'Zeytinyağı' ? 'L' : 'kg';
+          const qty = `${Number(row.quantity).toLocaleString('tr-TR',{maximumFractionDigits:2})} ${unit}`;
+          const profit = row.profit === null ? 'Maliyet eksik' : fmtTRY(row.profit);
+          const unitProfit = row.unitProfit === null ? '—' : `${fmtTRY(row.unitProfit)} / ${unit}`;
+          const margin = row.marginPct === null ? '—' : `%${row.marginPct.toFixed(1)}`;
+          return `<tr><td class="font-semibold whitespace-nowrap">${escapeHtml(row.product)}</td><td class="text-right whitespace-nowrap">${qty}</td><td class="text-right whitespace-nowrap">${fmtTRY(row.revenue)}</td><td class="text-right whitespace-nowrap">${unitProfit}</td><td class="text-right font-semibold whitespace-nowrap">${profit}</td><td class="text-right whitespace-nowrap">${margin}</td></tr>`;
+        }).join('') || '<tr><td colspan="6" class="py-4 text-center text-[#69766d]">Henüz teslim edilmiş satış bulunmuyor.</td></tr>';
+      }
+      const productNote = document.getElementById('productProfitabilityNote');
+      if (productNote) {
+        const incompleteProducts = productRows.filter(row => row.incompleteOrders > 0).length;
+        productNote.textContent = `Ürün maliyeti siparişlerdeki FIFO stok hareketlerinden alınır. Ambalaj ve nakliye sipariş maliyetleri ürünlere dağıtılır. ${incompleteProducts ? incompleteProducts + ' ürün grubunda eksik maliyet bulunan sipariş var; bu grupların kârı gösterilmez.' : 'Ürün maliyet kayıtları tamam.'} ${(state.operatingExpenses || []).length ? 'Kayıtlı işletme giderleri ciro payına göre dağıtıldı.' : 'İşletme gideri kaydı yok; bu nedenle gerçek net kâr, kaydedilmiş giderler üzerinden hesaplanır ve kayıt dışı giderleri içermez.'}`;
+      }
       const note = document.getElementById('financialDataQualityNote');
       if (note) {
         if (metrics.incompleteCostOrders > 0) {

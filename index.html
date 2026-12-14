@@ -1331,6 +1331,8 @@
     const STORAGE_KEY = 'hasatdefter_bulut_v1';
     const DEFAULT_STATE = {
       stock: [],
+      stockAuditIssues: [],
+      legacyPackagingBalances: [],
       calc: { raw: 1550, pack: 145, label: 18, shipping: 135, price: 2350 },
       tasks: [],
       taskFilter: 'all',
@@ -1397,7 +1399,7 @@
       for (const key of ['calc', 'pkgCosts', 'pkgStock', 'listPrices']) {
         merged[key] = { ...(base[key] || {}), ...(source[key] && typeof source[key] === 'object' ? source[key] : {}) };
       }
-      const arrayKeys = ['stock', 'tasks', 'customers', 'orders', 'weeklyClosings', 'consignments', 'procurements', 'packagingPurchases', 'operatingExpenses', 'wasteLogs', 'customerGroups', 'reminders'];
+      const arrayKeys = ['stock', 'stockAuditIssues', 'legacyPackagingBalances', 'tasks', 'customers', 'orders', 'weeklyClosings', 'consignments', 'procurements', 'packagingPurchases', 'operatingExpenses', 'wasteLogs', 'customerGroups', 'reminders'];
       for (const key of arrayKeys) {
         merged[key] = Array.isArray(source[key])
           ? source[key].filter(item => item && typeof item === 'object' && !Array.isArray(item))
@@ -1477,6 +1479,11 @@
       merged.schemaVersion = 6;
       merged.consignmentPackagingMigration = consignmentPackagingMigration;
       merged.historicalOrderGroupingMigration = historicalOrderGroupingMigration;
+      // Restore exact product identity on FIFO batches from their source procurement.
+      for (const record of merged.procurements) {
+        const batch = merged.stock.find(item => item.id === record.stockBatchId || item.procurementId === record.id);
+        if (batch && record.product) batch.category = record.product;
+      }
       // A legacy stock aggregate can be linked to a purchase batch only when the
       // relationship is unambiguous (one purchase and one stock row in that group).
       const procurementGroups = new Map();
@@ -1495,6 +1502,92 @@
           rows[0].procurementId = record.id;
         }
       }
+
+      // Schema 7: separate fig grades, reverse incorrect A3-to-Premium deductions,
+      // remove automatic walnut bags, and preserve unresolved stock/cost exceptions.
+      let inventoryClassificationMigration = false;
+      if (sourceSchemaVersion < 7) {
+        let a3SoldQty = 0;
+        const a3OrderIds = [];
+        for (const order of merged.orders) {
+          const lines = Array.isArray(order.lines) ? order.lines : [];
+          const a3Qty = lines.filter(line => line.product === 'Kuru İncir A3')
+            .reduce((sum, line) => sum + Math.max(0, Number(line.qty) || 0), 0);
+          if (a3Qty > 0) {
+            a3SoldQty += a3Qty;
+            if (order.id) a3OrderIds.push(order.id);
+            let remaining = a3Qty;
+            const kept = [];
+            for (const movement of (Array.isArray(order.stockMovements) ? order.stockMovements : [])) {
+              const isLegacyFigMovement = String(movement.category || '').startsWith('Kuru İncir') &&
+                movement.product !== 'Kuru İncir Duble Premium' && movement.product !== 'Kuru İncir A3';
+              if (isLegacyFigMovement && remaining > 0) {
+                const movedQty = Math.max(0, Number(movement.qty) || 0);
+                const restoreQty = Math.min(movedQty, remaining);
+                if (restoreQty > 0) {
+                  const batch = merged.stock.find(item => item.id === movement.stockId);
+                  if (batch) batch.qty = Number(((Number(batch.qty) || 0) + restoreQty).toFixed(3));
+                  movement.qty = Number((movedQty - restoreQty).toFixed(3));
+                  remaining = Number((remaining - restoreQty).toFixed(3));
+                }
+              }
+              if (Number(movement.qty) > 0.000001) kept.push(movement);
+            }
+            order.stockMovements = kept;
+            order.costExceptions = [...(Array.isArray(order.costExceptions) ? order.costExceptions : []),
+              { product: 'Kuru İncir A3', qty: a3Qty,
+                reason: 'A3 satışı geçmişte Premium stoktan düşülmüş; A3 için tedarik partisi ve maliyet kaydı bulunmuyor.' }];
+          }
+
+          // Walnuts have no packaging choice. Remove legacy automatic bag charges;
+          // restore bags to stock only when the order had actually deducted them.
+          let removedWalnutPackageCost = 0;
+          let restoredWalnutBags = 0;
+          for (const line of lines) {
+            if (line.product !== 'Ceviz') continue;
+            const qty = Math.max(0, Number(line.qty) || 0);
+            const bags = HasatLogic.getWalnutBagCount(qty);
+            removedWalnutPackageCost += bags * Math.max(0, Number(merged.pkgCosts.Poşet) || 0);
+            restoredWalnutBags += bags;
+            line.pkg = '';
+            line.pkgCount = 0;
+          }
+          if (removedWalnutPackageCost > 0) {
+            order.pkgCost = Math.max(0, Number(((Number(order.pkgCost) || 0) - removedWalnutPackageCost).toFixed(2)));
+          }
+          if (restoredWalnutBags > 0 && order.delivery === 'Teslim Edildi' && order.stockDeducted === true) {
+            merged.pkgStock.Poşet = (Number(merged.pkgStock.Poşet) || 0) + restoredWalnutBags;
+          }
+          HasatLogic.applyOrderHeaderSummary(order);
+        }
+
+        if (a3SoldQty > 0 && !merged.procurements.some(record => record.product === 'Kuru İncir A3') &&
+            !merged.stock.some(item => item.category === 'Kuru İncir A3' && Number(item.qty) > 0)) {
+          merged.stockAuditIssues.push({
+            id: 'audit_a3_stock_shortage_schema7',
+            product: 'Kuru İncir A3',
+            shortageQty: Number(a3SoldQty.toFixed(3)),
+            unit: 'kg',
+            orderIds: a3OrderIds,
+            reason: 'A3 satışı kaydedilmiş ancak A3 tedariki/stok partisi bulunmuyor. Premium stoktan yapılan eski düşümler geri alındı; A3 maliyeti doğrulanana kadar kâr hesabı kesinleştirilmez.'
+          });
+        }
+        for (const waste of merged.wasteLogs) {
+          if (!waste.qtyUnit) waste.qtyUnit = 'kg';
+        }
+        if (Object.prototype.hasOwnProperty.call(merged.pkgStock, 'Ambalajsız Zeytinyağı') ||
+            Object.prototype.hasOwnProperty.call(merged.pkgCosts, 'Ambalajsız Zeytinyağı')) {
+          const legacyQty = Number(merged.pkgStock['Ambalajsız Zeytinyağı']) || 0;
+          const legacyCost = Number(merged.pkgCosts['Ambalajsız Zeytinyağı']) || 0;
+          merged.legacyPackagingBalances.push({ name: 'Ambalajsız Zeytinyağı', quantity: legacyQty,
+            unitCost: legacyCost, note: 'Fiziksel ambalaj olmayan eski sanal stok kalemi; kullanılabilir ambalaj stoğundan çıkarıldı.' });
+          delete merged.pkgStock['Ambalajsız Zeytinyağı'];
+          delete merged.pkgCosts['Ambalajsız Zeytinyağı'];
+        }
+        inventoryClassificationMigration = true;
+      }
+      merged.schemaVersion = 7;
+      merged.inventoryClassificationMigration = inventoryClassificationMigration;
       return merged;
     }
 
@@ -1504,16 +1597,16 @@
         if (!raw) return normalizeState(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
         // One-time recoverable snapshot before the first schema migration.
-        if (parsed && Number(parsed.schemaVersion || 0) < 6) {
+        if (parsed && Number(parsed.schemaVersion || 0) < 7) {
           try {
-            const backupKey = `${STORAGE_KEY}_migration_v6`;
+            const backupKey = `${STORAGE_KEY}_migration_v7`;
             if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, raw);
           } catch (backupError) {
             console.warn('Geçiş yedeği oluşturulamadı; mevcut kayıt yine de yükleniyor.', backupError);
           }
         }
         const normalized = normalizeState(parsed);
-        if (Number(parsed && parsed.schemaVersion) < 6) {
+        if (Number(parsed && parsed.schemaVersion) < 7) {
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); }
           catch (migrationSaveError) { console.warn('Geçiş verisi kaydedilemedi; ham geçiş yedeği korunuyor.', migrationSaveError); }
         }
@@ -4173,14 +4266,16 @@
             state = normalizeState(payload || {});
             const needsConsignmentPackagingSave = state.consignmentPackagingMigration === true;
             const needsHistoricalOrderGroupingSave = state.historicalOrderGroupingMigration === true;
+            const needsInventoryClassificationSave = state.inventoryClassificationMigration === true;
             delete state.consignmentPackagingMigration;
             delete state.historicalOrderGroupingMigration;
+            delete state.inventoryClassificationMigration;
             delete state.cloudLabel;
             delete state.supabaseUrl;
             delete state.lastCloudSync;
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { console.error('Bulut verisi yerel kopyaya yazılamadı:', error); }
             renderAfterCloudLoad();
-            if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
+            if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave || needsInventoryClassificationSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
             if (meta && meta.source === 'cloud') showToast('Bulut kayıtları bu cihaza yüklendi.');
           },
           onStatus: status => updateCloudUI(status),

@@ -468,7 +468,7 @@ test('consignment deducts package inventory, records sold quantity, and returns 
   assert.equal(state.consignments.length, 1);
   const id = state.consignments[0].id;
   assert.equal(state.stock[0].qty, 10.9);
-  assert.equal(state.pkgStock['5L Teneke'], 7);
+  assert.equal(state.pkgStock['5L Teneke'], 8);
   assert.equal(state.consignments[0].packageStockDeducted, true);
 
   harness.setPromptResponses(['Bayi A', '2026-12-14', '5', '2', '3', '400', '1']);

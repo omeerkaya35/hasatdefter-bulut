@@ -2093,13 +2093,31 @@
         const info = computeOrderNetProfit(o);
         const s = Number(o.saleTotal) || 0;
         const lines = orderLinesOf(o);
-        const productLabel = lines.length > 1 ? `${lines.length} ürün / ambalaj kalemi` : (lines[0].product || o.product || '-');
-        const qtyLabel = lines.length > 1
-          ? lines.map(line => `${line.product || o.product}: ${Number(line.qty) || 0} ${line.qtyUnit || ((line.product || o.product) === 'Zeytinyağı' ? 'L' : 'kg')}`).join(' · ')
-          : (lines[0].product === 'Zeytinyağı'
-            ? `${Number(lines[0].qty).toFixed(3)} L · ${calcOrderPkgCost('Zeytinyağı', lines[0].qty, lines[0].pkg).count} ambalaj`
-            : `${Number(lines[0].qty).toFixed(3)} kg`);
-        const pkgLabel = lines.length > 1 ? lines.map(line => line.pkg || 'Ambalajsız').join(' + ') : (lines[0].pkg || 'Ambalajsız');
+        // Present order lines grouped by product, while preserving every package/price line
+        // as an independent underlying record for totals, stock and cost calculations.
+        const productGroups = new Map();
+        for (const line of lines) {
+          const product = line.product || o.product || '-';
+          if (!productGroups.has(product)) productGroups.set(product, { product, qty: 0, unit: line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg'), packages: new Map() });
+          const group = productGroups.get(product);
+          group.qty += Number(line.qty) || 0;
+          const packageName = product === 'Ceviz' ? 'Ambalajsız' : (line.pkg || 'Ambalajsız');
+          const packageCount = product === 'Ceviz' ? 0 : calcOrderPkgCost(product, line.qty, line.pkg).count;
+          const packageKey = packageName;
+          const current = group.packages.get(packageKey) || { name: packageName, count: 0, qty: 0, unit: group.unit };
+          current.count += packageCount;
+          current.qty += Number(line.qty) || 0;
+          group.packages.set(packageKey, current);
+        }
+        const groupedProducts = [...productGroups.values()];
+        const productLabel = groupedProducts.map(group => group.product).join(' · ');
+        const qtyLabel = groupedProducts.map(group => `${group.product}: ${group.qty.toFixed(3)} ${group.unit}`).join(' · ');
+        const pkgLabel = groupedProducts.map(group => {
+          const details = [...group.packages.values()].map(pkg => pkg.name === 'Ambalajsız'
+            ? 'Ambalajsız'
+            : `${pkg.name} × ${pkg.count}`).join(', ');
+          return `${group.product}: ${details}`;
+        }).join(' · ');
         const canEdit = true;
         return `
           <tr>

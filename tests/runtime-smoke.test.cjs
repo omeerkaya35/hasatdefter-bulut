@@ -601,3 +601,43 @@ test('üç günlük birleştirme penceresi ilk sipariş tarihinden itibaren sabi
   assert.equal(state.orders[0].orderDate, '2026-12-18');
   assert.equal(state.orders[1].orderDate, '2026-12-14');
 });
+
+test('gerçekleşen satış finansalları yalnızca teslimatları sayar ve net kâr oranlarını hesaplar', () => {
+  const metrics = HasatLogic.calculateSalesFinancials([
+    { delivery: 'Teslim Edildi', saleTotal: 1000, payment: 'Ödenmedi', stockDeducted: true,
+      stockMovements: [{ qty: 2, cost: 100 }], pkgCost: 50, shippingCost: 10 },
+    { delivery: 'Teslim Edildi', saleTotal: 500, payment: 'Ödendi', stockDeducted: true,
+      stockMovements: [{ qty: 1, cost: 200 }], pkgCost: 20, shippingCost: 0 },
+    { delivery: 'Bekliyor', saleTotal: 200, payment: 'Ödenmedi', stockDeducted: false,
+      stockMovements: [], pkgCost: 0, shippingCost: 0 }
+  ], [{ amount: 30 }], [{ costImpact: 10 }]);
+
+  assert.equal(metrics.deliveredOrderCount, 2);
+  assert.equal(metrics.undeliveredOrderCount, 1);
+  assert.equal(metrics.revenue, 1500);
+  assert.equal(metrics.productCost, 400);
+  assert.equal(metrics.packageCost, 70);
+  assert.equal(metrics.shippingCost, 10);
+  assert.equal(metrics.salesCost, 480);
+  assert.equal(metrics.salesProfit, 1020);
+  assert.equal(metrics.operatingExpenseTotal, 30);
+  assert.equal(metrics.wasteCost, 10);
+  assert.equal(metrics.netProfit, 980);
+  assert.equal(metrics.costRevenuePct, 520 / 1500 * 100);
+  assert.equal(metrics.profitMarginPct, 980 / 1500 * 100);
+  assert.equal(metrics.collected, 500);
+  assert.equal(metrics.receivable, 1000);
+  assert.equal(metrics.undeliveredValue, 200);
+  assert.equal(metrics.costDataComplete, true);
+});
+
+test('FIFO maliyet kaydı eksik teslimatta kesin net kâr üretmez', () => {
+  const metrics = HasatLogic.calculateSalesFinancials([
+    { delivery: 'Teslim Edildi', saleTotal: 1000, payment: 'Ödendi',
+      stockDeducted: false, stockMovements: [], pkgCost: 20 }
+  ]);
+  assert.equal(metrics.incompleteCostOrders, 1);
+  assert.equal(metrics.costDataComplete, false);
+  assert.equal(metrics.netProfit, null);
+  assert.equal(metrics.profitMarginPct, null);
+});

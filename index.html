@@ -4158,7 +4158,7 @@
         const heading = document.createElement('div');
         heading.className = 'px-1 pb-1';
         heading.innerHTML = '<p class="text-xs font-bold uppercase tracking-widest text-olive-700">İşletme performansı</p><h2 class="text-2xl font-extrabold mt-1">Analiz Merkezi</h2><p class="text-sm text-[#60675e] mt-1">Finansal sonuçlar, satış eğilimleri, müşteri ve ürün performansı tek ekranda.</p>';
-        target.prepend(heading);
+        target.appendChild(heading);
         const moved = [];
         const take = (node) => { if (node && node !== target && !moved.includes(node)) moved.push(node); };
         take(document.getElementById('realizedSalesFinancialSummary'));

@@ -75,6 +75,7 @@ test('cloud sync loads the signed-in owner state, strips old connection values, 
   await sync.syncNow();
   assert.equal(fake.rpcCalls.length, 1);
   assert.equal(fake.rpcCalls[0].name, 'save_hasat_state');
+  assert.equal(fake.rpcCalls[0].args.p_expected_revision, 4);
   assert.equal('cloudLabel' in fake.rpcCalls[0].args.p_payload, false);
   assert.equal('supabaseUrl' in fake.rpcCalls[0].args.p_payload, false);
   assert.equal('lastCloudSync' in fake.rpcCalls[0].args.p_payload, false);
@@ -91,5 +92,26 @@ test('cloud sync loads the signed-in owner state, strips old connection values, 
   assert.equal(applied[1].payload.stock[0].id, 'remote');
   assert.equal(sync.getRevision(), 6);
   assert.ok(statuses.some(status => status.state === 'connected'));
+  sync.dispose();
+});
+
+
+test('cloud sync refuses to overwrite when the server reports a revision conflict', async () => {
+  const fake = makeClient();
+  fake.client.rpc = async (_name, _args) => ({
+    data: null,
+    error: { code: '40001', message: 'STATE_CONFLICT: expected revision 4, current revision 5' }
+  });
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => ({ stock: [{ id: 'stale-device' }] }),
+    applyState: () => {},
+    onStatus: status => statuses.push(status)
+  });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  await assert.rejects(() => sync.syncNow(), /Veri çakışması/);
+  assert.ok(statuses.some(status => status.state === 'conflict'));
   sync.dispose();
 });

@@ -2443,28 +2443,42 @@
       const orderRevenue = Math.max(0, Number(order.saleTotal) || 0);
       const revenue = allLines.length === 1 ? orderRevenue : (allGross > 0 ? orderRevenue * selectedGross / allGross : 0);
       const selectedQty = lines.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
-      const hasFifo = order.stockDeducted && Array.isArray(order.stockMovements);
+      const factor = Number(state.oilKgPerLiter) || 0.910;
+      const expectedStockQty = lines.reduce((sum, line) => sum + orderLineStockQty(line), 0);
+      const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
+      const matchingMovements = movements.filter(m => {
+        const batch = state.stock.find(item => item.id === m.stockId);
+        const labels = [m.product, m.name, m.category, batch && batch.name, batch && batch.category]
+          .filter(Boolean).map(value => String(value).trim());
+        return labels.some(value => value === productName || value.startsWith(productName + ' ('));
+      });
+      const movedQty = matchingMovements.reduce((sum, m) => sum + Math.max(0, Number(m.qty) || 0), 0);
+      const fifoCostComplete = order.stockDeducted === true && expectedStockQty > 0 &&
+        Math.abs(movedQty - expectedStockQty) < 0.001 &&
+        matchingMovements.length > 0 &&
+        matchingMovements.every(m => !m.missingCost && Number.isFinite(Number(m.cost)) && Number(m.cost) > 0);
       let productCost = 0;
-      if (hasFifo) {
-        const category = getStockCategory(productName);
-        productCost = order.stockMovements.filter(m => m.category === category || (category === 'Kuru İncir' && String(m.category || '').startsWith('Kuru İncir')))
-          .reduce((sum, m) => sum + (Number(m.qty) || 0) * (Number(m.cost) || 0), 0);
-      } else {
+      let productCostComplete = fifoCostComplete;
+      if (fifoCostComplete) {
+        productCost = matchingMovements.reduce((sum, m) =>
+          sum + Math.max(0, Number(m.qty) || 0) * Math.max(0, Number(m.cost) || 0), 0);
+      } else if (order.delivery !== 'Teslim Edildi') {
         const matches = getStockMatches(productName);
         const stockQty = matches.reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0);
         const stockValue = matches.reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0) * Math.max(0, Number(item.cost) || 0), 0);
         const unitCost = stockQty > 0 ? stockValue / stockQty : 0;
         productCost = lines.reduce((sum, line) => {
           const physical = orderLinePhysicalQty(line);
-          const factor = productName === 'Zeytinyağı' ? (Number(state.oilKgPerLiter) || 0.910) : 1;
-          return sum + physical * unitCost * factor;
+          const lineFactor = productName === 'Zeytinyağı' ? factor : 1;
+          return sum + physical * unitCost * lineFactor;
         }, 0);
+        productCostComplete = unitCost > 0;
       }
       const packageCost = lines.reduce((sum, line) => sum + calcOrderPkgCost(productName, Number(line.qty) || 0, line.pkg).totalPkg, 0);
       const shippingShare = orderRevenue > 0 ? (Number(order.shippingCost) || 0) * revenue / orderRevenue : 0;
       const listTotal = lines.reduce((sum, line) => sum + (Number(line.listUnitPriceSnapshot) || Number(line.unitPrice) || 0) * (Number(line.qty) || 0), 0);
       const discountPct = listTotal > 0 ? Math.max(0, (listTotal - revenue) / listTotal * 100) : 0;
-      return { revenue, net: revenue - productCost - packageCost - shippingShare, discountPct, selectedQty };
+      return { revenue, net: productCostComplete ? revenue - productCost - packageCost - shippingShare : null, discountPct, selectedQty, productCostComplete };
     }
 
 
@@ -2494,14 +2508,15 @@
         const avgDisc = metrics.length
           ? metrics.reduce((sum, item) => sum + item.discountPct, 0) / metrics.length
           : 0;
-        const netSum = metrics.reduce((sum, item) => sum + item.net, 0);
+        const incompleteProfit = metrics.some(item => item.net === null);
+        const netSum = metrics.reduce((sum, item) => sum + (item.net === null ? 0 : item.net), 0);
         return `
           <tr>
             <td class="py-2 pr-2 font-medium">${escapeHtml(p)}</td>
             <td class="py-2 px-2 text-right">${fmtTRY(listP)}</td>
             <td class="py-2 px-2 text-right">${fmtTRY(rev)}</td>
             <td class="py-2 px-2 text-right">%${avgDisc.toFixed(1)}</td>
-            <td class="py-2 pl-2 text-right font-semibold ${netSum >= 0 ? 'text-olive-800' : 'text-red-700'}">${fmtTRY(netSum)}</td>
+            <td class="py-2 pl-2 text-right font-semibold ${incompleteProfit ? 'text-amber-700' : (netSum >= 0 ? 'text-olive-800' : 'text-red-700')}">${incompleteProfit ? 'Eksik maliyet' : fmtTRY(netSum)}</td>
           </tr>
         `;
       }).join('');
@@ -3650,6 +3665,7 @@
         currentStock: stock,
         packaging: { quantities: state.pkgStock||{}, unitCosts: state.pkgCosts||{}, alertThreshold: state.pkgAlertThreshold },
         procurements,
+        packagingPurchases: Array.isArray(state.packagingPurchases) ? state.packagingPurchases : [],
         operatingExpenses,
         salesFinancials,
         orders: orders.map(order => {
@@ -3801,8 +3817,10 @@
       const monthOrders=orders.filter(o=>dateOf(o).startsWith(monthKey));
       const yearOrders=orders.filter(o=>dateOf(o).startsWith(yearKey));
       const totalFor=rows=>rows.reduce((a,o)=>a+(Number(o.saleTotal)||0),0);
-      const orderLines=orders.flatMap(o=>(Array.isArray(o.lines)&&o.lines.length?o.lines:[{product:o.product,qty:o.qty,unitPrice:o.unitPrice}]).map(line=>({...line,order:o})));
-      const productTotals={};orderLines.forEach(line=>{const n=line.product||line.order.product||'Belirtilmemiş';const r=productTotals[n]||(productTotals[n]={qty:0,revenue:0});r.qty+=Number(line.qty)||0;r.revenue+=(Number(line.qty)||0)*(Number(line.unitPrice)||0)*(1-(Number(line.discountPct)||0)/100);});
+      const productTotals={};
+      Object.entries(HasatLogic.aggregateSalesByProduct(orders)).forEach(([name,row]) => {
+        productTotals[name] = { qty: Number(row.quantity) || 0, revenue: Number(row.revenue) || 0 };
+      });
       const supplierDebt=procs.reduce((a,p)=>a+Math.max(0,procurementTotal(p)-(Number(p.paidAmount)||0)),0);
       const procurementSum=procs.reduce((a,p)=>a+procurementTotal(p),0);
       const packageStock=state.pkgStock||{},packageCosts=state.pkgCosts||{};

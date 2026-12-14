@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HasatDefter 4.2 — Stok, Tedarik &amp; Sipariş Yönetimi</title>
-  <meta name="theme-color" content="#2f4326" />
+  <meta name="theme-color" content="#496747" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
@@ -268,7 +268,121 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
     }
-  </style>e>
+  
+    /* HasatDefter Premium Olive × Aegean visual system */
+    :root {
+      --hd-ink: #202b25;
+      --hd-muted: #707d75;
+      --hd-forest: #344f38;
+      --hd-forest-2: #527451;
+      --hd-sage: #e9efe5;
+      --hd-copper: #c09a61;
+      --hd-line: #e7e8df;
+      --hd-paper: #f6f5ef;
+      --hd-white: #fffefa;
+      --hd-blue: #6f9fbd;
+      --hd-blue-soft: #eaf2f7;
+      --hd-shadow: 0 12px 32px -25px rgba(36, 53, 40, .30), 0 2px 7px rgba(36, 53, 40, .035);
+      --hd-shadow-hover: 0 16px 34px -24px rgba(36, 53, 40, .28), 0 4px 12px rgba(36, 53, 40, .055);
+    }
+    body {
+      color: var(--hd-ink);
+      background:
+        radial-gradient(850px 380px at 0% -12%, rgba(111,159,189,.10), transparent 65%),
+        radial-gradient(760px 360px at 100% 0%, rgba(117,145,94,.10), transparent 62%),
+        linear-gradient(180deg, #faf9f4 0%, #f3f4ee 100%);
+    }
+    h1, h2, h3, h4 { color: #26382b; letter-spacing: -.03em; }
+    header {
+      background: rgba(250, 250, 246, .92) !important;
+      border-color: #e4e8df !important;
+      box-shadow: 0 7px 24px -22px rgba(35,55,39,.34);
+    }
+    header .w-9.h-9 {
+      background: linear-gradient(145deg, #6f8d5d, #344f38);
+      box-shadow: 0 5px 13px -8px rgba(52,79,56,.58);
+    }
+    header nav[role="tablist"] {
+      background: rgba(234,239,229,.78);
+      border-color: #e0e7dc;
+      border-radius: 14px;
+    }
+    .tab-btn { border-radius: 10px; font-weight: 650; }
+    .tab-btn[aria-selected="true"] {
+      background: linear-gradient(135deg, #617f50, #3e5e40);
+      box-shadow: 0 4px 11px -7px rgba(47,77,49,.65);
+    }
+    .tab-btn[aria-selected="false"] { color: #68766d; }
+    .tab-btn[aria-selected="false"]:hover { color: #344f38; background: rgba(255,255,255,.82); }
+    main { padding-top: 26px !important; }
+    .card {
+      background: linear-gradient(155deg, rgba(255,255,252,.99), rgba(250,250,245,.99));
+      border-color: #e7e8df;
+      border-radius: 18px;
+      box-shadow: var(--hd-shadow);
+      transition: border-color .18s ease, box-shadow .18s ease;
+    }
+    .card:hover {
+      border-color: #d8e1d5;
+      box-shadow: var(--hd-shadow-hover);
+      transform: none;
+    }
+    .card h2::before {
+      background: linear-gradient(180deg, #718e5d, #8eacc0);
+      width: 3px;
+    }
+    [id^="kpi"] { color: #314b36; }
+    .text-olive-700, .text-olive-800 { color: #496747 !important; }
+    .bg-olive-800 { background-color: #496747 !important; }
+    .bg-olive-700 { background-color: #5f7d55 !important; }
+    .bg-olive-100 { background-color: #e9efe5 !important; }
+    .bg-olive-50 { background-color: #f1f4ed !important; }
+    .text-amberwarm-600 { color: #b58a4e !important; }
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+    select, textarea {
+      color: #2e4033;
+      background-color: #fffefa;
+      border-color: #dfe5dc;
+      border-radius: 10px;
+    }
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+    select:focus, textarea:focus {
+      border-color: #829e9c;
+      box-shadow: 0 0 0 3px rgba(111,159,189,.14);
+    }
+    button.bg-olive-800, button.bg-amberwarm-600 {
+      box-shadow: 0 4px 11px -8px rgba(48,76,51,.6);
+    }
+    button.border, label.cursor-pointer {
+      border-color: #e0e6dd;
+      background-color: rgba(255,255,252,.9);
+    }
+    button.border:hover, label.cursor-pointer:hover {
+      border-color: #cbd9cb;
+      background-color: #f4f7f1;
+    }
+    table thead th {
+      color: #66756c;
+      background: #f0f3ec;
+      border-bottom-color: #e2e8df;
+      letter-spacing: .055em;
+    }
+    table tbody td { border-bottom-color: #edf0e9; }
+    table tbody tr:hover { background: #f5f7f1; }
+    .overflow-x-auto { scrollbar-color: #cbd7ca transparent; }
+    #toast {
+      background: linear-gradient(135deg, #526f49, #344f38);
+      border-radius: 12px;
+    }
+    body > div[id$="Modal"] { background: rgba(27,39,30,.43) !important; }
+    canvas { filter: saturate(.90); }
+    @media (max-width: 640px) {
+      main { padding-top: 16px !important; }
+      .card { border-radius: 15px; }
+      header nav[role="tablist"] { flex-wrap: nowrap; }
+    }
+
+  </style>
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Top Bar -->
@@ -1627,8 +1741,8 @@
         data: {
           labels,
           datasets: [
-            { label: 'Stok Değeri (₺)', data: values, backgroundColor: '#2f4326', borderRadius: 6 },
-            { label: 'Tahmini Brüt Katkı (₺)', data: estProfit, backgroundColor: '#c98a2e', borderRadius: 6 }
+            { label: 'Stok Değeri (₺)', data: values, backgroundColor: '#527451', borderRadius: 7 },
+            { label: 'Tahmini Brüt Katkı (₺)', data: estProfit, backgroundColor: '#c09a61', borderRadius: 7 }
           ]
         },
         options: {
@@ -1655,7 +1769,7 @@
           labels: ['Ham Ürün', 'Ambalaj', 'Etiket', 'Kargo'],
           datasets: [{
             data: [c.raw, c.pack, c.label, c.shipping],
-            backgroundColor: ['#2f4326', '#678a53', '#d4a24c', '#8f7d65']
+            backgroundColor: ['#527451', '#83a18a', '#c09a61', '#86a9bd']
           }]
         },
         options: {
@@ -1682,7 +1796,7 @@
           type: 'bar',
           data: {
             labels: ['Ödendi', 'Ödenmedi'],
-            datasets: [{ label: 'Ciro (₺)', data: [sums['Ödendi'], sums['Ödenmedi']], backgroundColor: ['#2f4326', '#d4a24c', '#c85a32'], borderRadius: 6 }]
+            datasets: [{ label: 'Ciro (₺)', data: [sums['Ödendi'], sums['Ödenmedi']], backgroundColor: ['#527451', '#86a9bd'], borderRadius: 6 }]
           },
           options: {
             responsive: true, maintainAspectRatio: false,
@@ -1707,19 +1821,19 @@
       const limit = period === 'all' ? allRows.length : Number(period) || 30;
       const rows = allRows.slice(Math.max(0, allRows.length - limit));
       const configs = {
-        revenue: { label: 'Günlük ciro', key: 'revenue', money: true, color: '#315f46' },
-        profit: { label: 'Günlük satış kârı', key: 'salesProfit', money: true, color: '#b98235' },
-        cost: { label: 'Günlük satış maliyeti', key: 'salesCost', money: true, color: '#9a6650' },
-        orders: { label: 'Günlük satış adedi', key: 'orderCount', money: false, color: '#547c9b' },
-        collected: { label: 'Günlük tahsilat', key: 'collected', money: true, color: '#648b58' },
-        receivable: { label: 'Günlük oluşan alacak', key: 'receivable', money: true, color: '#9873a8' }
+        revenue: { label: 'Günlük ciro', key: 'revenue', money: true, color: '#527451' },
+        profit: { label: 'Günlük satış kârı', key: 'salesProfit', money: true, color: '#c09a61' },
+        cost: { label: 'Günlük satış maliyeti', key: 'salesCost', money: true, color: '#a9856b' },
+        orders: { label: 'Günlük satış adedi', key: 'orderCount', money: false, color: '#6f9fbd' },
+        collected: { label: 'Günlük tahsilat', key: 'collected', money: true, color: '#83a18a' },
+        receivable: { label: 'Günlük oluşan alacak', key: 'receivable', money: true, color: '#8e83a5' }
       };
       const config = configs[metric] || configs.revenue;
       const labels = rows.map(row => row.date.slice(8,10) + '.' + row.date.slice(5,7));
       const values = rows.map(row => row[config.key] === null ? null : Number(row[config.key]) || 0);
       if (dailyAnalyticsChart) dailyAnalyticsChart.destroy();
       const isPie = chartType === 'pie' || chartType === 'doughnut';
-      const palette = ['#315f46','#c18b45','#688b59','#8a705e','#7898a9','#9278a9','#b46e59','#7b8a49','#4e7c78','#c4a15a','#6f7898','#a67c91'];
+      const palette = ['#527451','#86a9bd','#c09a61','#83a18a','#8e83a5','#a9856b','#6f91a3','#9ba978','#b8a07a','#789b91','#a28fae','#6c8291'];
       dailyAnalyticsChart = new Chart(canvas, {
         type: isPie ? chartType : chartType,
         data: { labels, datasets: [{

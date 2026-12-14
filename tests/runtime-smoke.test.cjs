@@ -315,3 +315,57 @@ test('teslim edilmiş siparişin düzenlenmesi aynı stoğu iki kez düşmez', (
   assert.equal(state.stock[0].qty, 5.45);
   assert.equal(state.pkgStock['5L Teneke'], 59);
 });
+
+
+test('smart analysis separates paid sales from unpaid customer balances and aggregates only remaining debt', () => {
+  const harness = createHarness({
+    stock: [], procurements: [],
+    orders: [
+      { id: 'paid-a', customer: 'Ali', product: 'Zeytinyağı', saleTotal: 25000, payment: 'Ödendi', delivery: 'Teslim Edildi' },
+      { id: 'unpaid-a', customer: 'Ali', product: 'Ceviz', saleTotal: 5000, payment: 'Ödenmedi', delivery: 'Teslim Edildi' },
+      { id: 'unpaid-b', customer: 'Veli', product: 'Kuru İncir', saleTotal: 3000, payment: 'Ödenmedi', delivery: 'Teslim Edilmedi' },
+      { id: 'partial-legacy', customer: 'Veli', product: 'Ceviz', saleTotal: 1000, payment: 'Ödenmedi', legacyPartialCollectedAmount: 400, delivery: 'Teslim Edildi' }
+    ]
+  });
+  const answer = harness.el('analysisAnswer');
+  const wrapper = { querySelector() { return answer; } };
+  const ask = (question) => {
+    const button = {
+      dataset: { analysisQuestion: question },
+      parentElement: wrapper
+    };
+    button.closest = () => button;
+    harness.el('analysisQuestionGroups').handlers.click({ target: button });
+    return answer.textContent;
+  };
+
+  const debt = ask('Hangi müşterilerin ödenmemiş borcu var?');
+  assert.match(debt, /Ali/);
+  assert.match(debt, /Veli/);
+  assert.doesNotMatch(debt, /25\.000/);
+  assert.doesNotMatch(debt, /3\.000/); // Veli's total includes a 400 TL legacy receipt.
+  assert.match(debt, /5\.000/);
+  assert.match(debt, /3\.600/);
+
+  const sales = ask('Hangi müşterilerin toplam alışveriş tutarı en yüksek?');
+  assert.match(sales, /Ali/);
+  assert.match(sales, /25\.000/);
+  assert.match(sales, /30\.000/);
+  assert.match(sales, /Veli/);
+  assert.match(sales, /4\.000/);
+});
+
+test('smart analysis refuses to invent an answer for an unverified question', () => {
+  const harness = createHarness({
+    stock: [], procurements: [],
+    orders: [{ id: 'one', customer: 'Ali', product: 'Ceviz', saleTotal: 1000, payment: 'Ödendi' }]
+  });
+  const answer = harness.el('analysisAnswer');
+  const button = {
+    dataset: { analysisQuestion: 'Müşteri başına ortalama satış tutarım ne kadar?' },
+    parentElement: { querySelector() { return answer; } }
+  };
+  button.closest = () => button;
+  harness.el('analysisQuestionGroups').handlers.click({ target: button });
+  assert.match(answer.textContent, /henüz çapraz doğrulanmadı/i);
+});

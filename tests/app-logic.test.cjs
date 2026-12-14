@@ -173,3 +173,48 @@ test('ambalaj kullanıldığı halde kayıtlı ambalaj maliyeti sıfırsa net k�
   assert.equal(financials.netProfit, null);
   assert.equal(Logic.aggregateDailySales([order])[0].salesProfit, null);
 });
+
+
+test('A3 ve Duble Premium ayrı stok havuzlarıdır', () => {
+  const batches = [
+    { id: 'premium', name: 'Kuru İncir Duble Premium (Tedarik)', category: 'Kuru İncir Duble Premium', qty: 10, cost: 500 },
+    { id: 'a3', name: 'Kuru İncir A3 (Tedarik)', category: 'Kuru İncir A3', qty: 2, cost: 400 }
+  ];
+  assert.deepEqual(Logic.stockMatches(batches, 'Kuru İncir A3').map(x => x.id), ['a3']);
+  assert.deepEqual(Logic.stockMatches(batches, 'Kuru İncir Duble Premium').map(x => x.id), ['premium']);
+  assert.equal(Logic.applyFifoStockDelta(batches, 'Kuru İncir A3', 3, -1), false);
+  assert.equal(batches[0].qty, 10);
+});
+
+test('ceviz için otomatik poşet maliyeti ve ambalaj adedi hesaplanmaz', () => {
+  assert.equal(Logic.getPackageCount('Ceviz', 10, ''), 0);
+  assert.equal(Logic.hasRecordedPackageCost({
+    pkgCost: 0, lines: [{ product: 'Ceviz', qty: 10, pkg: '', pkgCount: 0 }]
+  }), true);
+});
+
+test('A3 maliyet istisnası bulunan siparişten kesin kâr üretilmez', () => {
+  const order = {
+    delivery: 'Teslim Edildi', stockDeducted: true, saleTotal: 1000, pkgCost: 0,
+    lines: [{ product: 'Kuru İncir A3', qty: 1, qtyUnit: 'kg', unitPrice: 700 }],
+    stockMovements: [{ product: 'Ceviz', qty: 1, cost: 200 }],
+    costExceptions: [{ product: 'Kuru İncir A3', qty: 1, reason: 'Tedarik kaydı yok' }]
+  };
+  const result = Logic.calculateSalesFinancials([order], [], []);
+  assert.equal(result.costDataComplete, false);
+  assert.equal(result.salesProfit, null);
+  assert.equal(result.netProfit, null);
+});
+
+test('çok kalemli sipariş başlığı ilk satırı toplam sipariş gibi göstermez', () => {
+  const order = { lines: [
+    { product: 'Ceviz', qty: 2, qtyUnit: 'kg', pkg: '', pkgCount: 0 },
+    { product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', pkgCount: 1 }
+  ] };
+  Logic.applyOrderHeaderSummary(order);
+  assert.equal(order.product, 'Çok kalemli sipariş');
+  assert.equal(order.qty, null);
+  assert.equal(order.qtyUnit, 'karma');
+  assert.equal(order.pkg, 'Çoklu ambalaj');
+  assert.equal(order.pkgCount, 1);
+});

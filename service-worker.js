@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'hasatdefter-';
-const CACHE_NAME = `${CACHE_PREFIX}app-v8`;
+const CACHE_NAME = `${CACHE_PREFIX}app-v9`;
 const APP_SHELL = [
   './',
   './index.html',
@@ -61,6 +61,22 @@ self.addEventListener('fetch', event => {
           return response;
         })
         .catch(() => caches.match('./index.html').then(cached => cached || caches.match('./')))
+    );
+    return;
+  }
+
+  // JavaScript must be fresh online so stock/accounting fixes are not masked by an older cached bundle.
+  if (isSameOrigin && /\\.js$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            return caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).then(() => response);
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }

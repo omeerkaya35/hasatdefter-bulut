@@ -34,8 +34,9 @@
   }
 
   function getStockCategory(product) {
-    const name = String(product || '');
-    return name.startsWith('Kuru İncir') ? 'Kuru İncir' : name;
+    // Product grades are separate inventory pools. Premium and A3 must never
+    // consume one another's stock unless an explicit conversion is recorded.
+    return String(product || '');
   }
 
   function oilLitresToKg(litres, kgPerLitre = 0.910) {
@@ -61,7 +62,8 @@
   function getPackageCount(product, qty, packageLabel) {
     const quantity = Math.max(0, Number(qty) || 0);
     if (quantity <= 0) return 0;
-    if (product === 'Ceviz') return getWalnutBagCount(quantity);
+    // Walnut sales are deliberately recorded without a packaging option.
+    if (product === 'Ceviz') return 0;
     const capacity = product === 'Zeytinyağı'
       ? getOilPkgCapacity(packageLabel)
       : (String(product || '').startsWith('Kuru İncir') ? getFigPkgCapacity(packageLabel) : 1);
@@ -187,13 +189,15 @@
 
   function stockMatches(stock, product) {
     const category = getStockCategory(product);
-    // Legacy fig batches may be stored as "Kuru İncir Duble" or
-    // "Kuru İncir Duble Premium", while current procurement stores "Kuru İncir".
-    // Treat every dry-fig grade/label as the same raw-material stock pool.
-    if (category === 'Kuru İncir') {
-      return stock.filter(item => String(item.category || '').startsWith('Kuru İncir'));
-    }
-    return stock.filter(item => item.category === product || item.category === category);
+    const normalized = String(product || '').trim().toLocaleLowerCase('tr-TR');
+    return (Array.isArray(stock) ? stock : []).filter(item => {
+      const itemCategory = String(item.category || '').trim().toLocaleLowerCase('tr-TR');
+      const itemName = String(item.name || '').trim().toLocaleLowerCase('tr-TR');
+      // A named product batch can match only its exact grade. A3 must not
+      // silently draw from Duble Premium (or the reverse).
+      return itemCategory === normalized || itemName.startsWith(normalized + ' ') ||
+        itemName === normalized || itemCategory === String(category).toLocaleLowerCase('tr-TR');
+    });
   }
 
   function hasRecordedPackageCost(order) {
@@ -202,7 +206,7 @@
       const product = line.product || (order && order.product) || '';
       const qty = Math.max(0, Number(line.qty) || 0);
       if (qty <= 0) return false;
-      return product === 'Ceviz' || Boolean(line.pkg);
+      return product !== 'Ceviz' && Boolean(line.pkg);
     });
     const cost = order && order.pkgCost;
     const hasNumericCost = cost !== null && cost !== '' && Number.isFinite(Number(cost)) && Number(cost) >= 0;
@@ -226,7 +230,10 @@
       revenue += saleTotal;
       collected += getOrderCollected(order);
       const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
-      const hasFifoCost = order.stockDeducted === true && movements.length > 0;
+      const hasCostException = Array.isArray(order.costExceptions) && order.costExceptions.length > 0;
+      const hasFifoCost = order.stockDeducted === true && movements.length > 0 && !hasCostException &&
+        movements.every(m => !m.missingCost && m.cost !== null && m.cost !== '' &&
+          Number.isFinite(Number(m.cost)) && Number(m.cost) > 0);
       const hasPackageCost = hasRecordedPackageCost(order);
       if (!hasFifoCost || !hasPackageCost) incompleteCostOrders += 1;
       if (hasFifoCost) {
@@ -284,7 +291,10 @@
       if (!byDate.has(date)) byDate.set(date, { date, revenue: 0, productCost: 0, packageCost: 0, shippingCost: 0, salesCost: 0, salesProfit: 0, orderCount: 0, collected: 0, receivable: 0, incompleteCostOrders: 0 });
       const row = byDate.get(date), revenue = Math.max(0, Number(order.saleTotal) || 0);
       const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
-      const hasFifo = order.stockDeducted === true && movements.length > 0;
+      const hasFifo = order.stockDeducted === true && movements.length > 0 &&
+        !(Array.isArray(order.costExceptions) && order.costExceptions.length > 0) &&
+        movements.every(m => !m.missingCost && m.cost !== null && m.cost !== '' &&
+          Number.isFinite(Number(m.cost)) && Number(m.cost) > 0);
       const hasPackage = hasRecordedPackageCost(order);
       const productCost = hasFifo ? movements.reduce((sum, m) => sum + Math.max(0, Number(m.qty) || 0) * Math.max(0, Number(m.cost) || 0), 0) : 0;
       const packageCost = hasPackage ? Math.max(0, Number(order.pkgCost) || 0) : 0;
@@ -321,6 +331,29 @@
       }
     }
     return result;
+  }
+
+  function applyOrderHeaderSummary(order) {
+    if (!order || typeof order !== 'object') return order;
+    const lines = Array.isArray(order.lines) ? order.lines.filter(Boolean) : [];
+    if (!lines.length) return order;
+    const products = [...new Set(lines.map(line => String(line.product || order.product || '').trim()).filter(Boolean))];
+    const packages = [...new Set(lines.map(line => String(line.pkg || '').trim()).filter(Boolean))];
+    order.pkgCount = lines.reduce((sum, line) => sum + Math.max(0, Number(line.pkgCount) || 0), 0);
+    if (products.length > 1) {
+      order.product = 'Çok kalemli sipariş';
+      order.qty = null;
+      order.qtyUnit = 'karma';
+      order.pkg = 'Çoklu ambalaj';
+    } else {
+      const product = products[0] || order.product || '';
+      order.product = product;
+      order.qty = Number(lines.reduce((sum, line) => sum + Math.max(0, Number(line.qty) || 0), 0).toFixed(3));
+      order.qtyUnit = lines.every(line => (line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg')) === 'L')
+        ? 'L' : (lines.every(line => (line.qtyUnit || 'kg') === 'kg') ? 'kg' : 'karma');
+      order.pkg = packages.length > 1 ? 'Çoklu ambalaj' : (packages[0] || (product === 'Ceviz' ? 'Ambalajsız' : ''));
+    }
+    return order;
   }
 
   function mergeHistoricalOrders(orders = [], maxDays = 3) {
@@ -407,7 +440,7 @@
           group.order.mergeWindowStart = group.order.mergeWindowStart || dayOf(group.order);
           group.order.mergeWindowEnd = group.order.mergeWindowEnd || dayOf(group.order);
         }
-        return group.order;
+        return applyOrderHeaderSummary(group.order);
       });
   }
 
@@ -464,6 +497,7 @@
     aggregateDailySales,
     aggregateSalesByProduct,
     mergeHistoricalOrders,
+    applyOrderHeaderSummary,
     applyFifoStockDelta
   });
 });

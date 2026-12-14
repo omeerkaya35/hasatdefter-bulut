@@ -4153,7 +4153,7 @@
       const arrangeAnalytics = () => {
         const target = document.getElementById('panel-smart-analysis');
         const overview = document.getElementById('panel-overview');
-        if (!target || !overview || target.dataset.analyticsArranged === '1') return;
+        if (!target || !overview || typeof target.appendChild !== 'function' || target.dataset.analyticsArranged === '1') return;
         target.dataset.analyticsArranged = '1';
         const heading = document.createElement('div');
         heading.className = 'px-1 pb-1';

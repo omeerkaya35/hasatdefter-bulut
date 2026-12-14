@@ -885,3 +885,55 @@ test('sipariş kaydı geçersiz miktar, fiyat ve nakliye değerlerinde veriyi de
   assert.equal(invalidShipping.getState().stock[0].qty, 10);
   assert.equal(invalidShipping.getState().pkgStock['5L Teneke'], 10);
 });
+
+
+test('teslim edilmiş siparişin miktarı düzenlenince eski stok hareketi iade edilir ve yeni miktar düşülür', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 10, cost: 200 }],
+    pkgStock: { '5L Teneke': 10 }, pkgCosts: { '5L Teneke': 145 },
+    orders: [], procurements: []
+  });
+  harness.el('orderCustomer').value = 'Test Customer';
+  harness.el('orderDelivery').value = 'Teslim Edildi';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+  let state = harness.getState();
+  const id = state.orders[0].id;
+  assert.equal(state.stock[0].qty, 5.45);
+  assert.equal(state.pkgStock['5L Teneke'], 9);
+
+  harness.el('orderTableBody').handlers.click({
+    target: { dataset: { editOrder: id }, closest() { return this; } }
+  });
+  harness.el('orderLinesContainer').handlers.input({
+    target: { value: '3', dataset: { lineIdx: '0', lineField: 'qty' } }
+  });
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+
+  state = harness.getState();
+  assert.equal(state.orders.length, 1);
+  assert.equal(state.orders[0].qty, 3);
+  assert.equal(state.orders[0].stockDeducted, true);
+  assert.equal(state.stock[0].qty, 7.27);
+  assert.equal(state.pkgStock['5L Teneke'], 9);
+});
+
+test('teslim edilmiş sipariş teslim edilmediye çevrilince ürün ve ambalaj stoğu tam iade edilir', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 10, cost: 200 }],
+    pkgStock: { '5L Teneke': 10 }, pkgCosts: { '5L Teneke': 145 },
+    orders: [], procurements: []
+  });
+  harness.el('orderCustomer').value = 'Test Customer';
+  harness.el('orderDelivery').value = 'Teslim Edildi';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+  const id = harness.getState().orders[0].id;
+
+  harness.el('orderTableBody').handlers.change({
+    target: { value: 'Teslim Edilmedi', dataset: { orderDelivery: id } }
+  });
+  const state = harness.getState();
+  assert.equal(state.orders[0].delivery, 'Teslim Edilmedi');
+  assert.equal(state.orders[0].stockDeducted, false);
+  assert.equal(state.stock[0].qty, 10);
+  assert.equal(state.pkgStock['5L Teneke'], 10);
+});

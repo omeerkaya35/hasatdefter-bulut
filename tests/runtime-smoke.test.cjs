@@ -720,3 +720,51 @@ test('schema six migration groups historical customer orders and preserves a rec
   assert.equal(state.orders[0].mergedOrderRecords.length, 2);
   assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v6'));
 });
+
+
+test('schema seven migration separates A3 stock, restores Premium quantity and removes walnut bag cost', () => {
+  const harness = createHarness({
+    schemaVersion: 6,
+    stock: [
+      { id: 'premium-batch', name: 'Kuru İncir Duble Premium (Tedarik)', category: 'Kuru İncir', qty: 9, cost: 500, procurementId: 'premium-proc' },
+      { id: 'walnut-batch', name: 'Ceviz (Tedarik)', category: 'Ceviz', qty: 8, cost: 180, procurementId: 'walnut-proc' }
+    ],
+    procurements: [
+      { id: 'premium-proc', product: 'Kuru İncir Duble Premium', qty: 10, stockBatchId: 'premium-batch' },
+      { id: 'walnut-proc', product: 'Ceviz', qty: 10, stockBatchId: 'walnut-batch' }
+    ],
+    pkgCosts: { Poşet: 0.5, 'Ambalajsız Zeytinyağı': 0 },
+    pkgStock: { Poşet: 10, 'Ambalajsız Zeytinyağı': 1000 },
+    orders: [{
+      id: 'a3-mixed-order', customer: 'Test', orderDate: '2026-12-05',
+      delivery: 'Teslim Edildi', stockDeducted: true, saleTotal: 1000,
+      pkgCost: 5.5, pkgCount: 2,
+      lines: [
+        { product: 'Kuru İncir A3', qty: 1, qtyUnit: 'kg', pkg: '1 kg Sızdırmaz Kap', pkgCount: 1, unitPrice: 700 },
+        { product: 'Ceviz', qty: 2, qtyUnit: 'kg', pkg: '', pkgCount: 1, unitPrice: 300 }
+      ],
+      stockMovements: [
+        { stockId: 'premium-batch', name: 'Kuru İncir Duble Premium (Tedarik)', category: 'Kuru İncir', qty: 1, cost: 500 },
+        { stockId: 'walnut-batch', name: 'Ceviz (Tedarik)', category: 'Ceviz', qty: 2, cost: 180 }
+      ]
+    }],
+    wasteLogs: [{ id: 'waste-oil', product: 'Zeytinyağı', qty: 1, costImpact: 161.89 }]
+  });
+  const state = harness.getState();
+  assert.equal(state.schemaVersion, 7);
+  assert.equal(state.stock.find(x => x.id === 'premium-batch').category, 'Kuru İncir Duble Premium');
+  assert.equal(state.stock.find(x => x.id === 'premium-batch').qty, 10);
+  assert.equal(state.stockAuditIssues[0].product, 'Kuru İncir A3');
+  assert.equal(state.stockAuditIssues[0].shortageQty, 1);
+  assert.equal(state.orders[0].costExceptions[0].product, 'Kuru İncir A3');
+  assert.equal(state.orders[0].stockMovements.some(x => x.category === 'Kuru İncir'), false);
+  assert.equal(state.orders[0].pkgCost, 5);
+  assert.equal(state.orders[0].lines[1].pkgCount, 0);
+  assert.equal(state.pkgStock.Poşet, 11);
+  assert.equal(state.pkgStock['Ambalajsız Zeytinyağı'], undefined);
+  assert.equal(state.legacyPackagingBalances[0].quantity, 1000);
+  assert.equal(state.orders[0].product, 'Çok kalemli sipariş');
+  assert.equal(state.orders[0].qtyUnit, 'karma');
+  assert.equal(state.wasteLogs[0].qtyUnit, 'kg');
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v7'));
+});

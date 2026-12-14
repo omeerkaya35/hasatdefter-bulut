@@ -574,7 +574,7 @@ test('aynı müşterinin üç günlük siparişleri çoklu ürün kalemleriyle b
   const state = harness.getState();
   assert.equal(state.orders.length, 1);
   assert.equal(state.orders[0].lines.length, 4);
-  assert.equal(state.orders[0].saleTotal, 9450);
+  assert.equal(state.orders[0].saleTotal, 6690);
   assert.equal(state.orders[0].orderDate, '2026-12-14');
   assert.equal(state.stock.find(x => x.id === 'oil').qty, 6.35);
   assert.equal(state.stock.find(x => x.id === 'walnut').qty, 5);

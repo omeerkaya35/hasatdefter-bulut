@@ -523,12 +523,14 @@ test('order list and customer analytics filters and sort controls work independe
   harness.el('orderPaymentFilter').handlers.input();
   harness.el('orderSortField').value='amount';
   harness.el('orderSortDirection').value='desc';
+  harness.el('orderSortDirection').handlers.input();
   harness.el('orderSortField').handlers.input();
   assert.ok(orderBody.innerHTML.indexOf('A Müşterisi')<orderBody.innerHTML.indexOf('B Müşterisi'));
 
   const customerBody=harness.el('customerAnalyticsBody');
   harness.el('customerAnalyticsSort').value='orders';
   harness.el('customerAnalyticsDirection').value='desc';
+  harness.el('customerAnalyticsDirection').handlers.input();
   harness.el('customerAnalyticsSort').handlers.input();
   assert.ok(customerBody.innerHTML.indexOf('A Müşterisi')<customerBody.innerHTML.indexOf('C Müşterisi'));
   harness.el('customerAnalyticsFilter').value='noorders';

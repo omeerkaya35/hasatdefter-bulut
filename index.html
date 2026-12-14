@@ -1960,9 +1960,9 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '4.1.0',
+        appVersion: '4.2.1',
         exportedAt: new Date().toISOString(),
-        schemaVersion: 4,
+        schemaVersion: 6,
         state: JSON.parse(JSON.stringify(state))
       };
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -1972,7 +1972,7 @@
       a.download = `hasatdefter-yedek-${HasatLogic.toLocalDateKey(new Date())}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('Sürüm 4 yedeği indirildi. Dosyayı güvenli bir yerde saklayın.');
+      showToast('HasatDefter yedeği indirildi. Dosyayı güvenli bir yerde saklayın.');
     }
 
     function exportCSV() {

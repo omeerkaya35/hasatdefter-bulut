@@ -344,12 +344,16 @@
       }
       const incomplete = !hasCompleteProductCost(order) || !hasRecordedPackageCost(order);
       const packageTotal = Math.max(0, Number(order.pkgCost) || 0);
+      const movementCostApplied = new Set();
       for (const item of lineData) {
         const row = getRow(item.product);
         const share = lineRevenueSum > 0 ? item.revenue / lineRevenueSum : 1 / lineData.length;
         row.quantity += item.qty;
         row.revenue += item.revenue * revenueScale;
-        row.productCost += movementCosts[item.product] || 0;
+        if (!movementCostApplied.has(item.product)) {
+          row.productCost += movementCosts[item.product] || 0;
+          movementCostApplied.add(item.product);
+        }
         row.packageCost += packageEstimateSum > 0
           ? packageTotal * item.packageEstimate / packageEstimateSum
           : packageTotal * share;

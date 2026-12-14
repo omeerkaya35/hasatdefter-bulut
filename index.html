@@ -3539,6 +3539,10 @@
       const cards = [
         ['Toplam satış cirosu', fmtTRY(k.totalRevenue)], ['Tahsil edilen', fmtTRY(k.totalCollected)],
         ['Açık müşteri alacağı', fmtTRY(k.openReceivables)], ['Sipariş sayısı', String(k.orderCount)],
+        ['Teslim edilmiş satış cirosu', fmtTRY(k.deliveredRevenue)],
+        ['Satış kârı', k.salesProfit === null ? 'Eksik maliyet verisi' : fmtTRY(k.salesProfit)],
+        ['Net kâr', k.netProfit === null ? 'Eksik maliyet verisi' : fmtTRY(k.netProfit)],
+        ['Ürün cirosu mutabakat farkı', fmtTRY(k.productRevenueVariance)],
         ['Mevcut ürün stoğu değeri', fmtTRY(k.currentStockValue)], ['Ambalaj stoğu değeri', fmtTRY(k.packagingStockValue)],
         ['Tedarik toplamı', fmtTRY(k.procurementTotal)], ['Açık üretici borcu', fmtTRY(k.supplierDebt)]
       ];

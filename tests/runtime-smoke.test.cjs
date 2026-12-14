@@ -1004,3 +1004,34 @@ test('üç günlük birleştirme teslimat veya stok düşüm durumu farklı sipa
   assert.equal(state.orders.find(o => o.id === 'delivered-order').delivery, 'Teslim Edildi');
   assert.equal(state.orders.find(o => o.id === 'delivered-order').qty, 1);
 });
+
+
+test('sipariş miktar adımları incirde yarım kg, ceviz ve zeytinyağında bir birimdir', () => {
+  const harness = createHarness({ stock: [], orders: [], procurements: [], customers: [] });
+  const container = harness.el('orderLinesContainer');
+  assert.match(container.innerHTML, /step="1" min="1"/);
+
+  container.handlers.change({
+    target: { value: 'Kuru İncir A3', dataset: { lineIdx: '0', lineField: 'product' } }
+  });
+  assert.match(container.innerHTML, /step="0\.5" min="0\.5"/);
+
+  container.handlers.change({
+    target: { value: 'Ceviz', dataset: { lineIdx: '0', lineField: 'product' } }
+  });
+  assert.match(container.innerHTML, /step="1" min="1"/);
+});
+
+test('sipariş miktarı elle adım dışı girilirse kaydedilmez', () => {
+  const harness = createHarness({ stock: [], orders: [], procurements: [], customers: [] });
+  harness.el('orderCustomer').value = 'Test Customer';
+  harness.el('orderDelivery').value = 'Teslim Edilmedi';
+  harness.el('orderLinesContainer').handlers.input({
+    target: { value: '1.25', dataset: { lineIdx: '0', lineField: 'qty' } }
+  });
+  harness.el('orderLinesContainer').handlers.input({
+    target: { value: '100', dataset: { lineIdx: '0', lineField: 'unitPrice' } }
+  });
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+  assert.equal(harness.getState().orders.length, 0);
+});

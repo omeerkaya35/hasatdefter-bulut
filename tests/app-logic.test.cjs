@@ -101,3 +101,48 @@ test('eski kısmi tahsilat tutarı geçmiş raporlarda korunur', () => {
   assert.equal(Logic.getOrderCollected({ payment: 'Ödendi', saleTotal: 1000, legacyPartialCollectedAmount: 350 }), 1000);
   assert.equal(Logic.getOrderCollected({ payment: 'Ödenmedi', saleTotal: 1000 }), 0);
 });
+
+
+test('ürün cirosunda gerçekleşen birim fiyat kullanılır, indirim ikinci kez düşülmez', () => {
+  const rows = Logic.aggregateSalesByProduct([{
+    saleTotal: 800,
+    lines: [{ product: 'Kuru İncir Duble Premium', qty: 1, unitPrice: 800, discountPct: 5.88235294117647 }]
+  }]);
+  assert.equal(rows['Kuru İncir Duble Premium'].revenue, 800);
+  assert.equal(rows['Kuru İncir Duble Premium'].quantity, 1);
+});
+
+test('aynı müşterinin üç günlük siparişleri ödeme durumları farklı olsa da tahsilat korunarak birleşir', () => {
+  const orders = [
+    { id: 'unpaid', customer: 'Rukiye Hanım', orderDate: '2026-12-08', delivery: 'Teslim Edildi',
+      stockDeducted: true, payment: 'Ödenmedi', saleTotal: 1600, collectedAmount: 0, pkgCost: 10,
+      lines: [{ product: 'Kuru İncir Duble Premium', qty: 2, unitPrice: 800 }],
+      stockMovements: [{ qty: 2, cost: 566.8675 }] },
+    { id: 'paid', customer: 'Rukiye Hanım', orderDate: '2026-12-10', delivery: 'Teslim Edildi',
+      stockDeducted: true, payment: 'Ödendi', saleTotal: 2280, collectedAmount: 2280, pkgCost: 32,
+      lines: [{ product: 'Zeytinyağı', qty: 6, qtyUnit: 'L', unitPrice: 380 }],
+      stockMovements: [{ qty: 5.46, cost: 161.8868 }] }
+  ];
+  const grouped = Logic.mergeHistoricalOrders(orders, 3);
+  assert.equal(grouped.length, 1);
+  assert.equal(grouped[0].saleTotal, 3880);
+  assert.equal(grouped[0].payment, 'Ödenmedi');
+  assert.equal(Logic.getOrderCollected(grouped[0]), 2280);
+  assert.equal(grouped[0].legacyPartialCollectedAmount, 2280);
+  assert.equal(grouped[0].lines.length, 2);
+  assert.equal(grouped[0].stockMovements.length, 2);
+  assert.equal(grouped[0].pkgCost, 42);
+  assert.deepEqual(grouped[0].mergedOrderIds, ['unpaid', 'paid']);
+  assert.equal(orders.length, 2, 'source records must not be mutated');
+});
+
+test('üç günlük pencereyi aşan veya teslimat durumu farklı siparişler ayrı kalır', () => {
+  const base = { customer: 'Aynı Müşteri', delivery: 'Teslim Edildi', stockDeducted: true,
+    payment: 'Ödenmedi', saleTotal: 100, lines: [{ product: 'Ceviz', qty: 1, unitPrice: 100 }] };
+  const grouped = Logic.mergeHistoricalOrders([
+    { ...base, id: 'a', orderDate: '2026-12-01' },
+    { ...base, id: 'b', orderDate: '2026-12-05' },
+    { ...base, id: 'c', orderDate: '2026-12-03', delivery: 'Teslim Edilmedi', stockDeducted: false }
+  ], 3);
+  assert.equal(grouped.length, 3);
+});

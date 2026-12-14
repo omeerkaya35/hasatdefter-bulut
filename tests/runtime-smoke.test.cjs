@@ -231,6 +231,7 @@ test('kuru incir 1 kg kabı için 1,2 kg satış iki kap ve 1,2 kg stok düşer'
   harness.el('orderLinesContainer').handlers.input({
     target: { value: '1.2', dataset: { lineIdx: '0', lineField: 'qty' } }
   });
+  harness.el('orderCustomer').value = 'Test Customer';
   harness.el('orderDelivery').value = 'Teslim Edildi';
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
   const state = harness.getState();
@@ -294,6 +295,7 @@ test('yetersiz ambalaj stokunda teslimat siparişi ve ürün stoğu değişmeden
     pkgStock: { '5L Teneke': 0 }, pkgCosts: { '5L Teneke': 145 },
     orders: [], procurements: []
   });
+  harness.el('orderCustomer').value = 'Test Customer';
   harness.el('orderDelivery').value = 'Teslim Edildi';
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
   const state = harness.getState();
@@ -308,6 +310,7 @@ test('teslim edilmiş siparişin düzenlenmesi aynı stoğu iki kez düşmez', (
     pkgStock: { '5L Teneke': 60 }, pkgCosts: { '5L Teneke': 145 },
     orders: [], procurements: []
   });
+  harness.el('orderCustomer').value = 'Test Customer';
   harness.el('orderDelivery').value = 'Teslim Edildi';
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
   let state = harness.getState();

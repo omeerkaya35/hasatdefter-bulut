@@ -186,10 +186,14 @@
   }
 
   function stockMatches(stock, product) {
-    const exact = stock.filter(item => item.category === product);
-    if (exact.length) return exact;
     const category = getStockCategory(product);
-    return stock.filter(item => item.category === category);
+    // Legacy fig batches may be stored as "Kuru İncir Duble" or
+    // "Kuru İncir Duble Premium", while current procurement stores "Kuru İncir".
+    // Treat every dry-fig grade/label as the same raw-material stock pool.
+    if (category === 'Kuru İncir') {
+      return stock.filter(item => String(item.category || '').startsWith('Kuru İncir'));
+    }
+    return stock.filter(item => item.category === product || item.category === category);
   }
 
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {

@@ -217,7 +217,7 @@ test('cevizde ambalaj seçimi, otomatik poşet maliyeti ve stok düşümü uygul
   assert.equal(state.pkgStock['Poşet'], 20);
 });
 
-test('kuru incir 1 kg kabı için 1,2 kg satış iki kap ve 1,2 kg stok düşer', () => {
+test('kuru incir 1 kg kabı için 1,5 kg satış iki kap ve 1,5 kg stok düşer', () => {
   const harness = createHarness({
     stock: [{ id: 'fig', name: 'Kuru İncir A3 (Tedarik)', category: 'Kuru İncir A3', qty: 2, cost: 500 }],
     pkgStock: { '1 kg Sızdırmaz Kap': 5 },
@@ -230,16 +230,16 @@ test('kuru incir 1 kg kabı için 1,2 kg satış iki kap ve 1,2 kg stok düşer'
     target: { value: '1 kg Sızdırmaz Kap', dataset: { lineIdx: '0', lineField: 'pkg' } }
   });
   harness.el('orderLinesContainer').handlers.input({
-    target: { value: '1.2', dataset: { lineIdx: '0', lineField: 'qty' } }
+    target: { value: '1.5', dataset: { lineIdx: '0', lineField: 'qty' } }
   });
   harness.el('orderCustomer').value = 'Test Customer';
   harness.el('orderDelivery').value = 'Teslim Edildi';
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
   const state = harness.getState();
-  assert.equal(state.orders[0].qty, 1.2);
+  assert.equal(state.orders[0].qty, 1.5);
   assert.equal(state.orders[0].pkgCount, 2);
   assert.equal(state.orders[0].pkgCost, 68);
-  assert.equal(state.stock[0].qty, 0.8);
+  assert.equal(state.stock[0].qty, 0.5);
   assert.equal(state.pkgStock['1 kg Sızdırmaz Kap'], 3);
 });
 

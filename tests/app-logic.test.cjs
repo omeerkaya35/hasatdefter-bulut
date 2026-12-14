@@ -156,3 +156,20 @@ test('tek satırlı siparişte gerçekleşen birim fiyat ile sipariş toplamı u
   assert.equal(rows.Ceviz.revenue, 100);
   assert.notEqual(rows.Ceviz.revenue, 90);
 });
+
+
+test('ambalaj kullanıldığı halde kayıtlı ambalaj maliyeti sıfırsa net kâr kesinleştirilmez', () => {
+  const order = {
+    id: 'zero-package-cost', orderDate: '2026-12-08', delivery: 'Teslim Edildi',
+    stockDeducted: true, saleTotal: 24000, pkgCost: 0, shippingCost: 0,
+    lines: [{ product: 'Zeytinyağı', qty: 80, qtyUnit: 'L', pkg: '5L PET Şişe', unitPrice: 300 }],
+    stockMovements: [{ qty: 72.8, cost: 160 }]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), false);
+  const financials = Logic.calculateSalesFinancials([order], [], []);
+  assert.equal(financials.costDataComplete, false);
+  assert.equal(financials.incompleteCostOrders, 1);
+  assert.equal(financials.salesProfit, null);
+  assert.equal(financials.netProfit, null);
+  assert.equal(Logic.aggregateDailySales([order])[0].salesProfit, null);
+});

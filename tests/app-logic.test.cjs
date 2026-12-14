@@ -47,6 +47,19 @@ test('kuru incir çeşitleri ortak stok kategorisine bağlanır', () => {
   assert.equal(Logic.getStockCategory('Ceviz'), 'Ceviz');
 });
 
+test('Duble Premium siparişi eski Duble ve genel Kuru İncir tedarik partilerini birlikte kullanır', () => {
+  const stock = [
+    { id: 'legacy-duble', name: 'Kuru İncir Duble (Tedarik)', category: 'Kuru İncir Duble', qty: 30, cost: 400 },
+    { id: 'current-fig', name: 'Kuru İncir (Tedarik)', category: 'Kuru İncir', qty: 53, cost: 410 }
+  ];
+  const matches = Logic.stockMatches(stock, 'Kuru İncir Duble Premium');
+  assert.equal(matches.reduce((sum, item) => sum + item.qty, 0), 83);
+  const movements = [];
+  assert.equal(Logic.applyFifoStockDelta(stock, 'Kuru İncir Duble Premium', 10, -1, movements), true);
+  assert.equal(stock.reduce((sum, item) => sum + item.qty, 0), 73);
+  assert.equal(movements.reduce((sum, item) => sum + item.qty, 0), 10);
+});
+
 test('FIFO satış düşümü partileri sırayla tüketir ve parti maliyet izini tutar', () => {
   const stock = [
     { id: 'batch-1', name: 'İlk alım', category: 'Zeytinyağı', qty: 3, cost: 250 },

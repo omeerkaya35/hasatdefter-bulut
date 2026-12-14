@@ -2404,7 +2404,7 @@
       let mergeIndex = -1;
       const normalizedCustomer = customer.trim().toLocaleLowerCase('tr-TR');
       const dateOrdinal = key => {
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(key || ''))) return NaN;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(key || ''))) return NaN;
         const [y, m, d] = key.split('-').map(Number);
         return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
       };

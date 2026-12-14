@@ -662,3 +662,31 @@ test('daily sales analytics aggregate delivered orders by date and withhold inco
   assert.equal(rows[1].salesProfit, null);
   assert.equal(rows[1].incompleteCostOrders, 1);
 });
+
+
+test('customer analytics shows note/region and filters by user-defined customer groups', () => {
+  const harness = createHarness({
+    customers: [
+      { id: 'c1', name: 'Ayşe Yılmaz', note: 'Silivri / Fırın' },
+      { id: 'c2', name: 'Mehmet Demir', note: 'Çatalca / Market' }
+    ],
+    customerGroups: [
+      { id: 'g1', name: 'Silivri Esnafı', members: ['Ayşe Yılmaz'] },
+      { id: 'g2', name: 'Toplu Alıcılar', members: ['Ayşe Yılmaz', 'Mehmet Demir'] }
+    ],
+    orders: []
+  });
+  const body = harness.el('customerAnalyticsBody').innerHTML;
+  assert.match(body, /Ayşe Yılmaz/);
+  assert.match(body, /Silivri \/ Fırın/);
+  assert.match(body, /Silivri Esnafı/);
+  assert.match(body, /Toplu Alıcılar/);
+  assert.match(body, /Çatalca \/ Market/);
+  const groupFilter = harness.el('customerAnalyticsGroupFilter');
+  assert.match(groupFilter.innerHTML, /Silivri Esnafı/);
+  groupFilter.value = 'Silivri Esnafı';
+  groupFilter.handlers.change();
+  const filtered = harness.el('customerAnalyticsBody').innerHTML;
+  assert.match(filtered, /Ayşe Yılmaz/);
+  assert.doesNotMatch(filtered, /Mehmet Demir/);
+});

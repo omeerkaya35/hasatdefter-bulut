@@ -2805,10 +2805,12 @@
       const total = document.getElementById('consTotal');
       const oil = product === 'Zeytinyağı';
       const fig = product === 'Kuru İncir';
+      const selectedPackage = pkg.value;
       const options = oil
         ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke']
         : (fig ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'] : []);
       pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
+      if (options.includes(selectedPackage)) pkg.value = selectedPackage;
       pkg.disabled = !options.length;
       count.disabled = !options.length;
       if (!options.length) {

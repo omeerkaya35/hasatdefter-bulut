@@ -313,6 +313,7 @@
         <button role="tab" aria-selected="false" data-tab="tasks" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Görevler</button>
         <button role="tab" aria-selected="false" data-tab="reminders" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Hatırlatmalar</button>
         <button role="tab" aria-selected="false" data-tab="non-sales" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Satış Dışı Çıkışlar</button>
+        <button role="tab" aria-selected="false" data-tab="ai-report" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Yapay Zekâ Raporu</button>
       </nav>
     </div>
   </header>
@@ -1026,6 +1027,30 @@
       </div>
     </section>
 
+    <section id="panel-ai-report" class="hidden space-y-6">
+      <div class="card p-6 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="max-w-3xl">
+            <p class="text-xs font-semibold uppercase tracking-widest text-olive-700">HasatDefter · Yönetim verisi</p>
+            <h2 class="text-xl font-bold mt-1">Yapay Zekâ Analiz Raporu</h2>
+            <p class="text-sm text-[#60675e] mt-2">İşletmenin satış, tahsilat, maliyet, stok, tedarik, müşteri ve operasyon kayıtlarını tek dosyada derler. Rapor indirildikten sonra ChatGPT sohbetine yüklenerek kapsamlı analiz yaptırılabilir.</p>
+          </div>
+          <button id="downloadAiSourceReportBtn" type="button" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-olive-800 text-white text-sm font-semibold hover:bg-olive-700">
+            <i data-lucide="file-down" class="w-4 h-4"></i> Yapay zekâ için kaynak raporu indir
+          </button>
+        </div>
+        <p id="aiReportGeneratedAt" class="text-xs text-[#60675e]">Rapor, indirildiği anda güncel uygulama kayıtlarından oluşturulur.</p>
+        <div class="rounded-xl border border-olive-100 bg-olive-50 p-3 text-xs text-olive-800">Dosya, uygulamanın kayıtlı ticari verilerini içerir. Müşteri ve tedarikçi adları gibi bilgiler de rapora girebilir; dosyayı yalnızca güvendiğiniz kişilerle paylaşın. Bu modül dışarıya veri göndermez.</div>
+      </div>
+      <div id="aiReportKpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-5 space-y-3"><h2 class="text-base font-semibold">Ürün bazında mevcut stok</h2><div id="aiReportStock" class="space-y-2 text-sm"></div></div>
+        <div class="card p-5 space-y-3"><h2 class="text-base font-semibold">Satış ve tahsilat özeti</h2><div id="aiReportSales" class="space-y-2 text-sm"></div></div>
+        <div class="card p-5 space-y-3"><h2 class="text-base font-semibold">Müşteri performansı</h2><div id="aiReportCustomers" class="space-y-2 text-sm"></div></div>
+        <div class="card p-5 space-y-3"><h2 class="text-base font-semibold">Tedarik ve stok riskleri</h2><div id="aiReportRisks" class="space-y-2 text-sm"></div></div>
+      </div>
+    </section>
+
     <!-- TOAST -->
 
   <!-- Customer Modal -->
@@ -1288,6 +1313,7 @@
       renderWeeklyClosing();
       renderExecutiveReport();
       renderAiAdvisor();
+      renderAiSourceReport();
       renderConsignments();
       syncOrderPackagingUI();
       renderOrders();
@@ -1321,7 +1347,7 @@
       document.querySelectorAll('[role="tab"]').forEach(btn => {
         btn.setAttribute('aria-selected', String(btn.dataset.tab === tabName));
       });
-      ['overview', 'stock', 'procurement', 'orders', 'packaging', 'calculator', 'tasks', 'reminders'].forEach(name => {
+      ['overview', 'stock', 'procurement', 'orders', 'packaging', 'calculator', 'tasks', 'reminders', 'non-sales', 'ai-report'].forEach(name => {
         document.getElementById('panel-' + name).classList.toggle('hidden', name !== tabName);
       });
       renderCharts();
@@ -1685,6 +1711,7 @@
           renderWasteAndCrm();
           renderExecutiveReport();
           renderAiAdvisor();
+       renderAiSourceReport();
           renderConsignments();
           showToast('Yedek geri yüklendi. Önceki verinin kopyası bu cihazda saklandı.');
         } catch (err) {
@@ -2867,6 +2894,159 @@
     });
 
 
+    function buildAiSourceReport() {
+      const orders = Array.isArray(state.orders) ? state.orders : [];
+      const procurements = Array.isArray(state.procurements) ? state.procurements : [];
+      const stock = Array.isArray(state.stock) ? state.stock : [];
+      const customers = Array.isArray(state.customers) ? state.customers : [];
+      const consignments = Array.isArray(state.consignments) ? state.consignments : [];
+      const wasteLogs = Array.isArray(state.wasteLogs) ? state.wasteLogs : [];
+      const revenue = orders.reduce((sum, o) => sum + (Number(o.saleTotal) || 0), 0);
+      const collected = orders.reduce((sum, o) => sum + getOrderCollected(o), 0);
+      const receivable = Math.max(0, revenue - collected);
+      const procurementTotal = procurements.reduce((sum, p) => sum + (Number(p.goodsCost)||0) + (Number(p.shipCost)||0) + (Number(p.pkgCost)||0), 0);
+      const supplierDebt = procurements.reduce((sum, p) => {
+        const total = (Number(p.goodsCost)||0) + (Number(p.shipCost)||0) + (Number(p.pkgCost)||0);
+        return sum + Math.max(0, total - (Number(p.paidAmount)||0));
+      }, 0);
+      const wasteCost = wasteLogs.reduce((sum, w) => sum + (Number(w.costImpact)||0), 0);
+      const stockValue = stock.reduce((sum, x) => sum + (Number(x.qty)||0) * (Number(x.cost)||0), 0);
+      const packageValue = Object.entries(state.pkgStock || {}).reduce((sum, [name, qty]) => sum + (Number(qty)||0) * (Number((state.pkgCosts||{})[name])||0), 0);
+      const paidOrders = orders.filter(o => o.payment === 'Ödendi').length;
+      const deliveredOrders = orders.filter(o => o.delivery === 'Teslim Edildi').length;
+      const byProduct = {};
+      orders.forEach(o => (Array.isArray(o.lines) && o.lines.length ? o.lines : [o]).forEach(line => {
+        const name = line.product || o.product || 'Belirtilmemiş';
+        const row = byProduct[name] || (byProduct[name] = { orderLines: 0, quantity: 0, revenue: 0 });
+        row.orderLines += 1;
+        row.quantity += Number(line.qty)||0;
+        row.revenue += (Array.isArray(o.lines) && o.lines.length) ? (Number(line.qty)||0) * (Number(line.unitPrice)||0) * (1-(Number(line.discountPct)||0)/100) : (Number(o.saleTotal)||0);
+      }));
+      const byCustomer = {};
+      orders.forEach(o => {
+        const name = o.customer || 'Müşteri belirtilmemiş';
+        const row = byCustomer[name] || (byCustomer[name] = { orders: 0, revenue: 0, collected: 0 });
+        row.orders += 1; row.revenue += Number(o.saleTotal)||0; row.collected += getOrderCollected(o);
+      });
+      const monthly = {};
+      orders.forEach(o => {
+        const key = String(o.date || o.orderDate || 'Tarih yok').slice(0,7);
+        const row = monthly[key] || (monthly[key] = { orders: 0, revenue: 0, collected: 0 });
+        row.orders += 1; row.revenue += Number(o.saleTotal)||0; row.collected += getOrderCollected(o);
+      });
+      const lowStock = stock.filter(x => (Number(x.qty)||0) <= (Number(state.minStockThreshold)||0));
+      const lowPackages = Object.entries(state.pkgStock||{}).filter(([,qty]) => (Number(qty)||0) <= (Number(state.pkgAlertThreshold)||0));
+      const kpis = { totalRevenue: revenue, totalCollected: collected, openReceivables: receivable, orderCount: orders.length,
+        paidOrderCount: paidOrders, deliveredOrderCount: deliveredOrders, procurementTotal, supplierDebt,
+        currentStockValue: stockValue, packagingStockValue: packageValue, wasteGiftSampleCost: wasteCost,
+        grossOrderRevenueLessProcurement: revenue-procurementTotal, oilKgPerLiter: Number(state.oilKgPerLiter)||0.910 };
+      return {
+        reportTitle: 'HasatDefter İşletme Analiz Kaynak Raporu',
+        generatedAt: new Date().toISOString(),
+        currency: 'TRY',
+        period: 'Uygulamadaki mevcut tüm kayıtlar; tarih aralığı kayıtlardan belirlenir.',
+        calculationNotes: [
+          'Ciro, sipariş kayıtlarının saleTotal alanları toplamıdır.',
+          'Tahsilat, Ödendi durumundaki siparişlerin toplamı ve geçmiş kısmi tahsilat kayıtlarından hesaplanır.',
+          'Açık alacak = ciro - tahsilat; üretici borcu tedarik maliyetleri eksi kaydedilmiş ödemelerdir.',
+          'Stok değeri, mevcut miktar × kayıtlı birim maliyet yaklaşımıyla hesaplanır.',
+          'Sipariş cirosu eksi tedarik toplamı net kâr değildir; işletme giderlerinin tamamı bu iki kalemden anlaşılamaz.',
+          'Eksik tarih, maliyet veya miktar alanları tahmin edilmez; kaynak kayıttaki haliyle korunur.'
+        ],
+        kpis,
+        salesByProduct: byProduct,
+        salesByCustomer: byCustomer,
+        salesByMonth: monthly,
+        currentStock: stock,
+        packaging: { quantities: state.pkgStock||{}, unitCosts: state.pkgCosts||{}, alertThreshold: state.pkgAlertThreshold },
+        procurements,
+        orders,
+        customers,
+        consignments,
+        wasteGiftSampleRecords: wasteLogs,
+        tasks: state.tasks||[],
+        reminders: state.reminders||[],
+        weeklyClosings: state.weeklyClosings||[],
+        priceLists: state.listPrices||{},
+        configuration: { oilKgPerLiter: state.oilKgPerLiter, minStockThreshold: state.minStockThreshold, pkgAlertThreshold: state.pkgAlertThreshold },
+        riskFlags: { lowStock, lowPackages, unpaidOrderCount: orders.length-paidOrders, openSupplierDebt: supplierDebt }
+      };
+    }
+
+    function renderAiSourceReport() {
+      const report = buildAiSourceReport(), k = report.kpis;
+      const cards = [
+        ['Toplam satış cirosu', fmtTRY(k.totalRevenue)], ['Tahsil edilen', fmtTRY(k.totalCollected)],
+        ['Açık müşteri alacağı', fmtTRY(k.openReceivables)], ['Sipariş sayısı', String(k.orderCount)],
+        ['Mevcut ürün stoğu değeri', fmtTRY(k.currentStockValue)], ['Ambalaj stoğu değeri', fmtTRY(k.packagingStockValue)],
+        ['Tedarik toplamı', fmtTRY(k.procurementTotal)], ['Açık üretici borcu', fmtTRY(k.supplierDebt)]
+      ];
+      document.getElementById('aiReportKpis').innerHTML = cards.map(([label,value]) => '<div class="card p-4"><p class="text-xs text-[#60675e]">'+escapeHtml(label)+'</p><p class="text-lg font-bold mt-1">'+escapeHtml(value)+'</p></div>').join('');
+      const rows = (items, render) => items.length ? items.map(render).join('') : '<p class="text-xs text-[#60675e]">Kayıt bulunmuyor.</p>';
+      document.getElementById('aiReportStock').innerHTML = rows(report.currentStock, x => '<div class="flex justify-between gap-3 border-b border-[#edf1ec] py-2"><span>'+escapeHtml(x.name||x.category||'Ürün')+'</span><strong>'+escapeHtml(String(x.qty??0))+' · '+fmtTRY((Number(x.qty)||0)*(Number(x.cost)||0))+'</strong></div>');
+      document.getElementById('aiReportSales').innerHTML = rows(Object.entries(report.salesByProduct), ([name,x]) => '<div class="flex justify-between gap-3 border-b border-[#edf1ec] py-2"><span>'+escapeHtml(name)+' <small>('+x.orderLines+' satır)</small></span><strong>'+fmtTRY(x.revenue)+'</strong></div>') + '<p class="pt-2 text-xs text-[#60675e]">Teslim edilen: '+k.deliveredOrderCount+' · Ödenen: '+k.paidOrderCount+' · Ödenmeyen: '+(k.orderCount-k.paidOrderCount)+'</p>';
+      const topCustomers = Object.entries(report.salesByCustomer).sort((a,b)=>b[1].revenue-a[1].revenue).slice(0,8);
+      document.getElementById('aiReportCustomers').innerHTML = rows(topCustomers, ([name,x]) => '<div class="flex justify-between gap-3 border-b border-[#edf1ec] py-2"><span>'+escapeHtml(name)+' <small>('+x.orders+' sipariş)</small></span><strong>'+fmtTRY(x.revenue)+'<small class="block text-[#60675e] font-normal">Açık: '+fmtTRY(Math.max(0,x.revenue-x.collected))+'</small></strong></div>');
+      document.getElementById('aiReportRisks').innerHTML = '<p>Kritik ürün stoğu: <strong>'+report.riskFlags.lowStock.length+'</strong></p><p>Kritik ambalaj stoğu: <strong>'+report.riskFlags.lowPackages.length+'</strong></p><p>Konsinye kaydı: <strong>'+consignments.length+'</strong></p><p>Fire/hediye/numune maliyet etkisi: <strong>'+fmtTRY(k.wasteGiftSampleCost)+'</strong></p><p>Açık üretici borcu: <strong>'+fmtTRY(k.supplierDebt)+'</strong></p>';
+      document.getElementById('aiReportGeneratedAt').textContent = 'Ekran özeti · '+new Date(report.generatedAt).toLocaleString('tr-TR')+' · '+k.orderCount+' sipariş, '+report.procurements.length+' tedarik kaydı.';
+    }
+
+    document.getElementById('downloadAiSourceReportBtn').addEventListener('click', () => {
+      try {
+        const report = buildAiSourceReport();
+        const k = report.kpis;
+        const money = n => new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(n)||0);
+        const md = [
+          '# '+report.reportTitle,
+          '',
+          '**Oluşturulma:** '+new Date(report.generatedAt).toLocaleString('tr-TR'),
+          '**Kapsam:** '+report.period,
+          '',
+          '## Yönetici özeti',
+          '',
+          '| Gösterge | Değer |','|---|---:|',
+          '| Satış cirosu | '+money(k.totalRevenue)+' |','| Tahsilat | '+money(k.totalCollected)+' |',
+          '| Açık müşteri alacağı | '+money(k.openReceivables)+' |','| Sipariş sayısı | '+k.orderCount+' |',
+          '| Ödenen sipariş | '+k.paidOrderCount+' |','| Teslim edilen sipariş | '+k.deliveredOrderCount+' |',
+          '| Ürün stok değeri | '+money(k.currentStockValue)+' |','| Ambalaj stok değeri | '+money(k.packagingStockValue)+' |',
+          '| Tedarik toplamı | '+money(k.procurementTotal)+' |','| Açık üretici borcu | '+money(k.supplierDebt)+' |',
+          '| Fire/hediye/numune maliyet etkisi | '+money(k.wasteGiftSampleCost)+' |',
+          '',
+          '## Hesaplama notları', ...report.calculationNotes.map(x=>'- '+x),
+          '',
+          '## Satışlar ürün bazında',
+          '| Ürün | Satır | Miktar | Ciro |','|---|---:|---:|---:|',
+          ...Object.entries(report.salesByProduct).map(([name,x])=>'| '+name.replace(/\|/g,'/')+' | '+x.orderLines+' | '+x.quantity+' | '+money(x.revenue)+' |'),
+          '',
+          '## Müşteri performansı',
+          '| Müşteri | Sipariş | Ciro | Tahsilat | Açık bakiye |','|---|---:|---:|---:|---:|',
+          ...Object.entries(report.salesByCustomer).sort((a,b)=>b[1].revenue-a[1].revenue).map(([name,x])=>'| '+name.replace(/\|/g,'/')+' | '+x.orders+' | '+money(x.revenue)+' | '+money(x.collected)+' | '+money(Math.max(0,x.revenue-x.collected))+' |'),
+          '',
+          '## Aylık satış eğilimi',
+          '| Ay | Sipariş | Ciro | Tahsilat |','|---|---:|---:|---:|',
+          ...Object.entries(report.salesByMonth).sort((a,b)=>a[0].localeCompare(b[0])).map(([month,x])=>'| '+month+' | '+x.orders+' | '+money(x.revenue)+' | '+money(x.collected)+' |'),
+          '',
+          '## Tam kaynak kayıtları (JSON)',
+          '',
+          'Aşağıdaki veri, analiz için uygulamadan doğrudan alınmıştır. Kayıt alanları değiştirilmemiştir.',
+          '',
+          '~~~json',
+          JSON.stringify(report,null,2),
+          '~~~',
+          ''
+        ].join('\n');
+        const blob = new Blob([md], {type:'text/markdown;charset=utf-8'});
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url; link.download = 'HasatDefter-Yapay-Zeka-Analiz-Kaynagi-'+new Date().toISOString().slice(0,10)+'.md';
+        document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+        showToast('Yapay zekâ analiz kaynak raporu indirildi.');
+      } catch (error) {
+        console.error('Kaynak raporu oluşturulamadı:', error);
+        showToast('Rapor oluşturulamadı. Konsol hata kaydını kontrol edin.');
+      }
+    });
+
     function answerAdvisorQuestion(q) {
       const s = q.toLowerCase();
       const rev = state.orders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
@@ -3262,6 +3442,8 @@
     });
 
 
+
+    document.querySelectorAll('[role="tab"]').forEach(btn => btn.addEventListener('click', () => { switchTab(btn.dataset.tab); if (btn.dataset.tab === 'ai-report') renderAiSourceReport(); }));
 
     window.addEventListener('load', () => {
       if (window.lucide) window.lucide.createIcons();

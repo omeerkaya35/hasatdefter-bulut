@@ -149,6 +149,7 @@
         <button role="tab" aria-selected="false" data-tab="packaging" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Ambalaj</button>
         <button role="tab" aria-selected="false" data-tab="tasks" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Görevler</button>
         <button role="tab" aria-selected="false" data-tab="reminders" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Hatırlatmalar</button>
+        <button role="tab" aria-selected="false" data-tab="non-sales" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Satış Dışı Çıkışlar</button>
       </nav>
     </div>
   </header>
@@ -693,10 +694,14 @@
         </div>
       </div>
 
+    </section>
+
+    <!-- NON-SALES OUTPUTS TAB -->
+    <section id="panel-non-sales" class="hidden space-y-6">
       <div class="card p-5 space-y-4">
         <div>
-          <h2 class="text-base font-semibold">Fire, Hediye &amp; Numune Çıkışları</h2>
-          <p class="text-xs text-[#60675e]">FIFO stoktan düşer ve genel maliyet/kâr analizine yansır</p>
+          <h2 class="text-base font-semibold">Satış Dışı Çıkış Kayıtları</h2>
+          <p class="text-xs text-[#60675e]">Fire, hediye ve numune çıkışlarını buradan kaydedin. Çıkışlar FIFO stoktan düşer ve maliyet/kâr analizine yansır.</p>
         </div>
         <form id="wasteForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <select id="wasteType" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">

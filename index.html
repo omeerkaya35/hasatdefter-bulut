@@ -3551,13 +3551,13 @@
         if (delta < 0 && !applyFifoStockDelta(c.product, Math.abs(delta), 1)) {
           state = previousState; showToast('Stok düzeltmesi yapılamadı.'); return;
         }
+        const oldPackage = String(c.package || '');
+        const oldCount = Math.max(0, Number(c.packageCount) || 0);
+        const wasDeducted = c.packageStockDeducted === true;
         c.partner = partner.trim();
         c.date = date;
         c.package = packageLabel;
         c.packageCount = packageCount;
-        const oldPackage = String(c.package || '');
-        const oldCount = Math.max(0, Number(c.packageCount) || 0);
-        const wasDeducted = c.packageStockDeducted === true;
         const deltaCount = packageCount - (wasDeducted && oldPackage === packageLabel ? oldCount : 0);
         if (packageLabel && deltaCount > 0 && (Number(state.pkgStock[packageLabel]) || 0) < deltaCount) {
           state = previousState; showToast('Ambalaj stoğu yetersiz; düzenleme uygulanmadı.'); return;

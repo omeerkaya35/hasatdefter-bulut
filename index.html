@@ -3461,6 +3461,8 @@
         return sum + Math.max(0, total - (Number(p.paidAmount)||0));
       }, 0);
       const wasteCost = wasteLogs.reduce((sum, w) => sum + (Number(w.costImpact)||0), 0);
+      const operatingExpenses = Array.isArray(state.operatingExpenses) ? state.operatingExpenses : [];
+      const salesFinancials = HasatLogic.calculateSalesFinancials(orders, operatingExpenses, wasteLogs);
       const stockValue = stock.reduce((sum, x) => sum + (Number(x.qty)||0) * (Number(x.cost)||0), 0);
       const packageValue = Object.entries(state.pkgStock || {}).reduce((sum, [name, qty]) => sum + (Number(qty)||0) * (Number((state.pkgCosts||{})[name])||0), 0);
       const paidOrders = orders.filter(o => o.payment === 'Ödendi').length;
@@ -3486,7 +3488,12 @@
         paidOrderCount: paidOrders, deliveredOrderCount: deliveredOrders, procurementTotal, supplierDebt,
         currentStockValue: stockValue, packagingStockValue: packageValue, wasteGiftSampleCost: wasteCost,
         productRevenueTotal, productRevenueVariance,
-        grossOrderRevenueLessProcurement: revenue-procurementTotal, oilKgPerLiter: Number(state.oilKgPerLiter)||0.910 };
+        deliveredRevenue: salesFinancials.revenue, salesCost: salesFinancials.salesCost,
+        salesProfit: salesFinancials.salesProfit, operatingExpenseTotal: salesFinancials.operatingExpenseTotal,
+        wasteCost: salesFinancials.wasteCost, totalCost: salesFinancials.totalCost,
+        netProfit: salesFinancials.netProfit, profitMarginPct: salesFinancials.profitMarginPct,
+        incompleteCostOrders: salesFinancials.incompleteCostOrders, costDataComplete: salesFinancials.costDataComplete,
+        revenueMinusProcurementNotProfit: revenue-procurementTotal, oilKgPerLiter: Number(state.oilKgPerLiter)||0.910 };
       return {
         reportTitle: 'HasatDefter İşletme Analiz Kaynak Raporu',
         generatedAt: new Date().toISOString(),
@@ -3499,7 +3506,9 @@
           'Stok değeri, mevcut miktar × kayıtlı birim maliyet yaklaşımıyla hesaplanır.',
           'Ürün bazlı ciro, sipariş kalemlerindeki gerçekleşen birim fiyat × miktar ile hesaplanır; birim fiyat indirimi zaten içerdiği için indirim yüzdesi ikinci kez uygulanmaz.',
           'Ürün bazlı ciro toplamı ile sipariş cirosu arasındaki fark productRevenueVariance alanında gösterilir; sıfır olmayan fark ayrıca incelenmelidir.',
-          'Sipariş cirosu eksi tedarik toplamı net kâr değildir; işletme giderlerinin tamamı bu iki kalemden anlaşılamaz.',
+          'Brüt satış kârı ve net kâr yalnızca teslim edilmiş siparişlerin FIFO ürün maliyeti, ambalaj maliyeti, kargo, işletme gideri ve fire kayıtları üzerinden hesaplanır.',
+          'Maliyet kaydı eksik teslim edilmiş sipariş varsa salesProfit ve netProfit boş bırakılır; eksik maliyet sıfır kabul edilmez.',
+          'Ciro eksi toplam tedarik, satılmamış stok içerdiği için kâr değildir; revenueMinusProcurementNotProfit yalnızca mutabakat amaçlıdır.',
           'Eksik tarih, maliyet veya miktar alanları tahmin edilmez; kaynak kayıttaki haliyle korunur.'
         ],
         kpis,
@@ -3509,6 +3518,8 @@
         currentStock: stock,
         packaging: { quantities: state.pkgStock||{}, unitCosts: state.pkgCosts||{}, alertThreshold: state.pkgAlertThreshold },
         procurements,
+        operatingExpenses,
+        salesFinancials,
         orders,
         customers,
         consignments,

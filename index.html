@@ -2425,15 +2425,15 @@
       const previousState = structuredClone(state);
       const incomingSaleTotal = Number(lineCopies.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.unitPrice) || 0), 0).toFixed(2));
       const incomingPkgCost = lineCopies.reduce((sum, line) => sum + calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg, 0);
-      const combinedLines = oldOrder ? [...orderLinesOf(oldOrder), ...lineCopies] : lineCopies;
-      const saleTotal = Number(((oldOrder ? Number(oldOrder.saleTotal) || 0 : 0) + incomingSaleTotal).toFixed(2));
-      const pkgCostTotal = (oldOrder ? Number(oldOrder.pkgCost) || 0 : 0) + incomingPkgCost;
+      const combinedLines = editingOrderId ? lineCopies : (oldOrder ? [...orderLinesOf(oldOrder), ...lineCopies] : lineCopies);
+      const saleTotal = Number(((oldOrder && !editingOrderId ? Number(oldOrder.saleTotal) || 0 : 0) + incomingSaleTotal).toFixed(2));
+      const pkgCostTotal = (oldOrder && !editingOrderId ? Number(oldOrder.pkgCost) || 0 : 0) + incomingPkgCost;
       const firstLine = combinedLines[0];
       const newOrder = {
         ...(oldOrder || {}),
         id: oldOrder ? oldOrder.id : ('o_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
         customer,
-        note: [oldOrder && oldOrder.note, note].filter(Boolean).join(' | ').slice(0, 200),
+        note: editingOrderId ? note : [oldOrder && oldOrder.note, note].filter(Boolean).join(' | ').slice(0, 200),
         lines: combinedLines,
         product: firstLine.product,
         qty: Number(firstLine.qty) || 0,
@@ -2441,7 +2441,7 @@
         pkg: firstLine.product === 'Ceviz' ? 'Ambalaj seçimi yok' : (firstLine.pkg || 'Standart'),
         pkgCount: combinedLines.reduce((sum, line) => sum + (Number(line.pkgCount) || 0), 0),
         pkgCost: pkgCostTotal,
-        shippingCost: (oldOrder ? Number(oldOrder.shippingCost) || 0 : 0) + shippingCost,
+        shippingCost: (oldOrder && !editingOrderId ? Number(oldOrder.shippingCost) || 0 : 0) + shippingCost,
         orderDate: oldOrder ? (oldOrder.orderDate || orderDate) : orderDate,
         mergeWindowStart: oldOrder ? (oldOrder.mergeWindowStart || oldOrder.orderDate || orderDate) : orderDate,
         deliveryDate: delivery === 'Teslim Edildi' ? (document.getElementById('orderDeliveryDate').value || (oldOrder && oldOrder.deliveryDate) || orderDate) : '',

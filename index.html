@@ -2926,7 +2926,9 @@
       for (const line of draftOrderLines) {
         const qty = Number(line.qty);
         const unitPrice = Number(line.unitPrice);
-        const qtyStep = line.product && line.product.startsWith('Kuru İncir') ? 0.5 : 1;\n        const validQtyStep = Number.isFinite(qty) && Math.abs(qty / qtyStep - Math.round(qty / qtyStep)) < 0.000001;\n        if (!line.product || !Number.isFinite(qty) || qty <= 0 || !validQtyStep) {
+        const qtyStep = line.product && line.product.startsWith('Kuru İncir') ? 0.5 : 1;
+        const validQtyStep = Number.isFinite(qty) && Math.abs(qty / qtyStep - Math.round(qty / qtyStep)) < 0.000001;
+        if (!line.product || !Number.isFinite(qty) || qty <= 0 || !validQtyStep) {
           showToast('İncirde miktar 0,5 kg; ceviz ve zeytinyağında 1 kg/L adımlarıyla girilmelidir.');
           return;
         }

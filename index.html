@@ -2912,15 +2912,25 @@
       const note = (document.getElementById('orderNote').value || '').trim().slice(0, 100);
       const delivery = document.getElementById('orderDelivery').value;
       const payment = document.getElementById('orderPayment').value === 'Ödendi' ? 'Ödendi' : 'Ödenmedi';
-      const shippingCost = Math.max(0, parseFloat(document.getElementById('orderShipping').value) || 0);
+      const shippingRaw = document.getElementById('orderShipping').value;
+      const shippingCost = Number(shippingRaw);
       const orderDate = document.getElementById('orderDate').value || HasatLogic.toLocalDateKey(new Date());
+      if (!Number.isFinite(shippingCost) || shippingCost < 0) {
+        showToast('Nakliye gideri sıfır veya pozitif, geçerli bir sayı olmalıdır.');
+        return;
+      }
       if (!Array.isArray(draftOrderLines) || !draftOrderLines.length) { showToast('En az bir sipariş kalemi ekleyin.'); return; }
 
       const lineCopies = [];
       for (const line of draftOrderLines) {
-        const qty = Number(line.qty) || 0;
-        if (!line.product || !(qty > 0)) {
-          showToast('Her sipariş kaleminde ürün ve sıfırdan büyük miktar bulunmalıdır.');
+        const qty = Number(line.qty);
+        const unitPrice = Number(line.unitPrice);
+        if (!line.product || !Number.isFinite(qty) || qty <= 0) {
+          showToast('Her sipariş kaleminde ürün ve sıfırdan büyük, geçerli miktar bulunmalıdır.');
+          return;
+        }
+        if (line.unitPrice === '' || line.unitPrice === null || !Number.isFinite(unitPrice) || unitPrice < 0) {
+          showToast('Birim satış fiyatı sıfır veya pozitif, geçerli bir sayı olmalıdır.');
           return;
         }
         const isOil = line.product === 'Zeytinyağı';

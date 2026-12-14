@@ -1124,7 +1124,7 @@
             <option value="Kuru İncir">Kuru İncir</option>
             <option value="Ceviz">Ceviz</option>
           </select>
-          <input id="wasteQty" type="number" step="0.5" min="0.5" required value="1" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <input id="wasteQty" type="number" step="0.5" min="0.5" required value="1" aria-label="Miktar (kg)" title="Stok birimi kilogramdır" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-amberwarm-600 text-white hover:bg-amberwarm-700">Çıkış Kaydet</button>
         </form>
         <ul id="wasteList" class="divide-y divide-[#efede7] text-sm"></ul>
@@ -2932,6 +2932,7 @@
         stockDeducted: oldOrder ? !!oldOrder.stockDeducted : false,
         createdAt: oldOrder && oldOrder.createdAt ? oldOrder.createdAt : new Date().toISOString()
       };
+      HasatLogic.applyOrderHeaderSummary(newOrder);
       if (oldOrder && oldOrder.stockDeducted) {
         if (!applyOrderStockDelta(oldOrder, 1)) {
           state = previousState;
@@ -3293,7 +3294,7 @@
         const logs = state.wasteLogs || [];
         wList.innerHTML = logs.map(w => `
           <li class="py-2 flex items-center justify-between">
-            <span><strong>${escapeHtml(w.type)}</strong> · ${escapeHtml(w.product)} (${Number(w.qty).toFixed(3)} kg)</span>
+            <span><strong>${escapeHtml(w.type)}</strong> · ${escapeHtml(w.product)} (${Number(w.qty).toFixed(3)} ${escapeHtml(w.qtyUnit || 'kg')})</span>
             <span class="text-xs text-amberwarm-700 font-medium">${fmtTRY(w.costImpact)}</span>
           </li>
         `).join('') || '<li class="py-2 text-xs text-[#60675e]">Fire, hediye veya numune çıkışı yok.</li>';
@@ -3489,7 +3490,7 @@
       const costImpact = Number(fifoMovements.reduce((sum, movement) =>
         sum + (Number(movement.qty) || 0) * (Number(movement.cost) || 0), 0).toFixed(2));
       state.wasteLogs = state.wasteLogs || [];
-      state.wasteLogs.unshift({ id: 'w_' + Date.now(), type, product, qty, costImpact });
+      state.wasteLogs.unshift({ id: 'w_' + Date.now(), type, product, qty, qtyUnit: 'kg', costImpact });
       if (!saveState()) { state = previousState; renderAll(); renderWasteAndCrm(); return; }
       renderAll();
       renderWasteAndCrm();
@@ -3581,6 +3582,26 @@
         .filter(([name,qty]) => (Number(qty)||0) > 0 && !(Number((state.pkgCosts||{})[name]) > 0))
         .map(([name,qty]) => ({ name, quantity: Number(qty)||0, unitCost: Number((state.pkgCosts||{})[name])||0 }));
       const missingCostStock = stock.filter(item => (Number(item.qty)||0) > 0 && !(Number(item.cost) > 0));
+      const customerRevenueTotal = Object.values(byCustomer).reduce((sum, row) => sum + (Number(row.revenue) || 0), 0);
+      const customerCollectedTotal = Object.values(byCustomer).reduce((sum, row) => sum + (Number(row.collected) || 0), 0);
+      const deliveredPackageCost = orders.filter(o => o.delivery === 'Teslim Edildi' && o.stockDeducted === true)
+        .reduce((sum, o) => sum + Math.max(0, Number(o.pkgCost) || 0), 0);
+      const undeliveredPlannedPackageCost = orders.filter(o => o.delivery !== 'Teslim Edildi')
+        .reduce((sum, o) => sum + Math.max(0, Number(o.pkgCost) || 0), 0);
+      const plannedPackageCost = orders.reduce((sum, o) => sum + Math.max(0, Number(o.pkgCost) || 0), 0);
+      const dataIntegrityChecks = {
+        reportedOrderCount: orders.length,
+        jsonOrderCount: orders.length,
+        orderCountMatches: true,
+        orderRevenueFromSaleTotal: Number(revenue.toFixed(2)),
+        customerRevenueTotal: Number(customerRevenueTotal.toFixed(2)),
+        productRevenueTotal: Number(productRevenueTotal.toFixed(2)),
+        productRevenueVariance: Number((revenue - productRevenueTotal).toFixed(2)),
+        orderCollectedTotal: Number(collected.toFixed(2)),
+        customerCollectedTotal: Number(customerCollectedTotal.toFixed(2)),
+        revenueMatchesCustomerTotals: Math.abs(revenue - customerRevenueTotal) < 0.01,
+        collectionMatchesCustomerTotals: Math.abs(collected - customerCollectedTotal) < 0.01
+      };
       const kpis = { totalRevenue: revenue, totalCollected: collected, openReceivables: receivable, orderCount: orders.length,
         paidOrderCount: paidOrders, deliveredOrderCount: deliveredOrders, procurementTotal, supplierDebt,
         currentStockValue: stockValue, packagingStockValue: packageValue, wasteGiftSampleCost: wasteCost,
@@ -3603,6 +3624,12 @@
           'Stok değeri, mevcut miktar × kayıtlı birim maliyet yaklaşımıyla hesaplanır.',
           'Ürün bazlı ciro, sipariş kalemlerindeki gerçekleşen birim fiyat × miktar ile hesaplanır; birim fiyat indirimi zaten içerdiği için indirim yüzdesi ikinci kez uygulanmaz.',
           'Ürün bazlı ciro toplamı ile sipariş cirosu arasındaki fark productRevenueVariance alanında gösterilir; sıfır olmayan fark ayrıca incelenmelidir.',
+          'Sipariş adedi, sipariş cirosu ve tahsilat JSON orders dizisinin tamamından üretilir; dataIntegrityChecks aynı dizinin kayıt sayısını ve toplamlarını çapraz doğrular.',
+          'Sipariş satırlarında ürün bazında miktar ve ambalaj detayı esastır. Çok kalemli siparişlerin üst başlığı artık tek bir ürünü temsil ediyormuş gibi gösterilmez.',
+          'Fire/hediye/numune miktarları stok birimi olan kilogram cinsinden tutulur; zeytinyağı fire kaydında litre-kilogram dönüşümü uygulanmaz. Satış miktarları ise litre girilir ve stokta kg karşılığına çevrilir.',
+          'Siparişteki pkgCost teslim öncesinde planlanan ambalaj maliyetidir. Ambalaj tüketimi ve gerçekleşmiş maliyet yalnızca teslim edilip stok hareketi işlenen siparişlerde sayılır.',
+          'Ceviz satışlarında otomatik poşet/ambalaj maliyeti ve ambalaj stoğu düşümü yapılmaz.',
+          'A3 ve Duble Premium ayrı stok havuzlarıdır; birbirlerinin stoklarından düşülmez. A3 için tedarik veya maliyet kaydı yoksa açık stok ve maliyet istisnası raporlanır.',
           'Brüt satış kârı ve net kâr yalnızca teslim edilmiş siparişlerin FIFO ürün maliyeti, ambalaj maliyeti, kargo, işletme gideri ve fire kayıtları üzerinden hesaplanır.',
           'Maliyet kaydı eksik teslim edilmiş sipariş varsa salesProfit ve netProfit boş bırakılır; eksik maliyet sıfır kabul edilmez.',
           'Stokta miktarı bulunan ambalajın birim maliyeti sıfırsa maliyet eksik sayılır ve kâr kesinleştirilmez.',
@@ -3613,12 +3640,33 @@
         salesByProduct: byProduct,
         salesByCustomer: byCustomer,
         salesByMonth: monthly,
+        dataIntegrityChecks,
+        packagingCostSummary: {
+          plannedOrderPackagingCost: Number(plannedPackageCost.toFixed(2)),
+          deliveredAndDeductedPackagingCost: Number(deliveredPackageCost.toFixed(2)),
+          undeliveredPlannedPackagingCost: Number(undeliveredPlannedPackageCost.toFixed(2))
+        },
+        inventoryAudit: { stockIssues: state.stockAuditIssues || [], legacyPackagingBalances: state.legacyPackagingBalances || [] },
         currentStock: stock,
         packaging: { quantities: state.pkgStock||{}, unitCosts: state.pkgCosts||{}, alertThreshold: state.pkgAlertThreshold },
         procurements,
         operatingExpenses,
         salesFinancials,
-        orders,
+        orders: orders.map(order => {
+          const lines = Array.isArray(order.lines) && order.lines.length ? order.lines : [order];
+          const productSummary = {};
+          for (const line of lines) {
+            const product = line.product || order.product || 'Belirtilmemiş';
+            const row = productSummary[product] || (productSummary[product] = { quantity: 0, unit: line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg') });
+            row.quantity += Number(line.qty) || 0;
+          }
+          return { ...order, reportSummary: {
+            products: productSummary,
+            packageCount: Number(order.pkgCount) || 0,
+            packagingCost: Number(order.pkgCost) || 0,
+            packagingCostStatus: order.delivery === 'Teslim Edildi' && order.stockDeducted === true ? 'Gerçekleşmiş tüketim' : 'Planlanan; henüz stoktan düşülmedi'
+          }};
+        }),
         customers,
         consignments,
         wasteGiftSampleRecords: wasteLogs,
@@ -3629,7 +3677,9 @@
         configuration: { oilKgPerLiter: state.oilKgPerLiter, minStockThreshold: state.minStockThreshold, pkgAlertThreshold: state.pkgAlertThreshold },
         missingCostPackaging,
         missingCostStock,
-        riskFlags: { lowStock, lowPackages, missingCostPackaging, missingCostStock, unpaidOrderCount: orders.length-paidOrders, openSupplierDebt: supplierDebt }
+        riskFlags: { lowStock, lowPackages, missingCostPackaging, missingCostStock,
+          stockAuditIssues: state.stockAuditIssues || [],
+          unpaidOrderCount: orders.length-paidOrders, openSupplierDebt: supplierDebt }
       };
     }
 

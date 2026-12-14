@@ -512,6 +512,7 @@ test('order list and customer analytics filters and sort controls work independe
   const orderBody=harness.el('orderTableBody');
   harness.el('orderSortField').value='customer';
   harness.el('orderSortDirection').value='asc';
+  harness.el('orderSortDirection').handlers.input();
   harness.el('orderSortField').handlers.input();
   assert.ok(orderBody.innerHTML.indexOf('A Müşterisi')<orderBody.innerHTML.indexOf('B Müşterisi'));
   harness.el('orderPaymentFilter').value='Ödendi';

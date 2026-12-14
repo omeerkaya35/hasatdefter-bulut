@@ -394,3 +394,22 @@ test('smart analysis exact routes calculate period sales, supplier debt, packagi
   assert.match(ask('Satışlarımın ne kadarı tahsil edilmiş durumda?'), /%66\.7/);
   assert.match(ask('Ürün bazında toplam satış cirom nedir?'), /Zeytinyağı: ₺1\.000/);
 });
+
+
+test('fire/numune maliyeti stoktan düşülen FIFO partilerinin gerçek maliyetini kullanır', () => {
+  const harness = createHarness({
+    stock: [
+      { id: 'old', name: 'Eski yağ partisi', category: 'Zeytinyağı', qty: 1, cost: 100 },
+      { id: 'new', name: 'Yeni yağ partisi', category: 'Zeytinyağı', qty: 9, cost: 200 }
+    ],
+    wasteLogs: [], procurements: [], orders: []
+  });
+  harness.el('wasteType').value = 'Numune';
+  harness.el('wasteProduct').value = 'Zeytinyağı';
+  harness.el('wasteQty').value = '2';
+  harness.el('wasteForm').handlers.submit({ preventDefault() {} });
+  const state = harness.getState();
+  assert.equal(state.stock[0].qty, 0);
+  assert.equal(state.stock[1].qty, 8);
+  assert.equal(state.wasteLogs[0].costImpact, 300);
+});

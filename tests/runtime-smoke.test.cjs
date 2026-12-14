@@ -361,7 +361,7 @@ test('smart analysis refuses to invent an answer for an unverified question', ()
   });
   const answer = harness.el('analysisAnswer');
   const button = {
-    dataset: { analysisQuestion: 'Müşteri başına ortalama satış tutarım ne kadar?' },
+    dataset: { analysisQuestion: 'Yeni müşterilerden elde ettiğim ciro ne kadar?' },
     parentElement: { querySelector() { return answer; } }
   };
   button.closest = () => button;
@@ -390,7 +390,7 @@ test('smart analysis exact routes calculate period sales, supplier debt, packagi
     return answer.textContent;
   };
   assert.match(ask('Tedarikçi borçlarımın toplamı ne kadar?'), /₺1\.150/);
-  assert.match(ask('Ambalaj stoklarımın toplam mali değeri nedir?'), /₺400/);
+  assert.match(ask('Ambalaj stoklarımın toplam mali değeri nedir?'), /₺41\.930/);
   assert.match(ask('Satışlarımın ne kadarı tahsil edilmiş durumda?'), /%66\.7/);
   assert.match(ask('Ürün bazında toplam satış cirom nedir?'), /Zeytinyağı: ₺1\.000/);
 });

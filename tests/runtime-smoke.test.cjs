@@ -290,6 +290,54 @@ test('JSON yedeğini geri yükleme mevcut verinin kurtarma kopyasını alır', (
   assert.equal(previousState.stock[0].id, 'old');
 });
 
+
+test('boş, bozuk veya tanınmayan JSON yedeği mevcut veriyi değiştirmez', () => {
+  const harness = createHarness({
+    stock: [{ id: 'keep-stock', name: 'Korunacak stok', category: 'Ceviz', qty: 7, cost: 120 }],
+    orders: [{ id: 'keep-order', customer: 'Mevcut müşteri', saleTotal: 840 }],
+    procurements: []
+  });
+  const before = harness.getState();
+  const invalidFiles = [
+    '{ bozuk json',
+    JSON.stringify({}),
+    JSON.stringify({ format: 'OtherBackup', state: { stock: [], orders: [] } }),
+    JSON.stringify({ format: 'HasatDefterBackup', state: { stock: {}, orders: [] } }),
+    JSON.stringify([])
+  ];
+  for (const content of invalidFiles) {
+    harness.el('importJsonInput').files = [{ content }];
+    harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
+    assert.deepEqual(harness.getState(), before);
+  }
+  assert.equal(harness.getStorageKeys().some(key => key.startsWith('hasatdefter_bulut_v1_before_import_')), false);
+});
+
+test('geçerli eski şema yedeği normalleştirilir ve mevcut verinin kurtarma kopyası alınır', () => {
+  const harness = createHarness({
+    stock: [{ id: 'old-stock', name: 'Eski stok', category: 'Ceviz', qty: 3, cost: 100 }],
+    orders: [], procurements: []
+  });
+  const backup = {
+    format: 'HasatDefterBackup',
+    schemaVersion: 4,
+    state: {
+      schemaVersion: 4,
+      stock: [{ id: 'restored-stock', name: 'Geri gelen stok', category: 'Zeytinyağı', qty: 12, cost: 210 }],
+      orders: [],
+      procurements: []
+    }
+  };
+  harness.el('importJsonInput').files = [{ content: JSON.stringify(backup) }];
+  harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
+  const state = harness.getState();
+  assert.equal(state.stock[0].id, 'restored-stock');
+  assert.equal(state.schemaVersion, 7);
+  const key = harness.getStorageKeys().find(item => item.startsWith('hasatdefter_bulut_v1_before_import_'));
+  assert.ok(key);
+  assert.equal(JSON.parse(harness.getStorageItem(key)).stock[0].id, 'old-stock');
+});
+
 test('yetersiz ambalaj stokunda teslimat siparişi ve ürün stoğu değişmeden kalır', () => {
   const harness = createHarness({
     stock: [{ id: 'oil', name: 'Yağ', category: 'Zeytinyağı', qty: 10, cost: 200 }],

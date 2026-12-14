@@ -239,6 +239,7 @@
     getOrderListUnitPrice,
     migrateOilOrderLine,
     normalizePayment,
+    stockMatches,
     toLocalDateKey,
     getISOWeekKey,
     addISOWeeks,

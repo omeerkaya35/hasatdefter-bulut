@@ -502,7 +502,7 @@
         <button role="tab" aria-selected="false" data-tab="procurement" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Tedarik</button>
         <button role="tab" aria-selected="false" data-tab="cost-management" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Maliyet ve Kârlılık</button>
         <button role="tab" aria-selected="false" data-tab="tasks" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Görev ve Hatırlatmalar</button>
-        <button role="tab" aria-selected="false" data-tab="reports" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Raporlar</button>
+        <button role="tab" aria-selected="false" data-tab="reports" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Analiz Merkezi</button>
       </nav>
     </div>
   </header>
@@ -4145,6 +4145,41 @@
         navigator.serviceWorker.register('./service-worker.js').catch(err => console.warn('Service worker kaydı başarısız:', err));
       }
     });
+  </script>
+
+  <script>
+    /* Analiz Merkezi: mevcut analiz bileşenlerini tek sekmede toplar; kayıt ve hesaplama mantığına dokunmaz. */
+    (() => {
+      const arrangeAnalytics = () => {
+        const target = document.getElementById('panel-smart-analysis');
+        const overview = document.getElementById('panel-overview');
+        if (!target || !overview || target.dataset.analyticsArranged === '1') return;
+        target.dataset.analyticsArranged = '1';
+        const heading = document.createElement('div');
+        heading.className = 'px-1 pb-1';
+        heading.innerHTML = '<p class="text-xs font-bold uppercase tracking-widest text-olive-700">İşletme performansı</p><h2 class="text-2xl font-extrabold mt-1">Analiz Merkezi</h2><p class="text-sm text-[#60675e] mt-1">Finansal sonuçlar, satış eğilimleri, müşteri ve ürün performansı tek ekranda.</p>';
+        target.prepend(heading);
+        const moved = [];
+        const take = (node) => { if (node && node !== target && !moved.includes(node)) moved.push(node); };
+        take(document.getElementById('realizedSalesFinancialSummary'));
+        const daily = document.getElementById('dailySalesAnalytics');
+        take(daily);
+        if (daily) {
+          take(daily.nextElementSibling);
+          take(daily.nextElementSibling && daily.nextElementSibling.nextElementSibling);
+        }
+        const customerSearch = document.getElementById('customerAnalyticsSearch');
+        take(customerSearch && customerSearch.closest('.card'));
+        const execButton = document.getElementById('copyExecReportBtn');
+        take(execButton && execButton.closest('.card'));
+        const aiForm = document.getElementById('aiAskForm');
+        take(aiForm && aiForm.closest('.card'));
+        moved.forEach(node => target.appendChild(node));
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrangeAnalytics, {once:true});
+      else arrangeAnalytics();
+    })();
   </script>
 </body>
 </html>

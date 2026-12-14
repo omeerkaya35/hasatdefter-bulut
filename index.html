@@ -4312,6 +4312,15 @@
           applyState: (payload, meta) => {
             if (meta && meta.source === 'cloud') {
               try { localStorage.setItem(`${STORAGE_KEY}_before_cloud_${Date.now()}`, JSON.stringify(state)); } catch (_) {}
+              if (Number(payload && payload.schemaVersion || 0) < 7) {
+                try {
+                  localStorage.setItem(`${STORAGE_KEY}_cloud_payload_before_v7_${Date.now()}`, JSON.stringify(payload || {}));
+                } catch (backupError) {
+                  console.error('Bulut verisi için geçiş yedeği oluşturulamadı; güvenli geçiş iptal edildi.', backupError);
+                  showToast('Bulut geçiş yedeği oluşturulamadı. Veri güvenliği için eşitleme durduruldu.');
+                  return;
+                }
+              }
             }
             state = normalizeState(payload || {});
             const needsConsignmentPackagingSave = state.consignmentPackagingMigration === true;

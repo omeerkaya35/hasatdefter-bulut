@@ -845,3 +845,43 @@ test('ürün analizinde Premium FIFO maliyeti doğru eşleşir, A3 maliyeti eksi
   assert.match(html, /Eksik maliyet/);
   assert.match(html, /₺700/);
 });
+
+
+test('sipariş kaydı geçersiz miktar, fiyat ve nakliye değerlerinde veriyi değiştirmez', () => {
+  const makeHarness = () => createHarness({
+    stock: [{ id: 'oil', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 10, cost: 200 }],
+    pkgStock: { '5L Teneke': 10 }, pkgCosts: { '5L Teneke': 145 },
+    orders: [], procurements: []
+  });
+
+  const invalidQty = makeHarness();
+  invalidQty.el('orderCustomer').value = 'Test Customer';
+  invalidQty.el('orderDelivery').value = 'Teslim Edilmedi';
+  invalidQty.el('orderLinesContainer').handlers.input({
+    target: { value: 'Infinity', dataset: { lineIdx: '0', lineField: 'qty' } }
+  });
+  invalidQty.el('orderForm').handlers.submit({ preventDefault() {} });
+  assert.equal(invalidQty.getState().orders.length, 0);
+  assert.equal(invalidQty.getState().stock[0].qty, 10);
+  assert.equal(invalidQty.getState().pkgStock['5L Teneke'], 10);
+
+  const invalidPrice = makeHarness();
+  invalidPrice.el('orderCustomer').value = 'Test Customer';
+  invalidPrice.el('orderDelivery').value = 'Teslim Edilmedi';
+  invalidPrice.el('orderLinesContainer').handlers.input({
+    target: { value: '-5', dataset: { lineIdx: '0', lineField: 'unitPrice' } }
+  });
+  invalidPrice.el('orderForm').handlers.submit({ preventDefault() {} });
+  assert.equal(invalidPrice.getState().orders.length, 0);
+  assert.equal(invalidPrice.getState().stock[0].qty, 10);
+  assert.equal(invalidPrice.getState().pkgStock['5L Teneke'], 10);
+
+  const invalidShipping = makeHarness();
+  invalidShipping.el('orderCustomer').value = 'Test Customer';
+  invalidShipping.el('orderDelivery').value = 'Teslim Edilmedi';
+  invalidShipping.el('orderShipping').value = '-1';
+  invalidShipping.el('orderForm').handlers.submit({ preventDefault() {} });
+  assert.equal(invalidShipping.getState().orders.length, 0);
+  assert.equal(invalidShipping.getState().stock[0].qty, 10);
+  assert.equal(invalidShipping.getState().pkgStock['5L Teneke'], 10);
+});

@@ -3484,6 +3484,10 @@
       });
       const lowStock = stock.filter(x => (Number(x.qty)||0) <= (Number(state.minStockThreshold)||0));
       const lowPackages = Object.entries(state.pkgStock||{}).filter(([,qty]) => (Number(qty)||0) <= (Number(state.pkgAlertThreshold)||0));
+      const missingCostPackaging = Object.entries(state.pkgStock||{})
+        .filter(([name,qty]) => (Number(qty)||0) > 0 && !(Number((state.pkgCosts||{})[name]) > 0))
+        .map(([name,qty]) => ({ name, quantity: Number(qty)||0, unitCost: Number((state.pkgCosts||{})[name])||0 }));
+      const missingCostStock = stock.filter(item => (Number(item.qty)||0) > 0 && !(Number(item.cost) > 0));
       const kpis = { totalRevenue: revenue, totalCollected: collected, openReceivables: receivable, orderCount: orders.length,
         paidOrderCount: paidOrders, deliveredOrderCount: deliveredOrders, procurementTotal, supplierDebt,
         currentStockValue: stockValue, packagingStockValue: packageValue, wasteGiftSampleCost: wasteCost,
@@ -3508,6 +3512,7 @@
           'Ürün bazlı ciro toplamı ile sipariş cirosu arasındaki fark productRevenueVariance alanında gösterilir; sıfır olmayan fark ayrıca incelenmelidir.',
           'Brüt satış kârı ve net kâr yalnızca teslim edilmiş siparişlerin FIFO ürün maliyeti, ambalaj maliyeti, kargo, işletme gideri ve fire kayıtları üzerinden hesaplanır.',
           'Maliyet kaydı eksik teslim edilmiş sipariş varsa salesProfit ve netProfit boş bırakılır; eksik maliyet sıfır kabul edilmez.',
+          'Stokta miktarı bulunan ambalajın birim maliyeti sıfırsa maliyet eksik sayılır ve kâr kesinleştirilmez.',
           'Ciro eksi toplam tedarik, satılmamış stok içerdiği için kâr değildir; revenueMinusProcurementNotProfit yalnızca mutabakat amaçlıdır.',
           'Eksik tarih, maliyet veya miktar alanları tahmin edilmez; kaynak kayıttaki haliyle korunur.'
         ],
@@ -3529,7 +3534,9 @@
         weeklyClosings: state.weeklyClosings||[],
         priceLists: state.listPrices||{},
         configuration: { oilKgPerLiter: state.oilKgPerLiter, minStockThreshold: state.minStockThreshold, pkgAlertThreshold: state.pkgAlertThreshold },
-        riskFlags: { lowStock, lowPackages, unpaidOrderCount: orders.length-paidOrders, openSupplierDebt: supplierDebt }
+        missingCostPackaging,
+        missingCostStock,
+        riskFlags: { lowStock, lowPackages, missingCostPackaging, missingCostStock, unpaidOrderCount: orders.length-paidOrders, openSupplierDebt: supplierDebt }
       };
     }
 
@@ -3552,7 +3559,15 @@
       document.getElementById('aiReportSales').innerHTML = rows(Object.entries(report.salesByProduct), ([name,x]) => '<div class="flex justify-between gap-3 border-b border-[#edf1ec] py-2"><span>'+escapeHtml(name)+' <small>('+x.orderLines+' satır)</small></span><strong>'+fmtTRY(x.revenue)+'</strong></div>') + '<p class="pt-2 text-xs text-[#60675e]">Teslim edilen: '+k.deliveredOrderCount+' · Ödenen: '+k.paidOrderCount+' · Ödenmeyen: '+(k.orderCount-k.paidOrderCount)+'</p>';
       const aiSort=document.getElementById('aiCustomerSort')?.value||'revenue';const topCustomers=Object.entries(report.salesByCustomer).sort((a,b)=>{const x=aiSort==='receivable'?Math.max(0,a[1].revenue-a[1].collected):Number(a[1][aiSort])||0,y=aiSort==='receivable'?Math.max(0,b[1].revenue-b[1].collected):Number(b[1][aiSort])||0;return y-x;}).slice(0,8);
       document.getElementById('aiReportCustomers').innerHTML=rows(topCustomers,([name,x])=>'<div class="flex justify-between gap-3 border-b border-[#edf1ec] py-2"><span>'+escapeHtml(name)+' <small>('+x.orders+' sipariş)</small></span><strong>'+fmtTRY(x.revenue)+'<small class="block text-[#60675e] font-normal">Tahsilat: '+fmtTRY(x.collected)+' · Açık: '+fmtTRY(Math.max(0,x.revenue-x.collected))+'</small></strong></div>');
-      document.getElementById('aiReportRisks').innerHTML = '<p>Kritik ürün stoğu: <strong>'+report.riskFlags.lowStock.length+'</strong></p><p>Kritik ambalaj stoğu: <strong>'+report.riskFlags.lowPackages.length+'</strong></p><p>Konsinye kaydı: <strong>'+report.consignments.length+'</strong></p><p>Fire/hediye/numune maliyet etkisi: <strong>'+fmtTRY(k.wasteGiftSampleCost)+'</strong></p><p>Açık üretici borcu: <strong>'+fmtTRY(k.supplierDebt)+'</strong></p>';
+      document.getElementById('aiReportRisks').innerHTML =
+        '<p>Kritik ürün stoğu: <strong>'+report.riskFlags.lowStock.length+'</strong></p>' +
+        '<p>Kritik ambalaj stoğu: <strong>'+report.riskFlags.lowPackages.length+'</strong></p>' +
+        '<p>Maliyeti eksik ambalaj: <strong>'+report.missingCostPackaging.length+'</strong> '+escapeHtml(report.missingCostPackaging.map(x=>x.name).join(', '))+'</p>' +
+        '<p>Maliyeti eksik ürün stoğu: <strong>'+report.missingCostStock.length+'</strong></p>' +
+        '<p>Maliyeti eksik teslim edilmiş sipariş: <strong>'+k.incompleteCostOrders+'</strong></p>' +
+        '<p>Konsinye kaydı: <strong>'+report.consignments.length+'</strong></p>' +
+        '<p>Fire/hediye/numune maliyet etkisi: <strong>'+fmtTRY(k.wasteGiftSampleCost)+'</strong></p>' +
+        '<p>Açık üretici borcu: <strong>'+fmtTRY(k.supplierDebt)+'</strong></p>';
       document.getElementById('aiReportGeneratedAt').textContent = 'Ekran özeti · '+new Date(report.generatedAt).toLocaleString('tr-TR')+' · '+k.orderCount+' sipariş, '+report.procurements.length+' tedarik kaydı.';
     }
 

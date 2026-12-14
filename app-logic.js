@@ -311,7 +311,7 @@
     const source = Array.isArray(orders) ? orders.filter(Boolean) : [];
     const dayOf = order => String(order.orderDate || order.date || (order.createdAt || '').slice(0, 10)).slice(0, 10);
     const ordinal = key => {
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(key)) return NaN;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return NaN;
       const [y, m, d] = key.split('-').map(Number);
       return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
     };
@@ -360,7 +360,7 @@
       target.pkgCost = (Number(target.pkgCost) || 0) + (Number(order.pkgCost) || 0);
       target.shippingCost = (Number(target.shippingCost) || 0) + (Number(order.shippingCost) || 0);
       target.pkgCount = (Number(target.pkgCount) || 0) + (Number(order.pkgCount) || 0);
-      target.stockMovements = [...(target.stockMovements || []), ...(order.stockMovements || [])].map(m => ({ ...m }));
+      target.stockMovements = [...(Array.isArray(target.stockMovements) ? target.stockMovements : []), ...(Array.isArray(order.stockMovements) ? order.stockMovements : [])].map(m => ({ ...m }));
       target.payment = collected + 0.005 >= total ? 'Ödendi' : 'Ödenmedi';
       target.collectedAmount = target.payment === 'Ödendi' ? target.saleTotal : 0;
       if (target.payment === 'Ödenmedi' && collected > 0) target.legacyPartialCollectedAmount = Number(collected.toFixed(2));

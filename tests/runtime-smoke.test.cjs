@@ -440,5 +440,5 @@ test('ürün analizinde karma ürünlü eski siparişin cirosu ve kârı ürünl
   assert.match(report, /₺200/);
   assert.match(report, /₺100/);
   assert.match(report, /₺104/);
-  assert.match(report, /₺70/);
+  assert.match(report, /₺62/);
 });

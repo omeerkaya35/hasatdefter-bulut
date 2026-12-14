@@ -600,16 +600,26 @@
           <h2 class="text-base font-semibold">Konsinye Defteri</h2>
           <p class="text-xs text-[#60675e]">Bayiye çıkan ürün FIFO stoktan düşer; ciroya ancak satış bildirildikçe girer</p>
         </div>
-        <form id="consForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <form id="consForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <input id="consPartner" type="text" required placeholder="Bayi / Yer adı" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <input id="consDate" type="date" required class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           <select id="consProduct" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
             <option value="Zeytinyağı">Zeytinyağı</option>
             <option value="Kuru İncir">Kuru İncir</option>
             <option value="Ceviz">Ceviz</option>
           </select>
-          <input id="consQty" type="number" step="0.5" min="0.5" required value="10" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Konsinye Çıkışı</button>
+          <select id="consPackage" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
+          <input id="consPackageCount" type="number" step="1" min="1" value="1" required placeholder="Ambalaj adedi" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <input id="consQty" type="number" step="0.001" min="0.001" required placeholder="Toplam miktar (L / kg)" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <input id="consUnitPrice" type="number" step="0.01" min="0" required placeholder="Birim fiyat (₺ / L veya kg)" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <input id="consTotal" type="number" step="0.01" readonly placeholder="Toplam tutar (₺)" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-[#f2f0ea]" />
+          <select id="consPayment" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+            <option value="Ödenmedi">Ödenmedi</option>
+            <option value="Ödendi">Ödendi</option>
+          </select>
+          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Konsinye Çıkışı Kaydet</button>
         </form>
+        <p id="consQtyHelp" class="text-xs text-[#60675e]">Ambalaj adedi ve ambalaj büyüklüğüne göre toplam miktar hesaplanır. Ceviz kilogram üzerinden girilir.</p>
         <ul id="consList" class="divide-y divide-[#efede7] text-sm"></ul>
       </div>
     </section>
@@ -2781,94 +2791,122 @@
     });
 
 
+    const CONS_PACKAGE_CAPACITY = {
+      '750 ml Cam Şişe': 0.75, '1L PET Şişe': 1, '3L PET Şişe': 3,
+      '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5,
+      '500g Sızdırmaz Kap': 0.5, '1 kg Sızdırmaz Kap': 1, '2 kg Sızdırmaz Kap': 2
+    };
+    function syncConsignmentForm() {
+      const product = document.getElementById('consProduct').value;
+      const pkg = document.getElementById('consPackage');
+      const count = document.getElementById('consPackageCount');
+      const qty = document.getElementById('consQty');
+      const price = document.getElementById('consUnitPrice');
+      const total = document.getElementById('consTotal');
+      const oil = product === 'Zeytinyağı';
+      const fig = product === 'Kuru İncir';
+      const options = oil
+        ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke']
+        : (fig ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'] : []);
+      pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
+      pkg.disabled = !options.length;
+      count.disabled = !options.length;
+      if (!options.length) {
+        count.value = '0';
+        qty.readOnly = false;
+        qty.placeholder = 'Miktar (kg)';
+        document.getElementById('consQtyHelp').textContent = 'Ceviz ambalaj seçimi olmadan kilogram olarak kaydedilir.';
+      } else {
+        count.value = count.value && Number(count.value) > 0 ? count.value : '1';
+        qty.readOnly = true;
+        qty.placeholder = oil ? 'Toplam litre' : 'Toplam kilogram';
+        document.getElementById('consQtyHelp').textContent = oil
+          ? 'Ambalaj adedi × ambalaj litresi = toplam litre. Stoktan kg karşılığı düşülür.'
+          : 'Ambalaj adedi × ambalaj kg değeri = toplam kilogram.';
+      }
+      const capacity = CONS_PACKAGE_CAPACITY[pkg.value] || 0;
+      if (options.length) qty.value = (Number(count.value) * capacity).toFixed(3).replace(/\\.?0+$/, '');
+      total.value = (Math.max(0, Number(qty.value) || 0) * Math.max(0, Number(price.value) || 0)).toFixed(2);
+    }
     function renderConsignments() {
       const el = document.getElementById('consList');
       if (!el) return;
-      const list = state.consignments || [];
-      el.innerHTML = list.map(c => {
-        const rem = Math.max(0, (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0));
-        return `
-          <li class="py-3 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p class="font-semibold">${escapeHtml(c.partner)} · ${escapeHtml(c.product)}</p>
-              <p class="text-xs text-[#60675e]">Verilen: ${c.sentQty} · Satılan: ${c.soldQty || 0} · İade: ${c.returnedQty || 0} · Kalan: ${rem}</p>
-            </div>
-            <div class="flex items-center gap-2 text-xs">
-              <button type="button" data-cons-sell="${c.id}" class="px-2.5 py-1 rounded-lg bg-olive-800 text-white hover:bg-olive-700">+1 Satış İşle</button>
-              <button type="button" data-cons-return="${c.id}" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">+1 İade Al</button>
-            </div>
-          </li>
-        `;
+      el.innerHTML = (state.consignments || []).map(c => {
+        const remaining = Math.max(0, (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0));
+        const qtyUnit = c.product === 'Zeytinyağı' ? 'L' : 'kg';
+        return `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="font-semibold">${escapeHtml(c.partner)} · ${escapeHtml(c.product)}</p>
+            <p class="text-xs text-[#60675e]">${escapeHtml(c.package || 'Ambalajsız')} · ${Number(c.packageCount)||0} adet · Verilen: ${Number(c.sentQty)||0} ${qtyUnit} · Birim: ${fmtTRY(Number(c.unitPrice)||0}/1)} / ${qtyUnit} · Toplam: ${fmtTRY(Number(c.total)||0)}</p>
+            <p class="text-xs text-[#60675e]">Tarih: ${escapeHtml(c.date || '-')} · Ödeme: <strong>${escapeHtml(c.payment || 'Ödenmedi')}</strong> · Satılan: ${Number(c.soldQty)||0} · İade: ${Number(c.returnedQty)||0} · Kalan: ${remaining} ${qtyUnit}</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <button type="button" data-cons-return="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Kalanı İade Al</button>
+          </div>
+        </li>`;
       }).join('') || '<li class="py-3 text-xs text-[#60675e]">Konsinye kaydı yok.</li>';
     }
 
+    ['consProduct','consPackage','consPackageCount','consQty','consUnitPrice'].forEach(id => {
+      const el = document.getElementById(id);
+      el.addEventListener(id === 'consQty' || id === 'consUnitPrice' ? 'input' : 'change', () => {
+        if (id === 'consProduct' || id === 'consPackage' || id === 'consPackageCount') syncConsignmentForm();
+        else document.getElementById('consTotal').value = (Math.max(0, Number(document.getElementById('consQty').value)||0) * Math.max(0, Number(document.getElementById('consUnitPrice').value)||0)).toFixed(2);
+      });
+    });
     document.getElementById('consForm').addEventListener('submit', e => {
       e.preventDefault();
       const partner = document.getElementById('consPartner').value.trim();
       const product = document.getElementById('consProduct').value;
-      const sentQty = Math.max(0.5, parseFloat(document.getElementById('consQty').value) || 0);
-      if (!partner) return;
+      const packageLabel = document.getElementById('consPackage').value || '';
+      const packageCount = Math.max(0, Number(document.getElementById('consPackageCount').value)||0);
+      const sentQty = Math.max(0, Number(document.getElementById('consQty').value)||0);
+      const unitPrice = Math.max(0, Number(document.getElementById('consUnitPrice').value)||0);
+      const total = Number((sentQty * unitPrice).toFixed(2));
+      const payment = document.getElementById('consPayment').value;
+      const date = document.getElementById('consDate').value || HasatLogic.toLocalDateKey(new Date());
+      if (!partner || sentQty <= 0 || unitPrice <= 0 || (product !== 'Ceviz' && (!packageLabel || packageCount <= 0))) {
+        showToast('Bayi, miktar, ambalaj ve birim fiyat bilgilerini kontrol edin.');
+        return;
+      }
       const previousState = structuredClone(state);
-      if (!applyFifoStockDelta(product, sentQty, -1)) {
+      const stockQty = product === 'Zeytinyağı' ? HasatLogic.oilLitresToKg(sentQty, state.oilKgPerLiter) : sentQty;
+      if (!applyFifoStockDelta(product, stockQty, -1)) {
         showToast('Konsinye çıkışı yapılamadı; yeterli stok bulunmuyor.');
         return;
       }
       state.consignments = state.consignments || [];
-      state.consignments.unshift({ id: 'cn_' + Date.now(), partner, product, sentQty, soldQty: 0, returnedQty: 0 });
+      state.consignments.unshift({
+        id: 'cn_' + Date.now(), partner, product, package: packageLabel,
+        packageCount, sentQty, stockQty, qtyUnit: product === 'Zeytinyağı' ? 'L' : 'kg',
+        unitPrice, total, payment, date, soldQty: 0, returnedQty: 0,
+        createdAt: new Date().toISOString()
+      });
       if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
-      renderAll();
-      renderConsignments();
+      renderAll(); renderConsignments();
       e.target.reset();
-      document.getElementById('consQty').value = '10';
-      showToast('Konsinye çıkışı FIFO stoktan düşüldü.');
+      document.getElementById('consDate').value = HasatLogic.toLocalDateKey(new Date());
+      document.getElementById('consPackageCount').value = '1';
+      syncConsignmentForm();
+      showToast('Konsinye çıkışı kaydedildi; stok FIFO yöntemiyle düşüldü.');
     });
-
     document.getElementById('consList').addEventListener('click', e => {
-      const previousState = structuredClone(state);
-      const sellId = e.target.dataset.consSell;
       const retId = e.target.dataset.consReturn;
-      const list = state.consignments || [];
-      if (sellId) {
-        const c = list.find(x => x.id === sellId);
-        if (!c) return;
-        const rem = (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0);
-        if (rem < 1) { showToast('Kalan konsinye yok.'); return; }
-        c.soldQty = (Number(c.soldQty) || 0) + 1;
-        const unitPrice = Number((state.listPrices || {})[c.product]) || 400;
-        state.orders.unshift({
-          id: 'o_' + Date.now(),
-          customer: c.partner + ' (Konsinye)',
-          product: c.product,
-          qty: 1,
-          pkg: 'Konsinye Satış',
-          pkgCost: 0,
-          shippingCost: 0,
-          orderDate: HasatLogic.toLocalDateKey(new Date()),
-          deliveryDate: HasatLogic.toLocalDateKey(new Date()),
-          delivery: 'Teslim Edildi',
-          payment: 'Ödendi',
-          saleTotal: unitPrice,
-          collectedAmount: unitPrice,
-          discountPct: 0,
-          stockDeducted: true,
-          createdAt: new Date().toISOString()
-        });
-      } else if (retId) {
-        const c = list.find(x => x.id === retId);
-        if (!c) return;
-        const rem = (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0);
-        if (rem < 1) { showToast('İade alınacak konsinye yok.'); return; }
-        if (!applyFifoStockDelta(c.product, 1, 1)) { showToast('İade stok kaydı oluşturulamadı.'); return; }
-        c.returnedQty = (Number(c.returnedQty) || 0) + 1;
-      } else {
-        return;
-      }
-      if (!saveState()) { state = previousState; renderAll(); renderOrders(); renderConsignments(); return; }
-      renderAll();
-      renderOrders();
-      renderConsignments();
+      if (!retId) return;
+      const previousState = structuredClone(state);
+      const c = (state.consignments || []).find(x => x.id === retId);
+      if (!c) return;
+      const remaining = Math.max(0, (Number(c.sentQty)||0) - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0));
+      if (remaining <= 0) { showToast('İade alınacak kalan ürün yok.'); return; }
+      const stockQty = c.product === 'Zeytinyağı'
+        ? HasatLogic.oilLitresToKg(remaining, state.oilKgPerLiter)
+        : remaining;
+      if (!applyFifoStockDelta(c.product, stockQty, 1)) { showToast('İade stok kaydı oluşturulamadı.'); return; }
+      c.returnedQty = (Number(c.returnedQty)||0) + remaining;
+      if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
+      renderAll(); renderConsignments();
+      showToast('Kalan konsinye ürün stoğa iade edildi.');
     });
-
 
     document.getElementById('pkgAddForm').addEventListener('submit', e => {
       e.preventDefault();

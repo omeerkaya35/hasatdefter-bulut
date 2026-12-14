@@ -136,6 +136,7 @@
 
     async function saveNow() {
       if (!user) throw new Error('Önce HasatDefter hesabıyla giriş yapın.');
+      if (!cloudInitialized) throw new Error('Bulutta henüz ana kayıt yok. Eski cihaz verisi otomatik veya elle üzerine yazılamaz; önce doğru bulut yedeği belirlenmelidir.');
       if (applyingRemote) return { skipped: true };
       publishStatus('syncing', 'Değişiklikler buluta aktarılıyor…');
       const payload = cleanPayload(getState());

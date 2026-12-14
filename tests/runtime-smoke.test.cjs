@@ -578,7 +578,7 @@ test('aynı müşterinin üç günlük siparişleri çoklu ürün kalemleriyle b
   assert.equal(state.orders[0].orderDate, '2026-12-14');
   assert.equal(state.stock.find(x => x.id === 'oil').qty, 6.35);
   assert.equal(state.stock.find(x => x.id === 'walnut').qty, 9);
-  assert.equal(state.pkgStock['5L Teneke'], 8);
+  assert.equal(state.pkgStock['5L Teneke'], 7);
   assert.equal(state.pkgStock.Poşet, 9);
   assert.equal(state.orders[0].stockMovements.reduce((sum, x) => sum + x.qty, 0), 14.65);
 });

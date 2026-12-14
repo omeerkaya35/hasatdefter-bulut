@@ -205,18 +205,23 @@
     });
   }
 
+  function isReturnableContainer(label) {
+    const value = String(label || '').trim().toLocaleLowerCase('tr-TR');
+    return value === '80l iade bidon' || value === 'iade bidon' || value === 'geri dönüşlü bidon';
+  }
+
   function hasRecordedPackageCost(order) {
     const lines = Array.isArray(order && order.lines) && order.lines.length ? order.lines : [order || {}];
-    const packagingUsed = lines.some(line => {
+    const disposablePackagingUsed = lines.some(line => {
       const product = line.product || (order && order.product) || '';
       const qty = Math.max(0, Number(line.qty) || 0);
-      if (qty <= 0) return false;
-      return product !== 'Ceviz' && Boolean(line.pkg);
+      if (qty <= 0 || product === 'Ceviz') return false;
+      return Boolean(line.pkg) && !isReturnableContainer(line.pkg);
     });
     const cost = order && order.pkgCost;
     const hasNumericCost = cost !== null && cost !== '' && Number.isFinite(Number(cost)) && Number(cost) >= 0;
-    // A used package with a zero recorded cost is treated as missing data, not free stock.
-    return hasNumericCost && (!packagingUsed || Number(cost) > 0);
+    // Returnable bulk drums are not a packaging expense; zero cost is valid.
+    return hasNumericCost && (!disposablePackagingUsed || Number(cost) > 0);
   }
 
   function getValidCostMovements(order) {

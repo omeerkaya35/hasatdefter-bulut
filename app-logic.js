@@ -382,6 +382,7 @@
       return {
         ...row, totalCost: complete ? totalCost : null, profit,
         unitProfit: complete && row.quantity > 0 ? profit / row.quantity : null,
+        profitOnCostPct: complete && totalCost > 0 ? profit / totalCost * 100 : null,
         marginPct: complete && row.revenue > 0 ? profit / row.revenue * 100 : null,
         revenueSharePct: revenueTotal > 0 ? row.revenue / revenueTotal * 100 : 0
       };

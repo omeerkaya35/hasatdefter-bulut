@@ -792,13 +792,13 @@
       <div class="card p-5 space-y-4">
         <div>
           <h2 class="text-base font-semibold">Ambalaj Stoku ve Birim Maliyetleri</h2>
-          <p class="text-xs text-[#60675e]">Birim ambalaj maliyetleri siparişlere, stok değerine ve kârlılık hesabına otomatik yansır</p>
+          <p class="text-xs text-[#60675e]">Ambalaj türlerini ve mevcut adetlerini izleyin. Yeni alımları ayrı olarak Tedarik bölümünden kaydedin.</p>
         </div>
                 <form id="pkgAddForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
           <input id="pkgNewName" type="text" required placeholder="Örn: 750 ml Cam Şişe" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-          <input id="pkgNewCost" type="number" step="1" min="0" required placeholder="Birim Fiyat (₺)" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-          <input id="pkgNewQty" type="number" step="1" min="0" required placeholder="Alınan Adet" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Ambalaj Ekle</button>
+          <input id="pkgNewCost" type="number" step="1" min="0" required placeholder="Birim maliyet (₺)" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <input id="pkgNewQty" type="number" step="1" min="0" required placeholder="Açılış stoku (adet)" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Ambalaj Türü Ekle</button>
         </form>
         <div id="pkgCostGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </div>
@@ -1025,7 +1025,7 @@
     </section>
 
 <section id="panel-cost-management" class="hidden space-y-6">
-<div class="card p-5 space-y-3"><h2 class="text-xl font-bold">Maliyet Yönetimi</h2><p class="text-sm text-[#60675e]">Tedarik kayıtları parti bazında listelenir. Yeni ambalaj alımları tarihçeye eklenir ve mevcut stok ile ağırlıklı ortalama birim maliyet güncellenir. Eski alım fiyatı kaydı olmayan ambalajların geçmiş fiyatı tahmin edilmez.</p><div id="costKpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div></div>
+<div class="card p-5 space-y-3"><h2 class="text-xl font-bold">Maliyet Kayıtları ve İşletme Giderleri</h2><p class="text-sm text-[#60675e]">Tedarik kayıtları parti bazında listelenir. Yeni ambalaj alımları tarihçeye eklenir ve mevcut stok ile ağırlıklı ortalama birim maliyet güncellenir. Eski alım fiyatı kaydı olmayan ambalajların geçmiş fiyatı tahmin edilmez.</p><div id="costKpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div></div>
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-5"><div class="card p-5"><h3 class="font-semibold mb-3">Tedarik partileri</h3><div id="costLotTable" class="overflow-x-auto text-sm"></div></div><div class="card p-5"><h3 class="font-semibold mb-3">Mevcut stok maliyeti</h3><div id="costStockTable" class="space-y-2 text-sm"></div></div></div>
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
 <div class="card p-5 space-y-3"><h3 class="font-semibold">Sabit işletme giderleri</h3><p class="text-xs text-[#60675e]">Elektrik, telefon, depolama, araç vb. giderleri kaydedin. Bu kayıtlar olmadan net kâr iddiasında bulunulmaz.</p><form id="operatingExpenseForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><input id="operatingExpenseDate" type="date" required class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseName" required placeholder="Gider adı" class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseAmount" type="number" min="0.01" step="0.01" required placeholder="Tutar ₺" class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseNote" placeholder="Açıklama (isteğe bağlı)" class="px-3 py-2 text-sm rounded-lg border"/><button class="sm:col-span-2 px-4 py-2 rounded-xl bg-olive-800 text-white" type="submit">Gideri kaydet</button></form><div id="operatingExpenseHistory" class="space-y-2 text-xs"></div></div></div></section>
@@ -1385,7 +1385,7 @@
         document.getElementById('panel-' + name).classList.toggle('hidden', !visiblePanels.has(name));
       });
       renderCharts();
-      if (tabName === 'cost-management') renderCostManagement();
+      if (tabName === 'procurement' || tabName === 'cost-management') renderCostManagement();
       if (tabName === 'reports') renderAnalysisQuestions();
     }
 

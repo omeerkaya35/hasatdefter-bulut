@@ -2622,7 +2622,7 @@
         }
         const groupedProducts = [...productGroups.values()];
         const productLabel = groupedProducts.map(group => group.product).join(' · ');
-        const qtyLabel = groupedProducts.map(group => `${group.product}: ${group.qty.toFixed(3)} ${group.unit}`).join(' · ');
+        const qtyLabel = groupedProducts.map(group => `${group.product}: ${group.qty.toFixed(2)} ${group.unit}`).join(' · ');
         const pkgLabel = groupedProducts.map(group => {
           const details = [...group.packages.values()].map(pkg => pkg.name === 'Ambalajsız'
             ? 'Ambalajsız'

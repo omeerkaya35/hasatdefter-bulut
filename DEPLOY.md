@@ -1,44 +1,42 @@
-# HasatDefter Bulut — Firebase yayını
+# HasatDefter 4.2 — yayın ve bulut kurulumu
 
-Bu depo Firebase Hosting ve Cloud Firestore için yapılandırılmıştır.
+## Mevcut kurulum
 
-## İlk yayın (Google Cloud Shell)
+Bu depo `hasatdefter` Firebase Hosting projesine ve `bvtkjagpblurhkzqyevj` Supabase projesine bağlanmıştır. Supabase veritabanı, e-posta/şifre kimlik doğrulaması, kullanıcıya özel kayıt tablosu ve Realtime yayını hazırlanmıştır. Uygulamada yeni hesap açma kapalıdır; mevcut HasatDefter hesabıyla giriş yapılır.
 
-1. Firebase Console'da `hasatdefter` projesi açıkken Cloud Shell'i açın.
-2. Aşağıdaki komutları çalıştırın:
+## Yayın öncesi doğrulama
+
+Node.js 22 ile proje klasöründe:
 
 ```bash
-git clone https://github.com/omeerkaya35/hasatdefter-bulut.git
-cd hasatdefter-bulut
-npm install -g firebase-tools
-firebase login --no-localhost
-firebase use hasatdefter
-firebase deploy --only hosting,firestore:rules
+node scripts/validate.mjs
+node --test tests/*.test.cjs
 ```
 
-Cloud Shell Firebase hesabıyla zaten kimlik doğrulaması yapmışsa `firebase login` adımını atlayabilirsiniz; CLI proje erişimini doğrulamalıdır.
+İki komut da başarılı olmadan yayına almayın.
 
-## İlk hesap ve tek kullanıcıya kilitleme
+## GitHub Actions ile yayın
 
-İlk yayın sonrası uygulamayı açıp kendi e-posta adresinizle `İlk hesabı oluştur` seçeneğini yalnızca bir kez kullanın. Giriş sonrası Firestore erişimi reddedilirse uygulama UID bilgisini hata metninde gösterir.
+- `main` dalına gönderilen commit, doğrulama ve regresyon testlerinden sonra Firebase Hosting'in canlı kanalına dağıtılır.
+- GitHub Actions, `FIREBASE_SERVICE_ACCOUNT_HASATDEFTER` Secret'ını kullanır. Bu Secret'ın özel anahtarını kaynak koda veya sohbet mesajlarına koymayın.
+- Pull request'ler `preview` kanalına dağıtılır.
 
-`firestore.rules` içindeki kullanıcı kuralı, UID bilindikten sonra aşağıdaki gibi sabitlenmelidir:
+## Kullanım
 
-```text
-match /users/{userId}/{document=**} {
-  allow read, write: if request.auth != null
-                     && request.auth.uid == "SAHIP_UID_BURAYA";
-}
-```
+1. `https://hasatdefter.web.app` adresini açın.
+2. Üst menüdeki bulut simgesine dokunun.
+3. Önceden oluşturulmuş HasatDefter hesabının e-posta ve şifresiyle giriş yapın.
+4. Aynı hesapla diğer cihazlarda da giriş yapın. Kayıtlar otomatik eşitlenir.
+5. Şifre hatırlanmıyorsa e-posta alanına adresi yazıp `Şifremi unuttum` seçeneğini kullanın.
 
-Ardından `firebase deploy --only firestore:rules` komutunu yeniden çalıştırın. Son olarak uygulamadaki hesap oluşturma butonunu kaldırın veya devre dışı bırakın.
+## Veri saklama ve yedekleme
 
-## Veri aktarımı
+- Yerel kopya, uygulamanın çalıştığı tarayıcıda kalır; bulut kaydı Supabase `hasat_user_state` tablosundadır.
+- Her başarılı bulut yazımı `hasat_state_history` tablosunda sürüm geçmişi oluşturur.
+- Bulut verisi girişte indirilir; yerel kayıt yükleme öncesinde kurtarma kopyasına alınır.
+- Tarayıcı/site verisini temizlemeden önce uygulama içindeki `JSON Yedeği İndir` işlemiyle ayrıca dışa aktarım alın.
+- Kullanıcı verisi RLS ile yalnızca oturum açan UID'ye açılır. Eski genel `hasat_state` tablosuna anon ve authenticated erişimi kapalıdır.
 
-İlk girişte mevcut cihazdaki localStorage verisi, Firestore'da henüz kayıt yoksa ilk bulut kaydı olarak aktarılır. Diğer cihazlarda aynı hesapla giriş yapıldığında bulut kaydı yüklenir. İlk aktarım öncesinde JSON yedeği alınması önerilir.
+## Güvenlik sınırı
 
-## Sınırlar
-
-- Firebase web yapılandırması istemci tarafında bulunur; özel servis hesabı anahtarı değildir.
-- Firestore güvenlik kuralları veri erişiminin gerçek güvenlik sınırıdır.
-- Bu belge yayın komutlarını verir; deploy komutları bu değişiklik sırasında uzaktan çalıştırılmamıştır.
+Tarayıcıda yalnızca Supabase publishable anahtarı bulunur. `service_role` veya secret key kullanılmaz. `save_hasat_state` fonksiyonu `SECURITY INVOKER` çalışır, `auth.uid()` doğrular ve kayıt sürümünü atomik artırır. Kullanıcı kayıtları ve geçmiş satırları RLS ile korunur.

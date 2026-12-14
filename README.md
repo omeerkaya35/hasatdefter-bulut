@@ -1,0 +1,55 @@
+# HasatDefter 4.2 — Bulut senkronizasyonlu sürüm
+
+HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, ambalaj ve kârlılık takibi yapan tek sayfalı bir web uygulamasıdır. Uygulama yerel çalışmayı sürdürür; HasatDefter hesabıyla giriş yapıldığında veriler Supabase üzerinde kullanıcıya özel olarak saklanır ve diğer cihazlarla canlı eşitlenir.
+
+## Ölçü birimleri ve satış kuralları
+
+- Fiziksel stok ve tedarik miktarları **kg** olarak tutulur. Zeytinyağı stoğu daima kg'dır.
+- Zeytinyağı sipariş miktarı **litre (L)**, satış fiyatı **TL/L** olarak girilir. Teslim sırasında litre, ayarlanabilir `kg/L` katsayısıyla kilograma çevrilerek stoktan düşülür. Varsayılan katsayı `0.910 kg/L`'dir.
+- Kuru incir ve ceviz miktarları kg, fiyatları TL/kg'dır.
+- Ceviz için manuel ambalaj seçimi yoktur; poşet sayısı ağırlığa göre otomatik hesaplanır.
+- Kuru incirde 500 g, 1 kg ve 2 kg sızdırmaz kaplar bulunur.
+- Ödeme durumu iki seçenektir: `Ödendi` / `Ödenmedi`. Eski kısmi ödeme tutarları geçmiş raporlarda korunur.
+- Her yeni sipariş tek ürün içindir. Önceki sürümden kalan çok ürünlü siparişler geçmiş kayıt olarak korunur.
+
+## Bulut senkronizasyonu
+
+- Bulut hesabı Supabase Auth e-posta/şifre girişiyle açılır. Uygulamada yeni hesap oluşturma kapalıdır; kurulu tek kullanıcı hesabı kullanılır.
+- Aynı hesapla giriş yapılan cihazlar, `hasat_user_state` tablosundaki kullanıcıya özel kayıt üzerinden eşitlenir.
+- Yerel değişiklikler kısa gecikmeyle otomatik kaydedilir; diğer cihazdaki değişiklikler Realtime üzerinden alınır.
+- Her bulut kaydı `hasat_state_history` tablosuna sürüm geçmişi olarak eklenir.
+- Veritabanı erişimi RLS ile `auth.uid()` değerine bağlanmıştır. Eski ortak `hasat_state` tablosunun anonim/genel erişimi kapatılmıştır.
+- Supabase istemci anahtarı publishable anahtardır; service-role/secret anahtarı tarayıcıya konulmaz.
+- İnternet yoksa uygulama bu cihazın `localStorage` alanında çalışır. Bağlantı geri geldiğinde giriş yapılmış oturum değişiklikleri buluta aktarır.
+
+## Veri güvenliği ve yedekleme
+
+- Bulut hesabına ilk girişte mevcut yerel kayıt, önce kurtarma kopyasına alınır; buluttaki hesap kaydı uygulamaya yüklenir.
+- JSON dışa aktarma ve geri yükleme her zaman kullanılabilir. Geri yükleme öncesi mevcut verinin ayrıca kurtarma kopyası alınır.
+- Bozuk JSON okunursa ham veri kurtarma anahtarıyla saklanır; uygulama bunu sessizce temizlemez.
+- Şifre unutulursa Bulut Senkronizasyonu ekranındaki `Şifremi unuttum` bağlantısı kullanılır.
+
+## Yerelde açma
+
+Proje klasöründe:
+
+```bash
+python -m http.server 8000
+```
+
+Tarayıcıda `http://localhost:8000` adresini açın. Bulut hesabı için internet bağlantısı gerekir; uygulamanın yerel özellikleri çevrimdışı çalışır.
+
+## Test ve doğrulama
+
+Node.js 22 ile:
+
+```bash
+node scripts/validate.mjs
+node --test tests/*.test.cjs
+```
+
+Testler kg/L dönüşümünü, eski sipariş göçünü, FIFO stok hareketlerini, ambalaj adetlerini, tedarik hesaplarını, sipariş/teslimat/ödeme akışlarını, veri geri yüklemesini, haftalık kapanışı ve bulut oturumu/yükleme/kayıt/Realtime akışını kapsar.
+
+## Yayın
+
+GitHub Actions `main` dalındaki doğrulama ve regresyon testleri başarılı olursa Firebase Hosting'e otomatik yayın yapar. Ayrıntılar `DEPLOY.md` dosyasındadır.

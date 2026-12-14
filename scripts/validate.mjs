@@ -1,0 +1,74 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
+
+const html = read('index.html');
+const manifest = JSON.parse(read('manifest.webmanifest'));
+const firebaseConfig = JSON.parse(read('firebase.json'));
+const worker = read('service-worker.js');
+const logic = read('app-logic.js');
+const cloud = read('cloud-sync.js');
+
+assert.match(html, /<html lang="tr">/i, 'HTML document must declare Turkish language');
+assert.match(html, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.120\.0"><\/script>/, 'Pinned Supabase client must load');
+assert.match(html, /<script src="\.\/cloud-sync\.js"><\/script>/, 'Cloud sync adapter must load');
+assert.match(html, /<script src="\.\/app-logic\.js"><\/script>/, 'app-logic.js must load before app code');
+assert.match(html, /id="orderForm"/, 'Order form must exist');
+assert.match(html, /id="procForm"/, 'Procurement form must exist');
+assert.match(html, /data-line-unit="\$\{isOil \? 'L' : 'kg'\}"/, 'Order quantity unit must be explicit');
+assert.match(html, /normalizeState\(candidate\)/, 'JSON import must use state normalization');
+assert.match(html, /localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(state\)\)/, 'Local persistence must be implemented');
+assert.doesNotMatch(html, /payment\s+is\s+not\s+defined/i, 'A prior runtime error must not be hard-coded');
+
+// All inline scripts must parse independently in Node's JavaScript parser.
+const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
+  .map((match) => match[1])
+  .filter((source) => source.trim());
+assert.ok(inlineScripts.length >= 2, 'Expected inline application scripts');
+inlineScripts.forEach((source, index) => new vm.Script(source, { filename: `index.inline.${index}.js` }));
+new vm.Script(worker, { filename: 'service-worker.js' });
+new vm.Script(logic, { filename: 'app-logic.js' });
+new vm.Script(cloud, { filename: 'cloud-sync.js' });
+
+// Catch duplicate IDs, which can silently bind controls to the wrong element.
+const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index);
+assert.deepEqual([...new Set(duplicateIds)], [], `Duplicate HTML ids: ${duplicateIds.join(', ')}`);
+const idSet = new Set(ids);
+const staticIdReferences = [...html.matchAll(/getElementById\('([^']+)'\)/g)].map((match) => match[1]);
+const missingIdReferences = [...new Set(staticIdReferences.filter((id) => !idSet.has(id)))];
+assert.deepEqual(missingIdReferences, [], `getElementById references missing HTML ids: ${missingIdReferences.join(', ')}`);
+
+// Editing packaging costs must not recreate the inputs on every keystroke.
+const pkgInputHandler = html.match(/getElementById\('pkgCostGrid'\)\.addEventListener\('input', e => \{([\s\S]*?)\n    \}\);/);
+assert.ok(pkgInputHandler, 'Packaging cost input listener must exist');
+assert.doesNotMatch(pkgInputHandler[1], /renderPackagingCosts\(\)/, 'Packaging inputs must not be rebuilt while the user types');
+assert.match(html, /getElementById\('pkgCostGrid'\)\.addEventListener\('change'/, 'Packaging grid should refresh after editing finishes');
+
+// Verify every local PWA asset is present, including all precached files and icons.
+for (const icon of manifest.icons || []) {
+  const source = icon.src;
+  assert.ok(!/^(https?:)?\/\//i.test(source), `Unexpected remote manifest icon: ${source}`);
+  assert.ok(fs.existsSync(path.join(root, source.replace(/^\.\//, ''))), `Missing manifest icon: ${source}`);
+}
+const shellMatch = worker.match(/const APP_SHELL = \[([\s\S]*?)\];/);
+assert.ok(shellMatch, 'Service worker app shell declaration must exist');
+const shellAssets = [...shellMatch[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+assert.ok(shellAssets.includes('./app-logic.js'), 'App logic must be precached for offline startup');
+assert.ok(shellAssets.includes('./cloud-sync.js'), 'Cloud adapter must be precached for offline startup');
+for (const asset of shellAssets) {
+  assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `Missing service worker asset: ${asset}`);
+}
+
+assert.equal(firebaseConfig.hosting.public, '.', 'Firebase Hosting must publish the project root');
+assert.ok(fs.existsSync(path.join(root, 'tests/app-logic.test.cjs')), 'Regression test suite must exist');
+assert.ok(fs.existsSync(path.join(root, 'tests/cloud-sync.test.cjs')), 'Cloud sync regression tests must exist');
+assert.match(read('.github/workflows/firebase-hosting.yml'), /node scripts\/validate\.mjs/);
+assert.match(read('.github/workflows/firebase-hosting.yml'), /node --test tests\/\*\.test\.cjs/);
+
+console.log(`HasatDefter validation passed: ${inlineScripts.length} inline script(s), ${ids.length} unique IDs, ${shellAssets.length} app-shell assets.`);

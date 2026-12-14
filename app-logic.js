@@ -1,0 +1,244 @@
+/* HasatDefter domain logic shared by the app and regression tests. */
+(function attachHasatLogic(root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.HasatLogic = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function createHasatLogic() {
+  'use strict';
+
+  const OIL_PACKAGE_CAPACITIES = Object.freeze({
+    '750 ml Cam Şişe': 0.75,
+    '1L PET Şişe': 1,
+    '3L PET Şişe': 3,
+    '3L Teneke': 3,
+    '5L PET Şişe': 5,
+    '5L Teneke': 5
+  });
+  const FIG_PACKAGE_CAPACITIES = Object.freeze({
+    '500g Sızdırmaz Kap': 0.5,
+    '1 kg Sızdırmaz Kap': 1,
+    '2 kg Sızdırmaz Kap': 2
+  });
+
+  function positiveNumber(value, fallback = 0) {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? number : fallback;
+  }
+
+  function getOilPkgCapacity(label) {
+    return OIL_PACKAGE_CAPACITIES[label] || 1;
+  }
+
+  function getFigPkgCapacity(label) {
+    return FIG_PACKAGE_CAPACITIES[label] || 1;
+  }
+
+  function getStockCategory(product) {
+    const name = String(product || '');
+    return name.startsWith('Kuru İncir') ? 'Kuru İncir' : name;
+  }
+
+  function oilLitresToKg(litres, kgPerLitre = 0.910) {
+    const qty = Math.max(0, Number(litres) || 0);
+    const factor = positiveNumber(kgPerLitre, 0.910);
+    return Number((qty * factor).toFixed(3));
+  }
+
+  function oilKgToLitres(kilograms, kgPerLitre = 0.910) {
+    const qty = Math.max(0, Number(kilograms) || 0);
+    const factor = positiveNumber(kgPerLitre, 0.910);
+    return Number((qty / factor).toFixed(3));
+  }
+
+  function getWalnutBagCount(kilograms) {
+    const qty = Math.max(0, Number(kilograms) || 0);
+    if (qty <= 0) return 0;
+    if (qty <= 5) return 1;
+    if (qty <= 10) return 2;
+    return Math.ceil(qty / 5);
+  }
+
+  function getPackageCount(product, qty, packageLabel) {
+    const quantity = Math.max(0, Number(qty) || 0);
+    if (quantity <= 0) return 0;
+    if (product === 'Ceviz') return getWalnutBagCount(quantity);
+    const capacity = product === 'Zeytinyağı'
+      ? getOilPkgCapacity(packageLabel)
+      : (String(product || '').startsWith('Kuru İncir') ? getFigPkgCapacity(packageLabel) : 1);
+    return Math.ceil((quantity / capacity) - 0.0000001);
+  }
+
+  function orderLinePhysicalQty(line) {
+    const qty = Math.max(0, Number(line && line.qty) || 0);
+    if (line && line.product === 'Zeytinyağı') {
+      if (line.qtyUnit === 'L') return qty;
+      return Math.max(0, Number(line.effectiveQty) || (qty * getOilPkgCapacity(line.pkg)));
+    }
+    return qty;
+  }
+
+  function orderLineStockQty(line, kgPerLitre = 0.910) {
+    const physicalQty = orderLinePhysicalQty(line || {});
+    return line && line.product === 'Zeytinyağı'
+      ? oilLitresToKg(physicalQty, kgPerLitre)
+      : Number(physicalQty.toFixed(3));
+  }
+
+  function getOrderListUnitPrice(product, packageLabel, quantity, listPrices = {}) {
+    if (product === 'Zeytinyağı') {
+      const litres = Number(quantity) > 0 ? Number(quantity) : getOilPkgCapacity(packageLabel);
+      return litres >= 3
+        ? (Number(listPrices['ZeytinyağıBulk']) || 400)
+        : (Number(listPrices['Zeytinyağı']) || 425);
+    }
+    return Number(listPrices[product]) || 0;
+  }
+
+  function migrateOilOrderLine(inputLine, order, sourceSchemaVersion, listPrices = {}) {
+    const line = { ...(inputLine || {}) };
+    if (line.product !== 'Zeytinyağı') return line;
+    const capacity = getOilPkgCapacity(line.pkg);
+    if (Number(sourceSchemaVersion) < 4 && line.qtyUnit !== 'L') {
+      const oldPackageCount = Math.max(0, Number(line.pkgCount) || Number(line.qty) || 0);
+      const litres = Number(line.effectiveQty) > 0
+        ? Number(line.effectiveQty)
+        : (Number(line.qty) || 0) * capacity;
+      const oldUnitPrice = Number(line.unitPrice) || (oldPackageCount > 0 ? (Number(order && order.saleTotal) || 0) / oldPackageCount : 0);
+      line.qty = Number(litres.toFixed(3));
+      line.qtyUnit = 'L';
+      line.pkgCount = oldPackageCount || Math.ceil(litres / capacity);
+      line.effectiveQty = line.qty;
+      line.unitPrice = Number((oldUnitPrice / capacity).toFixed(4));
+      line.listUnitPriceSnapshot = capacity >= 3
+        ? (Number(listPrices['ZeytinyağıBulk']) || 400)
+        : (Number(listPrices['Zeytinyağı']) || 425);
+    } else {
+      line.qty = Math.max(0, Number(line.qty) || 0);
+      line.qtyUnit = 'L';
+      line.effectiveQty = line.qty;
+      line.pkgCount = Math.max(0, Number(line.pkgCount) || Math.ceil(line.qty / capacity));
+      if (!(Number(line.listUnitPriceSnapshot) > 0)) {
+        line.listUnitPriceSnapshot = line.qty >= 3
+          ? (Number(listPrices['ZeytinyağıBulk']) || 400)
+          : (Number(listPrices['Zeytinyağı']) || 425);
+      }
+    }
+    return line;
+  }
+
+
+  function toLocalDateKey(input = new Date()) {
+    let date;
+    if (input instanceof Date) date = input;
+    else if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
+      const [year, month, day] = input.split('-').map(Number);
+      date = new Date(year, month - 1, day, 12, 0, 0);
+    } else date = new Date(input);
+    if (!Number.isFinite(date.getTime())) return '';
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function getISOWeekKey(input = new Date()) {
+    const key = toLocalDateKey(input);
+    if (!key) return '';
+    const [year, month, day] = key.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    const weekday = (date.getUTCDay() + 6) % 7;
+    date.setUTCDate(date.getUTCDate() - weekday + 3);
+    const isoYear = date.getUTCFullYear();
+    const jan4 = new Date(Date.UTC(isoYear, 0, 4));
+    const jan4Weekday = (jan4.getUTCDay() + 6) % 7;
+    const firstThursday = new Date(Date.UTC(isoYear, 0, 4 - jan4Weekday + 3));
+    const week = 1 + Math.round((date.getTime() - firstThursday.getTime()) / 604800000);
+    return `${isoYear}-W${String(week).padStart(2, '0')}`;
+  }
+
+  function addISOWeeks(weekKey, count = 1) {
+    const match = String(weekKey || '').match(/^(\d{4})-W(\d{2})$/);
+    if (!match) return getISOWeekKey(new Date());
+    const year = Number(match[1]);
+    const week = Number(match[2]);
+    const jan4 = new Date(Date.UTC(year, 0, 4));
+    const mondayOffset = (jan4.getUTCDay() + 6) % 7;
+    const monday = new Date(Date.UTC(year, 0, 4 - mondayOffset + ((week - 1 + Number(count || 0)) * 7)));
+    const dateKey = `${monday.getUTCFullYear()}-${String(monday.getUTCMonth() + 1).padStart(2, '0')}-${String(monday.getUTCDate()).padStart(2, '0')}`;
+    return getISOWeekKey(dateKey);
+  }
+
+  function getOrderCollected(order) {
+    const total = Math.max(0, Number(order && order.saleTotal) || 0);
+    if (order && order.payment === 'Ödendi') return total;
+    // Keep previously recorded partial receipts in historical reports while the
+    // operational status remains the requested binary unpaid/paid value.
+    return Math.min(total, Math.max(0, Number(order && order.legacyPartialCollectedAmount) || 0));
+  }
+
+  function normalizePayment(payment, saleTotal, collectedAmount) {
+    const total = Math.max(0, Number(saleTotal) || 0);
+    if (payment === 'Ödendi') return 'Ödendi';
+    if (payment === 'Kısmen Ödendi') {
+      return total > 0 && Math.max(0, Number(collectedAmount) || 0) >= total ? 'Ödendi' : 'Ödenmedi';
+    }
+    return 'Ödenmedi';
+  }
+
+  function stockMatches(stock, product) {
+    const exact = stock.filter(item => item.category === product);
+    if (exact.length) return exact;
+    const category = getStockCategory(product);
+    return stock.filter(item => item.category === category);
+  }
+
+  function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
+    let remaining = Math.max(0, Number(quantity) || 0);
+    const matches = stockMatches(stock, product);
+    const available = matches.reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0);
+    if (sign < 0 && available + 0.000001 < remaining) return false;
+    if (!matches.length) return sign > 0 ? false : remaining === 0;
+    if (sign < 0) {
+      for (const item of matches) {
+        if (remaining <= 0) break;
+        const take = Math.min(Math.max(0, Number(item.qty) || 0), remaining);
+        if (take > 0 && Array.isArray(movementLog)) {
+          movementLog.push({
+            stockId: item.id,
+            name: item.name,
+            category: item.category,
+            cost: Number(item.cost) || 0,
+            qty: Number(take.toFixed(3))
+          });
+        }
+        item.qty = Number((Number(item.qty) - take).toFixed(3));
+        remaining = Number((remaining - take).toFixed(3));
+      }
+    } else {
+      matches[0].qty = Number((Number(matches[0].qty || 0) + remaining).toFixed(3));
+    }
+    return true;
+  }
+
+  return Object.freeze({
+    OIL_PACKAGE_CAPACITIES,
+    FIG_PACKAGE_CAPACITIES,
+    getOilPkgCapacity,
+    getFigPkgCapacity,
+    getStockCategory,
+    oilLitresToKg,
+    oilKgToLitres,
+    getWalnutBagCount,
+    getPackageCount,
+    orderLinePhysicalQty,
+    orderLineStockQty,
+    getOrderListUnitPrice,
+    migrateOilOrderLine,
+    normalizePayment,
+    toLocalDateKey,
+    getISOWeekKey,
+    addISOWeeks,
+    getOrderCollected,
+    applyFifoStockDelta
+  });
+});

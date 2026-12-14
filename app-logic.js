@@ -259,6 +259,33 @@
     };
   }
 
+
+  function aggregateDailySales(orders = []) {
+    const byDate = new Map();
+    for (const order of (Array.isArray(orders) ? orders : [])) {
+      if (!order || order.delivery !== 'Teslim Edildi') continue;
+      const rawDate = String(order.orderDate || order.deliveryDate || order.date || order.createdAt || '');
+      const date = rawDate.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+      if (!date) continue;
+      if (!byDate.has(date)) byDate.set(date, { date, revenue: 0, productCost: 0, packageCost: 0, shippingCost: 0, salesCost: 0, salesProfit: 0, orderCount: 0, collected: 0, receivable: 0, incompleteCostOrders: 0 });
+      const row = byDate.get(date), revenue = Math.max(0, Number(order.saleTotal) || 0);
+      const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
+      const hasFifo = order.stockDeducted === true && movements.length > 0;
+      const hasPackage = order.pkgCost !== null && order.pkgCost !== '' && Number.isFinite(Number(order.pkgCost));
+      const productCost = hasFifo ? movements.reduce((sum, m) => sum + Math.max(0, Number(m.qty) || 0) * Math.max(0, Number(m.cost) || 0), 0) : 0;
+      const packageCost = hasPackage ? Math.max(0, Number(order.pkgCost) || 0) : 0;
+      const shippingCost = Math.max(0, Number(order.shippingCost) || 0);
+      const collected = getOrderCollected(order);
+      row.revenue += revenue; row.orderCount += 1; row.productCost += productCost; row.packageCost += packageCost;
+      row.shippingCost += shippingCost; row.salesCost += productCost + packageCost + shippingCost;
+      row.collected += collected; row.receivable += Math.max(0, revenue - collected);
+      if (!hasFifo || !hasPackage) row.incompleteCostOrders += 1;
+    }
+    return [...byDate.values()].sort((a,b) => a.date.localeCompare(b.date)).map(row => ({
+      ...row, salesProfit: row.incompleteCostOrders ? null : row.revenue - row.salesCost
+    }));
+  }
+
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
     let remaining = Math.max(0, Number(quantity) || 0);
     const matches = stockMatches(stock, product);
@@ -308,6 +335,7 @@
     addISOWeeks,
     getOrderCollected,
     calculateSalesFinancials,
+    aggregateDailySales,
     applyFifoStockDelta
   });
 });

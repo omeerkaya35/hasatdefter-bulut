@@ -520,6 +520,7 @@
         </div>
         <p class="text-xs text-[#60675e] mb-4">Tüm fiziksel ürün stokları kilogram (kg) olarak tutulur. Zeytinyağı satışları litre (L) girilir ve teslimde ayarlanabilir katsayıyla kg karşılığı stoktan düşülür. Stok girişleri <strong>Tedarik</strong> sekmesinden yapılır.</p>
 
+        <div class="rounded-xl border border-[#e7e5de] bg-[#fafaf7] p-3 space-y-3"><div class="flex items-center justify-between"><div><h3 class="text-sm font-semibold">Siparişleri filtrele ve sırala</h3><p class="text-xs text-[#60675e]">Filtreler ve sıralama bağımsızdır.</p></div><button id="resetOrderView" type="button" class="text-xs text-olive-700">Temizle</button></div><div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-2"><input id="orderSearchFilter" type="search" placeholder="Müşteri veya not ara" class="px-3 py-2 text-xs rounded-lg border bg-white"/><select id="orderProductFilter" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="">Tüm ürünler</option><option>Zeytinyağı</option><option>Kuru İncir Duble Premium</option><option>Kuru İncir A3</option><option>Ceviz</option></select><select id="orderDeliveryFilter" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="">Tüm teslimatlar</option><option value="Teslim Edildi">Teslim edildi</option><option value="Teslim Edilmedi">Teslim edilmedi</option></select><select id="orderPaymentFilter" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="">Tüm ödeme durumları</option><option value="Ödendi">Ödendi</option><option value="Ödenmedi">Ödenmedi</option></select><select id="orderSortField" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="date">Tarihe göre</option><option value="customer">Müşteriye göre</option><option value="amount">Sipariş tutarına göre</option><option value="quantity">Miktara göre</option><option value="profit">Kâra göre</option></select><select id="orderSortDirection" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="desc">Azalan / Yeniden eskiye</option><option value="asc">Artan / Eskiden yeniye</option></select></div><p id="orderViewCount" class="text-[11px] text-[#60675e]"></p></div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left">
             <thead>
@@ -1009,9 +1010,7 @@
   
       </div>
 
-      <div class="card p-5 space-y-3">
-        <h2 class="text-base font-semibold">Müşteri Bazlı Detaylı Analiz</h2>
-        <div class="overflow-x-auto">
+      <div class="card p-5 space-y-3"><div><h2 class="text-base font-semibold">Müşteri Bazlı Detaylı Analiz</h2><p class="text-xs text-[#60675e]">Müşterileri filtreleyin ve seçtiğiniz ölçüte göre sıralayın.</p></div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 rounded-xl bg-[#fafaf7] border p-3"><input id="customerAnalyticsSearch" type="search" placeholder="Müşteri ara" class="px-3 py-2 text-xs rounded-lg border bg-white"/><select id="customerAnalyticsFilter" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="all">Tüm müşteriler</option><option value="orders">Sipariş verenler</option><option value="receivable">Açık bakiyesi olanlar</option><option value="noorders">Henüz sipariş vermeyenler</option></select><select id="customerAnalyticsSort" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="revenue">Ciroya göre</option><option value="orders">Sipariş adedine göre</option><option value="collected">Tahsilata göre</option><option value="receivable">Açık bakiyeye göre</option><option value="discount">Ortalama indirime göre</option><option value="name">Müşteri adına göre</option></select><select id="customerAnalyticsDirection" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="desc">Büyükten küçüğe</option><option value="asc">Küçükten büyüğe</option></select><p id="customerAnalyticsCount" class="sm:col-span-2 lg:col-span-4 text-[11px] text-[#60675e]"></p></div><div class="overflow-x-auto">
           <table class="w-full text-xs text-left">
             <thead>
               <tr class="border-b border-[#e7e5de] text-[#60675e]">
@@ -1054,7 +1053,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="card p-5 space-y-3"><h2 class="text-base font-semibold">Ürün bazında mevcut stok</h2><div id="aiReportStock" class="space-y-2 text-sm"></div></div>
         <div class="card p-5 space-y-3"><h2 class="text-base font-semibold">Satış ve tahsilat özeti</h2><div id="aiReportSales" class="space-y-2 text-sm"></div></div>
-        <div class="card p-5 space-y-3"><h2 class="text-base font-semibold">Müşteri performansı</h2><div id="aiReportCustomers" class="space-y-2 text-sm"></div></div>
+        <div class="card p-5 space-y-3"><div class="flex items-center justify-between gap-2"><h2 class="text-base font-semibold">Müşteri performansı</h2><select id="aiCustomerSort" class="px-2 py-1.5 text-xs rounded-lg border bg-white"><option value="revenue">Ciro</option><option value="orders">Sipariş</option><option value="collected">Tahsilat</option><option value="receivable">Açık bakiye</option></select></div><div id="aiReportCustomers" class="space-y-2 text-sm"></div></div>
         <div class="card p-5 space-y-3"><h2 class="text-base font-semibold">Tedarik ve stok riskleri</h2><div id="aiReportRisks" class="space-y-2 text-sm"></div></div>
       </div>
     </section>
@@ -2069,12 +2068,20 @@
       });
     }
 
+    let orderViewState={search:'',product:'',delivery:'',payment:'',sort:'date',direction:'desc'},customerViewState={search:'',filter:'all',sort:'revenue',direction:'desc'};
+    function orderDateValue(o){return String(o.orderDate||o.date||(o.createdAt||'').slice(0,10)||'');}
+    function orderQuantityValue(o){return orderLinesOf(o).reduce((s,l)=>s+(Number(l.qty)||0),0);}
+    function getVisibleOrders(){const q=orderViewState.search.trim().toLocaleLowerCase('tr');const rows=filterOrdersByPeriod(state.orders).filter(o=>{const lines=orderLinesOf(o),s=[o.customer,o.note,...lines.map(l=>l.product)].join(' ').toLocaleLowerCase('tr');return(!q||s.includes(q))&&(!orderViewState.product||lines.some(l=>(l.product||o.product)===orderViewState.product))&&(!orderViewState.delivery||o.delivery===orderViewState.delivery)&&(!orderViewState.payment||o.payment===orderViewState.payment);});const k=orderViewState.sort,d=orderViewState.direction==='asc'?1:-1;rows.sort((a,b)=>{let x,y;if(k==='customer'){x=String(a.customer||'');y=String(b.customer||'');}else if(k==='amount'){x=Number(a.saleTotal)||0;y=Number(b.saleTotal)||0;}else if(k==='quantity'){x=orderQuantityValue(a);y=orderQuantityValue(b);}else if(k==='profit'){x=computeOrderNetProfit(a).net;y=computeOrderNetProfit(b).net;}else{x=orderDateValue(a);y=orderDateValue(b);}return(typeof x==='string'?x.localeCompare(y,'tr'):x-y)*d;});return rows;}
+    function bindOrderViewControls(){const ids={orderSearchFilter:'search',orderProductFilter:'product',orderDeliveryFilter:'delivery',orderPaymentFilter:'payment',orderSortField:'sort',orderSortDirection:'direction'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(!e||e.dataset.sortBound)return;e.dataset.sortBound='1';['input','change'].forEach(t=>e.addEventListener(t,()=>{orderViewState[k]=e.value;renderOrders();}));});const reset=document.getElementById('resetOrderView');if(reset&&!reset.dataset.sortBound){reset.dataset.sortBound='1';reset.addEventListener('click',()=>{orderViewState={search:'',product:'',delivery:'',payment:'',sort:'date',direction:'desc'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.value=orderViewState[k];});renderOrders();});}}
+    function customerAnalyticsRows(){return(state.customers||[]).map(c=>{const os=(state.orders||[]).filter(o=>o.customer===c.name),revenue=os.reduce((s,o)=>s+(Number(o.saleTotal)||0),0),collected=os.reduce((s,o)=>s+getOrderCollected(o),0),discount=os.length?os.reduce((s,o)=>s+computeOrderNetProfit(o).discountPct,0)/os.length:0;return{name:c.name,orders:os.length,revenue,collected,receivable:Math.max(0,revenue-collected),discount};});}
+    function bindCustomerAnalyticsControls(){const ids={customerAnalyticsSearch:'search',customerAnalyticsFilter:'filter',customerAnalyticsSort:'sort',customerAnalyticsDirection:'direction'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(!e||e.dataset.sortBound)return;e.dataset.sortBound='1';['input','change'].forEach(t=>e.addEventListener(t,()=>{customerViewState[k]=e.value;renderWasteAndCrm();}));});}
     function renderOrders() {
       const tbody = document.getElementById('orderTableBody');
       if (!tbody) return;
       const periodSel = document.getElementById('orderPeriodFilter');
       if (periodSel) periodSel.value = state.orderPeriod || 'all';
-      const visibleOrders = filterOrdersByPeriod(state.orders);
+      bindOrderViewControls();
+      const visibleOrders=getVisibleOrders();const count=document.getElementById('orderViewCount');if(count)count.textContent=visibleOrders.length+' sipariş gösteriliyor.';
       tbody.innerHTML = visibleOrders.map(o => {
         const info = computeOrderNetProfit(o);
         const s = Number(o.saleTotal) || 0;
@@ -2731,29 +2738,8 @@
           </li>
         `).join('') || '<li class="py-2 text-xs text-[#60675e]">Fire, hediye veya numune çıkışı yok.</li>';
       }
-      const cBody = document.getElementById('customerAnalyticsBody');
-      if (cBody) {
-        const customers = state.customers || [];
-        cBody.innerHTML = customers.map(c => {
-          const rows = state.orders.filter(o => o.customer === c.name);
-          const rev = rows.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
-          const col = rows.reduce((a, o) => {
-            const s = Number(o.saleTotal) || 0;
-            return a + getOrderCollected(o);
-          }, 0);
-          const avgDisc = rows.length ? rows.reduce((a, o) => a + computeOrderNetProfit(o).discountPct, 0) / rows.length : 0;
-          return `
-            <tr>
-              <td class="py-2 pr-3 font-medium">${escapeHtml(c.name)}</td>
-              <td class="py-2 px-2 text-right">${rows.length}</td>
-              <td class="py-2 px-2 text-right">${fmtTRY(rev)}</td>
-              <td class="py-2 px-2 text-right">%${avgDisc.toFixed(1)}</td>
-              <td class="py-2 px-2 text-right">${fmtTRY(col)}</td>
-              <td class="py-2 pl-2 text-right font-semibold ${rev - col > 0 ? 'text-amberwarm-700' : 'text-olive-800'}">${fmtTRY(Math.max(0, rev - col))}</td>
-            </tr>
-          `;
-        }).join('') || '<tr><td colspan="6" class="py-3 text-xs text-[#60675e]">Müşteri kaydı yok.</td></tr>';
-      }
+      const cBody=document.getElementById('customerAnalyticsBody');
+      if(cBody){bindCustomerAnalyticsControls();const q=(customerViewState.search||'').trim().toLocaleLowerCase('tr');let cs=customerAnalyticsRows().filter(c=>{const f=customerViewState.filter;return(!q||c.name.toLocaleLowerCase('tr').includes(q))&&(f==='all'||(f==='orders'&&c.orders>0)||(f==='receivable'&&c.receivable>0)||(f==='noorders'&&c.orders===0));});const k=customerViewState.sort,d=customerViewState.direction==='asc'?1:-1;cs.sort((x,y)=>k==='name'?x.name.localeCompare(y.name,'tr')*d:((x[k]||0)-(y[k]||0))*d);const count=document.getElementById('customerAnalyticsCount');if(count)count.textContent=cs.length+' müşteri gösteriliyor.';cBody.innerHTML=cs.map(c=>`<tr><td class="py-2 pr-3 font-medium">${escapeHtml(c.name)}</td><td class="py-2 px-2 text-right">${c.orders}</td><td class="py-2 px-2 text-right">${fmtTRY(c.revenue)}</td><td class="py-2 px-2 text-right">% ${c.discount.toFixed(1)}</td><td class="py-2 px-2 text-right">${fmtTRY(c.collected)}</td><td class="py-2 pl-2 text-right font-semibold ${c.receivable>0?'text-amberwarm-700':'text-olive-800'}">${fmtTRY(c.receivable)}</td></tr>`).join('')||'<tr><td colspan="6" class="py-3 text-xs text-[#60675e]">Filtreye uygun müşteri yok.</td></tr>';}
     }
 
 
@@ -3072,6 +3058,7 @@
     }
 
     function renderAiSourceReport() {
+      const sortEl=document.getElementById('aiCustomerSort');if(sortEl&&!sortEl.dataset.sortBound){sortEl.dataset.sortBound='1';sortEl.addEventListener('change',renderAiSourceReport);}
       const report = buildAiSourceReport(), k = report.kpis;
       const cards = [
         ['Toplam satış cirosu', fmtTRY(k.totalRevenue)], ['Tahsil edilen', fmtTRY(k.totalCollected)],
@@ -3083,8 +3070,8 @@
       const rows = (items, render) => items.length ? items.map(render).join('') : '<p class="text-xs text-[#60675e]">Kayıt bulunmuyor.</p>';
       document.getElementById('aiReportStock').innerHTML = rows(report.currentStock, x => '<div class="flex justify-between gap-3 border-b border-[#edf1ec] py-2"><span>'+escapeHtml(x.name||x.category||'Ürün')+'</span><strong>'+escapeHtml(String(x.qty??0))+' · '+fmtTRY((Number(x.qty)||0)*(Number(x.cost)||0))+'</strong></div>');
       document.getElementById('aiReportSales').innerHTML = rows(Object.entries(report.salesByProduct), ([name,x]) => '<div class="flex justify-between gap-3 border-b border-[#edf1ec] py-2"><span>'+escapeHtml(name)+' <small>('+x.orderLines+' satır)</small></span><strong>'+fmtTRY(x.revenue)+'</strong></div>') + '<p class="pt-2 text-xs text-[#60675e]">Teslim edilen: '+k.deliveredOrderCount+' · Ödenen: '+k.paidOrderCount+' · Ödenmeyen: '+(k.orderCount-k.paidOrderCount)+'</p>';
-      const topCustomers = Object.entries(report.salesByCustomer).sort((a,b)=>b[1].revenue-a[1].revenue).slice(0,8);
-      document.getElementById('aiReportCustomers').innerHTML = rows(topCustomers, ([name,x]) => '<div class="flex justify-between gap-3 border-b border-[#edf1ec] py-2"><span>'+escapeHtml(name)+' <small>('+x.orders+' sipariş)</small></span><strong>'+fmtTRY(x.revenue)+'<small class="block text-[#60675e] font-normal">Açık: '+fmtTRY(Math.max(0,x.revenue-x.collected))+'</small></strong></div>');
+      const aiSort=document.getElementById('aiCustomerSort')?.value||'revenue';const topCustomers=Object.entries(report.salesByCustomer).sort((a,b)=>{const x=aiSort==='receivable'?Math.max(0,a[1].revenue-a[1].collected):Number(a[1][aiSort])||0,y=aiSort==='receivable'?Math.max(0,b[1].revenue-b[1].collected):Number(b[1][aiSort])||0;return y-x;}).slice(0,8);
+      document.getElementById('aiReportCustomers').innerHTML=rows(topCustomers,([name,x])=>'<div class="flex justify-between gap-3 border-b border-[#edf1ec] py-2"><span>'+escapeHtml(name)+' <small>('+x.orders+' sipariş)</small></span><strong>'+fmtTRY(x.revenue)+'<small class="block text-[#60675e] font-normal">Tahsilat: '+fmtTRY(x.collected)+' · Açık: '+fmtTRY(Math.max(0,x.revenue-x.collected))+'</small></strong></div>');
       document.getElementById('aiReportRisks').innerHTML = '<p>Kritik ürün stoğu: <strong>'+report.riskFlags.lowStock.length+'</strong></p><p>Kritik ambalaj stoğu: <strong>'+report.riskFlags.lowPackages.length+'</strong></p><p>Konsinye kaydı: <strong>'+report.consignments.length+'</strong></p><p>Fire/hediye/numune maliyet etkisi: <strong>'+fmtTRY(k.wasteGiftSampleCost)+'</strong></p><p>Açık üretici borcu: <strong>'+fmtTRY(k.supplierDebt)+'</strong></p>';
       document.getElementById('aiReportGeneratedAt').textContent = 'Ekran özeti · '+new Date(report.generatedAt).toLocaleString('tr-TR')+' · '+k.orderCount+' sipariş, '+report.procurements.length+' tedarik kaydı.';
     }

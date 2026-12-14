@@ -1468,8 +1468,15 @@
         delete consignment.packageStockMigrationPending;
         consignmentPackagingMigration = true;
       }
-      merged.schemaVersion = 5;
+      let historicalOrderGroupingMigration = false;
+      if (sourceSchemaVersion < 6) {
+        const beforeCount = merged.orders.length;
+        merged.orders = HasatLogic.mergeHistoricalOrders(merged.orders, 3);
+        historicalOrderGroupingMigration = merged.orders.length < beforeCount;
+      }
+      merged.schemaVersion = 6;
       merged.consignmentPackagingMigration = consignmentPackagingMigration;
+      merged.historicalOrderGroupingMigration = historicalOrderGroupingMigration;
       // A legacy stock aggregate can be linked to a purchase batch only when the
       // relationship is unambiguous (one purchase and one stock row in that group).
       const procurementGroups = new Map();
@@ -1497,16 +1504,16 @@
         if (!raw) return normalizeState(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
         // One-time recoverable snapshot before the first schema migration.
-        if (parsed && Number(parsed.schemaVersion || 0) < 5) {
+        if (parsed && Number(parsed.schemaVersion || 0) < 6) {
           try {
-            const backupKey = `${STORAGE_KEY}_migration_v5`;
+            const backupKey = `${STORAGE_KEY}_migration_v6`;
             if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, raw);
           } catch (backupError) {
             console.warn('Geçiş yedeği oluşturulamadı; mevcut kayıt yine de yükleniyor.', backupError);
           }
         }
         const normalized = normalizeState(parsed);
-        if (Number(parsed && parsed.schemaVersion) < 5) {
+        if (Number(parsed && parsed.schemaVersion) < 6) {
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); }
           catch (migrationSaveError) { console.warn('Geçiş verisi kaydedilemedi; ham geçiş yedeği korunuyor.', migrationSaveError); }
         }
@@ -2780,11 +2787,12 @@
         if (Number.isFinite(newDay)) {
           mergeIndex = state.orders.findIndex(item => {
             if (String(item.customer || '').trim().toLocaleLowerCase('tr-TR') !== normalizedCustomer) return false;
-            if (item.delivery !== delivery || item.payment !== payment) return false;
-            if (delivery === 'Teslim Edildi' && !item.stockDeducted) return false;
-            const anchor = item.mergeWindowStart || item.orderDate || (item.createdAt || '').slice(0, 10);
-            const firstDay = dateOrdinal(anchor);
-            return Number.isFinite(firstDay) && newDay >= firstDay && newDay - firstDay <= 3;
+            if (item.delivery !== delivery) return false;
+            if (!!item.stockDeducted !== (delivery === 'Teslim Edildi')) return false;
+            const start = dateOrdinal(item.mergeWindowStart || item.orderDate || (item.createdAt || '').slice(0, 10));
+            const end = dateOrdinal(item.mergeWindowEnd || item.orderDate || (item.createdAt || '').slice(0, 10));
+            return Number.isFinite(start) && Number.isFinite(end) &&
+              Math.max(end, newDay) - Math.min(start, newDay) <= 3;
           });
           if (mergeIndex >= 0) oldOrder = state.orders[mergeIndex];
         }
@@ -2810,12 +2818,23 @@
         pkgCost: pkgCostTotal,
         shippingCost: (oldOrder && !editingOrderId ? Number(oldOrder.shippingCost) || 0 : 0) + shippingCost,
         orderDate: oldOrder ? (oldOrder.orderDate || orderDate) : orderDate,
-        mergeWindowStart: oldOrder ? (oldOrder.mergeWindowStart || oldOrder.orderDate || orderDate) : orderDate,
+        mergeWindowStart: oldOrder ? [oldOrder.mergeWindowStart || oldOrder.orderDate || orderDate, orderDate].sort()[0] : orderDate,
+        mergeWindowEnd: oldOrder ? [oldOrder.mergeWindowEnd || oldOrder.orderDate || orderDate, orderDate].sort().slice(-1)[0] : orderDate,
         deliveryDate: delivery === 'Teslim Edildi' ? (document.getElementById('orderDeliveryDate').value || (oldOrder && oldOrder.deliveryDate) || orderDate) : '',
         delivery,
-        payment,
+        payment: (() => {
+          const combinedCollected = (oldOrder ? getOrderCollected(oldOrder) : 0) + (payment === 'Ödendi' ? incomingSaleTotal : 0);
+          return combinedCollected + 0.005 >= saleTotal ? 'Ödendi' : 'Ödenmedi';
+        })(),
         saleTotal,
-        collectedAmount: payment === 'Ödendi' ? saleTotal : (oldOrder ? Number(oldOrder.collectedAmount) || 0 : 0),
+        collectedAmount: (() => {
+          const combinedCollected = (oldOrder ? getOrderCollected(oldOrder) : 0) + (payment === 'Ödendi' ? incomingSaleTotal : 0);
+          return combinedCollected + 0.005 >= saleTotal ? saleTotal : 0;
+        })(),
+        legacyPartialCollectedAmount: (() => {
+          const combinedCollected = (oldOrder ? getOrderCollected(oldOrder) : 0) + (payment === 'Ödendi' ? incomingSaleTotal : 0);
+          return combinedCollected + 0.005 < saleTotal && combinedCollected > 0 ? Number(combinedCollected.toFixed(2)) : 0;
+        })(),
         discountPct: 0,
         stockDeducted: oldOrder ? !!oldOrder.stockDeducted : false,
         createdAt: oldOrder && oldOrder.createdAt ? oldOrder.createdAt : new Date().toISOString()
@@ -3446,14 +3465,9 @@
       const packageValue = Object.entries(state.pkgStock || {}).reduce((sum, [name, qty]) => sum + (Number(qty)||0) * (Number((state.pkgCosts||{})[name])||0), 0);
       const paidOrders = orders.filter(o => o.payment === 'Ödendi').length;
       const deliveredOrders = orders.filter(o => o.delivery === 'Teslim Edildi').length;
-      const byProduct = {};
-      orders.forEach(o => (Array.isArray(o.lines) && o.lines.length ? o.lines : [o]).forEach(line => {
-        const name = line.product || o.product || 'Belirtilmemiş';
-        const row = byProduct[name] || (byProduct[name] = { orderLines: 0, quantity: 0, revenue: 0 });
-        row.orderLines += 1;
-        row.quantity += Number(line.qty)||0;
-        row.revenue += (Array.isArray(o.lines) && o.lines.length) ? (Number(line.qty)||0) * (Number(line.unitPrice)||0) * (1-(Number(line.discountPct)||0)/100) : (Number(o.saleTotal)||0);
-      }));
+      const byProduct = HasatLogic.aggregateSalesByProduct(orders);
+      const productRevenueTotal = Object.values(byProduct).reduce((sum, row) => sum + (Number(row.revenue) || 0), 0);
+      const productRevenueVariance = Number((revenue - productRevenueTotal).toFixed(2));
       const byCustomer = {};
       orders.forEach(o => {
         const name = o.customer || 'Müşteri belirtilmemiş';
@@ -3471,6 +3485,7 @@
       const kpis = { totalRevenue: revenue, totalCollected: collected, openReceivables: receivable, orderCount: orders.length,
         paidOrderCount: paidOrders, deliveredOrderCount: deliveredOrders, procurementTotal, supplierDebt,
         currentStockValue: stockValue, packagingStockValue: packageValue, wasteGiftSampleCost: wasteCost,
+        productRevenueTotal, productRevenueVariance,
         grossOrderRevenueLessProcurement: revenue-procurementTotal, oilKgPerLiter: Number(state.oilKgPerLiter)||0.910 };
       return {
         reportTitle: 'HasatDefter İşletme Analiz Kaynak Raporu',
@@ -3482,6 +3497,8 @@
           'Tahsilat, Ödendi durumundaki siparişlerin toplamı ve geçmiş kısmi tahsilat kayıtlarından hesaplanır.',
           'Açık alacak = ciro - tahsilat; üretici borcu tedarik maliyetleri eksi kaydedilmiş ödemelerdir.',
           'Stok değeri, mevcut miktar × kayıtlı birim maliyet yaklaşımıyla hesaplanır.',
+          'Ürün bazlı ciro, sipariş kalemlerindeki gerçekleşen birim fiyat × miktar ile hesaplanır; birim fiyat indirimi zaten içerdiği için indirim yüzdesi ikinci kez uygulanmaz.',
+          'Ürün bazlı ciro toplamı ile sipariş cirosu arasındaki fark productRevenueVariance alanında gösterilir; sıfır olmayan fark ayrıca incelenmelidir.',
           'Sipariş cirosu eksi tedarik toplamı net kâr değildir; işletme giderlerinin tamamı bu iki kalemden anlaşılamaz.',
           'Eksik tarih, maliyet veya miktar alanları tahmin edilmez; kaynak kayıttaki haliyle korunur.'
         ],
@@ -4125,13 +4142,15 @@
             }
             state = normalizeState(payload || {});
             const needsConsignmentPackagingSave = state.consignmentPackagingMigration === true;
+            const needsHistoricalOrderGroupingSave = state.historicalOrderGroupingMigration === true;
             delete state.consignmentPackagingMigration;
+            delete state.historicalOrderGroupingMigration;
             delete state.cloudLabel;
             delete state.supabaseUrl;
             delete state.lastCloudSync;
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { console.error('Bulut verisi yerel kopyaya yazılamadı:', error); }
             renderAfterCloudLoad();
-            if (needsConsignmentPackagingSave && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
+            if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
             if (meta && meta.source === 'cloud') showToast('Bulut kayıtları bu cihaza yüklendi.');
           },
           onStatus: status => updateCloudUI(status),

@@ -219,6 +219,20 @@
     return hasNumericCost && (!packagingUsed || Number(cost) > 0);
   }
 
+  function getValidCostMovements(order) {
+    const movements = Array.isArray(order && order.stockMovements) ? order.stockMovements : [];
+    return movements.filter(m => m && !m.missingCost && m.cost !== null && m.cost !== '' &&
+      Number.isFinite(Number(m.cost)) && Number(m.cost) > 0 &&
+      Number.isFinite(Number(m.qty)) && Number(m.qty) > 0);
+  }
+
+  function hasCompleteProductCost(order) {
+    const movements = Array.isArray(order && order.stockMovements) ? order.stockMovements : [];
+    const exceptions = Array.isArray(order && order.costExceptions) ? order.costExceptions : [];
+    return order && order.stockDeducted === true && movements.length > 0 &&
+      exceptions.length === 0 && getValidCostMovements(order).length === movements.length;
+  }
+
   function calculateSalesFinancials(orders = [], operatingExpenses = [], wasteLogs = []) {
     const rows = Array.isArray(orders) ? orders : [];
     const delivered = rows.filter(order => order && order.delivery === 'Teslim Edildi');
@@ -235,16 +249,14 @@
       revenue += saleTotal;
       collected += getOrderCollected(order);
       const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
-      const hasCostException = Array.isArray(order.costExceptions) && order.costExceptions.length > 0;
-      const hasFifoCost = order.stockDeducted === true && movements.length > 0 && !hasCostException &&
-        movements.every(m => !m.missingCost && m.cost !== null && m.cost !== '' &&
-          Number.isFinite(Number(m.cost)) && Number(m.cost) > 0);
+      const validMovements = getValidCostMovements(order);
+      const hasFifoCost = hasCompleteProductCost(order);
       const hasPackageCost = hasRecordedPackageCost(order);
       if (!hasFifoCost || !hasPackageCost) incompleteCostOrders += 1;
-      if (hasFifoCost) {
-        productCost += movements.reduce((sum, movement) =>
-          sum + Math.max(0, Number(movement.qty) || 0) * Math.max(0, Number(movement.cost) || 0), 0);
-      }
+      // Keep verified FIFO costs from unaffected product lines even when another
+      // line in the same multi-product order has a cost exception (for example A3).
+      productCost += validMovements.reduce((sum, movement) =>
+        sum + Number(movement.qty) * Number(movement.cost), 0);
       if (hasPackageCost) packageCost += Math.max(0, Number(order.pkgCost) || 0);
       shippingCost += Math.max(0, Number(order.shippingCost) || 0);
     }
@@ -295,13 +307,13 @@
       if (!date) continue;
       if (!byDate.has(date)) byDate.set(date, { date, revenue: 0, productCost: 0, packageCost: 0, shippingCost: 0, salesCost: 0, salesProfit: 0, orderCount: 0, collected: 0, receivable: 0, incompleteCostOrders: 0 });
       const row = byDate.get(date), revenue = Math.max(0, Number(order.saleTotal) || 0);
-      const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
-      const hasFifo = order.stockDeducted === true && movements.length > 0 &&
-        !(Array.isArray(order.costExceptions) && order.costExceptions.length > 0) &&
-        movements.every(m => !m.missingCost && m.cost !== null && m.cost !== '' &&
-          Number.isFinite(Number(m.cost)) && Number(m.cost) > 0);
+      const validMovements = getValidCostMovements(order);
+      const hasFifo = hasCompleteProductCost(order);
       const hasPackage = hasRecordedPackageCost(order);
-      const productCost = hasFifo ? movements.reduce((sum, m) => sum + Math.max(0, Number(m.qty) || 0) * Math.max(0, Number(m.cost) || 0), 0) : 0;
+      // Daily analytics must retain valid line-level costs even if another
+      // product in this order has an unresolved cost exception.
+      const productCost = validMovements.reduce((sum, m) =>
+        sum + Number(m.qty) * Number(m.cost), 0);
       const packageCost = hasPackage ? Math.max(0, Number(order.pkgCost) || 0) : 0;
       const shippingCost = Math.max(0, Number(order.shippingCost) || 0);
       const collected = getOrderCollected(order);

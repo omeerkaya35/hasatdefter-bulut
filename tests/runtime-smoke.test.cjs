@@ -769,3 +769,31 @@ test('schema seven migration separates A3 stock, restores Premium quantity and r
   assert.equal(state.wasteLogs[0].qtyUnit, 'kg');
   assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v7'));
 });
+
+
+test('ürün analizinde Premium FIFO maliyeti doğru eşleşir, A3 maliyeti eksikse kâr gizlenir', () => {
+  const harness = createHarness({
+    stock: [
+      { id: 'premium-batch', name: 'Kuru İncir Duble Premium (Tedarik)', category: 'Kuru İncir', qty: 10, cost: 566.8675 }
+    ],
+    pkgStock: { '1 kg Sızdırmaz Kap': 10 },
+    pkgCosts: { '1 kg Sızdırmaz Kap': 5 },
+    orders: [{
+      id: 'premium-a3-mixed', delivery: 'Teslim Edildi', stockDeducted: true,
+      saleTotal: 1400, shippingCost: 0, pkgCost: 10,
+      lines: [
+        { product: 'Kuru İncir Duble Premium', qty: 1, qtyUnit: 'kg', pkg: '1 kg Sızdırmaz Kap', unitPrice: 700, listUnitPriceSnapshot: 700 },
+        { product: 'Kuru İncir A3', qty: 1, qtyUnit: 'kg', pkg: '1 kg Sızdırmaz Kap', unitPrice: 700, listUnitPriceSnapshot: 700 }
+      ],
+      stockMovements: [
+        { stockId: 'premium-batch', name: 'Kuru İncir Duble Premium (Tedarik)', category: 'Kuru İncir', qty: 1, cost: 566.8675 }
+      ],
+      costExceptions: [{ product: 'Kuru İncir A3', qty: 1, reason: 'A3 tedariki yok' }]
+    }]
+  });
+  const html = harness.el('analyticsTableBody').innerHTML;
+  assert.match(html, /Kuru İncir Duble Premium/);
+  assert.match(html, /Kuru İncir A3/);
+  assert.match(html, /Eksik maliyet/);
+  assert.match(html, /₺700/);
+});

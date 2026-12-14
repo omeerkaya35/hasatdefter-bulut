@@ -2237,7 +2237,7 @@
 
 
     const PKG_OPTIONS = {
-      'Zeytinyağı': ['750 ml Cam Şişe', '1L PET Şişe', '3L PET Şişe', '3L Teneke', '5L PET Şişe', '5L Teneke'],
+      'Zeytinyağı': ['750 ml Cam Şişe', '1L PET Şişe', '3L PET Şişe', '3L Teneke', '5L PET Şişe', '5L Teneke', 'Ambalajsız'],
       'Kuru İncir Duble Premium': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap'],
       'Kuru İncir A3': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap']
     };
@@ -4054,7 +4054,7 @@
 
     const CONS_PACKAGE_CAPACITY = {
       '750 ml Cam Şişe': 0.75, '1L PET Şişe': 1, '3L PET Şişe': 3,
-      '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5,
+      '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5, 'Ambalajsız': 0,
       '500g Sızdırmaz Kap': 0.5, '1 kg Sızdırmaz Kap': 1, '2 kg Sızdırmaz Kap': 2
     };
     function updateConsignmentTotals() {
@@ -4065,7 +4065,8 @@
       const price = document.getElementById('consUnitPrice');
       const options = product === 'Zeytinyağı' || product === 'Kuru İncir';
       const capacity = CONS_PACKAGE_CAPACITY[pkg.value] || 0;
-      if (options) {
+      const unpackaged = product === 'Zeytinyağı' && pkg.value === 'Ambalajsız';
+      if (options && !unpackaged) {
         const amount = Number(count.value) * capacity;
         qty.value = Number.isFinite(amount) ? String(Number(amount.toFixed(3))) : '';
       }
@@ -4081,24 +4082,31 @@
       const fig = product === 'Kuru İncir';
       const previousPackage = pkg.value;
       const options = oil
-        ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke']
+        ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız']
         : (fig ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'] : []);
       pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
       if (options.includes(previousPackage)) pkg.value = previousPackage;
       pkg.disabled = !options.length;
-      count.disabled = !options.length;
+      count.disabled = !options.length || (oil && pkg.value === 'Ambalajsız');
       if (!options.length) {
         count.value = '0';
         qty.readOnly = false;
         qty.placeholder = 'Miktar (kg)';
         document.getElementById('consQtyHelp').textContent = 'Ceviz ambalaj seçimi olmadan kilogram olarak kaydedilir.';
       } else {
+        if (oil && pkg.value === 'Ambalajsız') {
+          count.value = '0';
+          qty.readOnly = false;
+          qty.placeholder = 'Toplam litre';
+          document.getElementById('consQtyHelp').textContent = 'Ambalajsız teslimat: litre miktarını doğrudan girin. Ambalaj stoğu ve ambalaj maliyeti oluşmaz.';
+        } else {
         if (!Number(count.value) || Number(count.value) < 1) count.value = '1';
         qty.readOnly = true;
         qty.placeholder = oil ? 'Toplam litre' : 'Toplam kilogram';
         document.getElementById('consQtyHelp').textContent = oil
           ? 'Ambalaj adedi × ambalaj litresi = toplam litre. Stoktan kg karşılığı düşülür.'
           : 'Ambalaj adedi × ambalaj kg değeri = toplam kilogram.';
+        }
       }
       updateConsignmentTotals();
     }

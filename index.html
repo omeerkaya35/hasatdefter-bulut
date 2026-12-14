@@ -406,6 +406,17 @@
         <p id="financialDataQualityNote" class="text-xs text-[#69766d] border-t border-[#edf1ec] pt-3">Maliyetler FIFO stok hareketlerinden hesaplanır.</p>
       </section>
 
+
+      <section id="dailySalesAnalytics" class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-base font-semibold">Günlük Satış ve Kârlılık Analizi</h2><p class="text-xs text-[#60675e] mt-1">Teslim edilmiş siparişler, sipariş tarihine göre gruplanır.</p></div><span id="dailyAnalyticsMeta" class="text-xs rounded-full px-2.5 py-1 bg-olive-50 text-olive-800 font-semibold">Gerçekleşen satışlar</span></div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label class="block text-xs font-semibold text-[#596456]">Gösterilecek istatistik<select id="dailyMetricSelect" class="mt-1.5 w-full px-3 py-2 text-sm"><option value="revenue">Günlük ciro</option><option value="profit">Günlük satış kârı</option><option value="cost">Günlük satış maliyeti</option><option value="orders">Günlük satış adedi</option><option value="collected">Günlük tahsilat</option><option value="receivable">Günlük oluşan alacak</option></select></label>
+          <label class="block text-xs font-semibold text-[#596456]">Grafik görünümü<select id="dailyChartType" class="mt-1.5 w-full px-3 py-2 text-sm"><option value="line">Çizgi / eğri</option><option value="bar">Çubuk (Bar)</option><option value="pie">Pasta</option><option value="doughnut">Halka</option></select></label>
+          <label class="block text-xs font-semibold text-[#596456]">Dönem<select id="dailyPeriodSelect" class="mt-1.5 w-full px-3 py-2 text-sm"><option value="7">Son 7 gün</option><option value="30" selected>Son 30 gün</option><option value="90">Son 90 gün</option><option value="all">Tüm kayıtlar</option></select></label>
+        </div>
+        <div class="relative h-80 sm:h-96"><canvas id="dailySalesChart" aria-label="Günlük satış istatistik grafiği"></canvas></div>
+        <p id="dailyAnalyticsNote" class="text-xs text-[#69766d] border-t border-[#edf1ec] pt-3">Grafik teslimat kayıtlarından oluşturulur.</p>
+      </section>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="card p-5 lg:col-span-2">
           <div class="flex items-center justify-between mb-4">
@@ -1333,6 +1344,7 @@
     let profitChart = null;
     let costDonutChart = null;
     let paymentChart = null;
+    let dailyAnalyticsChart = null;
     let editingProcId = null;
     let editingOrderId = null;
 
@@ -1680,6 +1692,64 @@
           }
         });
       }
+    }
+
+
+    function renderDailySalesAnalytics() {
+      const canvas = document.getElementById('dailySalesChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      const metric = document.getElementById('dailyMetricSelect')?.value || 'revenue';
+      const chartType = document.getElementById('dailyChartType')?.value || 'line';
+      const period = document.getElementById('dailyPeriodSelect')?.value || '30';
+      const allRows = HasatLogic.aggregateDailySales(state.orders || []);
+      const limit = period === 'all' ? allRows.length : Number(period) || 30;
+      const rows = allRows.slice(Math.max(0, allRows.length - limit));
+      const configs = {
+        revenue: { label: 'Günlük ciro', key: 'revenue', money: true, color: '#315f46' },
+        profit: { label: 'Günlük satış kârı', key: 'salesProfit', money: true, color: '#b98235' },
+        cost: { label: 'Günlük satış maliyeti', key: 'salesCost', money: true, color: '#9a6650' },
+        orders: { label: 'Günlük satış adedi', key: 'orderCount', money: false, color: '#547c9b' },
+        collected: { label: 'Günlük tahsilat', key: 'collected', money: true, color: '#648b58' },
+        receivable: { label: 'Günlük oluşan alacak', key: 'receivable', money: true, color: '#9873a8' }
+      };
+      const config = configs[metric] || configs.revenue;
+      const labels = rows.map(row => row.date.slice(8,10) + '.' + row.date.slice(5,7));
+      const values = rows.map(row => row[config.key] === null ? null : Number(row[config.key]) || 0);
+      if (dailyAnalyticsChart) dailyAnalyticsChart.destroy();
+      const isPie = chartType === 'pie' || chartType === 'doughnut';
+      const palette = ['#315f46','#c18b45','#688b59','#8a705e','#7898a9','#9278a9','#b46e59','#7b8a49','#4e7c78','#c4a15a','#6f7898','#a67c91'];
+      dailyAnalyticsChart = new Chart(canvas, {
+        type: isPie ? chartType : chartType,
+        data: { labels, datasets: [{
+          label: config.label, data: values,
+          backgroundColor: isPie ? labels.map((_, i) => palette[i % palette.length]) : config.color,
+          borderColor: config.color, borderWidth: 2, borderRadius: chartType === 'bar' ? 6 : 0,
+          tension: chartType === 'line' ? 0.36 : 0, fill: chartType === 'line', spanGaps: false,
+          pointRadius: chartType === 'line' ? 3 : 0, pointHoverRadius: 6
+        }] },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          cutout: chartType === 'doughnut' ? '58%' : undefined,
+          plugins: {
+            legend: { display: isPie, position: 'bottom' },
+            tooltip: { callbacks: { label: context => config.label + ': ' + (config.money ? fmtTRY(Number(context.raw) || 0) : String(context.raw ?? 'Maliyet eksik')) } }
+          },
+          scales: isPie ? {} : {
+            x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 15 } },
+            y: { beginAtZero: true, border: { display: false }, grid: { color: 'rgba(75,92,68,.08)' }, ticks: { callback: value => config.money ? new Intl.NumberFormat('tr-TR',{notation:'compact',maximumFractionDigits:1}).format(value) : value } }
+          }
+        }
+      });
+      const note = document.getElementById('dailyAnalyticsNote');
+      if (note) {
+        const missing = rows.filter(row => row.salesProfit === null).length;
+        note.textContent = metric === 'profit' && missing
+          ? missing + ' günde FIFO/ambalaj maliyeti eksik olduğu için kâr değeri çizilmedi.'
+          : ' ' + rows.length + ' günlük veri gösteriliyor. Yalnızca teslim edilmiş siparişler sayılır; tahsilat ödeme kayıtlarından, kâr FIFO ürün + ambalaj + satış nakliyesi düşülerek hesaplanır.';
+      }
+      const meta = document.getElementById('dailyAnalyticsMeta');
+      if (meta) meta.textContent = rows.length + ' günlük veri';
+      renderDailySalesAnalytics();
     }
 
     function escapeHtml(str) {
@@ -3826,6 +3896,10 @@
 
 
 
+    ['dailyMetricSelect', 'dailyChartType', 'dailyPeriodSelect'].forEach(id => {
+      const control = document.getElementById(id);
+      if (control) control.addEventListener('change', renderDailySalesAnalytics);
+    });
     bindCostManagement(); renderCostManagement(); renderAnalysisQuestions();
     document.querySelectorAll('[role="tab"]').forEach(btn => btn.addEventListener('click', () => { switchTab(btn.dataset.tab); if (btn.dataset.tab === 'ai-report') renderAiSourceReport(); }));
 

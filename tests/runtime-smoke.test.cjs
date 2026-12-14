@@ -98,6 +98,7 @@ test('app boot, order create/delivery/payment and oil kg-litre stock movement wo
     listPrices: { Zeytinyağı: 425, ZeytinyağıBulk: 400 }
   });
   const delivery = harness.el('orderDelivery');
+  harness.el('orderCustomer').value = 'Test Customer';
   delivery.value = 'Teslim Edildi';
   harness.el('orderPayment').value = 'Ödenmedi';
   harness.el('orderDate').value = '2026-12-14';
@@ -204,6 +205,7 @@ test('cevizde ambalaj seçimi gösterilmez; poşet sayısı stoktan otomatik dü
   harness.el('orderLinesContainer').handlers.input({
     target: { value: '6', dataset: { lineIdx: '0', lineField: 'qty' } }
   });
+  harness.el('orderCustomer').value = 'Test Customer';
   harness.el('orderDelivery').value = 'Teslim Edildi';
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
   const state = harness.getState();

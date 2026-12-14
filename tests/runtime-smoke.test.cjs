@@ -641,3 +641,24 @@ test('FIFO maliyet kaydı eksik teslimatta kesin net kâr üretmez', () => {
   assert.equal(metrics.netProfit, null);
   assert.equal(metrics.profitMarginPct, null);
 });
+
+
+test('daily sales analytics aggregate delivered orders by date and withhold incomplete daily profit', () => {
+  const rows = HasatLogic.aggregateDailySales([
+    { orderDate: '2026-12-14', delivery: 'Teslim Edildi', saleTotal: 1000, payment: 'Ödenmedi', stockDeducted: true, stockMovements: [{ qty: 2, cost: 100 }], pkgCost: 20, shippingCost: 10 },
+    { orderDate: '2026-12-14', delivery: 'Teslim Edildi', saleTotal: 500, payment: 'Ödendi', stockDeducted: true, stockMovements: [{ qty: 1, cost: 100 }], pkgCost: 10, shippingCost: 0 },
+    { orderDate: '2026-12-15', delivery: 'Teslim Edildi', saleTotal: 300, stockDeducted: false, stockMovements: [], pkgCost: 5 },
+    { orderDate: '2026-12-15', delivery: 'Teslim Edilmedi', saleTotal: 900, stockDeducted: false, stockMovements: [], pkgCost: 0 }
+  ]);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].date, '2026-12-14');
+  assert.equal(rows[0].revenue, 1500);
+  assert.equal(rows[0].salesCost, 340);
+  assert.equal(rows[0].salesProfit, 1160);
+  assert.equal(rows[0].collected, 500);
+  assert.equal(rows[0].receivable, 1000);
+  assert.equal(rows[0].orderCount, 2);
+  assert.equal(rows[1].revenue, 300);
+  assert.equal(rows[1].salesProfit, null);
+  assert.equal(rows[1].incompleteCostOrders, 1);
+});

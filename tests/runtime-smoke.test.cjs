@@ -580,7 +580,7 @@ test('aynı müşterinin üç günlük siparişleri çoklu ürün kalemleriyle b
   assert.equal(state.stock.find(x => x.id === 'walnut').qty, 9);
   assert.equal(state.pkgStock['5L Teneke'], 7);
   assert.equal(state.pkgStock.Poşet, 9);
-  assert.equal(state.orders[0].stockMovements.reduce((sum, x) => sum + x.qty, 0), 14.65);
+  assert.equal(Number(state.orders[0].stockMovements.reduce((sum, x) => sum + x.qty, 0).toFixed(2)), 14.65);
 });
 
 test('üç günlük birleştirme penceresi ilk sipariş tarihinden itibaren sabittir', () => {

@@ -296,9 +296,11 @@
         const row = result[name] || (result[name] = { orderLines: 0, quantity: 0, revenue: 0 });
         const qty = Math.max(0, Number(line.qty) || 0);
         // unitPrice is already the realized, discounted price.
-        const lineRevenue = lines.length === 1 && Number.isFinite(Number(order.saleTotal))
-          ? Math.max(0, Number(order.saleTotal) || 0)
-          : qty * Math.max(0, Number(line.unitPrice) || 0);
+        const hasRealizedUnitPrice = line.unitPrice !== null && line.unitPrice !== '' &&
+          Number.isFinite(Number(line.unitPrice));
+        const lineRevenue = hasRealizedUnitPrice
+          ? qty * Math.max(0, Number(line.unitPrice) || 0)
+          : (lines.length === 1 ? Math.max(0, Number(order.saleTotal) || 0) : 0);
         row.orderLines += 1;
         row.quantity += qty;
         row.revenue += lineRevenue;
@@ -316,14 +318,14 @@
       return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
     };
     const snapshot = order => ({
-      id: order.id || null, orderDate: dayOf(order), saleTotal: Number(order.saleTotal) || 0,
-      payment: order.payment || 'Ödenmedi', collected: getOrderCollected(order),
-      delivery: order.delivery || 'Teslim Edilmedi', deliveryDate: order.deliveryDate || '',
+      ...order,
+      id: order.id || null,
+      orderDate: dayOf(order),
+      collected: getOrderCollected(order),
       lines: (Array.isArray(order.lines) && order.lines.length ? order.lines : [order])
         .map(line => ({ ...line })),
-      stockMovements: (order.stockMovements || []).map(m => ({ ...m })),
-      pkgCost: Number(order.pkgCost) || 0, shippingCost: Number(order.shippingCost) || 0,
-      note: order.note || ''
+      stockMovements: (Array.isArray(order.stockMovements) ? order.stockMovements : [])
+        .map(m => ({ ...m }))
     });
     const entries = source.map((order, index) => ({ order: { ...order }, index, day: ordinal(dayOf(order)) }))
       .sort((a, b) => (Number.isFinite(a.day) ? a.day : Number.MAX_SAFE_INTEGER) -

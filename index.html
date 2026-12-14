@@ -2908,6 +2908,9 @@
       showToast('Kalan konsinye ürün stoğa iade edildi.');
     });
 
+    document.getElementById('consDate').value = HasatLogic.toLocalDateKey(new Date());
+    syncConsignmentForm();
+
     document.getElementById('pkgAddForm').addEventListener('submit', e => {
       e.preventDefault();
       const name = document.getElementById('pkgNewName').value.trim();

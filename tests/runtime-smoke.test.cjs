@@ -12,7 +12,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
   .map((match) => match[1]).filter((source) => source.trim());
 
-function createHarness(seedState = {}) {
+function createHarness(seedState = {}, now = new Date()) {
   const elements = new Map();
   const storage = new Map();
   storage.set('hasatdefter_bulut_v1', JSON.stringify({ schemaVersion: 4, ...seedState }));
@@ -44,6 +44,7 @@ function createHarness(seedState = {}) {
       if (!elements.has(id)) elements.set(id, makeElement(id));
       return elements.get(id);
     },
+    addEventListener() {},
     querySelectorAll() { return []; },
     querySelector() { return null; },
     createElement(tag) { return makeElement(tag); }
@@ -65,13 +66,17 @@ function createHarness(seedState = {}) {
       if (typeof this.onload === 'function') this.onload();
     }
   }
+  class MockDate extends Date {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    static now() { return now.getTime(); }
+  }
   const context = {
     console, document, window, localStorage, FileReader: MockFileReader,
     prompt: () => promptResponses.length ? promptResponses.shift() : null,
     navigator: {}, location: { protocol: 'http:' },
     tailwind: {}, HasatLogic, structuredClone,
-    setTimeout: () => 1, clearTimeout: () => {},
-    URL, Blob, Intl, Date, Math, Number, String, Array, Object, Map, Set, JSON,
+    setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1,
+    URL, Blob, Intl, Date: MockDate, Math, Number, String, Array, Object, Map, Set, JSON,
     parseFloat, parseInt, isNaN, Error
   };
   context.globalThis = context;
@@ -243,26 +248,47 @@ test('kuru incir 1 kg kabı için 1,5 kg satış iki kap ve 1,5 kg stok düşer'
   assert.equal(state.pkgStock['1 kg Sızdırmaz Kap'], 3);
 });
 
-test('weekly closing counts only orders belonging to its ISO week and advances over year boundaries', () => {
+test('weekly close follows Istanbul time, closes elapsed weeks automatically and reports the current week without a receipt lock', () => {
+  const now = new Date('2026-12-14T00:30:00.000Z'); // 03:30 Monday in Istanbul
   const harness = createHarness({
-    activeWeek: '2026-W51', weekReceiptPrinted: false, weeklyClosings: [],
+    activeWeek: '2026-W50', weekReceiptPrinted: true, weeklyClosings: [],
     stock: [], procurements: [], customers: [],
     orders: [
-      { id: 'this-week', customer: 'A', product: 'Ceviz', qty: 1, saleTotal: 1000, payment: 'Ödenmedi', orderDate: '2026-12-14', createdAt: '2026-12-14T10:00:00.000Z' },
-      { id: 'last-week', customer: 'B', product: 'Ceviz', qty: 1, saleTotal: 5000, payment: 'Ödendi', orderDate: '2026-12-07', createdAt: '2026-12-07T10:00:00.000Z' }
+      { id: 'this-week', customer: 'A', product: 'Ceviz', qty: 1, saleTotal: 1000, payment: 'Ödenmedi', orderDate: '2026-12-14' },
+      { id: 'last-week', customer: 'B', product: 'Ceviz', qty: 1, saleTotal: 5000, payment: 'Ödendi', orderDate: '2026-12-07' }
     ]
-  });
+  }, now);
+  const state = harness.getState();
+  assert.equal(state.activeWeek, '2026-W51');
+  assert.equal(state.weekReceiptPrinted, false);
+  assert.equal(state.weeklyClosings.length, 1);
+  assert.equal(state.weeklyClosings[0].week, '2026-W50');
+  assert.equal(state.weeklyClosings[0].revenue, 5000);
+  assert.equal(state.weeklyClosings[0].orderCount, 1);
   const preview = harness.el('weekReceiptPreview').textContent;
+  assert.match(preview, /Hafta: 2026-W51/);
   assert.match(preview, /Sipariş Adedi: 1/);
   assert.match(preview, /Ciro: ₺1\.000/);
+  assert.equal(harness.el('nextWeekBtn').handlers.click, undefined);
   harness.el('printWeekReceiptBtn').handlers.click();
-  harness.el('nextWeekBtn').handlers.click();
+  assert.equal(harness.getState().activeWeek, '2026-W51');
+});
+
+test('future weekly periods are rejected and premature historical closing records are voided', () => {
+  const harness = createHarness({
+    activeWeek: '2027-W01', weeklyClosings: [{ week: '2026-W51', revenue: 999, orderCount: 1 }],
+    stock: [], procurements: [], customers: [], orders: []
+  }, new Date('2026-12-14T12:00:00.000Z'));
   const state = harness.getState();
-  assert.equal(state.weeklyClosings.length, 1);
-  assert.equal(state.weeklyClosings[0].week, '2026-W51');
-  assert.equal(state.weeklyClosings[0].revenue, 1000);
-  assert.equal(state.weeklyClosings[0].orderCount, 1);
-  assert.equal(state.activeWeek, '2026-W52');
+  assert.equal(state.activeWeek, '2026-W51');
+  assert.equal(state.weeklyClosings[0].voided, true);
+  assert.match(state.weeklyClosings[0].voidReason, /Hafta bitmeden/);
+});
+
+test('Istanbul date key and ISO week do not depend on the device timezone', () => {
+  const instant = new Date('2026-12-13T21:30:00.000Z'); // 00:30 Monday in Istanbul
+  assert.equal(HasatLogic.toLocalDateKey(instant), '2026-12-14');
+  assert.equal(HasatLogic.getISOWeekKey(instant), '2026-W51');
 });
 
 

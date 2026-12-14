@@ -36,15 +36,15 @@ test('ambalaj adetleri ürün ve gerçek miktara göre hesaplanır', () => {
   assert.equal(Logic.getPackageCount('Zeytinyağı', 6, '3L Teneke'), 2);
   assert.equal(Logic.getPackageCount('Zeytinyağı', 5, '750 ml Cam Şişe'), 7);
   assert.equal(Logic.getPackageCount('Kuru İncir Duble Premium', 1.2, '1 kg Sızdırmaz Kap'), 2);
-  assert.equal(Logic.getPackageCount('Ceviz', 4.5, ''), 1);
-  assert.equal(Logic.getPackageCount('Ceviz', 8, ''), 2);
-  assert.equal(Logic.getPackageCount('Ceviz', 12, ''), 3);
+  assert.equal(Logic.getPackageCount('Ceviz', 4.5, ''), 0);
+  assert.equal(Logic.getPackageCount('Ceviz', 8, ''), 0);
+  assert.equal(Logic.getPackageCount('Ceviz', 12, ''), 0);
 });
 
 // Keep historical procurement category labels compatible with current order product names.
-test('kuru incir çeşitleri ortak stok kategorisine bağlanır', () => {
-  assert.equal(Logic.getStockCategory('Kuru İncir Duble Premium'), 'Kuru İncir');
-  assert.equal(Logic.getStockCategory('Kuru İncir A3'), 'Kuru İncir');
+test('kuru incir stok kategorileri ürün derecesini ayrı korur', () => {
+  assert.equal(Logic.getStockCategory('Kuru İncir Duble Premium'), 'Kuru İncir Duble Premium');
+  assert.equal(Logic.getStockCategory('Kuru İncir A3'), 'Kuru İncir A3');
   assert.equal(Logic.getStockCategory('Ceviz'), 'Ceviz');
 });
 

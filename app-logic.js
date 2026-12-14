@@ -603,6 +603,7 @@
     stockMatches,
     toLocalDateKey,
     getISOWeekKey,
+    getIstanbulDateTime,
     addISOWeeks,
     getOrderCollected,
     calculateSalesFinancials,

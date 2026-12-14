@@ -573,14 +573,14 @@ test('aynı müşterinin üç günlük siparişleri çoklu ürün kalemleriyle b
 
   const state = harness.getState();
   assert.equal(state.orders.length, 1);
-  assert.equal(state.orders[0].lines.length, 3);
-  assert.equal(state.orders[0].saleTotal, 4690);
+  assert.equal(state.orders[0].lines.length, 4);
+  assert.equal(state.orders[0].saleTotal, 9450);
   assert.equal(state.orders[0].orderDate, '2026-12-14');
   assert.equal(state.stock.find(x => x.id === 'oil').qty, 6.35);
-  assert.equal(state.stock.find(x => x.id === 'walnut').qty, 9);
+  assert.equal(state.stock.find(x => x.id === 'walnut').qty, 5);
   assert.equal(state.pkgStock['5L Teneke'], 8);
-  assert.equal(state.pkgStock.Poşet, 9);
-  assert.equal(state.orders[0].stockMovements.reduce((sum, x) => sum + x.qty, 0), 14.65);
+  assert.equal(state.pkgStock.Poşet, 5);
+  assert.equal(state.orders[0].stockMovements.reduce((sum, x) => sum + x.qty, 0), 18.65);
 });
 
 test('üç günlük birleştirme penceresi ilk sipariş tarihinden itibaren sabittir', () => {

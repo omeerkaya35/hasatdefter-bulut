@@ -2392,7 +2392,6 @@
       const customer = (document.getElementById('orderCustomer').value || '').trim();
       if (!customer) {
         showToast('Siparişi kaydetmeden önce müşteri seçin.');
-        document.getElementById('orderCustomer').focus();
         return;
       }
       const note = (document.getElementById('orderNote').value || '').trim().slice(0, 100);

@@ -2093,9 +2093,9 @@
         const info = computeOrderNetProfit(o);
         const s = Number(o.saleTotal) || 0;
         const lines = orderLinesOf(o);
-        const productLabel = lines.length > 1 ? `${lines.length} kalem (eski sipariş)` : (lines[0].product || o.product || '-');
+        const productLabel = lines.length > 1 ? `${lines.length} ürün / ambalaj kalemi` : (lines[0].product || o.product || '-');
         const qtyLabel = lines.length > 1
-          ? `${Number(o.qty) || 0} eski sipariş birimi`
+          ? lines.map(line => `${line.product || o.product}: ${Number(line.qty) || 0} ${line.qtyUnit || ((line.product || o.product) === 'Zeytinyağı' ? 'L' : 'kg')}`).join(' · ')
           : (lines[0].product === 'Zeytinyağı'
             ? `${Number(lines[0].qty).toFixed(3)} L · ${calcOrderPkgCost('Zeytinyağı', lines[0].qty, lines[0].pkg).count} ambalaj`
             : `${Number(lines[0].qty).toFixed(3)} kg`);
@@ -2551,7 +2551,7 @@
         const o = state.orders.find(x => x.id === copyId);
         if (!o) return;
         const orderUnit = o.product === 'Zeytinyağı' ? 'L' : 'kg';
-        const text = `HasatDefter Fişi — ${o.customer} | ${o.product} (${o.qty} ${orderUnit}) | Ambalaj: ${o.pkg || 'Yok'} | Tutar: ${fmtTRY(o.saleTotal)} | Teslim: ${o.delivery} | Ödeme: ${o.payment}`;
+        const detail = orderLinesOf(o).map(line => `${line.product || o.product} (${line.qty} ${line.qtyUnit || ((line.product || o.product) === 'Zeytinyağı' ? 'L' : 'kg')}, ${line.pkg || 'ambalajsız'})`).join(' + ');\n        const text = `HasatDefter Fişi — ${o.customer} | ${detail} | Tutar: ${fmtTRY(o.saleTotal)} | Teslim: ${o.delivery} | Ödeme: ${o.payment}`;
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => showToast('Fiş kopyalanamadı.'));
         showToast('Sipariş fişi hazırlandı.');
         return;
@@ -2560,9 +2560,13 @@
         const o = state.orders.find(x => x.id === editId);
         if (!o) return;
         const oldLines = orderLinesOf(o);
-        if (oldLines.length !== 1) { showToast('Eski çok ürünlü sipariş doğrudan düzenlenemez; mevcut kayıt korunuyor.'); return; }
-        const line = oldLines[0];
-        draftOrderLines = [{ product: line.product || o.product, qty: Number(line.qty) || Number(o.qty) || 1, qtyUnit: line.product === 'Zeytinyağı' || o.product === 'Zeytinyağı' ? 'L' : 'kg', pkg: line.pkg || '', unitPrice: Number(line.unitPrice) || ((Number(o.saleTotal) || 0) / Math.max(1, Number(o.qty) || 1)), listUnitPriceSnapshot: Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product || o.product, line.pkg || '', Number(line.qty) || Number(o.qty) || 1), discountPct: Number(line.discountPct) || Number(o.discountPct) || 0 }];
+        draftOrderLines = oldLines.map(line => {
+          const product = line.product || o.product;
+          const qty = Number(line.qty) || Number(o.qty) || 1;
+          const pkg = line.pkg || '';
+          const listUnitPriceSnapshot = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(product, pkg, qty);
+          return { ...line, product, qty, qtyUnit: line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg'), pkg, unitPrice: Number(line.unitPrice) || ((Number(o.saleTotal) || 0) / Math.max(1, qty)), listUnitPriceSnapshot, discountPct: Number(line.discountPct) || 0 };
+        });
         editingOrderId = o.id;
         renderCustomerSelect(o.customer);
         document.getElementById('orderCustomer').value = o.customer || '';

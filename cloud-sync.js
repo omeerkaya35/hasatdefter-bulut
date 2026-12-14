@@ -257,6 +257,13 @@
       dispose,
       isSignedIn: () => !!user,
       getUser: () => user,
+      getAccessToken: async () => {
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        const token = data && data.session && data.session.access_token;
+        if (!token) throw new Error('Yapay zekâ danışmanı için HasatDefter bulut hesabınıza giriş yapmalısınız.');
+        return token;
+      },
       getRevision: () => revision
     };
   }

@@ -286,6 +286,115 @@
     }));
   }
 
+  function aggregateSalesByProduct(orders = []) {
+    const result = {};
+    for (const order of (Array.isArray(orders) ? orders : [])) {
+      if (!order || typeof order !== 'object') continue;
+      const lines = Array.isArray(order.lines) && order.lines.length ? order.lines : [order];
+      for (const line of lines) {
+        const name = String(line.product || order.product || 'Belirtilmemiş');
+        const row = result[name] || (result[name] = { orderLines: 0, quantity: 0, revenue: 0 });
+        const qty = Math.max(0, Number(line.qty) || 0);
+        // unitPrice is already the realized, discounted price.
+        const lineRevenue = lines.length === 1 && Number.isFinite(Number(order.saleTotal))
+          ? Math.max(0, Number(order.saleTotal) || 0)
+          : qty * Math.max(0, Number(line.unitPrice) || 0);
+        row.orderLines += 1;
+        row.quantity += qty;
+        row.revenue += lineRevenue;
+      }
+    }
+    return result;
+  }
+
+  function mergeHistoricalOrders(orders = [], maxDays = 3) {
+    const source = Array.isArray(orders) ? orders.filter(Boolean) : [];
+    const dayOf = order => String(order.orderDate || order.date || (order.createdAt || '').slice(0, 10)).slice(0, 10);
+    const ordinal = key => {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(key)) return NaN;
+      const [y, m, d] = key.split('-').map(Number);
+      return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+    };
+    const snapshot = order => ({
+      id: order.id || null, orderDate: dayOf(order), saleTotal: Number(order.saleTotal) || 0,
+      payment: order.payment || 'Ödenmedi', collected: getOrderCollected(order),
+      delivery: order.delivery || 'Teslim Edilmedi', deliveryDate: order.deliveryDate || '',
+      lines: (Array.isArray(order.lines) && order.lines.length ? order.lines : [order])
+        .map(line => ({ ...line })),
+      stockMovements: (order.stockMovements || []).map(m => ({ ...m })),
+      pkgCost: Number(order.pkgCost) || 0, shippingCost: Number(order.shippingCost) || 0,
+      note: order.note || ''
+    });
+    const entries = source.map((order, index) => ({ order: { ...order }, index, day: ordinal(dayOf(order)) }))
+      .sort((a, b) => (Number.isFinite(a.day) ? a.day : Number.MAX_SAFE_INTEGER) -
+        (Number.isFinite(b.day) ? b.day : Number.MAX_SAFE_INTEGER) || a.index - b.index);
+    const groups = [];
+    for (const entry of entries) {
+      const order = entry.order;
+      const customer = String(order.customer || '').trim().toLocaleLowerCase('tr-TR');
+      const delivery = order.delivery || 'Teslim Edilmedi';
+      const deducted = order.stockDeducted === true;
+      const group = customer && Number.isFinite(entry.day) ? groups.find(g =>
+        g.customer === customer && g.delivery === delivery && g.stockDeducted === deducted &&
+        Math.max(g.endDay, entry.day) - Math.min(g.startDay, entry.day) <= Math.max(0, Number(maxDays) || 0)
+      ) : null;
+      if (!group) {
+        const firstLines = Array.isArray(order.lines) && order.lines.length
+          ? order.lines.map(line => ({ ...line })) : [snapshot(order).lines[0]];
+        const initial = { ...order, lines: firstLines };
+        groups.push({
+          order: initial, customer, delivery, stockDeducted: deducted,
+          startDay: entry.day, endDay: entry.day,
+          originals: Array.isArray(order.mergedOrderRecords)
+            ? order.mergedOrderRecords.map(item => ({ ...item })) : [snapshot(order)]
+        });
+        continue;
+      }
+      const target = group.order;
+      const incomingLines = Array.isArray(order.lines) && order.lines.length
+        ? order.lines : [snapshot(order).lines[0]];
+      const total = (Number(target.saleTotal) || 0) + (Number(order.saleTotal) || 0);
+      const collected = getOrderCollected(target) + getOrderCollected(order);
+      target.lines.push(...incomingLines.map(line => ({ ...line })));
+      target.saleTotal = Number(total.toFixed(2));
+      target.pkgCost = (Number(target.pkgCost) || 0) + (Number(order.pkgCost) || 0);
+      target.shippingCost = (Number(target.shippingCost) || 0) + (Number(order.shippingCost) || 0);
+      target.pkgCount = (Number(target.pkgCount) || 0) + (Number(order.pkgCount) || 0);
+      target.stockMovements = [...(target.stockMovements || []), ...(order.stockMovements || [])].map(m => ({ ...m }));
+      target.payment = collected + 0.005 >= total ? 'Ödendi' : 'Ödenmedi';
+      target.collectedAmount = target.payment === 'Ödendi' ? target.saleTotal : 0;
+      if (target.payment === 'Ödenmedi' && collected > 0) target.legacyPartialCollectedAmount = Number(collected.toFixed(2));
+      else delete target.legacyPartialCollectedAmount;
+      target.note = [target.note, order.note].filter(Boolean).join(' | ').slice(0, 500);
+      target.deliveryDate = [target.deliveryDate, order.deliveryDate].filter(Boolean).sort().slice(-1)[0] || '';
+      if (entry.day < group.startDay) target.orderDate = dayOf(order);
+      group.startDay = Math.min(group.startDay, entry.day);
+      group.endDay = Math.max(group.endDay, entry.day);
+      target.mergeWindowStart = dayOf({ orderDate: new Date(group.startDay * 86400000).toISOString().slice(0, 10) });
+      target.mergeWindowEnd = dayOf({ orderDate: new Date(group.endDay * 86400000).toISOString().slice(0, 10) });
+      group.originals.push(...(Array.isArray(order.mergedOrderRecords)
+        ? order.mergedOrderRecords.map(item => ({ ...item })) : [snapshot(order)]));
+      target.mergedOrderIds = group.originals.map(item => item.id).filter(Boolean);
+      target.mergedOrderRecords = group.originals;
+      const first = target.lines[0];
+      target.product = first.product || target.product;
+      target.qty = Number(first.qty) || 0;
+      target.qtyUnit = first.qtyUnit || target.qtyUnit;
+      target.pkg = first.pkg || target.pkg;
+      target.stockDeducted = deducted;
+    }
+    return groups.sort((a, b) => (a.startDay || 0) - (b.startDay || 0) || a.order.id?.localeCompare(b.order.id || '') || 0)
+      .map(group => {
+        if (group.originals.length > 1) {
+          group.order.mergedOrderIds = group.originals.map(item => item.id).filter(Boolean);
+          group.order.mergedOrderRecords = group.originals;
+          group.order.mergeWindowStart = group.order.mergeWindowStart || dayOf(group.order);
+          group.order.mergeWindowEnd = group.order.mergeWindowEnd || dayOf(group.order);
+        }
+        return group.order;
+      });
+  }
+
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
     let remaining = Math.max(0, Number(quantity) || 0);
     const matches = stockMatches(stock, product);
@@ -336,6 +445,8 @@
     getOrderCollected,
     calculateSalesFinancials,
     aggregateDailySales,
+    aggregateSalesByProduct,
+    mergeHistoricalOrders,
     applyFifoStockDelta
   });
 });

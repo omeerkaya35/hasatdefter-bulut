@@ -41,6 +41,7 @@ test('ambalaj adetleri ürün ve gerçek miktara göre hesaplanır', () => {
   assert.equal(Logic.getPackageCount('Ceviz', 12, ''), 3);
 });
 
+// Keep historical procurement category labels compatible with current order product names.
 test('kuru incir çeşitleri ortak stok kategorisine bağlanır', () => {
   assert.equal(Logic.getStockCategory('Kuru İncir Duble Premium'), 'Kuru İncir');
   assert.equal(Logic.getStockCategory('Kuru İncir A3'), 'Kuru İncir');

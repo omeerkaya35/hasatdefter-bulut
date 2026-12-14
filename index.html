@@ -1917,7 +1917,7 @@
       const productNote = document.getElementById('productProfitabilityNote');
       if (productNote) {
         const incompleteProducts = productRows.filter(row => row.incompleteOrders > 0).length;
-        productNote.textContent = `Ürün maliyeti siparişlerdeki FIFO stok hareketlerinden alınır. Ambalaj ve nakliye sipariş maliyetleri ürünlere dağıtılır. ${incompleteProducts ? incompleteProducts + ' ürün grubunda eksik maliyet bulunan sipariş var; bu grupların kârı gösterilmez.' : 'Ürün maliyet kayıtları tamam.'} ${(state.operatingExpenses || []).length ? 'Kayıtlı işletme giderleri ciro payına göre dağıtıldı.' : 'İşletme gideri kaydı yok; bu nedenle gerçek net kâr, kaydedilmiş giderler üzerinden hesaplanır ve kayıt dışı giderleri içermez.'}`;
+        productNote.textContent = `Ürün maliyeti FIFO stok hareketlerinden alınır. Siparişin gerçek toplam ambalaj maliyeti ürün satırlarına, kayıtlı güncel ambalaj birim fiyatlarının ağırlığıyla dağıtılır; geçmiş ambalaj fiyatı satır bazında saklanmadığından bu ürün bazlı dağıtım tahsisidir. Nakliye de ciro payına göre dağıtılır. ${incompleteProducts ? incompleteProducts + ' ürün grubunda eksik maliyet bulunan sipariş var; bu grupların kârı gösterilmez.' : 'Ürün maliyet kayıtları tamam.'} ${(state.operatingExpenses || []).length ? 'Kayıtlı işletme giderleri ciro payına göre dağıtıldı.' : 'İşletme gideri kaydı yok; bu nedenle gerçek net kâr, kaydedilmiş giderler üzerinden hesaplanır ve kayıt dışı giderleri içermez.'}`;
       }
       const note = document.getElementById('financialDataQualityNote');
       if (note) {

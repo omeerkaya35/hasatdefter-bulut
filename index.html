@@ -314,6 +314,8 @@
         <button role="tab" aria-selected="false" data-tab="reminders" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Hatırlatmalar</button>
         <button role="tab" aria-selected="false" data-tab="non-sales" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Satış Dışı Çıkışlar</button>
         <button role="tab" aria-selected="false" data-tab="ai-report" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Yapay Zekâ Raporu</button>
+        <button role="tab" aria-selected="false" data-tab="cost-management" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Maliyet Yönetimi</button>
+        <button role="tab" aria-selected="false" data-tab="smart-analysis" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition whitespace-nowrap">Akıllı İşletme Analizi</button>
       </nav>
     </div>
   </header>
@@ -333,15 +335,15 @@
         </div>
         <div class="card p-5">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
-            <span>Seçili Reçete Net Kârı</span>
+            <span>Seçili Reçete Brüt Katkısı</span>
             <i data-lucide="trending-up" class="w-4 h-4 text-olive-700"></i>
           </div>
           <p id="kpiNetProfit" class="text-2xl font-bold mt-2 tracking-tight text-olive-800">₺0</p>
-          <p id="kpiProfitMeta" class="text-xs text-[#60675e] mt-1">Ambalaj ve kargo dâhil</p>
+          <p id="kpiProfitMeta" class="text-xs text-[#60675e] mt-1">Sabit işletme giderleri hariç</p>
         </div>
         <div class="card p-5">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
-            <span>Net Kâr Marjı</span>
+            <span>Reçete Brüt Katkı Oranı</span>
             <i data-lucide="percent" class="w-4 h-4 text-amberwarm-600"></i>
           </div>
           <p id="kpiMargin" class="text-2xl font-bold mt-2 tracking-tight">0%</p>
@@ -1027,6 +1029,12 @@
       </div>
     </section>
 
+<section id="panel-cost-management" class="hidden space-y-6">
+<div class="card p-5 space-y-3"><h2 class="text-xl font-bold">Maliyet Yönetimi</h2><p class="text-sm text-[#60675e]">Tedarik kayıtları parti bazında listelenir. Yeni ambalaj alımları tarihçeye eklenir ve mevcut stok ile ağırlıklı ortalama birim maliyet güncellenir. Eski alım fiyatı kaydı olmayan ambalajların geçmiş fiyatı tahmin edilmez.</p><div id="costKpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div></div>
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-5"><div class="card p-5"><h3 class="font-semibold mb-3">Tedarik partileri</h3><div id="costLotTable" class="overflow-x-auto text-sm"></div></div><div class="card p-5"><h3 class="font-semibold mb-3">Mevcut stok maliyeti</h3><div id="costStockTable" class="space-y-2 text-sm"></div></div></div>
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-5"><div class="card p-5 space-y-3"><h3 class="font-semibold">Ambalaj satın alma kaydı</h3><form id="costPackageForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><select id="costPackageName" required class="px-3 py-2 text-sm rounded-lg border"><option value="">Ambalaj seçin</option></select><input id="costPackageDate" type="date" required class="px-3 py-2 text-sm rounded-lg border"/><input id="costPackageQty" type="number" min="1" step="1" required placeholder="Adet" class="px-3 py-2 text-sm rounded-lg border"/><input id="costPackageUnitPrice" type="number" min="0.01" step="0.01" required placeholder="Birim alış fiyatı ₺" class="px-3 py-2 text-sm rounded-lg border"/><button class="sm:col-span-2 px-4 py-2 rounded-xl bg-olive-800 text-white" type="submit">Ambalaj alımını kaydet</button></form><div id="costPackageHistory" class="space-y-2 text-xs"></div></div>
+<div class="card p-5 space-y-3"><h3 class="font-semibold">Sabit işletme giderleri</h3><p class="text-xs text-[#60675e]">Elektrik, telefon, depolama, araç vb. giderleri kaydedin. Bu kayıtlar olmadan net kâr iddiasında bulunulmaz.</p><form id="operatingExpenseForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><input id="operatingExpenseDate" type="date" required class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseName" required placeholder="Gider adı" class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseAmount" type="number" min="0.01" step="0.01" required placeholder="Tutar ₺" class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseNote" placeholder="Açıklama (isteğe bağlı)" class="px-3 py-2 text-sm rounded-lg border"/><button class="sm:col-span-2 px-4 py-2 rounded-xl bg-olive-800 text-white" type="submit">Gideri kaydet</button></form><div id="operatingExpenseHistory" class="space-y-2 text-xs"></div></div></div></section>
+<section id="panel-smart-analysis" class="hidden space-y-6"><div class="card p-5 space-y-3"><h2 class="text-xl font-bold">Akıllı İşletme Analizi</h2><p class="text-sm text-[#60675e]">110 hazır soru. Yanıtlar uygulamadaki kayıtlar üzerinden yerel olarak hesaplanır; ücretli yapay zekâ servisi kullanılmaz. Eksik veri varsa açıkça belirtilir.</p><input id="analysisQuestionSearch" type="search" placeholder="Sorularda ara..." class="w-full px-3 py-2 rounded-lg border"/><div id="analysisQuestionGroups" class="space-y-3"></div></div><div class="card p-5 space-y-3"><div class="flex items-center justify-between"><h3 class="font-semibold">Analiz sonucu</h3><button id="clearAnalysisAnswer" type="button" class="text-xs underline">Temizle</button></div><div id="analysisAnswer" class="rounded-xl bg-[#f4f7f3] border p-4 text-sm whitespace-pre-wrap">Bir soru seçin.</div></div></section>
     <section id="panel-ai-report" class="hidden space-y-6">
       <div class="card p-6 space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-4">
@@ -1121,6 +1129,8 @@
       weeklyClosings: [],
       consignments: [],
       procurements: [],
+      packagingPurchases: [],
+      operatingExpenses: [],
       wasteLogs: [],
       customerGroups: [],
       reminders: [],
@@ -1142,7 +1152,7 @@
       for (const key of ['calc', 'pkgCosts', 'pkgStock', 'listPrices']) {
         merged[key] = { ...(base[key] || {}), ...(source[key] && typeof source[key] === 'object' ? source[key] : {}) };
       }
-      const arrayKeys = ['stock', 'tasks', 'customers', 'orders', 'weeklyClosings', 'consignments', 'procurements', 'wasteLogs', 'customerGroups', 'reminders'];
+      const arrayKeys = ['stock', 'tasks', 'customers', 'orders', 'weeklyClosings', 'consignments', 'procurements', 'packagingPurchases', 'operatingExpenses', 'wasteLogs', 'customerGroups', 'reminders'];
       for (const key of arrayKeys) {
         merged[key] = Array.isArray(source[key])
           ? source[key].filter(item => item && typeof item === 'object' && !Array.isArray(item))
@@ -1347,10 +1357,12 @@
       document.querySelectorAll('[role="tab"]').forEach(btn => {
         btn.setAttribute('aria-selected', String(btn.dataset.tab === tabName));
       });
-      ['overview', 'stock', 'procurement', 'orders', 'packaging', 'calculator', 'tasks', 'reminders', 'non-sales', 'ai-report'].forEach(name => {
+      ['overview', 'stock', 'procurement', 'orders', 'packaging', 'calculator', 'tasks', 'reminders', 'non-sales', 'ai-report', 'cost-management', 'smart-analysis'].forEach(name => {
         document.getElementById('panel-' + name).classList.toggle('hidden', name !== tabName);
       });
       renderCharts();
+      if (tabName === 'cost-management') renderCostManagement();
+      if (tabName === 'smart-analysis') renderAnalysisQuestions();
     }
 
     function renderAll() {
@@ -3047,6 +3059,56 @@
       }
     });
 
+    const ANALYSIS_QUESTION_GROUPS = [
+      ['Satış ve Ciro',['Bugüne kadar toplam satış cirom ne kadar?','Bu ay toplam satış cirom ne kadar?','Bu yıl toplam satış cirom ne kadar?','Geçen aya göre satış cirom ne kadar değişti?','Geçen yılın aynı dönemine göre satışlarım nasıl değişti?','En çok satış yaptığım ay hangisi?','En az satış yaptığım ay hangisi?','Haftalık ortalama satış tutarım ne kadar?','Satış miktarım ve satış cirom zaman içinde nasıl değişiyor?','Toplam satış miktarım ürün bazında nedir?']],
+      ['Müşteri Analizi',['En çok satış yaptığım müşteriler kimler?','En az satış yaptığım müşteriler kimler?','En yüksek ciroyu hangi müşteriden elde ettim?','En düzenli sipariş veren müşteriler kimler?','Uzun süredir sipariş vermeyen müşteriler hangileri?','Hangi müşterilerin toplam alışveriş tutarı en yüksek?','Hangi müşterilerin ödenmemiş borcu var?','Müşteri başına ortalama satış tutarım ne kadar?','Yeni müşterilerden elde ettiğim ciro ne kadar?','Hangi müşteriler satışlarımın büyük bölümünü oluşturuyor?']],
+      ['Ürün ve Kârlılık',['En çok sattığım ürün hangisi?','En az sattığım ürün hangisi?','Ürün bazında toplam satış miktarım nedir?','Ürün bazında toplam satış cirom nedir?','Ürün bazında brüt kârım ne kadar?','En yüksek brüt kâr oranına sahip ürün hangisi?','En düşük brüt kâr oranına sahip ürün hangisi?','Hangi ürünün satış fiyatını artırmam gerekiyor?','Hangi ürünün maliyeti satış fiyatına göre çok yüksek?','Ürünlerimin kârlılık sıralaması nasıl?']],
+      ['Parti ve Maliyet',['Her ürünün güncel birim maliyeti nedir?','Her ürünün ağırlıklı ortalama maliyeti nedir?','Parti bazında alış maliyetlerim nasıl değişti?','Partilerde nakliye ve diğer doğrudan giderler ne kadar?','Mevcut stokumun FIFO yöntemine göre toplam maliyeti nedir?','Satılmış ürünlerin FIFO yöntemine göre maliyeti nedir?','Ürün maliyetlerimdeki artışın temel nedeni nedir?','Bu dönem toplam ürün tedarik maliyetim nedir?','Stok partilerimin kalan miktar ve değeri nedir?','Ambalaj maliyetleri ürün maliyetini nasıl etkiliyor?']],
+      ['Tedarikçi ve Satın Alma',['Tedarikçi bazında toplam alış tutarım nedir?','Tedarikçi bazında ortalama alış fiyatım nedir?','Hangi tedarikçiden daha uygun fiyatla alım yaptım?','Tedarikçilerimin fiyatları zaman içinde nasıl değişti?','Son alımlarımda birim maliyetim ne kadar değişti?','Toplam nakliye ve tedarik giderim ne kadar?','Hangi ürün için yeniden tedarik yapmam gerekiyor?','Tedarikçi borçlarımın toplamı ne kadar?','Alım miktarı ve birim fiyat arasında nasıl bir ilişki var?','Tedarik alımlarımın dönemlere göre dağılımı nedir?']],
+      ['Stok ve Ambalaj',['Mevcut ürün stoklarımın miktarı nedir?','Mevcut ürün stoklarımın mali değeri nedir?','Hangi ürünün stoğu kritik seviyede?','Stoklarım mevcut satış hızımla kaç gün yeter?','Ambalaj stoklarımın mevcut miktarı nedir?','Ambalaj stoklarımın toplam mali değeri nedir?','Ambalaj türlerine göre güncel birim maliyetim nedir?','Hangi ambalajı ne zaman ve hangi fiyattan satın aldım?','Hangi ürün ve ambalajlar için stok takibi öncelikli?','Toplam stok değerimin ürün ve ambalaj dağılımı nedir?']],
+      ['Tahsilat ve Nakit',['Toplam tahsil ettiğim tutar ne kadar?','Toplam tahsil edilmemiş alacağım ne kadar?','Bu ay ne kadar tahsilat yaptım?','Bu ay ne kadar tahsilat bekliyorum?','En yüksek alacağı bulunan müşteriler kimler?','Vadesi geçmiş veya gecikmiş alacaklarım var mı?','Satışlarımın ne kadarı tahsil edilmiş durumda?','Tedarikçilere ödenmemiş borcum ne kadar?','Belirli bir dönemde satış ve tahsilat farkım ne kadar?','Mevcut alacak ve borç durumum işletme açısından ne gösteriyor?']],
+      ['Fiyatlandırma ve İndirim',['Ürün bazında uyguladığım ortalama indirim oranı nedir?','En fazla indirim yaptığım müşteriler kimler?','İndirimler toplam brüt kârımı ne kadar etkiledi?','Bir ürünü zarar etmeden satabileceğim en düşük fiyat nedir?','Hedeflediğim brüt kâr oranına göre satış fiyatım ne olmalı?','Mevcut fiyatlarımı artırmam gereken ürünler hangileri?','Hangi müşteriye uyguladığım indirim kârlılığımı fazla düşürüyor?','Liste fiyatı ile gerçekleşen satış fiyatı arasındaki fark nedir?','Farklı satış fiyatı senaryolarında tahmini brüt kârım ne olur?','Ürün bazında ortalama gerçekleşen satış fiyatım nedir?']],
+      ['Sipariş ve Teslimat',['Toplam kaç sipariş aldım?','Bu ay kaç sipariş aldım?','Teslim edilmiş siparişlerimin toplam tutarı nedir?','Henüz teslim edilmemiş siparişler hangileri?','Ödemesi yapılmamış siparişler hangileri?','En yüksek tutarlı siparişler hangileri?','Ortalama sipariş tutarım ne kadar?','En çok sipariş hangi müşteriden geliyor?','Zamanında teslim edemediğim siparişler var mı?','Sipariş miktarı ile gerçekleşen satış miktarı arasında fark var mı?']],
+      ['Fire, Hediye ve Konsinye',['Bugüne kadar toplam ne kadar ürün fire verdim?','Fire kayıtlarının toplam maliyeti ne kadar?','Ne kadar ürünü hediye veya numune olarak çıkardım?','Hediye ve numune çıkışlarının toplam maliyeti nedir?','Konsinye olarak verdiğim ürünlerin toplam miktarı nedir?','Konsinyedeki ürünlerin toplam maliyeti nedir?','Konsinye satışlardan elde ettiğim gelir ne kadar?','Henüz geri dönmeyen konsinye ürünler hangileri?','Fire, hediye ve numune çıkışları brüt kârımı ne kadar etkiledi?','Ürün bazında satış dışı çıkış miktarları nasıl değişti?']],
+      ['Dönem Karşılaştırmaları',['Bu ay ile geçen ayın satışlarını karşılaştır.','Bu yıl ile geçen yılın satışlarını karşılaştır.','Aylara göre satış cirom nasıl değişti?','Aylara göre ürün maliyetlerim nasıl değişti?','Aylara göre brüt kârım nasıl değişti?','Bu yıl en başarılı satış dönemim hangisi?','Bu yıl en düşük performans gösteren dönem hangisi?','Satış miktarı ile maliyet artışını dönemlere göre karşılaştır.','Müşteri bazında dönemsel satış değişimini göster.','Son üç ayın satış, maliyet ve brüt kâr eğilimini değerlendir.']],
+      ['Yönetici Uyarıları',['Şu anda işletmemde en acil çözmem gereken üç konu nedir?','Hangi ürünlerin stoklarını yenilemeliyim?','Mevcut stok ve satış hızına göre ne zaman yeniden alım yapmalıyım?','İşletmemin toplam brüt kârı ne kadar?','Sabit giderlerimi de hesaba kattığımda net kârım ne kadar?','Satış, maliyet ve tahsilat verilerime göre işletmenin genel durumu nedir?','Önümüzdeki dönem için hangi somut işletme kararlarını almalıyım?','Sabit işletme giderlerimin toplamı ne kadar?','Maliyet artışları ve açık alacaklar birlikte değerlendirildiğinde risklerim nelerdir?','Kayıtlarıma göre en önemli üç maliyet kontrolü önerin nedir?']]
+    ];
+    const REMOVED_ANALYSIS_QUESTIONS = new Set(['Günlük ortalama satış tutarım ne kadar?','En düşük maliyetle aldığım parti hangisi?','En yüksek maliyetle aldığım parti hangisi?','Son alışım önceki alışlarıma göre ne kadar pahalı?','En fazla alım yaptığım tedarikçi kim?','En hızlı tükenen ürün hangisi?','En yavaş tükenen ürün hangisi?','Ürünlerimin mevcut satış fiyatları maliyetlerini karşılıyor mu?','Hangi ürünlerde zarar etme riski bulunuyor?','Hangi müşterilerden tahsilat takibi yapmalıyım?']);
+    function renderAnalysisQuestions(){const host=document.getElementById('analysisQuestionGroups');if(!host)return;const term=(document.getElementById('analysisQuestionSearch').value||'').toLocaleLowerCase('tr');host.innerHTML=ANALYSIS_QUESTION_GROUPS.map(g=>{const rows=g[1].filter(q=>!REMOVED_ANALYSIS_QUESTIONS.has(q)&&q.toLocaleLowerCase('tr').includes(term));if(!rows.length)return '';return '<details class="rounded-xl border p-3" open><summary class="cursor-pointer font-semibold text-sm">'+escapeHtml(g[0])+' ('+rows.length+')</summary><div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-3">'+rows.map(q=>'<button type="button" data-analysis-question="'+escapeHtml(q)+'" class="text-left text-sm p-3 rounded-lg border hover:bg-[#f4f7f3]">'+escapeHtml(q)+'</button>').join('')+'</div></details>';}).join('')||'<p class="text-sm">Eşleşen soru yok.</p>';}
+    function answerCatalogQuestion(q){
+      const orders=state.orders||[],procs=state.procurements||[],stock=state.stock||[];const sum=(a,b)=>a+(Number(b)||0);
+      const revenue=orders.reduce((a,o)=>a+(Number(o.saleTotal)||0),0),collected=orders.reduce((a,o)=>a+getOrderCollected(o),0),receivable=Math.max(0,revenue-collected),buy=procs.reduce((a,p)=>a+procurementTotal(p),0),stockValue=stock.reduce((a,x)=>a+(Number(x.qty)||0)*(Number(x.cost)||0),0),pkgValue=Object.keys(state.pkgStock||{}).reduce((a,k)=>a+(Number(state.pkgStock[k])||0)*(Number(state.pkgCosts[k])||0),0);
+      const money=fmtTRY, ql=q.toLocaleLowerCase('tr'),today=new Date(),month=today.toISOString().slice(0,7),thisMonth=orders.filter(o=>String(o.date||'').slice(0,7)===month);
+      const customers={};orders.forEach(o=>{const n=o.customer||'Belirtilmemiş';customers[n]=(customers[n]||0)+(Number(o.saleTotal)||0);});
+      if(ql.includes('tahsil')||ql.includes('alacak')||ql.includes('borç'))return 'Toplam ciro: '+money(revenue)+'\nTahsilat: '+money(collected)+'\nAçık müşteri alacağı: '+money(receivable)+'\nTedarikçi borçları: mevcut tedarik kayıtlarının ödeme alanı ile doğrulanmalıdır.';
+      if(ql.includes('ambalaj'))return 'Ambalaj stoğu: '+Object.keys(state.pkgStock||{}).map(k=>k+': '+state.pkgStock[k]).join(' · ')+'\nKayıtlı maliyetle stok değeri: '+money(pkgValue)+'\nYeni alım geçmişi: '+((state.packagingPurchases||[]).length)+' kayıt.';
+      if(ql.includes('parti')||ql.includes('fifo')||ql.includes('maliyet')||ql.includes('tedarik'))return 'Tedarik partileri: '+procs.length+'\n'+(procs.map(p=>(p.date||'Tarih yok')+' · '+(p.product||'Ürün')+' · '+(Number(p.qty)||0)+' miktar · '+money(procurementTotal(p))+' toplam · '+money(Number(p.qty)>0?procurementTotal(p)/Number(p.qty):0)+' birim').join('\n')||'Tedarik kaydı yok.')+'\nMevcut stok değeri: '+money(stockValue)+'. FIFO satış maliyeti için satış hareketleriyle parti eşleşmesi gerekir.';
+      if(ql.includes('stok')||ql.includes('yenile'))return stock.length?stock.map(x=>x.name+': '+x.qty+' '+(x.unit||'')+' · '+money((Number(x.qty)||0)*(Number(x.cost)||0))).join('\n')+'\nToplam stok değeri: '+money(stockValue):'Stok kaydı bulunmuyor.';
+      if(ql.includes('müşteri'))return Object.keys(customers).length?Object.keys(customers).sort((a,b)=>customers[b]-customers[a]).map(k=>k+': '+money(customers[k])).join('\n'):'Müşteri sipariş kaydı bulunmuyor.';
+      if(ql.includes('sipariş')||ql.includes('teslim'))return 'Sipariş: '+orders.length+'\nTeslim edilen: '+orders.filter(o=>o.delivery==='Teslim Edildi').length+'\nTeslim bekleyen: '+orders.filter(o=>o.delivery!=='Teslim Edildi').length+'\nÖdenen: '+orders.filter(o=>o.payment==='Ödendi').length+'\nÖdenmeyen: '+orders.filter(o=>o.payment!=='Ödendi').length;
+      if(ql.includes('fire')||ql.includes('hediye')||ql.includes('numune')||ql.includes('konsinye'))return 'Satış dışı çıkış kayıtları: '+(state.wasteLogs||[]).length+'\nKonsinye kayıtları: '+(state.consignments||[]).length+'\nMaliyet etkisi alanları kayıtlarda yoksa hesaplanamaz.';
+      if(ql.includes('ay')||ql.includes('yıl')||ql.includes('dönem'))return 'Bu ay ('+month+') ciro: '+money(thisMonth.reduce((a,o)=>a+(Number(o.saleTotal)||0),0))+'\nTüm dönem ciro: '+money(revenue)+'\nTarihli sipariş sayısı: '+orders.filter(o=>o.date).length+'/'+orders.length;
+      if(ql.includes('ciro')||ql.includes('satış'))return 'Toplam kayıtlı satış cirosu: '+money(revenue)+'\nSipariş sayısı: '+orders.length+'\nTahsilat: '+money(collected);
+      if(ql.includes('net kâr'))return 'Net kâr için FIFO satış maliyeti, ambalaj, nakliye ve sabit giderlerin eksiksiz kaydı gerekir. Kaydedilmiş sabit gider toplamı: '+money((state.operatingExpenses||[]).reduce((a,x)=>a+(Number(x.amount)||0),0));
+      return 'Bu sorunun kesin yanıtı için gerekli veri alanları mevcut kayıtlarda doğrulanamıyor. Uygulama tahmin üretmedi.';
+    }
+    function renderCostManagement(){
+      const el=document.getElementById('costKpis');if(!el)return;const lots=state.procurements||[],stock=state.stock||[],v=stock.reduce((a,x)=>a+(Number(x.qty)||0)*(Number(x.cost)||0),0),p=Object.keys(state.pkgStock||{}).reduce((a,k)=>a+(Number(state.pkgStock[k])||0)*(Number(state.pkgCosts[k])||0),0),expenses=(state.operatingExpenses||[]).reduce((a,x)=>a+(Number(x.amount)||0),0);
+      el.innerHTML=[['Tedarik toplamı',lots.reduce((a,x)=>a+procurementTotal(x),0)],['Mevcut ürün stok değeri',v],['Ambalaj stok değeri',p],['Sabit gider kaydı',expenses]].map(x=>'<div class="rounded-xl border p-3"><p class="text-xs text-[#69766d]">'+x[0]+'</p><p class="text-lg font-bold">'+fmtTRY(x[1])+'</p></div>').join('');
+      document.getElementById('costLotTable').innerHTML=lots.length?'<table class="w-full text-xs"><thead><tr><th>Tarih</th><th>Ürün / tedarikçi</th><th>Miktar</th><th>Toplam</th><th>Birim</th></tr></thead><tbody>'+lots.map(x=>{const q=Number(x.qty)||0;return '<tr><td>'+(x.date||'—')+'</td><td>'+escapeHtml((x.product||'')+' / '+(x.supplier||''))+'</td><td>'+q+'</td><td>'+fmtTRY(procurementTotal(x))+'</td><td>'+fmtTRY(q?procurementTotal(x)/q:0)+'</td></tr>';}).join('')+'</tbody></table>':'<p>Tedarik kaydı yok.</p>';
+      document.getElementById('costStockTable').innerHTML=stock.map(x=>'<div class="flex justify-between border-b py-2"><span>'+escapeHtml(x.name)+' · '+(Number(x.qty)||0)+' × '+fmtTRY(Number(x.cost)||0)+'</span><strong>'+fmtTRY((Number(x.qty)||0)*(Number(x.cost)||0))+'</strong></div>').join('')||'<p>Stok kaydı yok.</p>';
+      document.getElementById('costPackageHistory').innerHTML=(state.packagingPurchases||[]).slice().reverse().map(x=>'<div class="flex justify-between border-b py-1"><span>'+escapeHtml(x.date)+' · '+escapeHtml(x.name)+' · '+x.qty+' adet</span><strong>'+fmtTRY(x.unitPrice)+'/adet</strong></div>').join('')||'<p>Henüz ambalaj alımı kaydı yok.</p>';
+      document.getElementById('operatingExpenseHistory').innerHTML=(state.operatingExpenses||[]).slice().reverse().map(x=>'<div class="flex justify-between border-b py-1"><span>'+escapeHtml(x.date)+' · '+escapeHtml(x.name)+'</span><strong>'+fmtTRY(x.amount)+'</strong></div>').join('')||'<p>Henüz gider kaydı yok.</p>';
+    }
+    function bindCostManagement(){
+      const pkg=document.getElementById('costPackageName');if(pkg&&!pkg.dataset.bound){pkg.innerHTML='<option value="">Ambalaj seçin</option>'+Object.keys(state.pkgCosts||{}).map(x=>'<option value="'+escapeHtml(x)+'">'+escapeHtml(x)+'</option>').join('');pkg.dataset.bound='1';}
+      const today=HasatLogic.toLocalDateKey(new Date());['costPackageDate','operatingExpenseDate'].forEach(id=>{const e=document.getElementById(id);if(e&&!e.value)e.value=today;});
+      const pf=document.getElementById('costPackageForm');if(pf&&!pf.dataset.bound){pf.dataset.bound='1';pf.addEventListener('submit',e=>{e.preventDefault();const name=pkg.value,date=document.getElementById('costPackageDate').value,qty=Number(document.getElementById('costPackageQty').value),unitPrice=Number(document.getElementById('costPackageUnitPrice').value);if(!name||!date||qty<=0||unitPrice<=0)return showToast('Ambalaj bilgilerini kontrol edin.');const prev=structuredClone(state),oldQty=Number(state.pkgStock[name])||0,oldCost=Number(state.pkgCosts[name])||0;state.packagingPurchases=state.packagingPurchases||[];state.packagingPurchases.push({id:'pkg_'+Date.now(),name,date,qty,unitPrice,total:qty*unitPrice});state.pkgStock[name]=oldQty+qty;state.pkgCosts[name]=Number(((oldQty*oldCost+qty*unitPrice)/(oldQty+qty)).toFixed(4));if(!saveState()){state=prev;return;}pf.reset();document.getElementById('costPackageDate').value=today;renderAll();renderCostManagement();showToast('Ambalaj alımı kaydedildi.');});}
+      const ef=document.getElementById('operatingExpenseForm');if(ef&&!ef.dataset.bound){ef.dataset.bound='1';ef.addEventListener('submit',e=>{e.preventDefault();const date=document.getElementById('operatingExpenseDate').value,name=document.getElementById('operatingExpenseName').value.trim(),amount=Number(document.getElementById('operatingExpenseAmount').value),note=document.getElementById('operatingExpenseNote').value.trim();if(!date||!name||amount<=0)return showToast('Gider bilgilerini kontrol edin.');const prev=structuredClone(state);state.operatingExpenses=state.operatingExpenses||[];state.operatingExpenses.push({id:'expense_'+Date.now(),date,name,amount,note});if(!saveState()){state=prev;return;}ef.reset();document.getElementById('operatingExpenseDate').value=today;renderAll();renderCostManagement();showToast('Gider kaydedildi.');});}
+    }
+    document.getElementById('analysisQuestionGroups').addEventListener('click',e=>{const b=e.target.closest('[data-analysis-question]');if(!b)return;document.getElementById('analysisAnswer').textContent=b.dataset.analysisQuestion+'\n\n'+answerCatalogQuestion(b.dataset.analysisQuestion);});
+    document.getElementById('analysisQuestionSearch').addEventListener('input',renderAnalysisQuestions);
+    document.getElementById('clearAnalysisAnswer').addEventListener('click',()=>document.getElementById('analysisAnswer').textContent='Bir soru seçin.');
     function answerAdvisorQuestion(q) {
       const s = q.toLowerCase();
       const rev = state.orders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
@@ -3443,6 +3505,7 @@
 
 
 
+    bindCostManagement(); renderCostManagement(); renderAnalysisQuestions();
     document.querySelectorAll('[role="tab"]').forEach(btn => btn.addEventListener('click', () => { switchTab(btn.dataset.tab); if (btn.dataset.tab === 'ai-report') renderAiSourceReport(); }));
 
     window.addEventListener('load', () => {

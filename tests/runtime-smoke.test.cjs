@@ -937,3 +937,67 @@ test('teslim edilmiş sipariş teslim edilmediye çevrilince ürün ve ambalaj s
   assert.equal(state.stock[0].qty, 10);
   assert.equal(state.pkgStock['5L Teneke'], 10);
 });
+
+
+test('üç günlük aynı müşteri siparişleri tek kayıtta birleşir ve tahsilat geçmişi korunur', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 20, cost: 200 }],
+    pkgStock: { '5L Teneke': 20 }, pkgCosts: { '5L Teneke': 145 },
+    orders: [{
+      id: 'existing-order', customer: 'Test Customer', orderDate: '2026-12-10',
+      mergeWindowStart: '2026-12-10', mergeWindowEnd: '2026-12-10',
+      delivery: 'Teslim Edilmedi', stockDeducted: false, payment: 'Ödenmedi',
+      saleTotal: 100, collectedAmount: 0, legacyPartialCollectedAmount: 40,
+      qty: 1, qtyUnit: 'L', product: 'Zeytinyağı', pkg: 'Ambalajsız',
+      lines: [{ product: 'Zeytinyağı', qty: 1, qtyUnit: 'L', effectiveQty: 1, pkg: 'Ambalajsız', pkgCount: 0, unitPrice: 100 }]
+    }]
+  });
+  harness.el('orderCustomer').value = ' test customer ';
+  harness.el('orderDelivery').value = 'Teslim Edilmedi';
+  harness.el('orderPayment').value = 'Ödenmedi';
+  harness.el('orderDate').value = '2026-12-13';
+  harness.el('orderLinesContainer').handlers.input({
+    target: { value: '2', dataset: { lineIdx: '0', lineField: 'qty' } }
+  });
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+
+  const state = harness.getState();
+  assert.equal(state.orders.length, 1);
+  assert.equal(state.orders[0].id, 'existing-order');
+  assert.equal(state.orders[0].lines.length, 2);
+  assert.equal(state.orders[0].saleTotal, 300);
+  assert.equal(state.orders[0].mergeWindowStart, '2026-12-10');
+  assert.equal(state.orders[0].mergeWindowEnd, '2026-12-13');
+  assert.equal(state.orders[0].payment, 'Ödenmedi');
+  assert.equal(state.orders[0].legacyPartialCollectedAmount, 40);
+  assert.equal(harness.getOrderCollected(state.orders[0]), 40);
+});
+
+test('üç günlük birleştirme teslimat veya stok düşüm durumu farklı siparişleri birleştirmez', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 20, cost: 200 }],
+    pkgStock: { '5L Teneke': 20 }, pkgCosts: { '5L Teneke': 145 },
+    orders: [{
+      id: 'delivered-order', customer: 'Test Customer', orderDate: '2026-12-10',
+      mergeWindowStart: '2026-12-10', mergeWindowEnd: '2026-12-10',
+      delivery: 'Teslim Edildi', stockDeducted: true, payment: 'Ödenmedi',
+      saleTotal: 100, collectedAmount: 0, qty: 1, qtyUnit: 'L',
+      product: 'Zeytinyağı', pkg: 'Ambalajsız',
+      lines: [{ product: 'Zeytinyağı', qty: 1, qtyUnit: 'L', effectiveQty: 1, pkg: 'Ambalajsız', pkgCount: 0, unitPrice: 100 }],
+      stockMovements: [{ stockId: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 0.91, cost: 182 }]
+    }]
+  });
+  harness.el('orderCustomer').value = 'Test Customer';
+  harness.el('orderDelivery').value = 'Teslim Edilmedi';
+  harness.el('orderPayment').value = 'Ödenmedi';
+  harness.el('orderDate').value = '2026-12-11';
+  harness.el('orderLinesContainer').handlers.input({
+    target: { value: '2', dataset: { lineIdx: '0', lineField: 'qty' } }
+  });
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+
+  const state = harness.getState();
+  assert.equal(state.orders.length, 2);
+  assert.equal(state.orders.find(o => o.id === 'delivered-order').delivery, 'Teslim Edildi');
+  assert.equal(state.orders.find(o => o.id === 'delivered-order').qty, 1);
+});

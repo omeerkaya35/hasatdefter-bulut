@@ -2453,9 +2453,12 @@
         return labels.some(value => value === productName || value.startsWith(productName + ' ('));
       });
       const movedQty = matchingMovements.reduce((sum, m) => sum + Math.max(0, Number(m.qty) || 0), 0);
+      const hasProductCostException = (Array.isArray(order.costExceptions) ? order.costExceptions : [])
+        .some(issue => !issue.product || issue.product === productName);
+      const fifoQtyReconciles = Math.abs(movedQty - expectedStockQty) < 0.001;
       const fifoCostComplete = order.stockDeducted === true && expectedStockQty > 0 &&
-        Math.abs(movedQty - expectedStockQty) < 0.001 &&
-        matchingMovements.length > 0 &&
+        matchingMovements.length > 0 && !hasProductCostException &&
+        (order.delivery !== 'Teslim Edildi' || fifoQtyReconciles) &&
         matchingMovements.every(m => !m.missingCost && Number.isFinite(Number(m.cost)) && Number(m.cost) > 0);
       let productCost = 0;
       let productCostComplete = fifoCostComplete;

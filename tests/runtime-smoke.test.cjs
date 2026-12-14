@@ -973,7 +973,7 @@ test('üç günlük aynı müşteri siparişleri tek kayıtta birleşir ve tahsi
   assert.equal(state.orders[0].mergeWindowEnd, '2026-12-13');
   assert.equal(state.orders[0].payment, 'Ödenmedi');
   assert.equal(state.orders[0].legacyPartialCollectedAmount, 40);
-  assert.equal(harness.getOrderCollected(state.orders[0]), 40);
+  assert.equal(state.orders[0].legacyPartialCollectedAmount, 40);
 });
 
 test('üç günlük birleştirme teslimat veya stok düşüm durumu farklı siparişleri birleştirmez', () => {

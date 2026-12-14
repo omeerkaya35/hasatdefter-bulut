@@ -304,6 +304,86 @@
   }
 
 
+  function aggregateProductProfitability(orders = [], operatingExpenses = [], wasteLogs = [], packageCosts = {}) {
+    const rows = {};
+    const delivered = (Array.isArray(orders) ? orders : []).filter(o => o && o.delivery === 'Teslim Edildi');
+    const keyFor = value => {
+      const name = String(value || '').trim().toLocaleLowerCase('tr-TR');
+      if (name.includes('zeytinyağı')) return 'Zeytinyağı';
+      if (name.includes('ceviz')) return 'Ceviz';
+      if (name.includes('incir a3') || name === 'a3') return 'Kuru İncir A3';
+      if (name.includes('incir')) return name.includes('premium') || name.includes('duble')
+        ? 'Kuru İncir Duble Premium' : 'Kuru İncir';
+      return String(value || 'Diğer');
+    };
+    const getRow = name => rows[name] || (rows[name] = {
+      product: name, quantity: 0, revenue: 0, productCost: 0, packageCost: 0,
+      shippingCost: 0, operatingCost: 0, wasteCost: 0, incompleteOrders: 0
+    });
+    let revenueTotal = 0;
+    for (const order of delivered) {
+      const lines = Array.isArray(order.lines) && order.lines.length ? order.lines : [order];
+      const lineData = lines.map(line => {
+        const product = keyFor(line.product || order.product);
+        const qty = Math.max(0, Number(line.qty) || 0);
+        const unitPrice = Number(line.unitPrice);
+        const revenue = line.unitPrice !== null && line.unitPrice !== '' && Number.isFinite(unitPrice)
+          ? qty * Math.max(0, unitPrice) : (lines.length === 1 ? Math.max(0, Number(order.saleTotal) || 0) : 0);
+        return { line, product, qty, revenue, packageEstimate: Math.max(0, Number(line.pkgCount) || 0) *
+          Math.max(0, Number(packageCosts[String(line.pkg || '')]) || 0) };
+      });
+      const lineRevenueSum = lineData.reduce((s, x) => s + x.revenue, 0);
+      const orderRevenue = Math.max(0, Number(order.saleTotal) || 0);
+      const revenueScale = lineRevenueSum > 0 ? orderRevenue / lineRevenueSum : 0;
+      const packageEstimateSum = lineData.reduce((s, x) => s + x.packageEstimate, 0);
+      const movements = getValidCostMovements(order);
+      const movementCosts = {};
+      for (const movement of movements) {
+        const product = keyFor(movement.name || movement.category);
+        movementCosts[product] = (movementCosts[product] || 0) + Number(movement.qty) * Number(movement.cost);
+      }
+      const incomplete = !hasCompleteProductCost(order) || !hasRecordedPackageCost(order);
+      const packageTotal = Math.max(0, Number(order.pkgCost) || 0);
+      for (const item of lineData) {
+        const row = getRow(item.product);
+        const share = lineRevenueSum > 0 ? item.revenue / lineRevenueSum : 1 / lineData.length;
+        row.quantity += item.qty;
+        row.revenue += item.revenue * revenueScale;
+        row.productCost += movementCosts[item.product] || 0;
+        row.packageCost += packageEstimateSum > 0
+          ? packageTotal * item.packageEstimate / packageEstimateSum
+          : packageTotal * share;
+        row.shippingCost += Math.max(0, Number(order.shippingCost) || 0) * share;
+        if (incomplete) row.incompleteOrders += 1;
+      }
+      revenueTotal += orderRevenue;
+    }
+    const expenseTotal = (Array.isArray(operatingExpenses) ? operatingExpenses : [])
+      .reduce((s, item) => s + Math.max(0, Number(item && item.amount) || 0), 0);
+    const allocatableRevenue = Object.values(rows).reduce((s, row) => s + row.revenue, 0);
+    for (const row of Object.values(rows)) {
+      const share = allocatableRevenue > 0 ? row.revenue / allocatableRevenue : 0;
+      row.operatingCost = expenseTotal * share;
+    }
+    for (const waste of (Array.isArray(wasteLogs) ? wasteLogs : [])) {
+      const product = keyFor(waste && waste.product);
+      const row = getRow(product);
+      row.wasteCost += Math.max(0, Number(waste && waste.costImpact) || 0);
+    }
+    return Object.values(rows).map(row => {
+      const totalCost = row.productCost + row.packageCost + row.shippingCost +
+        row.operatingCost + row.wasteCost;
+      const complete = row.incompleteOrders === 0;
+      const profit = complete ? row.revenue - totalCost : null;
+      return {
+        ...row, totalCost: complete ? totalCost : null, profit,
+        unitProfit: complete && row.quantity > 0 ? profit / row.quantity : null,
+        marginPct: complete && row.revenue > 0 ? profit / row.revenue * 100 : null,
+        revenueSharePct: revenueTotal > 0 ? row.revenue / revenueTotal * 100 : 0
+      };
+    }).sort((a, b) => b.revenue - a.revenue);
+  }
+
   function aggregateDailySales(orders = []) {
     const byDate = new Map();
     for (const order of (Array.isArray(orders) ? orders : [])) {
@@ -516,6 +596,7 @@
     addISOWeeks,
     getOrderCollected,
     calculateSalesFinancials,
+    aggregateProductProfitability,
     hasRecordedPackageCost,
     aggregateDailySales,
     aggregateSalesByProduct,

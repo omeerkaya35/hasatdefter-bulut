@@ -498,3 +498,36 @@ test('consignment deducts package inventory, records sold quantity, and returns 
   assert.equal(state.stock[0].qty, 17.27);
   assert.equal(state.pkgStock['5L PET Şişe'], 7);
 });
+
+
+test('order list and customer analytics filters and sort controls work independently', () => {
+  const harness=createHarness({
+    customers:[{id:'c1',name:'A Müşterisi'},{id:'c2',name:'B Müşterisi'},{id:'c3',name:'C Müşterisi'}],
+    orders:[
+      {id:'o1',customer:'A Müşterisi',product:'Zeytinyağı',qty:5,qtyUnit:'L',saleTotal:2000,unitPrice:400,orderDate:'2026-12-10',delivery:'Teslim Edildi',payment:'Ödendi',stockDeducted:false,lines:[{product:'Zeytinyağı',qty:5,unitPrice:400,pkg:'5L Teneke'}]},
+      {id:'o2',customer:'B Müşterisi',product:'Ceviz',qty:2,qtyUnit:'kg',saleTotal:1380,unitPrice:690,orderDate:'2026-12-12',delivery:'Teslim Edilmedi',payment:'Ödenmedi',stockDeducted:false,lines:[{product:'Ceviz',qty:2,unitPrice:690,pkg:''}]}
+    ],
+    stock:[],procurements:[],pkgStock:{},pkgCosts:{}
+  });
+  const orderBody=harness.el('orderTableBody');
+  assert.ok(orderBody.innerHTML.indexOf('B Müşterisi')<orderBody.innerHTML.indexOf('A Müşterisi'));
+  harness.el('orderPaymentFilter').value='Ödendi';
+  harness.el('orderPaymentFilter').handlers.change();
+  assert.ok(orderBody.innerHTML.includes('A Müşterisi'));
+  assert.ok(!orderBody.innerHTML.includes('B Müşterisi'));
+  harness.el('orderPaymentFilter').value='';
+  harness.el('orderPaymentFilter').handlers.change();
+  harness.el('orderSortField').value='amount';
+  harness.el('orderSortField').handlers.change();
+  assert.ok(orderBody.innerHTML.indexOf('A Müşterisi')<orderBody.innerHTML.indexOf('B Müşterisi'));
+
+  const customerBody=harness.el('customerAnalyticsBody');
+  harness.el('customerAnalyticsSort').value='orders';
+  harness.el('customerAnalyticsDirection').value='desc';
+  harness.el('customerAnalyticsSort').handlers.change();
+  assert.ok(customerBody.innerHTML.indexOf('A Müşterisi')<customerBody.innerHTML.indexOf('C Müşterisi'));
+  harness.el('customerAnalyticsFilter').value='noorders';
+  harness.el('customerAnalyticsFilter').handlers.change();
+  assert.ok(customerBody.innerHTML.includes('C Müşterisi'));
+  assert.ok(!customerBody.innerHTML.includes('A Müşterisi'));
+});

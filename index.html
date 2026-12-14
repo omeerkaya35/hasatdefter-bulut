@@ -2913,7 +2913,7 @@
             if (meta && meta.source === 'cloud') {
               try { localStorage.setItem(`${STORAGE_KEY}_before_cloud_${Date.now()}`, JSON.stringify(state)); } catch (_) {}
             }
-            state = normalizeState({ ...state, ...(payload || {}) });
+            state = normalizeState(payload || {});
             delete state.cloudLabel;
             delete state.supabaseUrl;
             delete state.lastCloudSync;

@@ -2100,7 +2100,7 @@
             ? `${Number(lines[0].qty).toFixed(3)} L · ${calcOrderPkgCost('Zeytinyağı', lines[0].qty, lines[0].pkg).count} ambalaj`
             : `${Number(lines[0].qty).toFixed(3)} kg`);
         const pkgLabel = lines.length > 1 ? lines.map(line => line.pkg || 'Ambalajsız').join(' + ') : (lines[0].pkg || 'Ambalajsız');
-        const canEdit = lines.length <= 1;
+        const canEdit = true;
         return `
           <tr>
             <td class="py-3 pr-4 font-medium">${escapeHtml(o.customer || '')}${o.note ? `<div class="text-xs text-[#60675e] font-normal">${escapeHtml(o.note)}</div>` : ''}</td>

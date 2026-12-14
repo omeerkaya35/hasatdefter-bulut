@@ -413,3 +413,32 @@ test('fire/numune maliyeti stoktan düşülen FIFO partilerinin gerçek maliyeti
   assert.equal(state.stock[1].qty, 8);
   assert.equal(state.wasteLogs[0].costImpact, 300);
 });
+
+
+test('ürün analizinde karma ürünlü eski siparişin cirosu ve kârı ürünlere paylaştırılır', () => {
+  const harness = createHarness({
+    stock: [
+      { id: 'oil', name: 'Yağ', category: 'Zeytinyağı', qty: 9, cost: 50 },
+      { id: 'walnut', name: 'Ceviz', category: 'Ceviz', qty: 9, cost: 20 }
+    ],
+    orders: [{
+      id: 'mixed', saleTotal: 300, shippingCost: 30, stockDeducted: true,
+      lines: [
+        { product: 'Zeytinyağı', qty: 1, qtyUnit: 'L', unitPrice: 200, listUnitPriceSnapshot: 200, pkg: '1L PET Şişe' },
+        { product: 'Ceviz', qty: 1, unitPrice: 100, listUnitPriceSnapshot: 100, pkg: '' }
+      ],
+      stockMovements: [
+        { stockId: 'oil', category: 'Zeytinyağı', qty: 1, cost: 50 },
+        { stockId: 'walnut', category: 'Ceviz', qty: 1, cost: 20 }
+      ]
+    }],
+    procurements: []
+  });
+  const report = harness.el('analyticsTableBody').innerHTML;
+  assert.match(report, /Zeytinyağı/);
+  assert.match(report, /Ceviz/);
+  assert.match(report, /₺200/);
+  assert.match(report, /₺100/);
+  assert.match(report, /₺110/);
+  assert.match(report, /₺70/);
+});

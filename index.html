@@ -1711,7 +1711,7 @@
 
     function fmtTRY(val) {
       const n = Number.isFinite(val) ? val : 0;
-      return new Intl.NumberFormat('tr-TR', { style: 'currency', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+      return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
     }
 
     function showToast(msg) {

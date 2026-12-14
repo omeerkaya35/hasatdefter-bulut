@@ -139,10 +139,18 @@
       const payload = cleanPayload(getState());
       const { data, error } = await client.rpc(CONFIG.rpc, {
         p_payload: payload,
-        p_device_id: deviceId
+        p_device_id: deviceId,
+      p_expected_revision: revision
       });
       if (error) {
-        publishStatus('error', `Bulut kaydı başarısız: ${error.message || 'Bilinmeyen hata'}`);
+        const message = error.message || 'Bilinmeyen hata';
+        if (String(message).includes('STATE_CONFLICT') || error.code === '40001') {
+          publishStatus('conflict', 'Başka bir cihaz daha yeni veri kaydetti. Bu cihazdan yazma durduruldu; güncel bulut verisi yeniden yüklenmeli.');
+          const conflict = new Error('Veri çakışması: eski cihaz verisi buluta yazılmadı. Güncel bulut verisini yeniden yükleyin.');
+          conflict.code = 'STATE_CONFLICT';
+          throw conflict;
+        }
+        publishStatus('error', `Bulut kaydı başarısız: ${message}`);
         throw error;
       }
       const saved = Array.isArray(data) ? data[0] : data;

@@ -538,3 +538,59 @@ test('order list and customer analytics filters and sort controls work independe
   assert.ok(customerBody.innerHTML.includes('C Müşterisi'));
   assert.ok(!customerBody.innerHTML.includes('A Müşterisi'));
 });
+
+
+test('aynı müşterinin üç günlük siparişleri çoklu ürün kalemleriyle birleşir ve stok yalnızca bir kez düşer', () => {
+  const harness = createHarness({
+    stock: [
+      { id: 'oil', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 20, cost: 200 },
+      { id: 'walnut', name: 'Ceviz partisi', category: 'Ceviz', qty: 10, cost: 100 }
+    ],
+    pkgStock: { '5L Teneke': 10, Poşet: 10 },
+    pkgCosts: { '5L Teneke': 100, Poşet: 8 },
+    orders: [], procurements: [], customers: [],
+    listPrices: { Zeytinyağı: 425, ZeytinyağıBulk: 400, Ceviz: 690 }
+  });
+  harness.el('orderCustomer').value = 'Ali';
+  harness.el('orderDate').value = '2026-12-14';
+  harness.el('orderDelivery').value = 'Teslim Edildi';
+  harness.el('orderPayment').value = 'Ödenmedi';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+
+  harness.el('orderCustomer').value = 'Ali';
+  harness.el('orderDate').value = '2026-12-15';
+  harness.el('addOrderLineBtn').handlers.click();
+  harness.el('orderLinesContainer').handlers.change({
+    target: { value: 'Ceviz', dataset: { lineIdx: '1', lineField: 'product' } }
+  });
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+
+  harness.el('orderCustomer').value = 'Ali';
+  harness.el('orderDate').value = '2026-12-16';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+
+  const state = harness.getState();
+  assert.equal(state.orders.length, 1);
+  assert.equal(state.orders[0].lines.length, 3);
+  assert.equal(state.orders[0].saleTotal, 4690);
+  assert.equal(state.orders[0].orderDate, '2026-12-14');
+  assert.equal(state.stock.find(x => x.id === 'oil').qty, 10.9);
+  assert.equal(state.stock.find(x => x.id === 'walnut').qty, 9);
+  assert.equal(state.pkgStock['5L Teneke'], 8);
+  assert.equal(state.pkgStock.Poşet, 9);
+  assert.equal(state.orders[0].stockMovements.reduce((sum, x) => sum + x.qty, 0), 10.1);
+});
+
+test('üç günlük birleştirme penceresi ilk sipariş tarihinden itibaren sabittir', () => {
+  const harness = createHarness({ stock: [], orders: [], procurements: [], customers: [] });
+  harness.el('orderCustomer').value = 'Ayşe';
+  harness.el('orderDate').value = '2026-12-14';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+  harness.el('orderCustomer').value = 'Ayşe';
+  harness.el('orderDate').value = '2026-12-18';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+  const state = harness.getState();
+  assert.equal(state.orders.length, 2);
+  assert.equal(state.orders[0].orderDate, '2026-12-18');
+  assert.equal(state.orders[1].orderDate, '2026-12-14');
+});

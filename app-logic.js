@@ -196,6 +196,69 @@
     return stock.filter(item => item.category === product || item.category === category);
   }
 
+  function calculateSalesFinancials(orders = [], operatingExpenses = [], wasteLogs = []) {
+    const rows = Array.isArray(orders) ? orders : [];
+    const delivered = rows.filter(order => order && order.delivery === 'Teslim Edildi');
+    const pending = rows.filter(order => !order || order.delivery !== 'Teslim Edildi');
+    let revenue = 0;
+    let productCost = 0;
+    let packageCost = 0;
+    let shippingCost = 0;
+    let collected = 0;
+    let incompleteCostOrders = 0;
+
+    for (const order of delivered) {
+      const saleTotal = Math.max(0, Number(order.saleTotal) || 0);
+      revenue += saleTotal;
+      collected += getOrderCollected(order);
+      const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
+      const hasFifoCost = order.stockDeducted === true && movements.length > 0;
+      const hasPackageCost = Number.isFinite(Number(order.pkgCost)) && order.pkgCost !== null && order.pkgCost !== '';
+      if (!hasFifoCost || !hasPackageCost) incompleteCostOrders += 1;
+      if (hasFifoCost) {
+        productCost += movements.reduce((sum, movement) =>
+          sum + Math.max(0, Number(movement.qty) || 0) * Math.max(0, Number(movement.cost) || 0), 0);
+      }
+      if (hasPackageCost) packageCost += Math.max(0, Number(order.pkgCost) || 0);
+      shippingCost += Math.max(0, Number(order.shippingCost) || 0);
+    }
+
+    const operatingExpenseTotal = (Array.isArray(operatingExpenses) ? operatingExpenses : [])
+      .reduce((sum, item) => sum + Math.max(0, Number(item && item.amount) || 0), 0);
+    const wasteCost = (Array.isArray(wasteLogs) ? wasteLogs : [])
+      .reduce((sum, item) => sum + Math.max(0, Number(item && item.costImpact) || 0), 0);
+    const salesCost = productCost + packageCost + shippingCost;
+    const salesProfit = revenue - salesCost;
+    const totalCost = salesCost + operatingExpenseTotal + wasteCost;
+    const costDataComplete = incompleteCostOrders === 0;
+    const netProfit = costDataComplete ? revenue - totalCost : null;
+    const undeliveredValue = pending.reduce((sum, order) =>
+      sum + Math.max(0, Number(order && order.saleTotal) || 0), 0);
+    const receivable = Math.max(0, revenue - collected);
+
+    return {
+      deliveredOrderCount: delivered.length,
+      undeliveredOrderCount: pending.length,
+      revenue,
+      productCost,
+      packageCost,
+      shippingCost,
+      salesCost,
+      salesProfit: costDataComplete ? salesProfit : null,
+      operatingExpenseTotal,
+      wasteCost,
+      totalCost: costDataComplete ? totalCost : null,
+      netProfit,
+      costRevenuePct: costDataComplete && revenue > 0 ? totalCost / revenue * 100 : null,
+      profitMarginPct: costDataComplete && revenue > 0 ? netProfit / revenue * 100 : null,
+      collected,
+      receivable,
+      undeliveredValue,
+      incompleteCostOrders,
+      costDataComplete
+    };
+  }
+
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
     let remaining = Math.max(0, Number(quantity) || 0);
     const matches = stockMatches(stock, product);
@@ -244,6 +307,7 @@
     getISOWeekKey,
     addISOWeeks,
     getOrderCollected,
+    calculateSalesFinancials,
     applyFifoStockDelta
   });
 });

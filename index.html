@@ -701,14 +701,10 @@
             <p id="weekStatusText" class="text-xs text-[#60675e]">Aktif hafta kontrolü</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button id="printWeekReceiptBtn" type="button" class="px-3.5 py-2 text-xs font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">Kapanış Fişi Bas / Kopyala</button>
-            <button id="nextWeekBtn" type="button" class="px-3.5 py-2 text-xs font-medium rounded-xl border border-[#dcd9cf] bg-white hover:bg-[#f2f0ea]">Yeni Haftaya Geç</button>
+            <button id="printWeekReceiptBtn" type="button" class="px-3.5 py-2 text-xs font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">Haftalık Raporu Kopyala</button>
           </div>
         </div>
-        <label class="flex items-center gap-2 text-xs text-[#60675e] cursor-pointer">
-          <input id="overrideWeekLock" type="checkbox" class="accent-olive-800" />
-          <span>İstisnai geçiş onayı (fiş basılmadan yeni haftaya geçmek için)</span>
-        </label>
+        <p class="text-xs text-[#60675e]">Hafta pazartesi 00.00'da başlar. Pazar 23.59 sonunda kapanır. Kapanış fişi otomatik oluşturulur; rapor hafta devam ederken de alınabilir. Saat dilimi: İstanbul.</p>
         <pre id="weekReceiptPreview" class="p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] text-xs whitespace-pre-wrap text-[#1c221b]"></pre>
       </div>
       </div>
@@ -3273,66 +3269,118 @@
     });
 
 
-    function getOrdersForActiveWeek() {
-      const weekKey = state.activeWeek || HasatLogic.getISOWeekKey(new Date());
+    function getOrdersForWeek(weekKey) {
       return state.orders.filter(order => {
         const dateValue = order.orderDate || order.createdAt;
         return dateValue && HasatLogic.getISOWeekKey(dateValue) === weekKey;
       });
     }
 
+    function getOrdersForActiveWeek() {
+      const currentWeek = HasatLogic.getISOWeekKey(new Date());
+      return getOrdersForWeek(currentWeek);
+    }
+
+    function closeElapsedWeeks() {
+      const currentWeek = HasatLogic.getISOWeekKey(new Date());
+      if (!currentWeek) return false;
+      let changed = false;
+      state.weeklyClosings = Array.isArray(state.weeklyClosings) ? state.weeklyClosings : [];
+
+      // Future/current-week manual closings from the old control are invalid.
+      state.weeklyClosings.forEach(closing => {
+        if (closing && closing.week >= currentWeek && closing.voided !== true) {
+          closing.voided = true;
+          closing.voidReason = 'Hafta bitmeden manuel geçişle oluşturulmuş kayıt';
+          changed = true;
+        }
+      });
+
+      const validClosings = state.weeklyClosings.filter(item => item && item.voided !== true && item.week < currentWeek);
+      const lastClosed = validClosings.map(item => item.week).sort().pop();
+      let cursor = state.activeWeek;
+      if (!/^\d{4}-W\d{2}$/.test(String(cursor || '')) || cursor > currentWeek) {
+        cursor = lastClosed ? HasatLogic.addISOWeeks(lastClosed, 1) : currentWeek;
+        changed = true;
+      }
+
+      while (cursor < currentWeek) {
+        const alreadyClosed = state.weeklyClosings.some(item => item && item.week === cursor && item.voided !== true);
+        if (!alreadyClosed) {
+          const weeklyOrders = getOrdersForWeek(cursor);
+          const revenue = weeklyOrders.reduce((sum, order) => sum + (Number(order.saleTotal) || 0), 0);
+          const collected = weeklyOrders.reduce((sum, order) => sum + getOrderCollected(order), 0);
+          state.weeklyClosings.push({
+            week: cursor, revenue, collected,
+            receivable: Math.max(0, revenue - collected),
+            orderCount: weeklyOrders.length,
+            autoClosed: true, forced: false,
+            closedAt: new Date().toISOString()
+          });
+          changed = true;
+        }
+        cursor = HasatLogic.addISOWeeks(cursor, 1);
+      }
+
+      if (state.activeWeek !== currentWeek) {
+        state.activeWeek = currentWeek;
+        changed = true;
+      }
+      if (state.weekReceiptPrinted !== false) {
+        state.weekReceiptPrinted = false;
+        changed = true;
+      }
+      if (changed) saveState();
+      return changed;
+    }
+
     function buildWeeklyReceiptText() {
-      const weeklyOrders = getOrdersForActiveWeek();
+      const currentWeek = HasatLogic.getISOWeekKey(new Date());
+      const weeklyOrders = getOrdersForWeek(currentWeek);
       const rev = weeklyOrders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
       const col = weeklyOrders.reduce((a, o) => a + getOrderCollected(o), 0);
       const rem = Math.max(0, rev - col);
       return [
-        `HASATDEFTER — HAFTALIK KAPANIŞ FİŞİ`,
-        `Hafta: ${state.activeWeek || HasatLogic.getISOWeekKey(new Date())}`,
+        'HASATDEFTER — HAFTALIK RAPOR',
+        `Hafta: ${currentWeek}`,
+        `Dönem: ${HasatLogic.toLocalDateKey(new Date())} itibarıyla devam ediyor`,
         `Sipariş Adedi: ${weeklyOrders.length}`,
         `Ciro: ${fmtTRY(rev)} | Tahsilat: ${fmtTRY(col)} | Kalan: ${fmtTRY(rem)}`,
-        `Durum: ${state.weekReceiptPrinted ? 'Fiş Basıldı (Yeni haftaya hazır)' : 'Fiş Henüz Basılmadı'}`
+        'Kapanış: Pazar 23.59 (Europe/Istanbul) · Otomatik'
       ].join('\n');
     }
 
     function renderWeeklyClosing() {
+      closeElapsedWeeks();
       const st = document.getElementById('weekStatusText');
       const pre = document.getElementById('weekReceiptPreview');
       if (!st || !pre) return;
-      const doneCount = (state.weeklyClosings || []).length;
-      st.textContent = `Aktif Hafta: ${state.activeWeek || HasatLogic.getISOWeekKey(new Date())} · Tamamlanan kapanış: ${doneCount} · Fiş: ${state.weekReceiptPrinted ? 'Basıldı' : 'Bekliyor'}`;
+      const currentWeek = HasatLogic.getISOWeekKey(new Date());
+      const doneCount = (state.weeklyClosings || []).filter(item => item && item.voided !== true && item.week < currentWeek).length;
+      st.textContent = `Aktif Hafta: ${currentWeek} · Tamamlanan kapanış: ${doneCount} · Saat dilimi: İstanbul`;
       pre.textContent = buildWeeklyReceiptText();
     }
 
     document.getElementById('printWeekReceiptBtn').addEventListener('click', () => {
-      state.weekReceiptPrinted = true;
       const txt = buildWeeklyReceiptText();
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).catch(() => {});
-      }
-      saveState();
-      renderWeeklyClosing();
-      showToast('Haftalık kapanış fişi basıldı ve kopyalandı.');
+        navigator.clipboard.writeText(txt).then(
+          () => showToast('Haftalık rapor kopyalandı.'),
+          () => showToast('Rapor ekranda hazır; kopyalama başarısız.')
+        );
+      } else showToast('Haftalık rapor ekranda hazır.');
     });
 
-    document.getElementById('nextWeekBtn').addEventListener('click', () => {
-      const override = document.getElementById('overrideWeekLock').checked;
-      if (!state.weekReceiptPrinted && !override) {
-        showToast('Önce haftalık kapanış fişini basın veya istisnai geçişi işaretleyin.');
-        return;
-      }
-      const weeklyOrders = getOrdersForActiveWeek();
-      const rev = weeklyOrders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
-      const closingWeek = state.activeWeek || HasatLogic.getISOWeekKey(new Date());
-      state.weeklyClosings.push({ week: closingWeek, revenue: rev, orderCount: weeklyOrders.length, forced: !state.weekReceiptPrinted, closedAt: new Date().toISOString() });
-      state.activeWeek = HasatLogic.addISOWeeks(closingWeek, 1);
-      state.weekReceiptPrinted = false;
-      document.getElementById('overrideWeekLock').checked = false;
-      saveState();
-      renderWeeklyClosing();
-      showToast(`Yeni haftaya geçildi: ${state.activeWeek}`);
+    // Check on startup, tab visibility, focus and periodically while the app remains open.
+    function refreshWeeklyCalendar() {
+      const changed = closeElapsedWeeks();
+      if (changed) renderWeeklyClosing();
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshWeeklyCalendar();
     });
-
+    window.addEventListener('focus', refreshWeeklyCalendar);
+    setInterval(refreshWeeklyCalendar, 30000);
 
     document.getElementById('alertProductMin').addEventListener('input', e => {
       state.minStockThreshold = Math.max(0, parseFloat(e.target.value) || 0);

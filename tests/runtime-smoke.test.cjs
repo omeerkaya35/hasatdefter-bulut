@@ -510,7 +510,10 @@ test('order list and customer analytics filters and sort controls work independe
     stock:[],procurements:[],pkgStock:{},pkgCosts:{}
   });
   const orderBody=harness.el('orderTableBody');
-  assert.ok(orderBody.innerHTML.indexOf('B Müşterisi')<orderBody.innerHTML.indexOf('A Müşterisi'));
+  harness.el('orderSortField').value='customer';
+  harness.el('orderSortDirection').value='asc';
+  harness.el('orderSortField').handlers.change();
+  assert.ok(orderBody.innerHTML.indexOf('A Müşterisi')<orderBody.innerHTML.indexOf('B Müşterisi'));
   harness.el('orderPaymentFilter').value='Ödendi';
   harness.el('orderPaymentFilter').handlers.change();
   assert.ok(orderBody.innerHTML.includes('A Müşterisi'));
@@ -518,6 +521,7 @@ test('order list and customer analytics filters and sort controls work independe
   harness.el('orderPaymentFilter').value='';
   harness.el('orderPaymentFilter').handlers.change();
   harness.el('orderSortField').value='amount';
+  harness.el('orderSortDirection').value='desc';
   harness.el('orderSortField').handlers.change();
   assert.ok(orderBody.innerHTML.indexOf('A Müşterisi')<orderBody.innerHTML.indexOf('B Müşterisi'));
 

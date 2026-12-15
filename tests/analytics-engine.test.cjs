@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const Logic=require('../app-logic.js');
+global.HasatLogic={getPackageCount:Logic.getPackageCount};
 const Analytics=require('../analytics-engine.js');
 test('analytics totals reconcile delivered revenue, receipts and receivables',()=>{
  const state={orders:[
@@ -290,7 +291,7 @@ test('legacy waste records recover local date from their generated timestamp IDs
 
 test('audit detects package count that does not match the sold quantity',()=>{
  const d=Analytics.compute({orders:[{
-  id:'pkg-count-mismatch',customer:'Test',delivery:'Teslim Edildi',saleTotal:150,
+  id:'pkg-count-mismatch',customer:'Test',delivery:'Teslim Edildi',date:'2026-12-15',saleTotal:150,
   lines:[{product:'Kuru İncir A3',qty:1.5,unitPrice:100,pkg:'1 kg Sızdırmaz Kap',pkgCount:1,pkgCostSnapshot:8}],
   stockDeducted:true,stockMovements:[{qty:1.5,cost:50}],pkgCost:8
  }],stock:[]});
@@ -299,7 +300,7 @@ test('audit detects package count that does not match the sold quantity',()=>{
 
 test('audit detects order packaging total that differs from complete line snapshots',()=>{
  const d=Analytics.compute({orders:[{
-  id:'pkg-cost-mismatch',customer:'Test',delivery:'Teslim Edildi',saleTotal:100,
+  id:'pkg-cost-mismatch',customer:'Test',delivery:'Teslim Edildi',date:'2026-12-15',saleTotal:100,
   lines:[{product:'Zeytinyağı',qty:1,qtyUnit:'L',unitPrice:100,pkg:'1L PET Şişe',pkgCount:1,pkgCostSnapshot:12}],
   stockDeducted:true,stockMovements:[{qty:0.91,cost:50}],pkgCost:10
  }],stock:[]});

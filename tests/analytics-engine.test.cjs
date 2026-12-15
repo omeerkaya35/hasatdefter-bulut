@@ -160,3 +160,33 @@ test('product revenue allocation reconciles line totals to discounted realized o
  assert.equal(d.productMap.Ceviz.revenue,180);
  assert.equal(Object.values(d.productMap).reduce((s,x)=>s+x.revenue,0),450);
 });
+
+test('product profitability preserves fig grades and attributes FIFO costs by product category',()=>{
+ const rows=Logic.aggregateProductProfitability([{
+  delivery:'Teslim Edildi',saleTotal:350,stockDeducted:true,
+  lines:[
+   {product:'Kuru İncir A1',qty:1,unitPrice:200,pkg:'Ambalajsız'},
+   {product:'Kuru İncir A3',qty:1,unitPrice:150,pkg:'Ambalajsız'}
+  ],
+  stockMovements:[
+   {name:'A1 batch lot',category:'Kuru İncir A1',qty:1,cost:100},
+   {name:'A3 batch lot',category:'Kuru İncir A3',qty:1,cost:80}
+  ],pkgCost:0
+ }]);
+ const a1=rows.find(x=>x.product==='Kuru İncir A1');
+ const a3=rows.find(x=>x.product==='Kuru İncir A3');
+ assert.ok(a1);assert.ok(a3);
+ assert.equal(a1.productCost,100);assert.equal(a3.productCost,80);
+ assert.equal(a1.profit,100);assert.equal(a3.profit,70);
+});
+
+test('product profitability refuses FIFO lot labels without a matching product identity',()=>{
+ const rows=Logic.aggregateProductProfitability([{
+  delivery:'Teslim Edildi',saleTotal:200,stockDeducted:true,
+  lines:[{product:'Zeytinyağı',qty:1,unitPrice:200,pkg:'Ambalajsız'}],
+  stockMovements:[{name:'Oil batch 2026',qty:1,cost:100}],pkgCost:0
+ }]);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].profit,null);
+ assert.equal(rows[0].incompleteOrders,1);
+});

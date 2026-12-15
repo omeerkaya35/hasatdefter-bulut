@@ -136,6 +136,22 @@ test('aynı müşterinin üç günlük siparişleri ödeme durumları farklı ol
   assert.equal(orders.length, 2, 'source records must not be mutated');
 });
 
+test('bayi satışı ile doğrudan müşteri satışı tarihsel birleştirmede ayrı tutulur', () => {
+  const common = {
+    customer: 'Aynı Müşteri', orderDate: '2026-12-08', delivery: 'Teslim Edildi',
+    stockDeducted: true, payment: 'Ödenmedi', saleTotal: 100,
+    lines: [{ product: 'Zeytinyağı', qty: 1, qtyUnit: 'L', unitPrice: 100 }]
+  };
+  const grouped = Logic.mergeHistoricalOrders([
+    { ...common, id: 'direct-sale', dealerSale: false },
+    { ...common, id: 'dealer-sale', dealerSale: true, dealerName: 'Aynı Müşteri' },
+    { ...common, id: 'other-dealer', dealerSale: true, dealerName: 'Başka Bayi' }
+  ], 3);
+  assert.equal(grouped.length, 3);
+  assert.deepEqual(grouped.map(order => order.mergedOrderIds || [order.id]).flat().sort(),
+    ['dealer-sale', 'direct-sale', 'other-dealer']);
+});
+
 test('üç günlük pencereyi aşan veya teslimat durumu farklı siparişler ayrı kalır', () => {
   const base = { customer: 'Aynı Müşteri', delivery: 'Teslim Edildi', stockDeducted: true,
     payment: 'Ödenmedi', saleTotal: 100, lines: [{ product: 'Ceviz', qty: 1, unitPrice: 100 }] };

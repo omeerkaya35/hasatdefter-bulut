@@ -12,12 +12,14 @@ const manifest = JSON.parse(read('manifest.webmanifest'));
 const firebaseConfig = JSON.parse(read('firebase.json'));
 const worker = read('service-worker.js');
 const logic = read('app-logic.js');
+const analytics = read('analytics-engine.js');
 const cloud = read('cloud-sync.js');
 
 assert.match(html, /<html lang="tr">/i, 'HTML document must declare Turkish language');
 assert.match(html, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.120\.0"><\/script>/, 'Pinned Supabase client must load');
 assert.match(html, /<script src="\.\/cloud-sync\.js"><\/script>/, 'Cloud sync adapter must load');
 assert.match(html, /<script src="\.\/app-logic\.js"><\/script>/, 'app-logic.js must load before app code');
+assert.match(html, /<script src="\.\/analytics-engine\.js"><\/script>/, 'Analytics engine must load before app code');
 assert.match(html, /id="orderForm"/, 'Order form must exist');
 assert.match(html, /id="procForm"/, 'Procurement form must exist');
 assert.match(html, /data-line-unit="\$\{isOil \? 'L' : 'kg'\}"/, 'Order quantity unit must be explicit');
@@ -33,6 +35,7 @@ assert.ok(inlineScripts.length >= 2, 'Expected inline application scripts');
 inlineScripts.forEach((source, index) => new vm.Script(source, { filename: `index.inline.${index}.js` }));
 new vm.Script(worker, { filename: 'service-worker.js' });
 new vm.Script(logic, { filename: 'app-logic.js' });
+new vm.Script(analytics, { filename: 'analytics-engine.js' });
 new vm.Script(cloud, { filename: 'cloud-sync.js' });
 
 // Catch duplicate IDs, which can silently bind controls to the wrong element.
@@ -60,6 +63,7 @@ const shellMatch = worker.match(/const APP_SHELL = \[([\s\S]*?)\];/);
 assert.ok(shellMatch, 'Service worker app shell declaration must exist');
 const shellAssets = [...shellMatch[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
 assert.ok(shellAssets.includes('./app-logic.js'), 'App logic must be precached for offline startup');
+assert.ok(shellAssets.includes('./analytics-engine.js'), 'Analytics engine must be precached for offline startup');
 assert.ok(shellAssets.includes('./cloud-sync.js'), 'Cloud adapter must be precached for offline startup');
 for (const asset of shellAssets) {
   assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `Missing service worker asset: ${asset}`);

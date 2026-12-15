@@ -3763,10 +3763,10 @@
       const supplier = document.getElementById('procSupplier').value.trim() || 'Üretici';
       const paidAmount = Math.max(0, parseFloat(document.getElementById('procPaid').value) || 0);
       const dueDate = document.getElementById('procDueDate').value || '';
-      const procurementDate = document.getElementById('procDate').value || (oldRecord && oldRecord.procurementDate) || (oldRecord ? '' : HasatLogic.toLocalDateKey(new Date()));
-      const batchName = document.getElementById('procBatchName').value.trim();
       const idx = editingProcId ? state.procurements.findIndex(x => x.id === editingProcId) : -1;
       const oldRecord = idx >= 0 ? state.procurements[idx] : null;
+      const procurementDate = document.getElementById('procDate').value || (oldRecord && oldRecord.procurementDate) || (oldRecord ? '' : HasatLogic.toLocalDateKey(new Date()));
+      const batchName = document.getElementById('procBatchName').value.trim();
       const previousState = structuredClone(state);
       const newRecord = { ...(oldRecord || {}), id: oldRecord ? oldRecord.id : ('p_' + Date.now()), supplier, product, qty, goodsCost, shipCost, pkgCost, paidAmount, dueDate, procurementDate, batchName: batchName || (oldRecord && oldRecord.batchName) || '' };
       if (!applyProcurementStockChange(oldRecord, newRecord)) return;

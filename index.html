@@ -3782,6 +3782,8 @@
       }
       editingProcId = null;
       e.target.reset();
+      document.getElementById('procDate').value = HasatLogic.toLocalDateKey(new Date());
+      document.getElementById('procBatchName').value = '';
       document.getElementById('procQty').value = '1';
       document.getElementById('procUnitGoodsCost').value = '300';
       document.getElementById('procGoodsCost').value = '300.00';

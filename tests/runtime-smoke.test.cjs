@@ -488,7 +488,9 @@ test('fire/numune maliyeti stoktan düşülen FIFO partilerinin gerçek maliyeti
     wasteLogs: [], procurements: [], orders: []
   });
   harness.el('wasteType').value = 'Numune';
+  harness.el('wasteName').value = 'Test alıcısı';
   harness.el('wasteProduct').value = 'Zeytinyağı';
+  harness.el('wastePackage').value = 'Ambalajsız';
   harness.el('wasteQty').value = '2';
   harness.el('wasteForm').handlers.submit({ preventDefault() {} });
   const state = harness.getState();

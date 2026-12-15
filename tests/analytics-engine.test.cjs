@@ -26,7 +26,7 @@ test('audit detects duplicate IDs, missing FIFO cost and over-collection',()=>{
  {id:'x',delivery:'Teslim Edildi',saleTotal:100,payment:'Ödendi',date:'2026-12-01',legacyPartialCollectedAmount:150,stockDeducted:false,stockMovements:[],pkgCost:null}
  ],stock:[],procurements:[]});
  const codes=d.audit.issues.map(x=>x.message).join(' ');
- assert.match(codes,/Tekrarlanan sipariş kimliği/);assert.match(codes,/FIFO maliyet bağlantısı eksik/);
+ assert.match(codes,/birden fazla kez/);assert.match(codes,/FIFO maliyet bağlantısı eksik/);
 });
 test('question engine answers supported questions and refuses unsupported profit allocation',()=>{
  const state={orders:[{id:'1',customer:'A',delivery:'Teslim Edildi',saleTotal:250,payment:'Ödendi',date:'2026-12-01',stockDeducted:true,stockMovements:[{qty:1,cost:100}],pkgCost:0}],stock:[],procurements:[]};

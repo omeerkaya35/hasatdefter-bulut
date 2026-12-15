@@ -63,7 +63,7 @@ test('Duble Premium siparişi eski Duble ve genel Kuru İncir tedarik partilerin
 
 test('FIFO satış düşümü partileri sırayla tüketir ve parti maliyet izini tutar', () => {
   const stock = [
-    { id: 'batch-1', name: 'İlk alım', category: 'Zeytinyağı', qty: 3, cost: 250 },
+    { id: 'batch-1', name: 'İlk alım', category: 'Zeytinyağı', qty: 3, cost: 250, batchCode: 'ZY-2026-001', procurementDate: '2026-11-01' },
     { id: 'batch-2', name: 'İkinci alım', category: 'Zeytinyağı', qty: 5, cost: 280 }
   ];
   const movements = [];
@@ -73,6 +73,8 @@ test('FIFO satış düşümü partileri sırayla tüketir ve parti maliyet izini
   assert.deepEqual(movements.map((x) => [x.stockId, x.qty, x.cost]), [
     ['batch-1', 3, 250], ['batch-2', 1, 280]
   ]);
+  assert.equal(movements[0].batchCode, 'ZY-2026-001');
+  assert.equal(movements[0].procurementDate, '2026-11-01');
 });
 
 test('FIFO stok dizisi sırası değişse de tedarik tarihine göre eski parti önce tüketilir', () => {
@@ -96,6 +98,9 @@ test('tedarik parti numarası ürün ve yıl bazında ardışık ve benzersiz ü
   assert.equal(Logic.getProcurementBatchCode(records, 'Zeytinyağı', '2026-12-16'), 'ZY-2026-004');
   assert.equal(Logic.getProcurementBatchCode(records, 'Zeytinyağı', '2027-01-02'), 'ZY-2027-001');
   assert.equal(Logic.getProcurementBatchCode(records, 'Kuru İncir A3', '2026-12-16'), 'INC-A3-2026-002');
+  assert.equal(Logic.getProcurementBatchCode([
+    { product: 'Zeytinyağı', procurementDate: '2026-12-01' }
+  ], 'Zeytinyağı', '2026-12-16'), 'ZY-2026-002');
 });
 
 test('yetersiz stokta FIFO hareketi hiçbir partiyi değiştirmez', () => {

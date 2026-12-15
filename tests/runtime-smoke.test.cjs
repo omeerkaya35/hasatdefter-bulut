@@ -1232,3 +1232,36 @@ test('overdue dealer payment appears in reminders and can be marked received', (
   assert.equal(state.consignments[0].payment,'Ödendi');
   assert.ok(!harness.el('reminderList').innerHTML.includes('Vadesi geçen bayi ödemesi'));
 });
+
+test('dealer net sale uses the standard customer order, FIFO stock, packaging and receivables workflow', () => {
+  const harness=createHarness({
+    stock:[{id:'dealer-oil',name:'Oil batch',category:'Zeytinyağı',qty:10,cost:200}],
+    pkgStock:{'5L Teneke':4},pkgCosts:{'5L Teneke':120},
+    orders:[],consignments:[],procurements:[],customers:[],
+    listPrices:{Zeytinyağı:425,ZeytinyağıBulk:400},oilKgPerLiter:0.91
+  });
+  harness.el('consSaleMode').value='direct';
+  harness.el('consPartner').value='Bayi Net';
+  harness.el('consDate').value='2026-12-15';
+  harness.el('consProduct').value='Zeytinyağı';
+  harness.el('consPackage').value='5L Teneke';
+  harness.el('consPackageCount').value='1';
+  harness.el('consQty').value='5';
+  harness.el('consUnitPrice').value='380';
+  harness.el('consPaymentTerm').value='Vadeli';
+  harness.el('consDueDate').value='2026-12-20';
+  harness.el('consPayment').value='Ödenmedi';
+  harness.el('consForm').handlers.submit({preventDefault(){},target:harness.el('consForm')});
+  const state=harness.getState();
+  assert.equal(state.consignments.length,0);
+  assert.equal(state.orders.length,1);
+  assert.equal(state.orders[0].customer,'Bayi Net');
+  assert.equal(state.orders[0].dealerSale,true);
+  assert.equal(state.orders[0].delivery,'Teslim Edildi');
+  assert.equal(state.orders[0].payment,'Ödenmedi');
+  assert.equal(state.orders[0].paymentTerm,'Vadeli');
+  assert.equal(state.orders[0].dueDate,'2026-12-20');
+  assert.equal(state.orders[0].saleTotal,1900);
+  assert.equal(state.stock[0].qty,5.45);
+  assert.equal(state.pkgStock['5L Teneke'],3);
+});

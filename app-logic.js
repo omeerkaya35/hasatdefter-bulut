@@ -375,7 +375,14 @@
       for (const movement of movements) {
         // Stock movement name can be a lot label (e.g. "Oil batch"); category/product
         // is the product identity. Never assign a lot label to an unrelated product.
-        const rawProduct = movement.product || movement.category ||
+        const movementName = String(movement.name || '').trim().toLocaleLowerCase('tr-TR');
+        const nameMatch = [...lineProducts].sort((a, b) => b.length - a.length).find(candidate => {
+          const key = String(candidate).trim().toLocaleLowerCase('tr-TR');
+          return movementName === key || movementName.startsWith(key + ' ');
+        });
+        const categoryMatch = movement.category && lineProducts.has(keyFor(movement.category))
+          ? movement.category : '';
+        const rawProduct = movement.product || categoryMatch || nameMatch || movement.category ||
           (lineProducts.has(keyFor(movement.name)) ? movement.name : '');
         if (!rawProduct) { productAttributionIncomplete = true; continue; }
         const product = keyFor(rawProduct);

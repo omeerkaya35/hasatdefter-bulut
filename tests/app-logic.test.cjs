@@ -75,6 +75,29 @@ test('FIFO satış düşümü partileri sırayla tüketir ve parti maliyet izini
   ]);
 });
 
+test('FIFO stok dizisi sırası değişse de tedarik tarihine göre eski parti önce tüketilir', () => {
+  const stock = [
+    { id: 'new', name: 'Yeni parti', category: 'Zeytinyağı', qty: 5, cost: 300, procurementDate: '2026-12-10' },
+    { id: 'old', name: 'Eski parti', category: 'Zeytinyağı', qty: 3, cost: 250, procurementDate: '2026-11-01' }
+  ];
+  const movements = [];
+  assert.equal(Logic.applyFifoStockDelta(stock, 'Zeytinyağı', 4, -1, movements), true);
+  assert.deepEqual(movements.map(x => [x.stockId, x.qty, x.cost]), [
+    ['old', 3, 250], ['new', 1, 300]
+  ]);
+});
+
+test('tedarik parti numarası ürün ve yıl bazında ardışık ve benzersiz üretilir', () => {
+  const records = [
+    { product: 'Zeytinyağı', batchCode: 'ZY-2026-001' },
+    { product: 'Zeytinyağı', batchCode: 'ZY-2026-003' },
+    { product: 'Kuru İncir A3', batchCode: 'INC-A3-2026-001' }
+  ];
+  assert.equal(Logic.getProcurementBatchCode(records, 'Zeytinyağı', '2026-12-16'), 'ZY-2026-004');
+  assert.equal(Logic.getProcurementBatchCode(records, 'Zeytinyağı', '2027-01-02'), 'ZY-2027-001');
+  assert.equal(Logic.getProcurementBatchCode(records, 'Kuru İncir A3', '2026-12-16'), 'INC-A3-2026-002');
+});
+
 test('yetersiz stokta FIFO hareketi hiçbir partiyi değiştirmez', () => {
   const stock = [{ id: 'b1', name: 'Parti', category: 'Ceviz', qty: 2, cost: 100 }];
   const before = structuredClone(stock);

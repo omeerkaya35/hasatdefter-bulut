@@ -3426,26 +3426,36 @@
       'Ambalajsız': 0
     };
     function syncWasteForm() {
+      const type = document.getElementById('wasteType');
       const product = document.getElementById('wasteProduct');
       const pkg = document.getElementById('wastePackage');
       const count = document.getElementById('wastePackageCount');
       const qty = document.getElementById('wasteQty');
       const unit = document.getElementById('wasteQtyUnit');
       if (!product || !pkg || !count || !qty) return;
+      const isGift = type && type.value === 'Hediye';
       const previous = pkg.value;
-      const options = product.value === 'Zeytinyağı'
+      if (isGift) {
+        product.value = 'Zeytinyağı';
+        product.disabled = true;
+      } else {
+        product.disabled = false;
+      }
+      const options = isGift ? ['750 ml Cam Şişe'] : (product.value === 'Zeytinyağı'
         ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız']
         : (product.value.startsWith('Kuru İncir')
           ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap']
-          : ['Ambalajsız']);
+          : ['Ambalajsız']));
       pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
       if (options.includes(previous)) pkg.value = previous;
+      if (isGift) pkg.value = '750 ml Cam Şişe';
+      pkg.disabled = isGift;
       const unpackaged = pkg.value === 'Ambalajsız';
       count.disabled = unpackaged;
       qty.readOnly = !unpackaged;
       qty.step = product.value === 'Zeytinyağı' ? '0.01' : '0.5';
       qty.min = product.value === 'Zeytinyağı' ? '0.01' : '0.5';
-      unit.textContent = product.value === 'Zeytinyağı' ? 'Toplam litre' : 'Toplam kg';
+      unit.textContent = isGift ? 'Şişe adedi × 0,75 L' : (product.value === 'Zeytinyağı' ? 'Toplam litre' : 'Toplam kg');
       if (!unpackaged) {
         const capacity = WASTE_PACKAGE_CAPACITY[pkg.value] || 0;
         const packageCount = Math.max(1, Number(count.value) || 1);
@@ -3640,6 +3650,7 @@
     });
 
 
+    document.getElementById('wasteType').addEventListener('change', syncWasteForm);
     document.getElementById('wasteProduct').addEventListener('change', syncWasteForm);
     document.getElementById('wastePackage').addEventListener('change', syncWasteForm);
     document.getElementById('wastePackageCount').addEventListener('input', syncWasteForm);

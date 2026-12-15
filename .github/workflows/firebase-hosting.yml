@@ -1,5 +1,9 @@
 name: Deploy HasatDefter to Firebase Hosting
 
+concurrency:
+  group: hasatdefter-firebase-live
+  cancel-in-progress: true
+
 on:
   push:
     branches:

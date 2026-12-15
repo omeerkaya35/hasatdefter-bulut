@@ -68,3 +68,12 @@ test('audit catches impossible consignment quantities and negative package stock
  const messages=d.audit.issues.map(x=>x.message).join(' ');
  assert.match(messages,/Negatif ambalaj stoğu/);assert.match(messages,/Konsinye miktarları verilen miktarla uyuşmuyor/);
 });
+
+test('analytics does not merge distinct dried fig and specialty products',()=>{
+ const d=Analytics.compute({orders:[{delivery:'Teslim Edildi',saleTotal:600,lines:[
+  {product:'Kuru İncir A1',qty:1,unitPrice:200},
+  {product:'Kuru İncir A3',qty:1,unitPrice:150},
+  {product:'Zeytinyağlı İncir',qty:1,unitPrice:250}
+ ],stockDeducted:true,stockMovements:[{qty:1,cost:100},{qty:1,cost:80},{qty:1,cost:120}],pkgCost:0}],stock:[]});
+ assert.deepEqual(Object.keys(d.productMap).sort(),['Kuru İncir A1','Kuru İncir A3','Zeytinyağlı İncir'].sort());
+});

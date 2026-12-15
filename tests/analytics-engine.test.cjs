@@ -77,3 +77,16 @@ test('analytics does not merge distinct dried fig and specialty products',()=>{
  ],stockDeducted:true,stockMovements:[{qty:1,cost:100},{qty:1,cost:80},{qty:1,cost:120}],pkgCost:0}],stock:[]});
  assert.deepEqual(Object.keys(d.productMap).sort(),['Kuru İncir A1','Kuru İncir A3','Zeytinyağlı İncir'].sort());
 });
+
+test('supplier averages, lot costs and unit costs use recorded direct-cost components',()=>{
+ const state={stock:[{name:'Zeytinyağı',qty:5,cost:210,unit:'L'}],pkgStock:{'5L Teneke':2},pkgCosts:{'5L Teneke':120},
+ procurements:[{supplier:'Tedarikçi A',product:'Zeytinyağı',qty:10,goodsCost:2000,shipCost:100,pkgCost:50,date:'2026-12-01'}]};
+ assert.match(Analytics.answer('Her ürünün güncel birim maliyeti nedir?',state).value,/₺210/);
+ assert.match(Analytics.answer('Ambalaj türlerine göre güncel birim maliyetim nedir?',state).value,/₺120/);
+ assert.match(Analytics.answer('Parti bazında alış maliyetlerim nasıl değişti?',state).value,/₺2\.150/);
+ assert.match(Analytics.answer('Tedarikçi bazında ortalama alış fiyatım nedir?',state).value,/₺215/);
+});
+test('current inventory is not mislabeled as FIFO valuation without lot layers',()=>{
+ const state={stock:[{name:'Zeytinyağı',qty:5,cost:210}],orders:[],procurements:[]};
+ assert.equal(Analytics.answer('Mevcut stokumun FIFO yöntemine göre toplam maliyeti nedir?',state).status,'incomplete');
+});

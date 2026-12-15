@@ -3190,7 +3190,13 @@
         `;
       }).join('');
 
-      listEl.innerHTML = (state.reminders || []).map(r => {
+      const todayKey = HasatLogic.toLocalDateKey(new Date());
+      const overdueConsignments = (state.consignments || []).filter(x => x.payment !== 'Ödendi' && x.paymentTerm === 'Vadeli' && x.dueDate && x.dueDate < todayKey);
+      const overdueHtml = overdueConsignments.map(x => {
+        const amount = Number(x.total) || (Number(x.sentQty)||0) * (Number(x.unitPrice)||0);
+        return '<li class="py-3 flex flex-wrap items-center justify-between gap-2 bg-amber-50/70 px-3 rounded-lg"><div><p class="text-sm font-semibold text-amber-900">Vadesi geçen bayi ödemesi · ' + escapeHtml(x.partner) + '</p><p class="text-xs text-amber-800">' + escapeHtml(x.product) + ' · Vade: ' + escapeHtml(x.dueDate) + ' · Tutar: ' + fmtTRY(amount) + '</p></div><button type="button" data-overdue-consignment="' + escapeHtml(x.id) + '" class="px-3 py-1.5 text-xs rounded-lg border border-amber-300 text-amber-900">Ödeme alındı</button></li>';
+      }).join('');
+      listEl.innerHTML = overdueHtml + (state.reminders || []).map(r => {
         const grp = groups.find(g => g.name === r.groupName);
         const members = grp && grp.members && grp.members.length ? grp.members.join(', ') : 'Müşteri atanmamış';
         const msg = `Merhaba, HasatDefter ${r.product} siparişinizin ${r.periodDays} günlük tekrar zamanı yaklaştı. Yeni sipariş veya ambalaj tercihiniz için dönüş yapabilirsiniz.`;
@@ -3250,6 +3256,18 @@
     });
 
     document.getElementById('reminderList').addEventListener('click', e => {
+      const overdueId = e.target.dataset.overdueConsignment;
+      if (overdueId) {
+        const item = (state.consignments || []).find(x => x.id === overdueId);
+        if (!item) return;
+        const previousState = structuredClone(state);
+        item.payment = 'Ödendi';
+        item.paidAt = HasatLogic.toLocalDateKey(new Date());
+        if (!saveState()) { state = previousState; renderAll(); return; }
+        renderAll(); renderRemindersUI(); renderConsignments();
+        showToast('Bayi ödemesi alındı olarak kaydedildi.');
+        return;
+      }
       const msg = e.target.dataset.remMsg;
       const delId = e.target.dataset.delRem;
       if (msg) {
@@ -4319,6 +4337,7 @@
             <p class="text-xs text-[#60675e]">Teslim: ${escapeHtml(c.date || '-')} · ${escapeHtml(c.paymentTerm || 'Peşin')} · ${c.paymentTerm === 'Vadeli' ? 'Vade: ' + escapeHtml(c.dueDate || 'Tarih yok') + ' · ' : ''}Ödeme: <strong>${escapeHtml(c.payment || 'Ödenmedi')}</strong> · Satılan: <strong>${Number(c.soldQty)||0} ${qtyUnit}</strong> · İade: ${Number(c.returnedQty)||0} ${qtyUnit} · Kalan: <strong>${remaining} ${qtyUnit}</strong></p>
           </div>
           <div class="flex items-center gap-2 text-xs">
+            <button type="button" data-cons-paid="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Ödeme Alındı</button>
             <button type="button" data-cons-sold="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Satış Miktarını Gir</button>
             <button type="button" data-cons-edit="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Düzelt</button>
             <button type="button" data-cons-return="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Kalanı İade Al</button>
@@ -4381,6 +4400,18 @@
       showToast('Konsinye çıkışı kaydedildi; stok FIFO yöntemiyle düşüldü.');
     });
     document.getElementById('consList').addEventListener('click', e => {
+      const paidId = e.target.closest('[data-cons-paid]')?.dataset.consPaid;
+      if (paidId) {
+        const item = (state.consignments || []).find(x => x.id === paidId);
+        if (!item) return;
+        const previousState = structuredClone(state);
+        item.payment = 'Ödendi';
+        item.paidAt = HasatLogic.toLocalDateKey(new Date());
+        if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
+        renderAll(); renderConsignments(); renderRemindersUI();
+        showToast('Bayi ödemesi alındı olarak kaydedildi.');
+        return;
+      }
       const soldId = e.target.closest('[data-cons-sold]')?.dataset.consSold;
       if (soldId) {
         const c = (state.consignments || []).find(x => x.id === soldId);

@@ -510,7 +510,7 @@ test('hediye türü yalnızca 750 ml cam şişe zeytinyağına izin verir ve ade
   harness.el('wasteType').value = 'Hediye';
   harness.el('wasteType').handlers.change();
   assert.equal(harness.el('wasteProduct').value, 'Zeytinyağı');
-  assert.equal(harness.el('wasteProduct').disabled, true);
+  assert.equal(harness.el('wasteProduct').disabled, false);
   assert.equal(harness.el('wastePackage').value, '750 ml Cam Şişe');
   assert.equal(harness.el('wastePackage').disabled, true);
   harness.el('wastePackageCount').value = '3';
@@ -519,6 +519,36 @@ test('hediye türü yalnızca 750 ml cam şişe zeytinyağına izin verir ve ade
   assert.match(harness.el('wasteQtyUnit').textContent, /0,75 L/);
 });
 
+
+test('hediye modülünde boş 750 ml cam şişe yalnızca ambalaj stoğunu ve maliyetini düşer', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 5, cost: 100 }],
+    pkgStock: { '750 ml Cam Şişe': 10 },
+    pkgCosts: { '750 ml Cam Şişe': 48 },
+    wasteLogs: [], orders: [], procurements: []
+  });
+  const initialOilStock = harness.getState().stock[0].qty;
+  harness.el('wasteType').value = 'Hediye';
+  harness.el('wasteType').handlers.change();
+  harness.el('wasteProduct').value = 'Boş 750 ml Cam Şişe';
+  harness.el('wasteProduct').handlers.change();
+  assert.equal(harness.el('wastePackage').value, '750 ml Cam Şişe');
+  assert.equal(harness.el('wasteQty').value, '1');
+  assert.match(harness.el('wasteQtyUnit').textContent, /Boş şişe adedi/);
+  harness.el('wasteName').value = 'Mehmet Bey';
+  harness.el('wastePackageCount').value = '2';
+  harness.el('wastePackageCount').handlers.input();
+  harness.el('wasteForm').handlers.submit({ preventDefault() {} });
+  const state = harness.getState();
+  assert.equal(state.wasteLogs[0].product, 'Boş 750 ml Cam Şişe');
+  assert.equal(state.wasteLogs[0].qtyUnit, 'adet');
+  assert.equal(state.wasteLogs[0].qty, 2);
+  assert.equal(state.wasteLogs[0].stockQty, 0);
+  assert.equal(state.wasteLogs[0].productCostImpact, 0);
+  assert.equal(state.wasteLogs[0].packageCostImpact, 96);
+  assert.equal(state.pkgStock['750 ml Cam Şişe'], 8);
+  assert.equal(state.stock[0].qty, initialOilStock);
+});
 
 test('isimli ve ambalajlı hediye çıkışı ürün ile ambalaj stoğunu ve maliyetini düşer', () => {
   const harness = createHarness({

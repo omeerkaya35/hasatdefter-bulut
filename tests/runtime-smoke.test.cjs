@@ -507,6 +507,7 @@ test('isimli ve ambalajlı hediye çıkışı ürün ile ambalaj stoğunu ve mal
     pkgCosts: { '750 ml Cam Şişe': 48 },
     wasteLogs: [], orders: [], procurements: []
   });
+  const initialPackageStock = harness.getState().pkgStock['750 ml Cam Şişe'];
   harness.el('wasteType').value = 'Hediye';
   harness.el('wasteName').value = 'Ayşe Hanım';
   harness.el('wasteProduct').value = 'Zeytinyağı';
@@ -518,7 +519,7 @@ test('isimli ve ambalajlı hediye çıkışı ürün ile ambalaj stoğunu ve mal
   assert.equal(state.wasteLogs[0].personName, 'Ayşe Hanım');
   assert.equal(state.wasteLogs[0].package, '750 ml Cam Şişe');
   assert.equal(state.wasteLogs[0].qty, 1.5);
-  assert.equal(state.pkgStock['750 ml Cam Şişe'], 8);
+  assert.equal(state.pkgStock['750 ml Cam Şişe'], initialPackageStock - 2);
   assert.equal(state.wasteLogs[0].costImpact, 232.5);
   assert.ok(state.stock[0].qty < 5);
 });

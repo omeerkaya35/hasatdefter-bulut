@@ -211,3 +211,20 @@ test('overall financial profit is withheld when FIFO movement quantity differs f
  assert.equal(metrics.netProfit,null);
  assert.equal(metrics.incompleteCostOrders,1);
 });
+
+test('product profitability withholds multi-product packaging allocation when package basis is missing',()=>{
+ const rows=Logic.aggregateProductProfitability([{
+  delivery:'Teslim Edildi',saleTotal:300,stockDeducted:true,
+  lines:[
+   {product:'Zeytinyağı',qty:1,qtyUnit:'L',unitPrice:200,pkg:'1L PET Şişe',pkgCount:0},
+   {product:'Kuru İncir A3',qty:1,unitPrice:100,pkg:'1 kg Sızdırmaz Kap',pkgCount:0}
+  ],
+  stockMovements:[
+   {name:'Oil lot',category:'Zeytinyağı',qty:0.91,cost:100},
+   {name:'A3 lot',category:'Kuru İncir A3',qty:1,cost:50}
+  ],pkgCost:25
+ }]);
+ assert.equal(rows.length,2);
+ assert.ok(rows.every(row=>row.profit===null));
+ assert.ok(rows.every(row=>row.incompleteOrders===1));
+});

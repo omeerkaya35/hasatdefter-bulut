@@ -43,6 +43,9 @@
     let applyingRemote = false;
     let handledUserId = null;
     let cloudInitialized = false;
+    // Tracks local edits so a remote realtime event cannot overwrite unsaved work.
+    let localDirty = false;
+    let localChangeVersion = 0;
 
     const deviceId = getOrCreateDeviceId();
 
@@ -118,8 +121,20 @@
           if (!row || !row.payload) return;
           const incomingRevision = Number(row.revision) || 0;
           if (incomingRevision <= revision) return;
+          // Own writes may echo through Realtime while saveNow is still resolving.
+          // Advance the revision, but let saveNow decide whether the local edit queue is clean.
+          if (row.updated_by_device === deviceId) {
+            revision = incomingRevision;
+            return;
+          }
+          // Never replace local edits that have not yet been accepted by the RPC.
+          // Keep the old revision so the next write receives the database conflict
+          // instead of silently overwriting the other device's newer state.
+          if (localDirty) {
+            publishStatus('conflict', 'Başka cihazda yeni kayıt var. Bu cihazdaki kaydedilmemiş değişiklikler korundu; eşitleme durduruldu.');
+            return;
+          }
           revision = incomingRevision;
-          if (row.updated_by_device === deviceId) return;
           applyingRemote = true;
           try {
             applyState(row.payload, { source: 'realtime', revision, updatedAt: row.updated_at });
@@ -138,6 +153,7 @@
       if (!user) throw new Error('Önce HasatDefter hesabıyla giriş yapın.');
       if (!cloudInitialized) throw new Error('Bulutta henüz ana kayıt yok. Eski cihaz verisi otomatik veya elle üzerine yazılamaz; önce doğru bulut yedeği belirlenmelidir.');
       if (applyingRemote) return { skipped: true };
+      const savingVersion = localChangeVersion;
       publishStatus('syncing', 'Değişiklikler buluta aktarılıyor…');
       const payload = cleanPayload(getState());
       const { data, error } = await client.rpc(CONFIG.rpc, {
@@ -159,12 +175,18 @@
       const saved = Array.isArray(data) ? data[0] : data;
       if (saved && saved.revision !== undefined) revision = Number(saved.revision) || revision;
       cloudInitialized = true;
-      publishStatus('connected', 'Tüm değişiklikler buluta kaydedildi.');
+      // A newer local edit may have arrived while this request was in flight.
+      if (localChangeVersion === savingVersion) localDirty = false;
+      publishStatus(localDirty ? 'syncing' : 'connected',
+        localDirty ? 'Yeni yerel değişiklikler sıraya alındı.' : 'Tüm değişiklikler buluta kaydedildi.');
       return saved;
     }
 
     function scheduleSave() {
-      if (!user || !cloudInitialized || applyingRemote || disposed) return;
+      if (applyingRemote || disposed) return;
+      localDirty = true;
+      localChangeVersion += 1;
+      if (!user || !cloudInitialized) return;
       if (saveTimer) clearTimeout(saveTimer);
       publishStatus('syncing', 'Değişiklikler sıraya alındı…');
       saveTimer = setTimeout(() => {

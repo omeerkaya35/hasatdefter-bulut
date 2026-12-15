@@ -500,6 +500,30 @@ test('fire/numune maliyeti stoktan düşülen FIFO partilerinin gerçek maliyeti
 });
 
 
+test('isimli ve ambalajlı hediye çıkışı ürün ile ambalaj stoğunu ve maliyetini düşer', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 5, cost: 100 }],
+    pkgStock: { '750 ml Cam Şişe': 10 },
+    pkgCosts: { '750 ml Cam Şişe': 48 },
+    wasteLogs: [], orders: [], procurements: []
+  });
+  harness.el('wasteType').value = 'Hediye';
+  harness.el('wasteName').value = 'Ayşe Hanım';
+  harness.el('wasteProduct').value = 'Zeytinyağı';
+  harness.el('wastePackage').value = '750 ml Cam Şişe';
+  harness.el('wastePackageCount').value = '2';
+  harness.el('wastePackageCount').handlers.input();
+  harness.el('wasteForm').handlers.submit({ preventDefault() {} });
+  const state = harness.getState();
+  assert.equal(state.wasteLogs[0].personName, 'Ayşe Hanım');
+  assert.equal(state.wasteLogs[0].package, '750 ml Cam Şişe');
+  assert.equal(state.wasteLogs[0].qty, 1.5);
+  assert.equal(state.pkgStock['750 ml Cam Şişe'], 8);
+  assert.equal(state.wasteLogs[0].costImpact, 232.5);
+  assert.ok(state.stock[0].qty < 5);
+});
+
+
 test('ürün analizinde karma ürünlü eski siparişin cirosu ve kârı ürünlere paylaştırılır', () => {
   const harness = createHarness({
     stock: [
@@ -608,6 +632,11 @@ test('order list and customer analytics filters and sort controls work independe
   harness.el('orderSortDirection').handlers.input();
   harness.el('orderSortField').handlers.input();
   assert.ok(orderBody.innerHTML.indexOf('A Müşterisi')<orderBody.innerHTML.indexOf('B Müşterisi'));
+  harness.el('orderSortField').value='product';
+  harness.el('orderSortDirection').value='asc';
+  harness.el('orderSortDirection').handlers.input();
+  harness.el('orderSortField').handlers.input();
+  assert.ok(orderBody.innerHTML.indexOf('B Müşterisi')<orderBody.innerHTML.indexOf('A Müşterisi'));
 
   const customerBody=harness.el('customerAnalyticsBody');
   harness.el('customerAnalyticsSort').value='orders';

@@ -3046,6 +3046,7 @@
       }
       renderAll();
       renderOrders();
+      renderConsignments();
       document.getElementById('orderNote').value = '';
       document.getElementById('orderCustomer').value = '';
       draftOrderLines = [{ product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', unitPrice: getOrderListUnitPrice('Zeytinyağı', '5L Teneke', 5), listUnitPriceSnapshot: getOrderListUnitPrice('Zeytinyağı', '5L Teneke', 5), discountPct: 0 }];

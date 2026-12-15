@@ -96,6 +96,9 @@
       if (data && data.payload && typeof data.payload === 'object') {
         revision = Number(data.revision) || 0;
         cloudInitialized = true;
+        // The cloud snapshot becomes the starting point for this session. Any
+        // migration-triggered save scheduled by applyState will mark it dirty again.
+        localDirty = false;
         applyState(data.payload, { source: 'cloud', revision, updatedAt: data.updated_at });
         publishStatus('connected', 'Bulut verileri yüklendi.');
       } else {

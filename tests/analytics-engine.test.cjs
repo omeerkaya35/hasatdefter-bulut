@@ -150,3 +150,13 @@ test('overdue receivables use explicit due dates and outstanding balances',()=>{
  assert.doesNotMatch(result.value,/Veli/);
  assert.match(result.detail,/1 açık sipariş/);
 });
+
+test('product revenue allocation reconciles line totals to discounted realized order total',()=>{
+ const d=Analytics.compute({orders:[{delivery:'Teslim Edildi',saleTotal:450,date:'2026-12-01',lines:[
+  {product:'Zeytinyağı',qty:2,unitPrice:150},
+  {product:'Ceviz',qty:1,unitPrice:200}
+ ],stockDeducted:true,stockMovements:[{qty:2,cost:100},{qty:1,cost:120}],pkgCost:0}],stock:[]});
+ assert.equal(d.productMap['Zeytinyağı'].revenue,270);
+ assert.equal(d.productMap.Ceviz.revenue,180);
+ assert.equal(Object.values(d.productMap).reduce((s,x)=>s+x.revenue,0),450);
+});

@@ -4936,7 +4936,13 @@
           getState: () => state,
           applyState: (payload, meta) => {
             if (meta && meta.source === 'cloud') {
-              try { localStorage.setItem(`${STORAGE_KEY}_before_cloud_${Date.now()}`, JSON.stringify(state)); } catch (_) {}
+              try {
+                localStorage.setItem(`${STORAGE_KEY}_before_cloud_${Date.now()}`, JSON.stringify(state));
+              } catch (backupError) {
+                console.error('Bulut verisi yüklenmeden önce yerel güvenlik kopyası oluşturulamadı.', backupError);
+                showToast('Yerel güvenlik kopyası oluşturulamadı. Veri güvenliği için bulut verisi yüklenmedi.');
+                throw new Error('Yerel güvenlik kopyası oluşturulamadı; mevcut cihaz verisi korunmak için bulut yüklemesi durduruldu.');
+              }
               if (Number(payload && payload.schemaVersion || 0) < 7) {
                 try {
                   localStorage.setItem(`${STORAGE_KEY}_cloud_payload_before_v7_${Date.now()}`, JSON.stringify(payload || {}));

@@ -2480,6 +2480,17 @@
       let calculatedPkgCost = 0;
       let listTotal = 0;
       const hasFifoCostRecord = order.stockDeducted && Array.isArray(order.stockMovements) && order.stockMovements.length > 0;
+      // Delivered orders must use their own reconciled FIFO movements. Never
+      // substitute today's remaining-stock average for a historical sale.
+      if (order.delivery === 'Teslim Edildi' &&
+          (!HasatLogic.hasCompleteProductCost(order) || !HasatLogic.hasRecordedPackageCost(order))) {
+        const saleTotal = Number(order.saleTotal) || 0;
+        const linesTotal = lines.reduce((sum, line) => sum +
+          Math.max(0, Number(line.qty) || 0) * Math.max(0, Number(line.listUnitPriceSnapshot) || Number(line.unitPrice) || 0), 0);
+        const discountPct = linesTotal > 0 ? Math.max(0, ((linesTotal - saleTotal) / linesTotal) * 100) : 0;
+        return { net: null, pkgCost: Number(order.pkgCost) || 0,
+          ship: Number(order.shippingCost) || 0, discountPct };
+      }
       if (hasFifoCostRecord) {
         productCost = order.stockMovements.reduce((sum, movement) => sum + (Number(movement.qty) || 0) * (Number(movement.cost) || 0), 0);
       }
@@ -2683,7 +2694,7 @@
               </select>
               <div class="text-[11px] text-[#60675e] mt-1">Tahsilat: ${fmtTRY(getOrderCollected(o))}</div>
             </td>
-            <td class="py-3 px-3 text-right font-semibold ${info.net >= 0 ? 'text-olive-800' : 'text-red-700'}">${fmtTRY(info.net)}</td>
+            <td class="py-3 px-3 text-right font-semibold ${info.net === null ? 'text-amber-700' : (info.net >= 0 ? 'text-olive-800' : 'text-red-700')}">${info.net === null ? 'Maliyet eksik' : fmtTRY(info.net)}</td>
             <td class="py-3 pl-3 text-right whitespace-nowrap space-x-2">
               <button type="button" data-copy-order="${o.id}" class="text-xs text-olive-700 hover:underline">Fiş</button>
               ${canEdit ? `<button type="button" data-edit-order="${o.id}" class="text-xs text-olive-700 hover:underline">Düzenle</button>` : ''}

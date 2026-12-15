@@ -1130,7 +1130,7 @@
           </select>
           <input id="wasteName" type="text" required maxlength="100" placeholder="İlgili kişi / alıcı adı" aria-label="İlgili kişi veya alıcı adı" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           <select id="wasteProduct" aria-label="Ürün" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
-            <option value="Zeytinyağı">Zeytinyağı</option><option value="Kuru İncir Duble Premium">Kuru İncir Duble Premium</option><option value="Kuru İncir A3">Kuru İncir A3</option><option value="Ceviz">Ceviz</option>
+            <option value="Zeytinyağı">Zeytinyağı</option><option value="Boş 750 ml Cam Şişe">Boş 750 ml Cam Şişe</option><option value="Kuru İncir Duble Premium">Kuru İncir Duble Premium</option><option value="Kuru İncir A3">Kuru İncir A3</option><option value="Ceviz">Ceviz</option>
           </select>
           <select id="wastePackage" aria-label="Ambalaj" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
           <input id="wastePackageCount" type="number" min="1" step="1" value="1" aria-label="Ambalaj adedi" placeholder="Ambalaj adedi" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
@@ -3434,30 +3434,37 @@
       const unit = document.getElementById('wasteQtyUnit');
       if (!product || !pkg || !count || !qty) return;
       const isGift = type && type.value === 'Hediye';
+      const isEmptyBottle = isGift && product.value === 'Boş 750 ml Cam Şişe';
       const previous = pkg.value;
+      product.disabled = false;
       if (isGift) {
-        product.value = 'Zeytinyağı';
-        product.disabled = true;
+        [...product.options].forEach(option => { option.hidden = !['Zeytinyağı','Boş 750 ml Cam Şişe'].includes(option.value); });
+        if (!['Zeytinyağı','Boş 750 ml Cam Şişe'].includes(product.value)) product.value = 'Zeytinyağı';
       } else {
-        product.disabled = false;
+        [...product.options].forEach(option => { option.hidden = option.value === 'Boş 750 ml Cam Şişe'; });
+        if (product.value === 'Boş 750 ml Cam Şişe') product.value = 'Zeytinyağı';
       }
-      const options = isGift ? ['750 ml Cam Şişe'] : (product.value === 'Zeytinyağı'
-        ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız']
-        : (product.value.startsWith('Kuru İncir')
-          ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap']
-          : ['Ambalajsız']));
+      const options = isGift
+        ? (isEmptyBottle ? ['750 ml Cam Şişe'] : ['750 ml Cam Şişe','1L PET Şişe'])
+        : (product.value === 'Zeytinyağı'
+          ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız']
+          : (product.value.startsWith('Kuru İncir')
+            ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap']
+            : ['Ambalajsız']));
       pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
       if (options.includes(previous)) pkg.value = previous;
-      if (isGift) pkg.value = '750 ml Cam Şişe';
+      if (isGift && isEmptyBottle) pkg.value = '750 ml Cam Şişe';
       pkg.disabled = isGift;
       const unpackaged = pkg.value === 'Ambalajsız';
       count.disabled = unpackaged;
       qty.readOnly = !unpackaged;
-      qty.step = product.value === 'Zeytinyağı' ? '0.01' : '0.5';
-      qty.min = product.value === 'Zeytinyağı' ? '0.01' : '0.5';
-      unit.textContent = isGift ? 'Şişe adedi × 0,75 L' : (product.value === 'Zeytinyağı' ? 'Toplam litre' : 'Toplam kg');
+      qty.step = isEmptyBottle ? '1' : (product.value === 'Zeytinyağı' ? '0.01' : '0.5');
+      qty.min = isEmptyBottle ? '1' : (product.value === 'Zeytinyağı' ? '0.01' : '0.5');
+      unit.textContent = isGift
+        ? (isEmptyBottle ? 'Boş şişe adedi' : 'Şişe adedi × ' + (product.value === 'Zeytinyağı' && pkg.value === '1L PET Şişe' ? '1 L' : '0,75 L'))
+        : (product.value === 'Zeytinyağı' ? 'Toplam litre' : 'Toplam kg');
       if (!unpackaged) {
-        const capacity = WASTE_PACKAGE_CAPACITY[pkg.value] || 0;
+        const capacity = isEmptyBottle ? 1 : (WASTE_PACKAGE_CAPACITY[pkg.value] || 0);
         const packageCount = Math.max(1, Number(count.value) || 1);
         qty.value = Number((packageCount * capacity).toFixed(2)).toString();
       } else {
@@ -3663,9 +3670,10 @@
       const pkg = document.getElementById('wastePackage').value || 'Ambalajsız';
       const packageCount = pkg === 'Ambalajsız' ? 0 : Math.max(1, Math.floor(Number(document.getElementById('wastePackageCount').value) || 0));
       const qty = Number(document.getElementById('wasteQty').value);
+      const isEmptyBottle = type === 'Hediye' && product === 'Boş 750 ml Cam Şişe';
       const isOil = product === 'Zeytinyağı';
-      const qtyUnit = isOil ? 'L' : 'kg';
-      if (!personName || !Number.isFinite(qty) || qty <= 0 || (!isOil && product.startsWith('Kuru İncir') && Math.abs(qty * 2 - Math.round(qty * 2)) > 0.000001)) {
+      const qtyUnit = isEmptyBottle ? 'adet' : (isOil ? 'L' : 'kg');
+      if (!personName || !Number.isFinite(qty) || qty <= 0 || (!isOil && !isEmptyBottle && product.startsWith('Kuru İncir') && Math.abs(qty * 2 - Math.round(qty * 2)) > 0.000001)) {
         showToast('İlgili kişi adı ve geçerli miktar girin.');
         return;
       }
@@ -3675,12 +3683,12 @@
         showToast(`${pkg} ambalaj stoğu yetersiz (${packageStock} / ${packageCount}). Çıkış kaydedilmedi.`);
         return;
       }
-      const stockQty = isOil
+      const stockQty = isEmptyBottle ? 0 : (isOil
         ? HasatLogic.orderLineStockQty({ product, qty, qtyUnit: 'L' }, state.oilKgPerLiter)
-        : Number(qty.toFixed(3));
+        : Number(qty.toFixed(3)));
       const previousState = structuredClone(state);
       const fifoMovements = [];
-      if (!applyFifoStockDelta(product, stockQty, -1, fifoMovements)) {
+      if (!isEmptyBottle && !applyFifoStockDelta(product, stockQty, -1, fifoMovements)) {
         showToast('Yetersiz ürün stoğu. Fire/hediye/numune kaydı oluşturulmadı.');
         return;
       }

@@ -186,6 +186,21 @@ test('A3 ve Duble Premium ayrı stok havuzlarıdır', () => {
   assert.equal(batches[0].qty, 10);
 });
 
+test('legacy oil waste edit restores the original kilogram quantity, not a litre conversion', () => {
+  assert.equal(Logic.getWasteStockQty({
+    type: 'Fire', product: 'Zeytinyağı', qty: 1, qtyUnit: 'kg'
+  }, 0.91), 1);
+  assert.equal(Logic.getWasteStockQty({
+    type: 'Fire', product: 'Zeytinyağı', qty: 1, qtyUnit: 'L'
+  }, 0.91), 0.91);
+  assert.equal(Logic.getWasteStockQty({
+    type: 'Fire', product: 'Zeytinyağı', qty: 1, qtyUnit: 'kg', stockQty: 0.97
+  }, 0.91), 0.97);
+  assert.equal(Logic.getWasteStockQty({
+    type: 'Hediye', product: 'Boş 750 ml Cam Şişe', qty: 2, qtyUnit: 'adet'
+  }, 0.91), 0);
+});
+
 test('ceviz için otomatik poşet maliyeti ve ambalaj adedi hesaplanmaz', () => {
   assert.equal(Logic.getPackageCount('Ceviz', 10, ''), 0);
   assert.equal(Logic.hasRecordedPackageCost({

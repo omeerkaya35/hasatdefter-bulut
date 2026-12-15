@@ -87,6 +87,22 @@
       : Number(physicalQty.toFixed(3));
   }
 
+  // Recover legacy non-sales stock exits using their recorded unit when stockQty/FIFO detail is absent.
+  // In particular, 1 kg of oil must not be mistaken for 1 litre (0.91 kg) during an edit.
+  function getWasteStockQty(item, kgPerLitre = 0.910) {
+    if (!item || (item.type === 'Hediye' && item.product === 'Boş 750 ml Cam Şişe')) return 0;
+    const recorded = item.stockQty;
+    if (recorded !== null && recorded !== undefined && recorded !== '' &&
+        Number.isFinite(Number(recorded)) && Number(recorded) >= 0) return Number(recorded);
+    const qty = Math.max(0, Number(item.qty) || 0);
+    if (item.product === 'Zeytinyağı') {
+      return item.qtyUnit === 'kg'
+        ? Number(qty.toFixed(3))
+        : oilLitresToKg(qty, kgPerLitre);
+    }
+    return Number(qty.toFixed(3));
+  }
+
   function getOrderListUnitPrice(product, packageLabel, quantity, listPrices = {}) {
     if (product === 'Zeytinyağı') {
       const litres = Number(quantity) > 0 ? Number(quantity) : getOilPkgCapacity(packageLabel);
@@ -661,6 +677,7 @@
     getPackageCount,
     orderLinePhysicalQty,
     orderLineStockQty,
+    getWasteStockQty,
     getOrderListUnitPrice,
     migrateOilOrderLine,
     normalizePayment,

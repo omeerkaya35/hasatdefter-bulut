@@ -134,6 +134,19 @@ test('stock coverage and unmatched supplier price comparisons fail closed',()=>{
 test('overdue receivables are not inferred from order dates',()=>{
  const state={orders:[{id:'late?',customer:'Ali',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödenmedi',date:'2026-01-01'}],stock:[],procurements:[]};
  const result=Analytics.answer('Vadesi geçmiş veya gecikmiş alacaklarım var mı?',state);
- assert.equal(result.status,'incomplete');
+ assert.equal(result.status,'partial');
  assert.match(result.title,/Vadesi geçmiş alacaklar/);
+});
+
+test('overdue receivables use explicit due dates and outstanding balances',()=>{
+ const state={orders:[
+  {id:'late',customer:'Ali',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödenmedi',dueDate:'2000-01-01'},
+  {id:'future',customer:'Veli',delivery:'Teslim Edildi',saleTotal:500,payment:'Ödenmedi',dueDate:'2999-01-01'},
+  {id:'no-date',customer:'Ayşe',delivery:'Teslim Edildi',saleTotal:300,payment:'Ödenmedi'}
+ ],stock:[],procurements:[]};
+ const result=Analytics.answer('Vadesi geçmiş veya gecikmiş alacaklarım var mı?',state);
+ assert.equal(result.status,'partial');
+ assert.match(result.value,/Ali/);
+ assert.doesNotMatch(result.value,/Veli/);
+ assert.match(result.detail,/1 açık sipariş/);
 });

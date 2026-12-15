@@ -3485,6 +3485,7 @@
       const isWalnut = product.value === 'Ceviz';
       const previous = pkg.value;
       product.disabled = false;
+      if (isGift && !product.value) product.value = 'Zeytinyağı';
       if (!isGift && product.value === 'Boş 750 ml Cam Şişe') product.value = 'Zeytinyağı';
       const options = isEmptyBottle ? ['750 ml Cam Şişe'] :
         (product.value === 'Zeytinyağı'

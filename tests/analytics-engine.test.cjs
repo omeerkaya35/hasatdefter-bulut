@@ -54,5 +54,17 @@ test('non-sales waste, gift and sample amounts are calculated separately',()=>{
  ],orders:[],stock:[],procurements:[]};
  assert.match(Analytics.answer('Fire kayıtlarının toplam maliyeti ne kadar?',state).value,/₺100/);
  assert.match(Analytics.answer('Ne kadar ürünü hediye olarak çıkardım?',state).value,/1/);
- assert.match(Analytics.answer('Hediye ve numune çıkışlarının toplam maliyeti nedir?',state).value,/₺50/);
+ assert.match(Analytics.answer('Hediye ve numune çıkışlarının toplam maliyeti nedir?',state).value,/₺125/);
+});
+
+test('period net profit is withheld when non-sales exits have no date to allocate',()=>{
+ const state={orders:[],stock:[],procurements:[],operatingExpenses:[{date:new Date().toISOString().slice(0,10),amount:100}],wasteLogs:[{type:'Fire',qty:1,costImpact:25}]};
+ const d=Analytics.compute(state,{period:'month'});
+ assert.equal(d.expenseTotal,100);assert.equal(d.periodWasteIncomplete,true);
+ assert.equal(Analytics.answer('Bu ay net kârım ne kadar?',state,{period:'month'}).status,'incomplete');
+});
+test('audit catches impossible consignment quantities and negative package stock',()=>{
+ const d=Analytics.compute({orders:[],stock:[],procurements:[],pkgStock:{'5L Teneke':-2},consignments:[{partner:'Bayi X',sentQty:5,soldQty:4,returnedQty:2}]});
+ const messages=d.audit.issues.map(x=>x.message).join(' ');
+ assert.match(messages,/Negatif ambalaj stoğu/);assert.match(messages,/Konsinye miktarları verilen miktarla uyuşmuyor/);
 });

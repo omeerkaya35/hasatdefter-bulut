@@ -2863,6 +2863,7 @@
       if (field === 'qty') {
         const rawQty = parseFloat(e.target.value);
         line.qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 0;
+        line.pkgCostSnapshot = calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg;
         line.qtyUnit = line.product === 'Zeytinyağı' ? 'L' : 'kg';
         line.listUnitPriceSnapshot = getOrderListUnitPrice(line.product, line.pkg, line.qty);
         line.unitPrice = Number((line.listUnitPriceSnapshot * (1 - (Number(line.discountPct) || 0) / 100)).toFixed(2));
@@ -3001,9 +3002,9 @@
           pkgCount: calcOrderPkgCost(line.product, qty, line.pkg).count,
           // Preserve legacy snapshots when editing. New orders capture the current
           // unit cost; changed legacy lines receive a new snapshot only on edit.
-          pkgCostSnapshot: line.pkgCostSnapshot !== undefined && line.pkgCostSnapshot !== null
-            ? Number(line.pkgCostSnapshot)
-            : (editingOrderId ? null : calcOrderPkgCost(line.product, qty, line.pkg).totalPkg)
+          pkgCostSnapshot: editingOrderId
+            ? (line.pkgCostSnapshot !== undefined && line.pkgCostSnapshot !== null ? Number(line.pkgCostSnapshot) : null)
+            : calcOrderPkgCost(line.product, qty, line.pkg).totalPkg
         };
         if (isOil) lineCopy.effectiveQty = lineCopy.qty;
         lineCopies.push(lineCopy);

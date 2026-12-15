@@ -3451,7 +3451,7 @@
             : ['Ambalajsız']));
       pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
       if (options.includes(previous)) pkg.value = previous;
-      if (isGift && isEmptyBottle) pkg.value = '750 ml Cam Şişe';
+      if (isGift) pkg.value = '750 ml Cam Şişe';
       pkg.disabled = isGift;
       const unpackaged = pkg.value === 'Ambalajsız';
       count.disabled = unpackaged;

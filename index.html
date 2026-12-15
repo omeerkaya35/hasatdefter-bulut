@@ -3897,9 +3897,7 @@
 
       const previousState = structuredClone(state);
       const oldIsEmptyBottle = item.type === 'Hediye' && item.product === 'Boş 750 ml Cam Şişe';
-      const oldStockQty = Number(item.stockQty) || (item.product === 'Zeytinyağı'
-        ? HasatLogic.orderLineStockQty({ product: item.product, qty: Number(item.qty) || 0, qtyUnit: 'L' }, state.oilKgPerLiter)
-        : (oldIsEmptyBottle ? 0 : Number(item.qty) || 0));
+      const oldStockQty = HasatLogic.getWasteStockQty(item, state.oilKgPerLiter);
       const oldPackageCount = Math.max(0, Number(item.packageCount) || 0);
       const oldPackage = item.package || 'Ambalajsız';
 

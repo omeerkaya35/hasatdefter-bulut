@@ -3482,34 +3482,31 @@
       if (!product || !pkg || !count || !qty) return;
       const isGift = type && type.value === 'Hediye';
       const isEmptyBottle = isGift && product.value === 'Boş 750 ml Cam Şişe';
+      const isWalnut = product.value === 'Ceviz';
       const previous = pkg.value;
       product.disabled = false;
-      if (isGift) {
-        if (!['Zeytinyağı','Boş 750 ml Cam Şişe'].includes(product.value)) product.value = 'Zeytinyağı';
-      } else if (product.value === 'Boş 750 ml Cam Şişe') {
-        product.value = 'Zeytinyağı';
-      }
-      const options = isGift
-        ? (isEmptyBottle ? ['750 ml Cam Şişe'] : ['750 ml Cam Şişe','1L PET Şişe'])
-        : (product.value === 'Zeytinyağı'
+      if (!isGift && product.value === 'Boş 750 ml Cam Şişe') product.value = 'Zeytinyağı';
+      const options = isEmptyBottle ? ['750 ml Cam Şişe'] :
+        (product.value === 'Zeytinyağı'
           ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız']
           : (product.value.startsWith('Kuru İncir')
             ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap']
-            : ['Ambalajsız']));
+            : (isWalnut ? ['Poşet','Ambalajsız'] : ['Ambalajsız'])));
       pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
       if (options.includes(previous)) pkg.value = previous;
-      if (isGift && !options.includes(pkg.value)) pkg.value = options[0];
-      if (isGift && isEmptyBottle) pkg.value = '750 ml Cam Şişe';
-      pkg.disabled = isGift;
+      if (isEmptyBottle) pkg.value = '750 ml Cam Şişe';
       const unpackaged = pkg.value === 'Ambalajsız';
-      count.disabled = unpackaged;
-      qty.readOnly = !unpackaged;
+      const walnutBag = isWalnut && pkg.value === 'Poşet';
+      count.disabled = unpackaged || walnutBag;
+      qty.readOnly = !unpackaged && !walnutBag;
       qty.step = isEmptyBottle ? '1' : (product.value === 'Zeytinyağı' ? '0.01' : '0.5');
       qty.min = isEmptyBottle ? '1' : (product.value === 'Zeytinyağı' ? '0.01' : '0.5');
-      unit.textContent = isGift
-        ? (isEmptyBottle ? 'Boş şişe adedi' : 'Şişe adedi × ' + (product.value === 'Zeytinyağı' && pkg.value === '1L PET Şişe' ? '1 L' : '0,75 L'))
-        : (product.value === 'Zeytinyağı' ? 'Toplam litre' : 'Toplam kg');
-      if (!unpackaged) {
+      unit.textContent = isEmptyBottle ? 'Boş şişe adedi' :
+        (isWalnut ? 'Toplam kg · poşet adedi otomatik hesaplanır' : (product.value === 'Zeytinyağı' ? 'Toplam litre' : 'Toplam kg'));
+      if (walnutBag) {
+        const walnutQty = Math.max(0, Number(qty.value) || 0);
+        count.value = walnutQty > 0 ? String(HasatLogic.getWalnutBagCount(walnutQty)) : '0';
+      } else if (!unpackaged) {
         const capacity = isEmptyBottle ? 1 : (WASTE_PACKAGE_CAPACITY[pkg.value] || 0);
         const packageCount = Math.max(1, Number(count.value) || 1);
         qty.value = Number((packageCount * capacity).toFixed(2)).toString();
@@ -3710,6 +3707,9 @@
     document.getElementById('wasteProduct').addEventListener('change', syncWasteForm);
     document.getElementById('wastePackage').addEventListener('change', syncWasteForm);
     document.getElementById('wastePackageCount').addEventListener('input', syncWasteForm);
+    document.getElementById('wasteQty').addEventListener('input', () => {
+      if (document.getElementById('wasteProduct').value === 'Ceviz' && document.getElementById('wastePackage').value === 'Poşet') syncWasteForm();
+    });
     syncWasteForm();
     document.getElementById('wasteForm').addEventListener('submit', e => {
       e.preventDefault();
@@ -3717,7 +3717,8 @@
       const personName = document.getElementById('wasteName').value.trim();
       const product = document.getElementById('wasteProduct').value;
       const pkg = document.getElementById('wastePackage').value || 'Ambalajsız';
-      const packageCount = pkg === 'Ambalajsız' ? 0 : Math.max(1, Math.floor(Number(document.getElementById('wastePackageCount').value) || 0));
+      const isWalnutBag = product === 'Ceviz' && pkg === 'Poşet';
+      const packageCount = pkg === 'Ambalajsız' ? 0 : (isWalnutBag ? HasatLogic.getWalnutBagCount(qty) : Math.max(1, Math.floor(Number(document.getElementById('wastePackageCount').value) || 0)));
       const qty = Number(document.getElementById('wasteQty').value);
       const isEmptyBottle = type === 'Hediye' && product === 'Boş 750 ml Cam Şişe';
       const isOil = product === 'Zeytinyağı';
@@ -3785,7 +3786,6 @@
       if (!Number.isInteger(nextProductIndex) || !productChoices[nextProductIndex]) { showToast('Geçersiz ürün seçimi.'); return; }
       const nextProduct = productChoices[nextProductIndex];
       if (nextType !== 'Hediye' && nextProduct === 'Boş 750 ml Cam Şişe') { showToast('Boş şişe yalnızca hediye çıkışı olarak kaydedilebilir.'); return; }
-      if (nextType === 'Hediye' && !['Zeytinyağı', 'Boş 750 ml Cam Şişe'].includes(nextProduct)) { showToast('Hediye çıkışında zeytinyağı veya boş şişe seçilebilir.'); return; }
 
       const nextPerson = prompt('İlgili kişi / alıcı adı:', item.personName || item.name || '');
       if (nextPerson === null) return;
@@ -3794,7 +3794,8 @@
       const isEmptyBottle = nextType === 'Hediye' && nextProduct === 'Boş 750 ml Cam Şişe';
       const packageChoices = isEmptyBottle ? ['750 ml Cam Şişe'] :
         (nextProduct === 'Zeytinyağı' ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız'] :
-        (nextProduct.startsWith('Kuru İncir') ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'] : ['Ambalajsız']));
+        (nextProduct.startsWith('Kuru İncir') ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'] :
+        (nextProduct === 'Ceviz' ? ['Poşet','Ambalajsız'] : ['Ambalajsız'])));
       const currentPackageIndex = Math.max(0, packageChoices.indexOf(item.package || 'Ambalajsız'));
       const packageInput = prompt('Ambalaj seçin:\n' + packageChoices.map((p, i) => (i + 1) + ' = ' + p).join('\n'), String(currentPackageIndex + 1));
       if (packageInput === null) return;
@@ -3804,12 +3805,13 @@
       const isUnpackaged = nextPackage === 'Ambalajsız';
       const nextPackageCountInput = isUnpackaged ? '0' : prompt('Ambalaj adedi:', String(Math.max(1, Number(item.packageCount) || 1)));
       if (nextPackageCountInput === null) return;
-      const nextPackageCount = isUnpackaged ? 0 : Number(nextPackageCountInput);
+      const isWalnutBag = nextProduct === 'Ceviz' && nextPackage === 'Poşet';
+      const nextPackageCount = isUnpackaged ? 0 : (isWalnutBag ? 0 : Number(nextPackageCountInput));
       if (!Number.isInteger(nextPackageCount) || (!isUnpackaged && nextPackageCount < 1)) { showToast('Ambalaj adedi geçersiz.'); return; }
       const unit = isEmptyBottle ? 'adet' : (nextProduct === 'Zeytinyağı' ? 'L' : 'kg');
       const capacity = isEmptyBottle ? 1 : (WASTE_PACKAGE_CAPACITY[nextPackage] || 0);
       const defaultQty = capacity > 0 ? Number((capacity * Math.max(1, nextPackageCount)).toFixed(2)) : Number(item.qty) || 1;
-      const qtyInput = isUnpackaged ? prompt('Çıkış miktarı (' + unit + '):', String(defaultQty)) :
+      const qtyInput = (isUnpackaged || isWalnutBag) ? prompt('Çıkış miktarı (' + unit + '):', String(Number(item.qty) || defaultQty)) :
         (isEmptyBottle ? String(nextPackageCount) : String(defaultQty));
       if (qtyInput === null) return;
       const nextQty = Number(qtyInput);
@@ -3820,6 +3822,7 @@
         showToast('Miktar, ambalaj kapasitesi ile ambalaj adedine eşit olmalıdır.'); return;
       }
       if (isEmptyBottle && nextQty !== nextPackageCount) { showToast('Boş şişe adedi ile çıkış miktarı aynı olmalıdır.'); return; }
+      const resolvedPackageCount = isWalnutBag ? HasatLogic.getWalnutBagCount(nextQty) : nextPackageCount;
 
       const previousState = structuredClone(state);
       const oldIsEmptyBottle = item.type === 'Hediye' && item.product === 'Boş 750 ml Cam Şişe';
@@ -3851,7 +3854,7 @@
       }
 
       const nextPackageStock = Number((state.pkgStock || {})[nextPackage]) || 0;
-      if (!isUnpackaged && nextPackageStock < nextPackageCount) {
+      if (!isUnpackaged && nextPackageStock < resolvedPackageCount) {
         state = previousState; showToast(nextPackage + ' ambalaj stoğu yetersiz. Düzeltme uygulanmadı.'); return;
       }
       const nextStockQty = isEmptyBottle ? 0 : (nextProduct === 'Zeytinyağı'
@@ -3861,13 +3864,13 @@
       if (!isEmptyBottle && !applyFifoStockDelta(nextProduct, nextStockQty, -1, nextMovements)) {
         state = previousState; showToast('Düzeltilen ürün için yeterli stok yok. Düzeltme uygulanmadı.'); return;
       }
-      if (!isUnpackaged) state.pkgStock[nextPackage] = Math.max(0, (Number(state.pkgStock[nextPackage]) || 0) - nextPackageCount);
+      if (!isUnpackaged) state.pkgStock[nextPackage] = Math.max(0, (Number(state.pkgStock[nextPackage]) || 0) - resolvedPackageCount);
 
       const productCost = nextMovements.reduce((sum, movement) => sum + (Number(movement.qty) || 0) * (Number(movement.cost) || 0), 0);
       const packageCost = nextPackageCount * (Number((state.pkgCosts || {})[nextPackage]) || 0);
       Object.assign(item, {
         type: nextType, personName: nextPerson.trim(), product: nextProduct,
-        package: nextPackage, packageCount: nextPackageCount, qty: nextQty,
+        package: nextPackage, packageCount: resolvedPackageCount, qty: nextQty,
         qtyUnit: unit, stockQty: nextStockQty,
         productCostImpact: Number(productCost.toFixed(2)),
         packageCostImpact: Number(packageCost.toFixed(2)),

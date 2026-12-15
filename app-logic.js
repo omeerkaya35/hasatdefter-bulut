@@ -665,6 +665,7 @@
     getOrderCollected,
     calculateSalesFinancials,
     aggregateProductProfitability,
+    isReturnableContainer,
     hasRecordedPackageCost,
     aggregateDailySales,
     aggregateSalesByProduct,

@@ -218,3 +218,15 @@ test('çok kalemli sipariş başlığı ilk satırı toplam sipariş gibi göste
   assert.equal(order.pkg, 'Çoklu ambalaj');
   assert.equal(order.pkgCount, 1);
 });
+
+
+test('legacy generic dried fig waste is consolidated into Premium profitability, never a generic row', () => {
+  const rows = HasatLogic.aggregateProductProfitability([], [], [
+    { product: 'Kuru İncir', costImpact: 566.87, qty: 1, qtyUnit: 'kg' },
+    { product: 'Kuru İncir Duble Premium', costImpact: 100, qty: 1, qtyUnit: 'kg' },
+    { product: 'Kuru İncir A3', costImpact: 50, qty: 1, qtyUnit: 'kg' }
+  ]);
+  assert.equal(rows.some(row => row.product === 'Kuru İncir'), false);
+  assert.equal(rows.find(row => row.product === 'Kuru İncir Duble Premium').wasteCost, 666.87);
+  assert.equal(rows.find(row => row.product === 'Kuru İncir A3').wasteCost, 50);
+});

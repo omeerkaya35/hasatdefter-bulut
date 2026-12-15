@@ -343,8 +343,14 @@
       const packageEstimateSum = lineData.reduce((s, x) => s + x.packageEstimate, 0);
       const movements = getValidCostMovements(order);
       const movementCosts = {};
+      const movementQuantities = {};
+      const expectedStockQuantities = {};
       const lineProducts = new Set(lineData.map(item => item.product));
       let productAttributionIncomplete = false;
+      for (const item of lineData) {
+        const stockQty = orderLineStockQty(item.line);
+        expectedStockQuantities[item.product] = (expectedStockQuantities[item.product] || 0) + stockQty;
+      }
       for (const movement of movements) {
         // Stock movement name can be a lot label (e.g. "Oil batch"); category/product
         // is the product identity. Never assign a lot label to an unrelated product.
@@ -354,6 +360,15 @@
         const product = keyFor(rawProduct);
         if (!lineProducts.has(product)) { productAttributionIncomplete = true; continue; }
         movementCosts[product] = (movementCosts[product] || 0) + Number(movement.qty) * Number(movement.cost);
+        movementQuantities[product] = (movementQuantities[product] || 0) + Number(movement.qty);
+      }
+      // Reconcile FIFO quantities per product, not merely at whole-order level.
+      // Oil sales are litres while FIFO stock movements are kilograms; orderLineStockQty
+      // applies the configured kg/L factor before comparison.
+      for (const product of lineProducts) {
+        const expected = expectedStockQuantities[product] || 0;
+        const moved = movementQuantities[product] || 0;
+        if (expected > 0 && Math.abs(moved - expected) >= 0.001) productAttributionIncomplete = true;
       }
       const incomplete = !hasCompleteProductCost(order) || !hasRecordedPackageCost(order) || productAttributionIncomplete;
       const packageTotal = Math.max(0, Number(order.pkgCost) || 0);

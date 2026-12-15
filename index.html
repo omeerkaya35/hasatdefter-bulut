@@ -4317,11 +4317,13 @@
           <div class="min-w-0">
             <p class="font-semibold">${escapeHtml(c.partner)} · ${escapeHtml(c.product)}</p>
             <p class="text-xs text-[#60675e]">${escapeHtml(c.package || 'Ambalajsız')} · ${Number(c.packageCount)||0} adet · Verilen: ${Number(c.sentQty)||0} ${qtyUnit} · Birim: ${fmtTRY(Number(c.unitPrice)||0)} / ${qtyUnit} · Toplam: ${fmtTRY(Number(c.total)||0)}</p>
-            <p class="text-xs text-[#60675e]">Tarih: ${escapeHtml(c.date || '-')} · Ödeme: <strong>${escapeHtml(c.payment || 'Ödenmedi')}</strong> · Satılan: ${Number(c.soldQty)||0} · İade: ${Number(c.returnedQty)||0} · Kalan: ${remaining} ${qtyUnit}</p>
+            <p class="text-xs text-[#60675e]">Tarih: ${escapeHtml(c.date || '-')} · Ödeme: <strong>${escapeHtml(c.payment || 'Ödenmedi')}</strong> · Satılan: <strong>${Number(c.soldQty)||0} ${qtyUnit}</strong> · İade: ${Number(c.returnedQty)||0} ${qtyUnit} · Kalan: <strong>${remaining} ${qtyUnit}</strong></p>
           </div>
           <div class="flex items-center gap-2 text-xs">
-            <button type="button" data-cons-edit="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Düzelt</button>
+            <button type="button" data-cons-sold="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Satış Miktarını Gir</button>
+            <button type="button" data-cons-edit="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Düzelt</button>
             <button type="button" data-cons-return="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Kalanı İade Al</button>
+            <button type="button" data-cons-delete="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50">Sil ve Stoğa İade Et</button>
           </div>
         </li>`;
       }).join('') || '<li class="py-3 text-xs text-[#60675e]">Konsinye kaydı yok.</li>';
@@ -4371,6 +4373,50 @@
       showToast('Konsinye çıkışı kaydedildi; stok FIFO yöntemiyle düşüldü.');
     });
     document.getElementById('consList').addEventListener('click', e => {
+      const soldId = e.target.closest('[data-cons-sold]')?.dataset.consSold;
+      if (soldId) {
+        const c = (state.consignments || []).find(x => x.id === soldId);
+        if (!c) return;
+        const unit = c.product === 'Zeytinyağı' ? 'L' : 'kg';
+        const soldInput = prompt('Bu konsinye çıkışından bugüne kadar toplam kaç ' + unit + ' satıldı?', String(Number(c.soldQty)||0));
+        if (soldInput === null) return;
+        const soldQty = Number(soldInput);
+        if (!Number.isFinite(soldQty) || soldQty < 0 || soldQty + (Number(c.returnedQty)||0) > (Number(c.sentQty)||0) + 0.000001) {
+          showToast('Satılan miktar ile iade edilen miktar, verilen miktarı aşamaz.'); return;
+        }
+        const previousState = structuredClone(state);
+        c.soldQty = Number(soldQty.toFixed(3));
+        if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
+        renderAll(); renderConsignments();
+        showToast('Satılan konsinye miktarı güncellendi.');
+        return;
+      }
+      const deleteId = e.target.closest('[data-cons-delete]')?.dataset.consDelete;
+      if (deleteId) {
+        const c = (state.consignments || []).find(x => x.id === deleteId);
+        if (!c) return;
+        const remaining = Math.max(0, (Number(c.sentQty)||0) - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0));
+        const unit = c.product === 'Zeytinyağı' ? 'L' : 'kg';
+        if (!confirm('Bu konsinye kaydı silinecek. Satılmış ' + (Number(c.soldQty)||0) + ' ' + unit + ' stoğa dönmez. Satılmamış kalan ' + remaining + ' ' + unit + ' ve kullanılmamış ambalajlar stoğa iade edilecek. Devam edilsin mi?')) return;
+        const previousState = structuredClone(state);
+        const stockQty = c.product === 'Zeytinyağı'
+          ? HasatLogic.oilLitresToKg(remaining, state.oilKgPerLiter) : remaining;
+        if (remaining > 0.000001 && !applyFifoStockDelta(c.product, stockQty, 1)) {
+          state = previousState; showToast('Konsinye stoğa iade edilemedi; kayıt silinmedi.'); return;
+        }
+        if (c.packageStockDeducted === true && c.package) {
+          const capacity = CONS_PACKAGE_CAPACITY[c.package] || 0;
+          const usedPackages = capacity ? Math.ceil(((Number(c.soldQty)||0) + (Number(c.returnedQty)||0)) / capacity) : 0;
+          const returnedPackages = Math.max(0, Math.min(Number(c.packageCount)||0, Number(c.returnedPackageCount)||0));
+          const unusedPackages = Math.max(0, (Number(c.packageCount)||0) - usedPackages - returnedPackages);
+          state.pkgStock[c.package] = (Number(state.pkgStock[c.package])||0) + unusedPackages;
+        }
+        state.consignments = (state.consignments || []).filter(x => x.id !== deleteId);
+        if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
+        renderAll(); renderConsignments();
+        showToast('Konsinye kaydı silindi; satılmamış ürün ve kullanılmamış ambalaj stoğa iade edildi.');
+        return;
+      }
       const editId = e.target.closest('[data-cons-edit]')?.dataset.consEdit;
       if (editId) {
         const c = (state.consignments || []).find(x => x.id === editId);

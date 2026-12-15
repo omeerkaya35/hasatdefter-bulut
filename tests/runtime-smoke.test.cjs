@@ -435,7 +435,7 @@ test('smart analysis separates paid sales from unpaid customer balances and aggr
   assert.match(sales, /Ali/);
   assert.match(sales, /30\.000/);
   assert.match(sales, /Veli/);
-  assert.match(sales, /4\.000/);
+  assert.match(sales, /1\.000/); // Undelivered order is excluded from realized sales.
 });
 
 test('smart analysis refuses to invent an answer for an unverified question', () => {

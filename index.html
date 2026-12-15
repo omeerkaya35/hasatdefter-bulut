@@ -3438,11 +3438,9 @@
       const previous = pkg.value;
       product.disabled = false;
       if (isGift) {
-        [...product.options].forEach(option => { option.hidden = !['Zeytinyağı','Boş 750 ml Cam Şişe'].includes(option.value); });
         if (!['Zeytinyağı','Boş 750 ml Cam Şişe'].includes(product.value)) product.value = 'Zeytinyağı';
-      } else {
-        [...product.options].forEach(option => { option.hidden = option.value === 'Boş 750 ml Cam Şişe'; });
-        if (product.value === 'Boş 750 ml Cam Şişe') product.value = 'Zeytinyağı';
+      } else if (product.value === 'Boş 750 ml Cam Şişe') {
+        product.value = 'Zeytinyağı';
       }
       const options = isGift
         ? (isEmptyBottle ? ['750 ml Cam Şişe'] : ['750 ml Cam Şişe','1L PET Şişe'])

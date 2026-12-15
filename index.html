@@ -1309,7 +1309,7 @@
   <div class="card p-4 sm:p-5 space-y-4">
     <div><p class="text-xs font-bold uppercase tracking-wider text-olive-700">Etkileşimli analiz</p><h3 class="text-xl font-extrabold mt-1">İşletmenize sorun</h3><p class="text-xs text-[#69766d] mt-1">Hazır analizleri seçin veya kendi sorunuzu yazın. Her yanıt kullanılan veri kapsamını ve sınırlamaları belirtir.</p></div>
     <form id="analyticsAskForm" class="flex flex-col sm:flex-row gap-2"><input id="analyticsAskInput" class="flex-1 min-w-0 px-4 py-3 rounded-xl border border-[#dce5dc] bg-[#fbfcfa] text-sm" placeholder="Örn. En yüksek ciroyu hangi üründen elde ettim?" autocomplete="off"/><button class="px-5 py-3 rounded-xl bg-olive-800 text-white text-sm font-semibold" type="submit">Analiz et</button></form>
-    <div id="analyticsAnswer" class="hidden rounded-xl border border-[#dce5dc] bg-[#f7f9f6] p-4"></div>
+    <div id="analysisAnswer" class="hidden rounded-xl border border-[#dce5dc] bg-[#f7f9f6] p-4 whitespace-pre-wrap"></div>
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2"><div><h4 class="font-bold">Analiz kütüphanesi</h4><p class="text-xs text-[#69766d]">Sorular kategoriye göre düzenlendi; listeyi arayarak daraltabilirsiniz.</p></div><span id="analysisQuestionCount" class="text-xs text-[#69766d]">110 analiz</span></div>
     <input id="analysisQuestionSearch" type="search" placeholder="Analizlerde ara..." class="w-full px-4 py-2.5 rounded-xl border border-[#dce5dc] text-sm"/>
     <div id="analysisQuestionGroups" class="space-y-2"></div>
@@ -4221,7 +4221,7 @@
     }
     function analyticsMoney(v){return fmtTRY(v);}
     function showAnalyticsAnswer(question){
-      const box=document.getElementById('analyticsAnswer');if(!box)return;
+      const box=document.getElementById('analysisAnswer');if(!box)return;
       if(!window.HasatAnalytics){try{box.textContent=answerCatalogQuestion(question)||'Bu soru için yeterli kayıt bulunamadı.';}catch(e){box.textContent='Analiz hesaplanırken teknik hata oluştu.';}box.classList.remove('hidden');return;}
       let result;try{result=window.HasatAnalytics.answer(question,state,{period:document.getElementById('analysisPeriod')?.value||'all'});}catch(e){console.error(e);result={title:'Analiz hatası',value:'Hesaplama tamamlanamadı.',detail:e.message||'Teknik hata',status:'error'};}
       const statusLabel={ok:'Doğrulanmış',partial:'Kısmi kapsam',incomplete:'Maliyet eksik',unsupported:'Desteklenmiyor',error:'Hata'};
@@ -4325,7 +4325,7 @@
     }
     document.getElementById('analysisQuestionGroups').addEventListener('click',e=>{const b=e.target.closest('[data-analysis-question]');if(b)showAnalyticsAnswer(b.dataset.analysisQuestion);});
     document.getElementById('analyticsAskForm').addEventListener('submit',e=>{e.preventDefault();const q=document.getElementById('analyticsAskInput').value.trim();if(q)showAnalyticsAnswer(q);});
-    document.getElementById('analysisPeriod').addEventListener('change',()=>{renderAnalyticsCenter();const box=document.getElementById('analyticsAnswer');if(box)box.classList.add('hidden');});
+    document.getElementById('analysisPeriod').addEventListener('change',()=>{renderAnalyticsCenter();const box=document.getElementById('analysisAnswer');if(box)box.classList.add('hidden');});
 
     document.getElementById('analysisQuestionSearch').addEventListener('input',renderAnalysisQuestions);
     function answerAdvisorQuestion(q) {

@@ -535,8 +535,13 @@
       const customer = String(order.customer || '').trim().toLocaleLowerCase('tr-TR');
       const delivery = order.delivery || 'Teslim Edilmedi';
       const deducted = order.stockDeducted === true;
+      // Dealer direct sales and ordinary customer orders are separate ledgers,
+      // even when their visible customer names happen to be identical.
+      const dealerSale = order.dealerSale === true;
+      const dealerName = String(order.dealerName || '').trim().toLocaleLowerCase('tr-TR');
       const group = customer && Number.isFinite(entry.day) ? groups.find(g =>
         g.customer === customer && g.delivery === delivery && g.stockDeducted === deducted &&
+        g.dealerSale === dealerSale && g.dealerName === dealerName &&
         Math.max(g.endDay, entry.day) - Math.min(g.startDay, entry.day) <= Math.max(0, Number(maxDays) || 0)
       ) : null;
       if (!group) {
@@ -545,6 +550,7 @@
         const initial = { ...order, lines: firstLines };
         groups.push({
           order: initial, customer, delivery, stockDeducted: deducted,
+          dealerSale, dealerName,
           startDay: entry.day, endDay: entry.day,
           originals: Array.isArray(order.mergedOrderRecords)
             ? order.mergedOrderRecords.map(item => ({ ...item })) : [snapshot(order)]
@@ -562,6 +568,12 @@
       target.shippingCost = (Number(target.shippingCost) || 0) + (Number(order.shippingCost) || 0);
       target.pkgCount = (Number(target.pkgCount) || 0) + (Number(order.pkgCount) || 0);
       target.stockMovements = [...(Array.isArray(target.stockMovements) ? target.stockMovements : []), ...(Array.isArray(order.stockMovements) ? order.stockMovements : [])].map(m => ({ ...m }));
+      // A merged order is financially incomplete if any source order had a FIFO
+      // exception. Preserve every exception so grouping cannot manufacture profit.
+      target.costExceptions = [
+        ...(Array.isArray(target.costExceptions) ? target.costExceptions : []),
+        ...(Array.isArray(order.costExceptions) ? order.costExceptions : [])
+      ].map(item => ({ ...item }));
       target.payment = collected + 0.005 >= total ? 'Ödendi' : 'Ödenmedi';
       target.collectedAmount = target.payment === 'Ödendi' ? target.saleTotal : 0;
       if (target.payment === 'Ödenmedi' && collected > 0) target.legacyPartialCollectedAmount = Number(collected.toFixed(2));

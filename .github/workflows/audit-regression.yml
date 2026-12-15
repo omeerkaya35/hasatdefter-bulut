@@ -1,0 +1,18 @@
+name: HasatDefter audit regression tests
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run audit regression tests
+        run: node --test tests/*.test.cjs

@@ -1027,7 +1027,7 @@
           <input id="consDate" type="date" required class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           <select id="consProduct" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
             <option value="Zeytinyağı">Zeytinyağı</option>
-            <option value="Kuru İncir">Kuru İncir</option>
+            <option value="Kuru İncir Duble Premium">Kuru İncir Duble Premium</option><option value="Kuru İncir A3">Kuru İncir A3</option>
             <option value="Ceviz">Ceviz</option>
           </select>
           <select id="consPackage" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
@@ -4260,7 +4260,7 @@
       const count = document.getElementById('consPackageCount');
       const qty = document.getElementById('consQty');
       const price = document.getElementById('consUnitPrice');
-      const options = product === 'Zeytinyağı' || product === 'Kuru İncir';
+      const options = product === 'Zeytinyağı' || String(product || '').startsWith('Kuru İncir');
       const capacity = CONS_PACKAGE_CAPACITY[pkg.value] || 0;
       const unpackaged = product === 'Zeytinyağı' && pkg.value === 'Ambalajsız';
       if (options && !unpackaged) {
@@ -4276,7 +4276,7 @@
       const count = document.getElementById('consPackageCount');
       const qty = document.getElementById('consQty');
       const oil = product === 'Zeytinyağı';
-      const fig = product === 'Kuru İncir';
+      const fig = String(product || '').startsWith('Kuru İncir');
       const previousPackage = pkg.value;
       const options = oil
         ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız']
@@ -4383,7 +4383,7 @@
         let packageLabel = c.package || '';
         let packageCount = Number(c.packageCount) || 0;
         let sentQty = Number(c.sentQty) || 0;
-        if (c.product === 'Zeytinyağı' || c.product === 'Kuru İncir') {
+        if (c.product === 'Zeytinyağı' || String(c.product || '').startsWith('Kuru İncir')) {
           const choices = c.product === 'Zeytinyağı'
             ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke']
             : ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'];

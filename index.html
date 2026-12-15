@@ -3803,11 +3803,11 @@
       if (!Number.isInteger(packageIndex) || !packageChoices[packageIndex]) { showToast('Geçersiz ambalaj seçimi.'); return; }
       const nextPackage = packageChoices[packageIndex];
       const isUnpackaged = nextPackage === 'Ambalajsız';
-      const nextPackageCountInput = isUnpackaged ? '0' : prompt('Ambalaj adedi:', String(Math.max(1, Number(item.packageCount) || 1)));
-      if (nextPackageCountInput === null) return;
       const isWalnutBag = nextProduct === 'Ceviz' && nextPackage === 'Poşet';
-      const nextPackageCount = isUnpackaged ? 0 : (isWalnutBag ? 0 : Number(nextPackageCountInput));
-      if (!Number.isInteger(nextPackageCount) || (!isUnpackaged && nextPackageCount < 1)) { showToast('Ambalaj adedi geçersiz.'); return; }
+      const nextPackageCountInput = (isUnpackaged || isWalnutBag) ? '0' : prompt('Ambalaj adedi:', String(Math.max(1, Number(item.packageCount) || 1)));
+      if (nextPackageCountInput === null) return;
+      const nextPackageCount = isUnpackaged || isWalnutBag ? 0 : Number(nextPackageCountInput);
+      if (!Number.isInteger(nextPackageCount) || (!isUnpackaged && !isWalnutBag && nextPackageCount < 1)) { showToast('Ambalaj adedi geçersiz.'); return; }
       const unit = isEmptyBottle ? 'adet' : (nextProduct === 'Zeytinyağı' ? 'L' : 'kg');
       const capacity = isEmptyBottle ? 1 : (WASTE_PACKAGE_CAPACITY[nextPackage] || 0);
       const defaultQty = capacity > 0 ? Number((capacity * Math.max(1, nextPackageCount)).toFixed(2)) : Number(item.qty) || 1;

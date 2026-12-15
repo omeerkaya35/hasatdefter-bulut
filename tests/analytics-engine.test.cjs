@@ -107,3 +107,13 @@ test('audit flags negative order packaging cost',()=>{
  const d=Analytics.compute({orders:[{id:'s2',delivery:'Teslim Edildi',saleTotal:100,date:'2026-12-01',stockDeducted:true,stockMovements:[{qty:1,cost:50}],pkgCost:-5}],stock:[],procurements:[]});
  assert.match(d.audit.issues.map(x=>x.message).join(' '),/Negatif sipariş ambalaj maliyeti/);
 });
+
+
+test('product profitability and pricing questions never fall through to aggregate profit',()=>{
+ const state={orders:[{delivery:'Teslim Edildi',saleTotal:500,date:'2026-12-01',lines:[{product:'Zeytinyağı',qty:1,unitPrice:500}],stockDeducted:true,stockMovements:[{qty:1,cost:100}],pkgCost:0}],stock:[],procurements:[]};
+ for(const q of ['Ürün bazında brüt kârım ne kadar?','En yüksek brüt kâr oranına sahip ürün hangisi?','Hangi ürünün maliyeti satış fiyatına göre çok yüksek?','Bir ürünü zarar etmeden satabileceğim en düşük fiyat nedir?','Hedeflediğim brüt kâr oranına göre satış fiyatım ne olmalı?','Ürünlerimin kârlılık sıralaması nasıl?']){
+  const result=Analytics.answer(q,state);
+  assert.equal(result.status,'incomplete',q);
+  assert.match(result.title,/Ürün bazında kârlılık/,q);
+ }
+});

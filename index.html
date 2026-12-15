@@ -2886,6 +2886,7 @@
         const parsed = Math.max(0, parseFloat(e.target.value) || 0);
         line.qty = parsed > 0 ? Number((Math.round(parsed / (line.product.startsWith('Kuru İncir') ? 0.5 : 1)) * (line.product.startsWith('Kuru İncir') ? 0.5 : 1)).toFixed(2)) : 0;
         e.target.value = String(line.qty);
+        line.pkgCostSnapshot = calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg;
       } else if (field === 'product') {
         line.product = e.target.value;
         line.qty = line.product === 'Zeytinyağı' ? 5 : 1;
@@ -2894,10 +2895,12 @@
         line.pkg = line.product === 'Ceviz' ? '' : (line.product === 'Zeytinyağı' ? '5L Teneke' : ((PKG_OPTIONS[line.product] || ['Standart'])[0]));
         line.listUnitPriceSnapshot = getOrderListUnitPrice(line.product, line.pkg, line.qty);
         line.unitPrice = line.listUnitPriceSnapshot || 0;
+        line.pkgCostSnapshot = calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg;
       } else if (field === 'pkg') {
         line.pkg = e.target.value;
         line.listUnitPriceSnapshot = getOrderListUnitPrice(line.product, line.pkg, line.qty);
         line.unitPrice = Number((line.listUnitPriceSnapshot * (1 - (Number(line.discountPct) || 0) / 100)).toFixed(2));
+        line.pkgCostSnapshot = calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg;
       }
       renderDraftOrderLines();
     });
@@ -2985,9 +2988,11 @@
           listUnitPriceSnapshot: Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, qty),
           pkg: line.product === 'Ceviz' ? '' : line.pkg,
           pkgCount: calcOrderPkgCost(line.product, qty, line.pkg).count,
-          // Freeze the package cost at order entry; later price changes must not
-          // rewrite the historical product-level profitability allocation.
-          pkgCostSnapshot: calcOrderPkgCost(line.product, qty, line.pkg).totalPkg
+          // Preserve legacy snapshots when editing. New orders capture the current
+          // unit cost; changed legacy lines receive a new snapshot only on edit.
+          pkgCostSnapshot: line.pkgCostSnapshot !== undefined && line.pkgCostSnapshot !== null
+            ? Number(line.pkgCostSnapshot)
+            : (editingOrderId ? null : calcOrderPkgCost(line.product, qty, line.pkg).totalPkg)
         };
         if (isOil) lineCopy.effectiveQty = lineCopy.qty;
         lineCopies.push(lineCopy);
@@ -3021,10 +3026,19 @@
       }
       const previousState = structuredClone(state);
       const incomingSaleTotal = Number(lineCopies.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.unitPrice) || 0), 0).toFixed(2));
-      const incomingPkgCost = lineCopies.reduce((sum, line) => sum + calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg, 0);
+      const allLinesHavePackageSnapshots = lineCopies.every(line =>
+        line.pkgCostSnapshot !== null && line.pkgCostSnapshot !== '' &&
+        Number.isFinite(Number(line.pkgCostSnapshot)) && Number(line.pkgCostSnapshot) >= 0);
+      const incomingPkgCost = lineCopies.reduce((sum, line) => sum +
+        (Number.isFinite(Number(line.pkgCostSnapshot)) ? Math.max(0, Number(line.pkgCostSnapshot)) :
+          calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg), 0);
       const combinedLines = editingOrderId ? lineCopies : (oldOrder ? [...orderLinesOf(oldOrder), ...lineCopies] : lineCopies);
       const saleTotal = Number(((oldOrder && !editingOrderId ? Number(oldOrder.saleTotal) || 0 : 0) + incomingSaleTotal).toFixed(2));
-      const pkgCostTotal = (oldOrder && !editingOrderId ? Number(oldOrder.pkgCost) || 0 : 0) + incomingPkgCost;
+      // Never rewrite an older order's recorded total merely because it lacks
+      // historical line snapshots. New/fully snapshotted orders use exact line costs.
+      const pkgCostTotal = editingOrderId && oldOrder && !allLinesHavePackageSnapshots
+        ? (Number(oldOrder.pkgCost) || 0)
+        : (oldOrder && !editingOrderId ? Number(oldOrder.pkgCost) || 0 : 0) + incomingPkgCost;
       const firstLine = combinedLines[0];
       const newOrder = {
         ...(oldOrder || {}),

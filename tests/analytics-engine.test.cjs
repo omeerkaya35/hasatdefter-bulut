@@ -255,3 +255,18 @@ test('period net profit is withheld when an undated non-sales cost cannot be all
  assert.equal(d.periodWasteIncomplete,true);
  assert.equal(d.netProfit,null);
 });
+
+
+test('FIFO lot names preserve premium fig attribution when stock category is generic',()=>{
+ const rows=Logic.aggregateProductProfitability([{
+  delivery:'Teslim Edildi',saleTotal:200,stockDeducted:true,
+  lines:[{product:'Kuru İncir Duble Premium',qty:2,unitPrice:100,pkg:'Ambalajsız'}],
+  stockMovements:[{name:'Kuru İncir Duble Premium (Tedarik)',category:'Kuru İncir',qty:2,cost:50}],
+  pkgCost:0
+ }]);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].product,'Kuru İncir Duble Premium');
+ assert.equal(rows[0].productCost,100);
+ assert.equal(rows[0].profit,100);
+ assert.equal(rows[0].incompleteOrders,0);
+});

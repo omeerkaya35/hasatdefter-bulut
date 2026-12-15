@@ -221,7 +221,7 @@ test('çok kalemli sipariş başlığı ilk satırı toplam sipariş gibi göste
 
 
 test('legacy generic dried fig waste is consolidated into Premium profitability, never a generic row', () => {
-  const rows = HasatLogic.aggregateProductProfitability([], [], [
+  const rows = Logic.aggregateProductProfitability([], [], [
     { product: 'Kuru İncir', costImpact: 566.87, qty: 1, qtyUnit: 'kg' },
     { product: 'Kuru İncir Duble Premium', costImpact: 100, qty: 1, qtyUnit: 'kg' },
     { product: 'Kuru İncir A3', costImpact: 50, qty: 1, qtyUnit: 'kg' }

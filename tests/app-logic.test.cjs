@@ -64,7 +64,7 @@ test('Duble Premium siparişi eski Duble ve genel Kuru İncir tedarik partilerin
 test('FIFO satış düşümü partileri sırayla tüketir ve parti maliyet izini tutar', () => {
   const stock = [
     { id: 'batch-1', name: 'İlk alım', category: 'Zeytinyağı', qty: 3, cost: 250, batchCode: 'ZY-2026-001', procurementDate: '2026-11-01' },
-    { id: 'batch-2', name: 'İkinci alım', category: 'Zeytinyağı', qty: 5, cost: 280 }
+    { id: 'batch-2', name: 'İkinci alım', category: 'Zeytinyağı', qty: 5, cost: 280, procurementDate: '2026-12-01' }
   ];
   const movements = [];
   assert.equal(Logic.applyFifoStockDelta(stock, 'Zeytinyağı', 4, -1, movements), true);

@@ -240,8 +240,15 @@
   function hasCompleteProductCost(order) {
     const movements = Array.isArray(order && order.stockMovements) ? order.stockMovements : [];
     const exceptions = Array.isArray(order && order.costExceptions) ? order.costExceptions : [];
+    const lines = Array.isArray(order && order.lines) && order.lines.length
+      ? order.lines : [order || {}];
+    const expectedStockQty = lines.reduce((sum, line) => sum + orderLineStockQty(line), 0);
+    const movedStockQty = movements.reduce((sum, movement) =>
+      sum + Math.max(0, Number(movement && movement.qty) || 0), 0);
+    const quantityReconciles = expectedStockQty <= 0 || Math.abs(movedStockQty - expectedStockQty) < 0.001;
     return order && order.stockDeducted === true && movements.length > 0 &&
-      exceptions.length === 0 && getValidCostMovements(order).length === movements.length;
+      exceptions.length === 0 && getValidCostMovements(order).length === movements.length &&
+      quantityReconciles;
   }
 
   function calculateSalesFinancials(orders = [], operatingExpenses = [], wasteLogs = []) {

@@ -133,3 +133,37 @@ test('cloud sync does not auto-upload local data when the cloud account has no s
   assert.ok(statuses.some(status => status.state === 'empty'));
   sync.dispose();
 });
+
+
+test('remote realtime update cannot overwrite unsaved local edits', async () => {
+  const fake = makeClient();
+  let state = { stock: [{ id: 'cloud-initial', qty: 12 }] };
+  const applied = [];
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => state,
+    applyState: payload => { state = payload; applied.push(payload); },
+    onStatus: status => statuses.push(status)
+  });
+
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  assert.equal(state.stock[0].id, 's1');
+  assert.equal(sync.getRevision(), 4);
+
+  state = { stock: [{ id: 'local-unsaved', qty: 77 }] };
+  sync.scheduleSave();
+  fake.emitRealtime({
+    payload: { stock: [{ id: 'remote-newer', qty: 8 }], orders: [] },
+    revision: 5,
+    updated_by_device: 'another-device',
+    updated_at: '2026-12-14T00:02:00Z'
+  });
+
+  assert.equal(state.stock[0].id, 'local-unsaved');
+  assert.equal(applied.length, 1, 'only the initial cloud snapshot should be applied');
+  assert.equal(sync.getRevision(), 4, 'remote revision must not advance while local edits are dirty');
+  assert.ok(statuses.some(status => status.state === 'conflict'));
+  sync.dispose();
+});

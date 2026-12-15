@@ -50,8 +50,8 @@ if(q.includes('brut kar')||q.includes('kar marji')||q.includes('karlilik')||q.in
 if(q.includes('vadesi gecmis')||q.includes('gecikmis alacak')||q.includes('vadesi dolan')){
 const todayKey=typeof L.toLocalDateKey==='function'?L.toLocalDateKey(today):today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
 const open=d.allDelivered.filter(o=>N(o.saleTotal)-paid(o)>.01);
-const missing=open.filter(o=>!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(o.dueDate||'')));
-const overdue=open.filter(o=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(o.dueDate||''))&&String(o.dueDate)<todayKey);
+const missing=open.filter(o=>!/^\d{4}-\d{2}-\d{2}$/.test(String(o.dueDate||'')));
+const overdue=open.filter(o=>/^\d{4}-\d{2}-\d{2}$/.test(String(o.dueDate||''))&&String(o.dueDate)<todayKey);
 const detail=list(overdue,o=>String(o.customer||'Müşteri')+' · vade '+o.dueDate+' · kalan '+fmt(Math.max(0,N(o.saleTotal)-paid(o))));
 if(missing.length)return out('Vadesi geçmiş alacaklar — kısmi kontrol',detail,'Vade tarihi bulunmayan '+missing.length+' açık sipariş nedeniyle liste eksik olabilir. Sipariş tarihi vade tarihi yerine kullanılmadı.','partial');
 return out('Vadesi geçmiş alacaklar',detail,overdue.length+' açık siparişin vade tarihi bugünden önce.','ok');

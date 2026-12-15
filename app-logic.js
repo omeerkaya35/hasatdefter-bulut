@@ -355,13 +355,12 @@
       const lineRevenueSum = lineData.reduce((s, x) => s + x.revenue, 0);
       const orderRevenue = Math.max(0, Number(order.saleTotal) || 0);
       const revenueScale = lineRevenueSum > 0 ? orderRevenue / lineRevenueSum : 0;
-      const packageSnapshotTotal = lineData.reduce((s, x) =>
-        s + (x.hasPackageSnapshot ? x.packageAllocationWeight : 0), 0);
-      const packageCountWeightTotal = lineData.reduce((s, x) =>
-        s + (x.hasPackageSnapshot ? 0 : x.packageAllocationWeight), 0);
       const packageAllocationWeightTotal = lineData.reduce((s, x) => s + x.packageAllocationWeight, 0);
+      const packagedProducts = new Set(lineData.filter(x =>
+        x.qty > 0 && x.product !== 'Ceviz' && x.line.pkg && x.line.pkg !== 'Ambalajsız' &&
+        !isReturnableContainer(x.line.pkg)).map(x => x.product));
       const hasLegacyPackageAllocation = lineData.some(x =>
-        x.qty > 0 && x.line.pkg && x.line.pkg !== 'Ambalajsız' &&
+        x.qty > 0 && x.product !== 'Ceviz' && x.line.pkg && x.line.pkg !== 'Ambalajsız' &&
         !isReturnableContainer(x.line.pkg) && !x.hasPackageSnapshot);
       const movements = getValidCostMovements(order);
       const movementCosts = {};
@@ -403,7 +402,7 @@
       // Legacy lines without that snapshot are allocated by package count, never
       // by today's mutable package price. Their product-level split remains flagged.
       const packageAllocationIncomplete = packageTotal > 0 && usesDisposablePackaging &&
-        lineProducts.size > 1 && hasLegacyPackageAllocation;
+        packagedProducts.size > 1 && hasLegacyPackageAllocation;
       const incomplete = !hasCompleteProductCost(order) || !hasRecordedPackageCost(order) ||
         productAttributionIncomplete || packageAllocationIncomplete;
       const movementCostApplied = new Set();

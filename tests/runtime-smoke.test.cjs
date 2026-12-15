@@ -34,6 +34,7 @@ function createHarness(seedState = {}, now = new Date()) {
     setAttribute(name, value) { this.attributes[name] = String(value); },
     getAttribute(name) { return this.attributes[name] || null; },
     reset() { this.value = ''; },
+    requestSubmit() { if (this.handlers.submit) this.handlers.submit({ preventDefault() {}, target: this }); },
     click() {},
     scrollIntoView() {},
     closest(selector) { return selector === 'button' ? this : null; }

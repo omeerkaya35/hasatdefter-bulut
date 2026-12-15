@@ -4259,9 +4259,9 @@
       if(window.Chart){const ctx=document.getElementById('analyticsProductChart');if(ctx){if(analyticsProductChart)analyticsProductChart.destroy();analyticsProductChart=new Chart(ctx,{type:'doughnut',data:{labels:products.map(x=>x.product),datasets:[{data:products.map(x=>x.revenue),backgroundColor:['#496b50','#789477','#b18a5a','#9fb6a0','#6e8580','#c9b48e','#a9aaa0'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom',labels:{boxWidth:9,usePointStyle:true,font:{size:10}}}}}});}}
     }
     function answerCatalogQuestion(q){
-      const orders=state.orders||[],deliveredOrders=orders.filter(o=>o&&o.delivery!=='Teslim Edilmedi'),procs=state.procurements||[],stock=state.stock||[];const sum=(a,b)=>a+(Number(b)||0);
-      const revenue=deliveredOrders.reduce((a,o)=>a+(Number(o.saleTotal)||0),0),collected=deliveredOrders.reduce((a,o)=>a+HasatLogic.getOrderCollected(o),0),receivable=Math.max(0,revenue-collected),buy=procs.reduce((a,p)=>a+procurementTotal(p),0),stockValue=stock.reduce((a,x)=>a+(Number(x.qty)||0)*(Number(x.cost)||0),0),pkgValue=Object.keys(state.pkgStock||{}).reduce((a,k)=>a+(Number(state.pkgStock[k])||0)*(Number(state.pkgCosts[k])||0),0);
-      const money=fmtTRY, ql=q.toLocaleLowerCase('tr'),today=new Date(),month=HasatLogic.toLocalDateKey(today).slice(0,7),thisMonth=deliveredOrders.filter(o=>String(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10)).slice(0,7)===month);
+      const orders=state.orders||[],procs=state.procurements||[],stock=state.stock||[];const sum=(a,b)=>a+(Number(b)||0);
+      const revenue=orders.reduce((a,o)=>a+(Number(o.saleTotal)||0),0),collected=orders.reduce((a,o)=>a+HasatLogic.getOrderCollected(o),0),receivable=Math.max(0,revenue-collected),buy=procs.reduce((a,p)=>a+procurementTotal(p),0),stockValue=stock.reduce((a,x)=>a+(Number(x.qty)||0)*(Number(x.cost)||0),0),pkgValue=Object.keys(state.pkgStock||{}).reduce((a,k)=>a+(Number(state.pkgStock[k])||0)*(Number(state.pkgCosts[k])||0),0);
+      const money=fmtTRY, ql=q.toLocaleLowerCase('tr'),today=new Date(),month=HasatLogic.toLocalDateKey(today).slice(0,7),thisMonth=orders.filter(o=>String(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10)).slice(0,7)===month);
       const customers={};orders.forEach(o=>{const n=o.customer||'Belirtilmemiş';customers[n]=(customers[n]||0)+(Number(o.saleTotal)||0);});
       // Fail closed: only questions with an explicit, reviewable calculation are answered.
       // Other catalog prompts must not fall through to a vaguely related keyword branch.
@@ -4270,11 +4270,11 @@
       const unpaidByCustomer={};unpaidOrders.forEach(o=>{const n=o.customer||'Belirtilmemiş';unpaidByCustomer[n]=(unpaidByCustomer[n]||0)+Math.max(0,(Number(o.saleTotal)||0)-HasatLogic.getOrderCollected(o));});
       const dateOf=o=>String(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10)||'').slice(0,10);
       const nowKey=HasatLogic.toLocalDateKey(new Date()),yearKey=nowKey.slice(0,4),monthKey=nowKey.slice(0,7);
-      const monthOrders=deliveredOrders.filter(o=>dateOf(o).startsWith(monthKey));
-      const yearOrders=deliveredOrders.filter(o=>dateOf(o).startsWith(yearKey));
+      const monthOrders=orders.filter(o=>dateOf(o).startsWith(monthKey));
+      const yearOrders=orders.filter(o=>dateOf(o).startsWith(yearKey));
       const totalFor=rows=>rows.reduce((a,o)=>a+(Number(o.saleTotal)||0),0);
       const productTotals={};
-      Object.entries(HasatLogic.aggregateSalesByProduct(deliveredOrders)).forEach(([name,row]) => {
+      Object.entries(HasatLogic.aggregateSalesByProduct(orders)).forEach(([name,row]) => {
         productTotals[name] = { qty: Number(row.quantity) || 0, revenue: Number(row.revenue) || 0 };
       });
       const supplierDebt=procs.reduce((a,p)=>a+Math.max(0,procurementTotal(p)-(Number(p.paidAmount)||0)),0);

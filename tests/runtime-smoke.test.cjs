@@ -72,7 +72,7 @@ function createHarness(seedState = {}, now = new Date()) {
   }
   const context = {
     console, document, window, localStorage, FileReader: MockFileReader,
-    prompt: () => promptResponses.length ? promptResponses.shift() : null,
+    prompt: () => promptResponses.length ? promptResponses.shift() : null, confirm: () => true,
     navigator: {}, location: { protocol: 'http:' },
     tailwind: {}, HasatLogic, structuredClone,
     setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1,
@@ -1176,4 +1176,22 @@ test('order list filters and sorts by selected product quantity range', () => {
   harness.el('resetOrderView').handlers.click();
   assert.equal(harness.el('orderMinQuantityFilter').value,'');
   assert.equal(harness.el('orderMaxQuantityFilter').value,'');
+});
+
+test('consignment sold quantity can be entered and deleting returns only unsold stock and unused packages', () => {
+  const harness=createHarness({
+    stock:[{id:'oil-delete',name:'Oil batch',category:'Zeytinyağı',qty:9.1,cost:200}],
+    pkgStock:{'5L Teneke':8},pkgCosts:{'5L Teneke':120},
+    consignments:[{id:'cn-delete',partner:'Bayi X',product:'Zeytinyağı',package:'5L Teneke',packageCount:2,sentQty:10,stockQty:9.1,qtyUnit:'L',unitPrice:400,total:4000,payment:'Ödenmedi',date:'2026-12-14',soldQty:0,returnedQty:0,returnedPackageCount:0,packageStockDeducted:true}],
+    orders:[],procurements:[],oilKgPerLiter:0.91
+  });
+  harness.setPromptResponses(['3']);
+  harness.el('consList').handlers.click({target:{closest(selector){return selector==='[data-cons-sold]'?{dataset:{consSold:'cn-delete'}}:null;}}});
+  let state=harness.getState();
+  assert.equal(state.consignments[0].soldQty,3);
+  harness.el('consList').handlers.click({target:{closest(selector){return selector==='[data-cons-delete]'?{dataset:{consDelete:'cn-delete'}}:null;}}});
+  state=harness.getState();
+  assert.equal(state.consignments.length,0);
+  assert.equal(state.stock[0].qty,15.47);
+  assert.equal(state.pkgStock['5L Teneke'],9);
 });

@@ -3823,7 +3823,7 @@
       const costImpact = Number((productCost + packageCost).toFixed(2));
       state.wasteLogs = state.wasteLogs || [];
       state.wasteLogs.unshift({
-        id: 'w_' + Date.now(), type, personName, product, package: pkg,
+        id: 'w_' + Date.now(), date: HasatLogic.toLocalDateKey(new Date()), type, personName, product, package: pkg,
         packageCount, qty, qtyUnit, stockQty, costImpact,
         productCostImpact: Number(productCost.toFixed(2)),
         packageCostImpact: Number(packageCost.toFixed(2)),

@@ -270,3 +270,19 @@ test('FIFO lot names preserve premium fig attribution when stock category is gen
  assert.equal(rows[0].profit,100);
  assert.equal(rows[0].incompleteOrders,0);
 });
+
+
+test('legacy waste records recover local date from their generated timestamp IDs',()=>{
+ const today=new Date();
+ const todayIdTime=new Date(today.getFullYear(),today.getMonth(),today.getDate(),12).getTime();
+ const previousIdTime=new Date(today.getFullYear(),today.getMonth()-1,15,12).getTime();
+ const state={orders:[],stock:[],procurements:[],operatingExpenses:[],wasteLogs:[
+  {id:'w_'+todayIdTime,type:'Fire',costImpact:25},
+  {id:'w_'+previousIdTime,type:'Fire',costImpact:75}
+ ]};
+ const d=Analytics.compute(state,{period:'month'});
+ assert.equal(d.wasteCost,25);
+ assert.equal(d.periodWasteIncomplete,false);
+ assert.equal(d.netProfit,-25);
+ assert.equal(d.waste.length,1);
+});

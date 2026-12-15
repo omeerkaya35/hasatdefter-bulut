@@ -664,14 +664,14 @@
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
     let remaining = Math.max(0, Number(quantity) || 0);
     // FIFO is chronological, never dependent on array insertion/display order.
-    // Legacy batches without dates retain their existing relative order after dated batches.
+    // Undated legacy stock is treated as older than newly dated batches; its relative order is preserved.
     const matches = stockMatches(stock, product).map((item, index) => ({ item, index }))
       .sort((a, b) => {
         const dateA = String(a.item.procurementDate || a.item.receivedAt || a.item.createdAt || '');
         const dateB = String(b.item.procurementDate || b.item.receivedAt || b.item.createdAt || '');
         if (dateA && dateB && dateA !== dateB) return dateA.localeCompare(dateB);
-        if (dateA && !dateB) return -1;
-        if (!dateA && dateB) return 1;
+        if (dateA && !dateB) return 1;
+        if (!dateA && dateB) return -1;
         return a.index - b.index;
       }).map(entry => entry.item);
     const available = matches.reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0);

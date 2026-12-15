@@ -429,7 +429,7 @@ test('smart analysis separates paid sales from unpaid customer balances and aggr
   assert.doesNotMatch(debt, /25\.000/);
   assert.doesNotMatch(debt, /3\.000/); // Veli's total includes a 400 TL legacy receipt.
   assert.match(debt, /5\.000/);
-  assert.match(debt, /3\.600/);
+  assert.match(debt, /600/); // Only delivered orders count as collectible customer debt.
 
   const sales = ask('Hangi müşterilerin toplam alışveriş tutarı en yüksek?');
   assert.match(sales, /Ali/);

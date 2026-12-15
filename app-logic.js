@@ -654,7 +654,10 @@
     const used = (Array.isArray(procurements) ? procurements : [])
       .filter(item => item && item.product === product && String(item.batchCode || '').startsWith(stem))
       .map(item => Number(String(item.batchCode).slice(stem.length)) || 0);
-    const next = Math.max(0, ...used) + 1;
+    const legacyCount = (Array.isArray(procurements) ? procurements : [])
+      .filter(item => item && item.product === product && !item.batchCode &&
+        String(item.procurementDate || item.date || '').slice(0, 4) === year).length;
+    const next = Math.max(0, ...used) + legacyCount + 1;
     return `${stem}${String(next).padStart(3, '0')}`;
   }
 
@@ -684,7 +687,12 @@
             name: item.name,
             category: item.category,
             cost: Number(item.cost) || 0,
-            qty: Number(take.toFixed(3))
+            qty: Number(take.toFixed(3)),
+            procurementId: item.procurementId || null,
+            batchCode: item.batchCode || null,
+            batchName: item.batchName || item.name || null,
+            procurementDate: item.procurementDate || item.receivedAt || item.createdAt || null,
+            supplier: item.supplier || null
           });
         }
         item.qty = Number((Number(item.qty) - take).toFixed(3));

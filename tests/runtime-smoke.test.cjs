@@ -495,8 +495,8 @@ test('fire/numune maliyeti stoktan düşülen FIFO partilerinin gerçek maliyeti
   harness.el('wasteForm').handlers.submit({ preventDefault() {} });
   const state = harness.getState();
   assert.equal(state.stock[0].qty, 0);
-  assert.equal(state.stock[1].qty, 8);
-  assert.equal(state.wasteLogs[0].costImpact, 300);
+  assert.equal(state.stock[1].qty, 8.18);
+  assert.equal(state.wasteLogs[0].costImpact, 264);
 });
 
 

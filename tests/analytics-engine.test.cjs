@@ -130,3 +130,10 @@ test('stock coverage and unmatched supplier price comparisons fail closed',()=>{
  assert.equal(suppliers.status,'incomplete');
  assert.match(suppliers.title,/Tedarikçi fiyat karşılaştırması/);
 });
+
+test('overdue receivables are not inferred from order dates',()=>{
+ const state={orders:[{id:'late?',customer:'Ali',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödenmedi',date:'2026-01-01'}],stock:[],procurements:[]};
+ const result=Analytics.answer('Vadesi geçmiş veya gecikmiş alacaklarım var mı?',state);
+ assert.equal(result.status,'incomplete');
+ assert.match(result.title,/Vadesi geçmiş alacaklar/);
+});

@@ -2601,6 +2601,8 @@
       bindOrderViewControls();
       const visibleOrders=getVisibleOrders();const count=document.getElementById('orderViewCount');if(count)count.textContent=visibleOrders.length+' sipariş gösteriliyor.';
       tbody.innerHTML = visibleOrders.map(o => {
+        const customerRecord = (state.customers || []).find(c => String(c.name || '').trim().toLocaleLowerCase('tr-TR') === String(o.customer || '').trim().toLocaleLowerCase('tr-TR'));
+        const customerNote = String(customerRecord && customerRecord.note || '').trim();
         const info = computeOrderNetProfit(o);
         const s = Number(o.saleTotal) || 0;
         const lines = orderLinesOf(o);
@@ -2632,7 +2634,7 @@
         const canEdit = true;
         return `
           <tr>
-            <td class="py-3 pr-4 font-medium">${escapeHtml(o.customer || '')}${o.note ? `<div class="text-xs text-[#60675e] font-normal">${escapeHtml(o.note)}</div>` : ''}</td>
+            <td class="py-3 pr-4 font-medium">${escapeHtml(o.customer || '')}${customerNote ? ` <span class="text-xs text-[#60675e] font-normal">(${escapeHtml(customerNote)})</span>` : ''}${o.note ? `<div class="text-xs text-[#60675e] font-normal">${escapeHtml(o.note)}</div>` : ''}</td>
             <td class="py-3 px-3 text-[#60675e]">${escapeHtml(productLabel)} <span class="text-[11px] text-amberwarm-700">(-%${info.discountPct.toFixed(1)})</span></td>
             <td class="py-3 px-3 text-right">${escapeHtml(qtyLabel)}</td>
             <td class="py-3 px-3">${escapeHtml(pkgLabel)} <span class="text-xs text-[#60675e]">(${fmtTRY(info.pkgCost)} · Kargo ${fmtTRY(info.ship)})</span></td>

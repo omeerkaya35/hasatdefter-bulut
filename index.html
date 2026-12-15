@@ -1019,12 +1019,12 @@
 
       <div class="card p-5 space-y-4">
         <div>
-          <h2 class="text-base font-semibold">Konsinye Defteri</h2>
+          <h2 class="text-base font-semibold">Bayi Yönetimi ve Konsinye Defteri</h2>
           <p class="text-xs text-[#60675e]">Bayiye çıkan ürün FIFO stoktan düşer; ciroya ancak satış bildirildikçe girer</p>
         </div>
         <form id="consForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <input id="consPartner" type="text" required placeholder="Bayi / Yer adı" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-          <input id="consDate" type="date" required class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+          <label class="text-xs text-[#60675e]">Teslim tarihi<input id="consDate" type="date" required class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
           <select id="consProduct" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
             <option value="Zeytinyağı">Zeytinyağı</option>
             <option value="Kuru İncir Duble Premium">Kuru İncir Duble Premium</option><option value="Kuru İncir A3">Kuru İncir A3</option>
@@ -1035,10 +1035,9 @@
           <input id="consQty" type="number" step="0.001" min="0.001" required placeholder="Toplam miktar (L / kg)" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           <input id="consUnitPrice" type="number" step="0.01" min="0" required placeholder="Birim fiyat (₺ / L veya kg)" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           <input id="consTotal" type="number" step="0.01" readonly placeholder="Toplam tutar (₺)" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-[#f2f0ea]" />
-          <select id="consPayment" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
-            <option value="Ödenmedi">Ödenmedi</option>
-            <option value="Ödendi">Ödendi</option>
-          </select>
+          <label class="text-xs text-[#60675e]">Ödeme anlaşması<select id="consPaymentTerm" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"><option value="Peşin">Peşin</option><option value="Vadeli">Vadeli</option></select></label>
+          <label class="text-xs text-[#60675e]">Ödeme alındı mı?<select id="consPayment" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"><option value="Ödenmedi">Hayır, alınmadı</option><option value="Ödendi">Evet, alındı</option></select></label>
+          <label id="consDueDateWrap" class="hidden text-xs text-[#60675e]">Vade tarihi<input id="consDueDate" type="date" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
           <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Konsinye Çıkışı Kaydet</button>
         </form>
         <p id="consQtyHelp" class="text-xs text-[#60675e]">Ambalaj adedi ve ambalaj büyüklüğüne göre toplam miktar hesaplanır. Ceviz kilogram üzerinden girilir.</p>
@@ -4317,7 +4316,7 @@
           <div class="min-w-0">
             <p class="font-semibold">${escapeHtml(c.partner)} · ${escapeHtml(c.product)}</p>
             <p class="text-xs text-[#60675e]">${escapeHtml(c.package || 'Ambalajsız')} · ${Number(c.packageCount)||0} adet · Verilen: ${Number(c.sentQty)||0} ${qtyUnit} · Birim: ${fmtTRY(Number(c.unitPrice)||0)} / ${qtyUnit} · Toplam: ${fmtTRY(Number(c.total)||0)}</p>
-            <p class="text-xs text-[#60675e]">Tarih: ${escapeHtml(c.date || '-')} · Ödeme: <strong>${escapeHtml(c.payment || 'Ödenmedi')}</strong> · Satılan: <strong>${Number(c.soldQty)||0} ${qtyUnit}</strong> · İade: ${Number(c.returnedQty)||0} ${qtyUnit} · Kalan: <strong>${remaining} ${qtyUnit}</strong></p>
+            <p class="text-xs text-[#60675e]">Teslim: ${escapeHtml(c.date || '-')} · ${escapeHtml(c.paymentTerm || 'Peşin')} · ${c.paymentTerm === 'Vadeli' ? 'Vade: ' + escapeHtml(c.dueDate || 'Tarih yok') + ' · ' : ''}Ödeme: <strong>${escapeHtml(c.payment || 'Ödenmedi')}</strong> · Satılan: <strong>${Number(c.soldQty)||0} ${qtyUnit}</strong> · İade: ${Number(c.returnedQty)||0} ${qtyUnit} · Kalan: <strong>${remaining} ${qtyUnit}</strong></p>
           </div>
           <div class="flex items-center gap-2 text-xs">
             <button type="button" data-cons-sold="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Satış Miktarını Gir</button>
@@ -4329,6 +4328,13 @@
       }).join('') || '<li class="py-3 text-xs text-[#60675e]">Konsinye kaydı yok.</li>';
     }
 
+    function syncConsignmentPaymentFields() {
+      const credit = document.getElementById('consPaymentTerm').value === 'Vadeli';
+      document.getElementById('consDueDateWrap').classList.toggle('hidden', !credit);
+      document.getElementById('consDueDate').required = credit;
+      if (!credit) document.getElementById('consDueDate').value = '';
+    }
+    document.getElementById('consPaymentTerm').addEventListener('change', syncConsignmentPaymentFields);
     document.getElementById('consProduct').addEventListener('change', syncConsignmentForm);
     document.getElementById('consPackage').addEventListener('change', updateConsignmentTotals);
     document.getElementById('consPackageCount').addEventListener('input', updateConsignmentTotals);
@@ -4344,8 +4350,10 @@
       const unitPrice = Math.max(0, Number(document.getElementById('consUnitPrice').value)||0);
       const total = Number((sentQty * unitPrice).toFixed(2));
       const payment = document.getElementById('consPayment').value;
+      const paymentTerm = document.getElementById('consPaymentTerm').value;
+      const dueDate = document.getElementById('consDueDate').value || '';
       const date = document.getElementById('consDate').value || HasatLogic.toLocalDateKey(new Date());
-      if (!partner || sentQty <= 0 || unitPrice <= 0 || (product !== 'Ceviz' && (!packageLabel || packageCount <= 0))) {
+      if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (product !== 'Ceviz' && (!packageLabel || packageCount <= 0))) {
         showToast('Bayi, miktar, ambalaj ve birim fiyat bilgilerini kontrol edin.');
         return;
       }
@@ -4361,7 +4369,7 @@
       state.consignments.unshift({
         id: 'cn_' + Date.now(), partner, product, package: packageLabel,
         packageCount, sentQty, stockQty, qtyUnit: product === 'Zeytinyağı' ? 'L' : 'kg',
-        unitPrice, total, payment, date, soldQty: 0, returnedQty: 0, returnedPackageCount: 0, packageStockDeducted: true,
+        unitPrice, total, payment, paymentTerm, dueDate, date, soldQty: 0, returnedQty: 0, returnedPackageCount: 0, packageStockDeducted: true,
         createdAt: new Date().toISOString()
       });
       if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
@@ -4463,6 +4471,11 @@
         if (priceInput === null) return;
         const unitPrice = Number(priceInput);
         if (!Number.isFinite(unitPrice) || unitPrice <= 0) { showToast('Birim fiyat sıfırdan büyük olmalı.'); return; }
+        const termInput = prompt('Ödeme anlaşması: 1 = Peşin, 2 = Vadeli', c.paymentTerm === 'Vadeli' ? '2' : '1');
+        if (termInput === null) return;
+        if (!['1','2'].includes(termInput.trim())) { showToast('Ödeme anlaşması için 1 veya 2 girin.'); return; }
+        const dueInput = termInput.trim() === '2' ? prompt('Vade tarihi (YYYY-AA-GG):', c.dueDate || '') : '';
+        if (termInput.trim() === '2' && !dueInput) { showToast('Vade tarihi girin.'); return; }
         const paymentInput = prompt('Ödeme durumu: 1 = Ödenmedi, 2 = Ödendi', c.payment === 'Ödendi' ? '2' : '1');
         if (paymentInput === null) return;
         if (!['1','2'].includes(paymentInput.trim())) { showToast('Ödeme durumu için 1 veya 2 girin.'); return; }
@@ -4500,6 +4513,8 @@
         c.unitPrice = unitPrice;
         c.total = Number((sentQty * unitPrice).toFixed(2));
         c.payment = paymentInput.trim() === '2' ? 'Ödendi' : 'Ödenmedi';
+        c.paymentTerm = termInput.trim() === '2' ? 'Vadeli' : 'Peşin';
+        c.dueDate = c.paymentTerm === 'Vadeli' ? dueInput : '';
         if (!c.partner || !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) {
           state = previousState; showToast('Bayi adı veya tarih geçersiz.'); return;
         }
@@ -4533,6 +4548,7 @@
     });
 
     document.getElementById('consDate').value = HasatLogic.toLocalDateKey(new Date());
+    syncConsignmentPaymentFields();
     syncConsignmentForm();
 
     document.getElementById('pkgAddForm').addEventListener('submit', e => {

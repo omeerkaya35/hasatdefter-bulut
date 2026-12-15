@@ -94,12 +94,27 @@
       if (error) throw error;
 
       if (data && data.payload && typeof data.payload === 'object') {
-        revision = Number(data.revision) || 0;
-        cloudInitialized = true;
-        // The cloud snapshot becomes the starting point for this session. Any
-        // migration-triggered save scheduled by applyState will mark it dirty again.
+        const incomingRevision = Number(data.revision) || 0;
+        const previousRevision = revision;
+        const previousCloudInitialized = cloudInitialized;
+        const previousLocalDirty = localDirty;
+        // Do not mark the cloud as writable until the local safety backup and
+        // state application both succeed. A failed backup must never authorize
+        // a later local write over the existing cloud snapshot.
         localDirty = false;
-        applyState(data.payload, { source: 'cloud', revision, updatedAt: data.updated_at });
+        try {
+          applyState(data.payload, { source: 'cloud', revision: incomingRevision, updatedAt: data.updated_at });
+        } catch (applyError) {
+          revision = previousRevision;
+          cloudInitialized = previousCloudInitialized;
+          localDirty = previousLocalDirty;
+          throw applyError;
+        }
+        revision = incomingRevision;
+        cloudInitialized = true;
+        // If applyState scheduled a schema migration while cloudInitialized was
+        // still false, queue that write now that the snapshot is safely loaded.
+        if (localDirty) scheduleSave();
         publishStatus('connected', 'Bulut verileri yüklendi.');
       } else {
         revision = 0;

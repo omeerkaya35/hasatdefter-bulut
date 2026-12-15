@@ -629,7 +629,7 @@ test('consignment deducts package inventory, records sold quantity, and returns 
   assert.equal(state.pkgStock['5L Teneke'], 8);
   assert.equal(state.consignments[0].packageStockDeducted, true);
 
-  harness.setPromptResponses(['Bayi A', '2026-12-14', '5', '2', '3', '400', '1']);
+  harness.setPromptResponses(['Bayi A', '2026-12-14', '5', '2', '3', '400', '1', '1']);
   harness.el('consList').handlers.click({
     target: { closest(selector) {
       if (selector === '[data-cons-edit]') return { dataset: { consEdit: id } };

@@ -167,3 +167,23 @@ test('remote realtime update cannot overwrite unsaved local edits', async () => 
   assert.ok(statuses.some(status => status.state === 'conflict'));
   sync.dispose();
 });
+
+
+test('failed local safety backup keeps cloud writes disabled', async () => {
+  const fake = makeClient();
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => ({ stock: [{ id: 'local-preserved' }] }),
+    applyState: () => { throw new Error('local backup failed'); },
+    onStatus: status => statuses.push(status)
+  });
+
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  assert.equal(sync.getRevision(), 0);
+  await assert.rejects(() => sync.syncNow(), /Bulutta henüz ana kayıt yok/);
+  assert.equal(fake.rpcCalls.length, 0, 'failed cloud load must not permit an overwrite');
+  assert.ok(statuses.some(status => status.state === 'error'));
+  sync.dispose();
+});

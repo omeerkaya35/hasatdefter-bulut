@@ -537,7 +537,7 @@ test('ceviz hediye çıkışında alıcı adı kaydedilir ve poşet adedi otomat
   harness.el('wastePackage').handlers.change();
   assert.equal(harness.el('wastePackageCount').value, '2');
   harness.el('wasteForm').handlers.submit({ preventDefault() {} });
-  const saved = harness.state.wasteLogs[0];
+  const saved = harness.getState().wasteLogs[0];
   assert.equal(saved.personName, 'Ahmet');
   assert.equal(saved.product, 'Ceviz');
   assert.equal(saved.type, 'Hediye');

@@ -89,6 +89,16 @@ test('FIFO stok dizisi sırası değişse de tedarik tarihine göre eski parti �
   ]);
 });
 
+test('tarihi bulunmayan eski stok yeni tarihli tedarikten önce tüketilir', () => {
+  const stock = [
+    { id: 'new', name: 'Yeni parti', category: 'Zeytinyağı', qty: 4, cost: 320, procurementDate: '2026-12-16' },
+    { id: 'legacy', name: 'Eski kayıt', category: 'Zeytinyağı', qty: 2, cost: 240 }
+  ];
+  const movements = [];
+  assert.equal(Logic.applyFifoStockDelta(stock, 'Zeytinyağı', 3, -1, movements), true);
+  assert.deepEqual(movements.map(x => [x.stockId, x.qty]), [['legacy', 2], ['new', 1]]);
+});
+
 test('tedarik parti numarası ürün ve yıl bazında ardışık ve benzersiz üretilir', () => {
   const records = [
     { product: 'Zeytinyağı', batchCode: 'ZY-2026-001' },

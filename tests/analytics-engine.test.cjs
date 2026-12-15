@@ -100,7 +100,7 @@ test('audit detects duplicate procurement IDs, supplier overpayment and single-l
  ]});
  const messages=d.audit.issues.map(x=>x.message).join(' ');
  assert.match(messages,/tedarik kaydı kimliği/);
- assert.match(messages,/tedarikçi ödemesi/);
+ assert.match(messages,/Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor/);
  assert.match(messages,/ürün satırları cirosu farklı/);
 });
 test('audit flags negative order packaging cost',()=>{

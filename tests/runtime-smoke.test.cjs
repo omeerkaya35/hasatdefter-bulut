@@ -618,6 +618,7 @@ test('consignment deducts package inventory, records sold quantity, and returns 
   harness.el('consQty').value = '10';
   harness.el('consUnitPrice').value = '400';
   harness.el('consPayment').value = 'Ödenmedi';
+  harness.el('consPaymentTerm').value = 'Peşin';
   harness.el('consDate').value = '2026-12-14';
   harness.el('consForm').handlers.submit({ preventDefault() {}, target: harness.el('consForm') });
 
@@ -1196,12 +1197,12 @@ test('consignment sold quantity can be entered and deleting returns only unsold 
   assert.equal(state.pkgStock['5L Teneke'],9);
 });
 
-test('dealer consignment stores cash or credit terms, due date and overdue payment reminder', () => {
+test('dealer consignment stores credit terms and due date', () => {
   const harness=createHarness({
     stock:[{id:'oil-credit',name:'Oil batch',category:'Zeytinyağı',qty:20,cost:200}],
     pkgStock:{'5L Teneke':10},pkgCosts:{'5L Teneke':120},
     consignments:[],orders:[],procurements:[],reminders:[],oilKgPerLiter:0.91
-  },new Date('2026-12-15T10:00:00Z'));
+  });
   harness.el('consPartner').value='Bayi Vadeli';
   harness.el('consDate').value='2026-12-10';
   harness.el('consProduct').value='Zeytinyağı';
@@ -1213,14 +1214,21 @@ test('dealer consignment stores cash or credit terms, due date and overdue payme
   harness.el('consDueDate').value='2026-12-14';
   harness.el('consPayment').value='Ödenmedi';
   harness.el('consForm').handlers.submit({preventDefault(){},target:harness.el('consForm')});
-  let state=harness.getState();
+  const state=harness.getState();
   assert.equal(state.consignments[0].paymentTerm,'Vadeli');
   assert.equal(state.consignments[0].dueDate,'2026-12-14');
   assert.equal(state.stock[0].qty,10.9);
+});
+
+test('overdue dealer payment appears in reminders and can be marked received', () => {
+  const harness=createHarness({
+    consignments:[{id:'late-1',partner:'Bayi Vadeli',product:'Zeytinyağı',sentQty:10,unitPrice:380,total:3800,payment:'Ödenmedi',paymentTerm:'Vadeli',dueDate:'2026-12-14',date:'2026-12-10'}],
+    reminders:[],customerGroups:[],customers:[]
+  },new Date('2026-12-15T12:00:00+03:00'));
   assert.ok(harness.el('reminderList').innerHTML.includes('Vadesi geçen bayi ödemesi'));
   assert.ok(harness.el('reminderList').innerHTML.includes('Bayi Vadeli'));
-  harness.el('reminderList').handlers.click({target:{dataset:{overdueConsignment:state.consignments[0].id}}});
-  state=harness.getState();
+  harness.el('reminderList').handlers.click({target:{dataset:{overdueConsignment:'late-1'}}});
+  const state=harness.getState();
   assert.equal(state.consignments[0].payment,'Ödendi');
   assert.ok(!harness.el('reminderList').innerHTML.includes('Vadesi geçen bayi ödemesi'));
 });

@@ -1143,3 +1143,36 @@ test('sipariş miktarı elle adım dışı girilirse kaydedilmez', () => {
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
   assert.equal(harness.getState().orders.length, 0);
 });
+
+test('order list filters and sorts by selected product quantity range', () => {
+  const harness=createHarness({
+    customers:[{id:'c1',name:'Az Müşteri'},{id:'c2',name:'Çok Müşteri'}],
+    orders:[
+      {id:'q1',customer:'Az Müşteri',saleTotal:2000,orderDate:'2026-12-10',delivery:'Teslim Edildi',payment:'Ödendi',lines:[{product:'Zeytinyağı',qty:5,unitPrice:400}]},
+      {id:'q2',customer:'Çok Müşteri',saleTotal:3200,orderDate:'2026-12-11',delivery:'Teslim Edildi',payment:'Ödendi',lines:[{product:'Zeytinyağı',qty:8,unitPrice:400}]},
+      {id:'q3',customer:'Az Müşteri',saleTotal:1380,orderDate:'2026-12-12',delivery:'Teslim Edildi',payment:'Ödendi',lines:[{product:'Ceviz',qty:2,unitPrice:690}]}
+    ],
+    stock:[],procurements:[],pkgStock:{},pkgCosts:{}
+  });
+  const body=harness.el('orderTableBody');
+  harness.el('orderProductFilter').value='Zeytinyağı';
+  harness.el('orderProductFilter').handlers.input();
+  harness.el('orderMinQuantityFilter').value='6';
+  harness.el('orderMinQuantityFilter').handlers.input();
+  assert.ok(body.innerHTML.includes('Çok Müşteri'));
+  assert.ok(!body.innerHTML.includes('Az Müşteri'));
+  harness.el('orderMinQuantityFilter').value='';
+  harness.el('orderMaxQuantityFilter').value='6';
+  harness.el('orderMaxQuantityFilter').handlers.input();
+  assert.ok(body.innerHTML.includes('Az Müşteri'));
+  assert.ok(!body.innerHTML.includes('Çok Müşteri'));
+  harness.el('orderMaxQuantityFilter').value='';
+  harness.el('orderSortField').value='quantity';
+  harness.el('orderSortDirection').value='desc';
+  harness.el('orderSortDirection').handlers.input();
+  harness.el('orderSortField').handlers.input();
+  assert.ok(body.innerHTML.indexOf('Çok Müşteri')<body.innerHTML.indexOf('Az Müşteri'));
+  harness.el('resetOrderView').handlers.click();
+  assert.equal(harness.el('orderMinQuantityFilter').value,'');
+  assert.equal(harness.el('orderMaxQuantityFilter').value,'');
+});

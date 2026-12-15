@@ -2,7 +2,7 @@
 'use strict';
 const N=v=>Number.isFinite(Number(v))?Number(v):0,A=v=>Array.isArray(v)?v:[],M=v=>Math.round((N(v)+Number.EPSILON)*100)/100;
 const norm=s=>String(s||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').trim();
-const date=o=>String(o&&(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10))||'').slice(0,10);
+const date=o=>{const explicit=String(o&&(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10))||'').slice(0,10);if(explicit)return explicit;const match=String(o&&o.id||'').match(/^w_(\\d{13})$/);if(!match)return '';const created=new Date(Number(match[1]));return Number.isNaN(created.getTime())?'':created.getFullYear()+'-'+String(created.getMonth()+1).padStart(2,'0')+'-'+String(created.getDate()).padStart(2,'0');};
 const lines=o=>A(o&&o.lines).length?o.lines:[o||{}], delivered=o=>o&&o.delivery==='Teslim Edildi';
 const paid=o=>typeof L.getOrderCollected==='function'?L.getOrderCollected(o):(o&&o.payment==='Ödendi'?N(o.saleTotal):Math.min(N(o&&o.saleTotal),N(o&&o.legacyPartialCollectedAmount)));
 const product=s=>{const x=norm(s);if(x==='zeytinyagi'||x==='zeytinyagi (natürel sizma)')return 'Zeytinyağı';if(x==='ceviz')return 'Ceviz';if(x==='kuru incir a3'||x==='incir a3'||x==='a3')return 'Kuru İncir A3';if(x==='kuru incir duble premium')return 'Kuru İncir Duble Premium';return String(s||'Diğer').trim();};

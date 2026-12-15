@@ -3196,9 +3196,13 @@
 
       const todayKey = HasatLogic.toLocalDateKey(new Date());
       const overdueConsignments = (state.consignments || []).filter(x => x.payment !== 'Ödendi' && x.paymentTerm === 'Vadeli' && x.dueDate && x.dueDate < todayKey);
+      const overdueDealerOrders = (state.orders || []).filter(x => x.dealerSale === true && x.payment !== 'Ödendi' && x.paymentTerm === 'Vadeli' && x.dueDate && x.dueDate < todayKey);
       const overdueHtml = overdueConsignments.map(x => {
         const amount = Number(x.total) || (Number(x.sentQty)||0) * (Number(x.unitPrice)||0);
         return '<li class="py-3 flex flex-wrap items-center justify-between gap-2 bg-amber-50/70 px-3 rounded-lg"><div><p class="text-sm font-semibold text-amber-900">Vadesi geçen bayi ödemesi · ' + escapeHtml(x.partner) + '</p><p class="text-xs text-amber-800">' + escapeHtml(x.product) + ' · Vade: ' + escapeHtml(x.dueDate) + ' · Tutar: ' + fmtTRY(amount) + '</p></div><button type="button" data-overdue-consignment="' + escapeHtml(x.id) + '" class="px-3 py-1.5 text-xs rounded-lg border border-amber-300 text-amber-900">Ödeme alındı</button></li>';
+      }).join('') + overdueDealerOrders.map(x => {
+        const amount = Number(x.saleTotal) || 0;
+        return '<li class="py-3 flex flex-wrap items-center justify-between gap-2 bg-amber-50/70 px-3 rounded-lg"><div><p class="text-sm font-semibold text-amber-900">Vadesi geçen bayi net satışı · ' + escapeHtml(x.dealerName || x.customer) + '</p><p class="text-xs text-amber-800">' + escapeHtml(x.product || (orderLinesOf(x).map(l => l.product).join(', '))) + ' · Vade: ' + escapeHtml(x.dueDate) + ' · Tutar: ' + fmtTRY(amount) + '</p></div><button type="button" data-overdue-order="' + escapeHtml(x.id) + '" class="px-3 py-1.5 text-xs rounded-lg border border-amber-300 text-amber-900">Ödeme alındı</button></li>';
       }).join('');
       listEl.innerHTML = overdueHtml + (state.reminders || []).map(r => {
         const grp = groups.find(g => g.name === r.groupName);
@@ -3260,6 +3264,20 @@
     });
 
     document.getElementById('reminderList').addEventListener('click', e => {
+      const overdueOrderId = e.target.dataset.overdueOrder;
+      if (overdueOrderId) {
+        const item = (state.orders || []).find(x => x.id === overdueOrderId);
+        if (!item) return;
+        const previousState = structuredClone(state);
+        item.payment = 'Ödendi';
+        item.collectedAmount = Number(item.saleTotal) || 0;
+        item.legacyPartialCollectedAmount = 0;
+        item.paidAt = HasatLogic.toLocalDateKey(new Date());
+        if (!saveState()) { state = previousState; renderAll(); return; }
+        renderAll(); renderRemindersUI(); renderOrders();
+        showToast('Bayi net satış tahsilatı alındı olarak kaydedildi.');
+        return;
+      }
       const overdueId = e.target.dataset.overdueConsignment;
       if (overdueId) {
         const item = (state.consignments || []).find(x => x.id === overdueId);
@@ -4430,6 +4448,7 @@
       e.target.reset();
       document.getElementById('consDate').value = HasatLogic.toLocalDateKey(new Date());
       document.getElementById('consPackageCount').value = '1';
+      syncConsignmentPaymentFields();
       syncConsignmentForm();
       showToast('Konsinye çıkışı kaydedildi; stok FIFO yöntemiyle düşüldü.');
     });

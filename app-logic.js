@@ -341,13 +341,28 @@
         const unitPrice = Number(line.unitPrice);
         const revenue = line.unitPrice !== null && line.unitPrice !== '' && Number.isFinite(unitPrice)
           ? qty * Math.max(0, unitPrice) : (lines.length === 1 ? Math.max(0, Number(order.saleTotal) || 0) : 0);
-        return { line, product, qty, revenue, packageEstimate: Math.max(0, Number(line.pkgCount) || 0) *
-          Math.max(0, Number(packageCosts[String(line.pkg || '')]) || 0) };
+        const hasPackageSnapshot = line.pkgCostSnapshot !== null && line.pkgCostSnapshot !== '' &&
+          Number.isFinite(Number(line.pkgCostSnapshot)) && Number(line.pkgCostSnapshot) >= 0;
+        const packageCount = Math.max(0, Number(line.pkgCount) || 0);
+        return {
+          line, product, qty, revenue,
+          hasPackageSnapshot,
+          packageAllocationWeight: hasPackageSnapshot
+            ? Math.max(0, Number(line.pkgCostSnapshot))
+            : packageCount
+        };
       });
       const lineRevenueSum = lineData.reduce((s, x) => s + x.revenue, 0);
       const orderRevenue = Math.max(0, Number(order.saleTotal) || 0);
       const revenueScale = lineRevenueSum > 0 ? orderRevenue / lineRevenueSum : 0;
-      const packageEstimateSum = lineData.reduce((s, x) => s + x.packageEstimate, 0);
+      const packageSnapshotTotal = lineData.reduce((s, x) =>
+        s + (x.hasPackageSnapshot ? x.packageAllocationWeight : 0), 0);
+      const packageCountWeightTotal = lineData.reduce((s, x) =>
+        s + (x.hasPackageSnapshot ? 0 : x.packageAllocationWeight), 0);
+      const packageAllocationWeightTotal = lineData.reduce((s, x) => s + x.packageAllocationWeight, 0);
+      const hasLegacyPackageAllocation = lineData.some(x =>
+        x.qty > 0 && x.line.pkg && x.line.pkg !== 'Ambalajsız' &&
+        !isReturnableContainer(x.line.pkg) && !x.hasPackageSnapshot);
       const movements = getValidCostMovements(order);
       const movementCosts = {};
       const movementQuantities = {};
@@ -384,8 +399,11 @@
       // For multi-product orders, do not invent a per-product packaging split
       // when package counts/cost basis are absent. Single-product orders remain
       // fully attributable because the whole recorded package cost belongs there.
+      // New order lines carry the exact package cost captured at sale time.
+      // Legacy lines without that snapshot are allocated by package count, never
+      // by today's mutable package price. Their product-level split remains flagged.
       const packageAllocationIncomplete = packageTotal > 0 && usesDisposablePackaging &&
-        lineProducts.size > 1 && packageEstimateSum <= 0;
+        lineProducts.size > 1 && hasLegacyPackageAllocation;
       const incomplete = !hasCompleteProductCost(order) || !hasRecordedPackageCost(order) ||
         productAttributionIncomplete || packageAllocationIncomplete;
       const movementCostApplied = new Set();
@@ -398,9 +416,10 @@
           row.productCost += movementCosts[item.product] || 0;
           movementCostApplied.add(item.product);
         }
-        row.packageCost += packageEstimateSum > 0
-          ? packageTotal * item.packageEstimate / packageEstimateSum
-          : packageTotal * share;
+        const packageWeight = packageAllocationWeightTotal > 0
+          ? item.packageAllocationWeight / packageAllocationWeightTotal
+          : share;
+        row.packageCost += packageTotal * packageWeight;
         row.shippingCost += Math.max(0, Number(order.shippingCost) || 0) * share;
         if (incomplete) row.incompleteOrders += 1;
       }

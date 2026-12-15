@@ -2483,7 +2483,7 @@
       // Delivered orders must use their own reconciled FIFO movements. Never
       // substitute today's remaining-stock average for a historical sale.
       if (order.delivery === 'Teslim Edildi' &&
-          (!HasatLogic.hasCompleteProductCost(order) || !HasatLogic.hasRecordedPackageCost(order))) {
+          (!HasatLogic.calculateSalesFinancials([order]).costDataComplete)) {
         const saleTotal = Number(order.saleTotal) || 0;
         const linesTotal = lines.reduce((sum, line) => sum +
           Math.max(0, Number(line.qty) || 0) * Math.max(0, Number(line.listUnitPriceSnapshot) || Number(line.unitPrice) || 0), 0);

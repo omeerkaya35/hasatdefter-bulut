@@ -90,3 +90,20 @@ test('current inventory is not mislabeled as FIFO valuation without lot layers',
  const state={stock:[{name:'Zeytinyağı',qty:5,cost:210}],orders:[],procurements:[]};
  assert.equal(Analytics.answer('Mevcut stokumun FIFO yöntemine göre toplam maliyeti nedir?',state).status,'incomplete');
 });
+
+test('audit detects duplicate procurement IDs, supplier overpayment and single-line total mismatch',()=>{
+ const d=Analytics.compute({orders:[
+  {id:'s1',customer:'A',delivery:'Teslim Edildi',saleTotal:200,date:'2026-12-01',lines:[{product:'Zeytinyağı',qty:1,unitPrice:150}],stockDeducted:true,stockMovements:[{qty:1,cost:100}],pkgCost:0}
+ ],stock:[],procurements:[
+  {id:'p1',supplier:'Tedarikçi A',qty:1,goodsCost:100,shipCost:0,pkgCost:0,paidAmount:150},
+  {id:'p1',supplier:'Tedarikçi A',qty:1,goodsCost:100,shipCost:0,pkgCost:0,paidAmount:0}
+ ]});
+ const messages=d.audit.issues.map(x=>x.message).join(' ');
+ assert.match(messages,/tedarik kaydı kimliği/);
+ assert.match(messages,/tedarikçi ödemesi/);
+ assert.match(messages,/ürün satırları cirosu farklı/);
+});
+test('audit flags negative order packaging cost',()=>{
+ const d=Analytics.compute({orders:[{id:'s2',delivery:'Teslim Edildi',saleTotal:100,date:'2026-12-01',stockDeducted:true,stockMovements:[{qty:1,cost:50}],pkgCost:-5}],stock:[],procurements:[]});
+ assert.match(d.audit.issues.map(x=>x.message).join(' '),/Negatif sipariş ambalaj maliyeti/);
+});

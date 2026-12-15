@@ -1,11 +1,12 @@
 'use strict';
 
 const CACHE_PREFIX = 'hasatdefter-';
-const CACHE_NAME = `${CACHE_PREFIX}app-v11`;
+const CACHE_NAME = `${CACHE_PREFIX}app-v12`;
 const APP_SHELL = [
   './',
   './index.html',
   './app-logic.js',
+  './analytics-engine.js',
   './cloud-sync.js',
   './manifest.webmanifest',
   './icon.svg',

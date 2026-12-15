@@ -3985,7 +3985,7 @@
       const packageValue = Object.entries(state.pkgStock || {}).reduce((sum, [name, qty]) => sum + (Number(qty)||0) * (Number((state.pkgCosts||{})[name])||0), 0);
       const paidOrders = orders.filter(o => o.payment === 'Ödendi').length;
       const deliveredOrders = orders.filter(o => o.delivery === 'Teslim Edildi').length;
-      const byProduct = HasatLogic.aggregateSalesByProduct(orders);
+      const byProduct = HasatLogic.aggregateSalesByProduct(deliveredOrders);
       const productRevenueTotal = Object.values(byProduct).reduce((sum, row) => sum + (Number(row.revenue) || 0), 0);
       const productRevenueVariance = Number((revenue - productRevenueTotal).toFixed(2));
       const byCustomer = {};
@@ -4259,19 +4259,19 @@
       if(window.Chart){const ctx=document.getElementById('analyticsProductChart');if(ctx){if(analyticsProductChart)analyticsProductChart.destroy();analyticsProductChart=new Chart(ctx,{type:'doughnut',data:{labels:products.map(x=>x.product),datasets:[{data:products.map(x=>x.revenue),backgroundColor:['#496b50','#789477','#b18a5a','#9fb6a0','#6e8580','#c9b48e','#a9aaa0'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom',labels:{boxWidth:9,usePointStyle:true,font:{size:10}}}}}});}}
     }
     function answerCatalogQuestion(q){
-      const orders=state.orders||[],procs=state.procurements||[],stock=state.stock||[];const sum=(a,b)=>a+(Number(b)||0);
-      const revenue=orders.reduce((a,o)=>a+(Number(o.saleTotal)||0),0),collected=orders.reduce((a,o)=>a+HasatLogic.getOrderCollected(o),0),receivable=Math.max(0,revenue-collected),buy=procs.reduce((a,p)=>a+procurementTotal(p),0),stockValue=stock.reduce((a,x)=>a+(Number(x.qty)||0)*(Number(x.cost)||0),0),pkgValue=Object.keys(state.pkgStock||{}).reduce((a,k)=>a+(Number(state.pkgStock[k])||0)*(Number(state.pkgCosts[k])||0),0);
-      const money=fmtTRY, ql=q.toLocaleLowerCase('tr'),today=new Date(),month=HasatLogic.toLocalDateKey(today).slice(0,7),thisMonth=orders.filter(o=>String(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10)).slice(0,7)===month);
-      const customers={};orders.forEach(o=>{const n=o.customer||'Belirtilmemiş';customers[n]=(customers[n]||0)+(Number(o.saleTotal)||0);});
+      const orders=state.orders||[],deliveredOrders=orders.filter(o=>o&&o.delivery==='Teslim Edildi'),procs=state.procurements||[],stock=state.stock||[];const sum=(a,b)=>a+(Number(b)||0);
+      const revenue=deliveredOrders.reduce((a,o)=>a+(Number(o.saleTotal)||0),0),collected=deliveredOrders.reduce((a,o)=>a+HasatLogic.getOrderCollected(o),0),receivable=Math.max(0,revenue-collected),buy=procs.reduce((a,p)=>a+procurementTotal(p),0),stockValue=stock.reduce((a,x)=>a+(Number(x.qty)||0)*(Number(x.cost)||0),0),pkgValue=Object.keys(state.pkgStock||{}).reduce((a,k)=>a+(Number(state.pkgStock[k])||0)*(Number(state.pkgCosts[k])||0),0);
+      const money=fmtTRY, ql=q.toLocaleLowerCase('tr'),today=new Date(),month=HasatLogic.toLocalDateKey(today).slice(0,7),thisMonth=deliveredOrders.filter(o=>String(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10)).slice(0,7)===month);
+      const customers={};deliveredOrders.forEach(o=>{const n=o.customer||'Belirtilmemiş';customers[n]=(customers[n]||0)+(Number(o.saleTotal)||0);});
       // Fail closed: only questions with an explicit, reviewable calculation are answered.
       // Other catalog prompts must not fall through to a vaguely related keyword branch.
       const verifiedQuestion=q.trim();
-      const unpaidOrders=orders.filter(o=>HasatLogic.getOrderCollected(o)<(Number(o.saleTotal)||0));
+      const unpaidOrders=deliveredOrders.filter(o=>HasatLogic.getOrderCollected(o)<(Number(o.saleTotal)||0));
       const unpaidByCustomer={};unpaidOrders.forEach(o=>{const n=o.customer||'Belirtilmemiş';unpaidByCustomer[n]=(unpaidByCustomer[n]||0)+Math.max(0,(Number(o.saleTotal)||0)-HasatLogic.getOrderCollected(o));});
       const dateOf=o=>String(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10)||'').slice(0,10);
       const nowKey=HasatLogic.toLocalDateKey(new Date()),yearKey=nowKey.slice(0,4),monthKey=nowKey.slice(0,7);
-      const monthOrders=orders.filter(o=>dateOf(o).startsWith(monthKey));
-      const yearOrders=orders.filter(o=>dateOf(o).startsWith(yearKey));
+      const monthOrders=deliveredOrders.filter(o=>dateOf(o).startsWith(monthKey));
+      const yearOrders=deliveredOrders.filter(o=>dateOf(o).startsWith(yearKey));
       const totalFor=rows=>rows.reduce((a,o)=>a+(Number(o.saleTotal)||0),0);
       const productTotals={};
       Object.entries(HasatLogic.aggregateSalesByProduct(orders)).forEach(([name,row]) => {
@@ -4294,11 +4294,11 @@
       if(verifiedQuestion==='Ürün bazında ortalama gerçekleşen satış fiyatım nedir?')return Object.keys(productTotals).length?Object.entries(productTotals).map(([n,v])=>n+': '+money(v.qty>0?v.revenue/v.qty:0)+'/birim').join('\\n'):'Ürün satış kaydı bulunmuyor.';
       if(verifiedQuestion==='Müşteri başına ortalama satış tutarım ne kadar?'){const n=Object.keys(customers).length;return n?'Müşteri başına ortalama toplam satış: '+money(revenue/n)+' ('+n+' müşteri)':'Müşteri satış kaydı bulunmuyor.';}
       if(verifiedQuestion==='Satışlarımın ne kadarı tahsil edilmiş durumda?'){const total=orders.reduce((a,o)=>a+HasatLogic.getOrderCollected(o),0),orderRevenue=orders.reduce((a,o)=>a+(Number(o.saleTotal)||0),0);return 'Tahsilat oranı: %'+(orderRevenue>0?(100*total/orderRevenue).toFixed(1):'0.0')+'\\nTahsil edilen: '+money(total)+'\\nSipariş toplamı: '+money(orderRevenue);}
-      if(verifiedQuestion==='Toplam tahsil ettiğim tutar ne kadar?')return 'Kayıtlara göre tahsil edilen toplam: '+money(orders.reduce((a,o)=>a+getOrderCollected(o),0));
+      if(verifiedQuestion==='Toplam tahsil ettiğim tutar ne kadar?')return 'Teslim edilmiş siparişlerden tahsil edilen toplam: '+money(collected);
       if(verifiedQuestion==='Bugüne kadar toplam satış cirom ne kadar?')return 'Toplam kayıtlı satış cirosu: '+money(revenue)+'\\nSipariş sayısı: '+orders.length;
       if(verifiedQuestion==='Hangi müşterilerin toplam alışveriş tutarı en yüksek?'||verifiedQuestion==='En çok satış yaptığım müşteriler kimler?'||verifiedQuestion==='En yüksek ciroyu hangi müşteriden elde ettim?')return Object.keys(customers).length?Object.entries(customers).sort((a,b)=>b[1]-a[1]).map(([n,v])=>n+': '+money(v)).join('\\n'):'Müşteri sipariş kaydı bulunmuyor.';
       if(verifiedQuestion==='Hangi müşterilerin ödenmemiş borcu var?'||verifiedQuestion==='En yüksek alacağı bulunan müşteriler kimler?') {const rows=Object.entries(unpaidByCustomer).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);return rows.length?rows.map(([n,v])=>n+': '+money(v)).join('\\n'):'Ödenmemiş müşteri borcu bulunmuyor.';}
-      if(verifiedQuestion==='Toplam tahsil ettiğim tutar ne kadar?')return 'Kayıtlara göre tahsil edilen toplam: '+money(orders.reduce((a,o)=>a+HasatLogic.getOrderCollected(o),0));
+      if(verifiedQuestion==='Toplam tahsil ettiğim tutar ne kadar?')return 'Teslim edilmiş siparişlerden tahsil edilen toplam: '+money(collected);
       if(verifiedQuestion==='Toplam tahsil edilmemiş alacağım ne kadar?')return 'Ödenmemiş siparişlerden kalan alacak: '+money(unpaidOrders.reduce((a,o)=>a+Math.max(0,(Number(o.saleTotal)||0)-HasatLogic.getOrderCollected(o)),0));
       if(verifiedQuestion==='Toplam kaç sipariş aldım?')return 'Toplam sipariş sayısı: '+orders.length;
       if(verifiedQuestion==='Ödemesi yapılmamış siparişler hangileri?')return unpaidOrders.length?unpaidOrders.map(o=>(o.customer||'Müşteri belirtilmemiş')+' · '+(o.product||'Ürün belirtilmemiş')+' · '+money(Math.max(0,(Number(o.saleTotal)||0)-HasatLogic.getOrderCollected(o)))).join('\\n'):'Ödemesi yapılmamış sipariş bulunmuyor.';

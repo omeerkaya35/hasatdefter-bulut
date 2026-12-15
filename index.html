@@ -1730,6 +1730,9 @@
     }
 
     function switchTab(tabName) {
+      const validTabs = Array.from(document.querySelectorAll('[role="tab"]')).map(btn => btn.dataset.tab);
+      if (!validTabs.includes(tabName)) tabName = 'overview';
+      try { localStorage.setItem('hasatdefter_active_tab', tabName); } catch (_) {}
       document.querySelectorAll('[role="tab"]').forEach(btn => {
         btn.setAttribute('aria-selected', String(btn.dataset.tab === tabName));
       });
@@ -4697,6 +4700,10 @@
       renderConsignments();
       syncOrderPackagingUI();
       renderOrders();
+      // Sayfa yenilendiğinde son kullanılan ana sekmeyi geri yükle.
+      let savedTab = 'overview';
+      try { savedTab = localStorage.getItem('hasatdefter_active_tab') || 'overview'; } catch (_) {}
+      switchTab(savedTab);
       const orderDateInput = document.getElementById('orderDate');
       if (orderDateInput && !orderDateInput.value) orderDateInput.value = HasatLogic.toLocalDateKey(new Date());
       if (window.__hasatStateRecoveryNeeded) showToast('Önceki kayıt okunamadı; bozuk veri kurtarma kopyası oluşturuldu. JSON yedeğinizi kontrol edin.');

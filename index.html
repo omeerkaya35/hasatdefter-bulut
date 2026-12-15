@@ -2589,9 +2589,9 @@
     let orderViewState={search:'',product:'',delivery:'',payment:'',minQuantity:'',maxQuantity:'',sort:'date',direction:'desc'},customerViewState={search:'',filter:'all',group:'all',sort:'revenue',direction:'desc'};
     function orderDateValue(o){return String(o.orderDate||o.date||(o.createdAt||'').slice(0,10)||'');}
     function orderQuantityValue(o,product=''){return orderLinesOf(o).filter(l=>!product||(l.product||o.product)===product).reduce((s,l)=>s+(Number(l.qty)||0),0);}
-    function getVisibleOrders(){const q=orderViewState.search.trim().toLocaleLowerCase('tr');const rows=filterOrdersByPeriod(state.orders).filter(o=>{const lines=orderLinesOf(o),s=[o.customer,o.note,...lines.map(l=>l.product)].join(' ').toLocaleLowerCase('tr');return(!q||s.includes(q))&&(!orderViewState.product||lines.some(l=>(l.product||o.product)===orderViewState.product))&&(!orderViewState.delivery||o.delivery===orderViewState.delivery)&&(!orderViewState.payment||o.payment===orderViewState.payment)&&(!orderViewState.product||((orderViewState.minQuantity===''||orderQuantityValue(o,orderViewState.product)>=Number(orderViewState.minQuantity))&&(orderViewState.maxQuantity===''||orderQuantityValue(o,orderViewState.product)<=Number(orderViewState.maxQuantity))));});const k=orderViewState.sort,d=orderViewState.direction==='asc'?1:-1;rows.sort((a,b)=>{let x,y;if(k==='customer'){x=String(a.customer||'');y=String(b.customer||'');}else if(k==='amount'){x=Number(a.saleTotal)||0;y=Number(b.saleTotal)||0;}else if(k==='product'){x=orderLinesOf(a).map(l=>l.product||a.product||'').sort((u,v)=>u.localeCompare(v,'tr'))[0]||'';y=orderLinesOf(b).map(l=>l.product||b.product||'').sort((u,v)=>u.localeCompare(v,'tr'))[0]||'';}else if(k==='quantity'){x=orderQuantityValue(a,orderViewState.product);y=orderQuantityValue(b,orderViewState.product);}else if(k==='profit'){x=computeOrderNetProfit(a).net;y=computeOrderNetProfit(b).net;}else{x=orderDateValue(a);y=orderDateValue(b);}return(typeof x==='string'?x.localeCompare(y,'tr'):x-y)*d;});return rows;}
+    function getVisibleOrders(){const q=orderViewState.search.trim().toLocaleLowerCase('tr');const rows=filterOrdersByPeriod(state.orders).filter(o=>!o.dealerSale&&{const lines=orderLinesOf(o),s=[o.customer,o.note,...lines.map(l=>l.product)].join(' ').toLocaleLowerCase('tr');return(!q||s.includes(q))&&(!orderViewState.product||lines.some(l=>(l.product||o.product)===orderViewState.product))&&(!orderViewState.delivery||o.delivery===orderViewState.delivery)&&(!orderViewState.payment||o.payment===orderViewState.payment)&&(!orderViewState.product||((orderViewState.minQuantity===''||orderQuantityValue(o,orderViewState.product)>=Number(orderViewState.minQuantity))&&(orderViewState.maxQuantity===''||orderQuantityValue(o,orderViewState.product)<=Number(orderViewState.maxQuantity))));});const k=orderViewState.sort,d=orderViewState.direction==='asc'?1:-1;rows.sort((a,b)=>{let x,y;if(k==='customer'){x=String(a.customer||'');y=String(b.customer||'');}else if(k==='amount'){x=Number(a.saleTotal)||0;y=Number(b.saleTotal)||0;}else if(k==='product'){x=orderLinesOf(a).map(l=>l.product||a.product||'').sort((u,v)=>u.localeCompare(v,'tr'))[0]||'';y=orderLinesOf(b).map(l=>l.product||b.product||'').sort((u,v)=>u.localeCompare(v,'tr'))[0]||'';}else if(k==='quantity'){x=orderQuantityValue(a,orderViewState.product);y=orderQuantityValue(b,orderViewState.product);}else if(k==='profit'){x=computeOrderNetProfit(a).net;y=computeOrderNetProfit(b).net;}else{x=orderDateValue(a);y=orderDateValue(b);}return(typeof x==='string'?x.localeCompare(y,'tr'):x-y)*d;});return rows;}
     function bindOrderViewControls(){const ids={orderSearchFilter:'search',orderProductFilter:'product',orderDeliveryFilter:'delivery',orderPaymentFilter:'payment',orderSortField:'sort',orderSortDirection:'direction',orderMinQuantityFilter:'minQuantity',orderMaxQuantityFilter:'maxQuantity'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(!e||e.dataset.sortBound)return;e.dataset.sortBound='1';['input','change'].forEach(t=>e.addEventListener(t,()=>{orderViewState[k]=e.value;renderOrders();}));});const reset=document.getElementById('resetOrderView');if(reset&&!reset.dataset.sortBound){reset.dataset.sortBound='1';reset.addEventListener('click',()=>{orderViewState={search:'',product:'',delivery:'',payment:'',minQuantity:'',maxQuantity:'',sort:'date',direction:'desc'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.value=orderViewState[k];});renderOrders();});}}
-    function customerAnalyticsRows(){return(state.customers||[]).map(c=>{const os=(state.orders||[]).filter(o=>o.customer===c.name),revenue=os.reduce((s,o)=>s+(Number(o.saleTotal)||0),0),collected=os.reduce((s,o)=>s+getOrderCollected(o),0),discount=os.length?os.reduce((s,o)=>s+computeOrderNetProfit(o).discountPct,0)/os.length:0,groups=(state.customerGroups||[]).filter(g=>(g.members||[]).includes(c.name)).map(g=>g.name);return{name:c.name,note:String(c.note||c.region||'').trim(),groups,orders:os.length,revenue,collected,receivable:Math.max(0,revenue-collected),discount};});}
+    function customerAnalyticsRows(){return(state.customers||[]).filter(c=>String(c.note||'').trim()!=='Bayi').map(c=>{const os=(state.orders||[]).filter(o=>o.customer===c.name&&!o.dealerSale),revenue=os.reduce((s,o)=>s+(Number(o.saleTotal)||0),0),collected=os.reduce((s,o)=>s+getOrderCollected(o),0),discount=os.length?os.reduce((s,o)=>s+computeOrderNetProfit(o).discountPct,0)/os.length:0,groups=(state.customerGroups||[]).filter(g=>(g.members||[]).includes(c.name)).map(g=>g.name);return{name:c.name,note:String(c.note||c.region||'').trim(),groups,orders:os.length,revenue,collected,receivable:Math.max(0,revenue-collected),discount};});}
     function bindCustomerAnalyticsControls(){const ids={customerAnalyticsSearch:'search',customerAnalyticsFilter:'filter',customerAnalyticsGroupFilter:'group',customerAnalyticsSort:'sort',customerAnalyticsDirection:'direction'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(!e||e.dataset.sortBound)return;e.dataset.sortBound='1';['input','change'].forEach(t=>e.addEventListener(t,()=>{customerViewState[k]=e.value;renderWasteAndCrm();}));});}
     function renderOrders() {
       const tbody = document.getElementById('orderTableBody');
@@ -2959,6 +2959,8 @@
         const newDay = dateOrdinal(orderDate);
         if (Number.isFinite(newDay)) {
           mergeIndex = state.orders.findIndex(item => {
+            const incomingDealer = !!(dealerDirectSaleMeta && dealerDirectSaleMeta.dealerSale);
+            if (incomingDealer ? (!item.dealerSale || String(item.dealerName || '').trim().toLocaleLowerCase('tr-TR') !== normalizedCustomer) : !!item.dealerSale) return false;
             if (String(item.customer || '').trim().toLocaleLowerCase('tr-TR') !== normalizedCustomer) return false;
             if (item.delivery !== delivery) return false;
             if (!!item.stockDeducted !== (delivery === 'Teslim Edildi')) return false;
@@ -4349,7 +4351,12 @@
     function renderConsignments() {
       const el = document.getElementById('consList');
       if (!el) return;
-      el.innerHTML = (state.consignments || []).map(c => {
+      const directSales = (state.orders || []).filter(o => o.dealerSale).map(o => {
+        const lines = orderLinesOf(o);
+        const products = lines.map(line => escapeHtml(line.product || o.product || '-') + ' · ' + (Number(line.qty)||0) + ' ' + (line.qtyUnit || ((line.product || o.product) === 'Zeytinyağı' ? 'L' : 'kg')) + ' · ' + fmtTRY(Number(line.unitPrice)||0)).join(' / ');
+        return '<li class="py-3 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><p class="font-semibold">' + escapeHtml(o.dealerName || o.customer) + ' · Net bayi satışı</p><p class="text-xs text-[#60675e]">' + products + '</p><p class="text-xs text-[#60675e]">Tarih: ' + escapeHtml(o.orderDate || '-') + ' · Teslim: ' + escapeHtml(o.delivery || '-') + ' · Tutar: <strong>' + fmtTRY(Number(o.saleTotal)||0) + '</strong> · Ödeme: <strong>' + escapeHtml(o.payment || 'Ödenmedi') + '</strong>' + (o.paymentTerm === 'Vadeli' ? ' · Vade: ' + escapeHtml(o.dueDate || 'Tarih yok') : '') + '</p></div><div class="flex items-center gap-2 text-xs">' + (o.payment === 'Ödendi' ? '<span class="px-2.5 py-1 rounded-lg bg-olive-50 text-olive-800">Ödendi</span>' : '<button type="button" data-dealer-direct-paid="' + escapeHtml(o.id) + '" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Ödeme Alındı</button>') + '</div></li>';
+      }).join('');
+      const consignmentRows = (state.consignments || []).map(c => {
         const remaining = Math.max(0, (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0));
         const qtyUnit = c.product === 'Zeytinyağı' ? 'L' : 'kg';
         return `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
@@ -4366,7 +4373,8 @@
             <button type="button" data-cons-delete="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50">Sil ve Stoğa İade Et</button>
           </div>
         </li>`;
-      }).join('') || '<li class="py-3 text-xs text-[#60675e]">Konsinye kaydı yok.</li>';
+      }).join('');
+      el.innerHTML = (directSales + consignmentRows) || '<li class="py-3 text-xs text-[#60675e]">Henüz bayi net satışı veya konsinye kaydı yok.</li>';
     }
 
     function syncConsignmentPaymentFields() {
@@ -4453,6 +4461,18 @@
       showToast('Konsinye çıkışı kaydedildi; stok FIFO yöntemiyle düşüldü.');
     });
     document.getElementById('consList').addEventListener('click', e => {
+      const directPaidId = e.target.closest('[data-dealer-direct-paid]')?.dataset.dealerDirectPaid;
+      if (directPaidId) {
+        const item = (state.orders || []).find(x => x.id === directPaidId && x.dealerSale);
+        if (!item) return;
+        const previousState = structuredClone(state);
+        item.payment = 'Ödendi'; item.collectedAmount = Number(item.saleTotal) || 0; item.legacyPartialCollectedAmount = 0;
+        item.paidAt = HasatLogic.toLocalDateKey(new Date());
+        if (!saveState()) { state = previousState; renderAll(); renderOrders(); renderConsignments(); return; }
+        renderAll(); renderOrders(); renderConsignments(); renderRemindersUI();
+        showToast('Bayi net satış ödemesi alındı olarak kaydedildi.');
+        return;
+      }
       const paidId = e.target.closest('[data-cons-paid]')?.dataset.consPaid;
       if (paidId) {
         const item = (state.consignments || []).find(x => x.id === paidId);

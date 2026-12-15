@@ -201,3 +201,13 @@ test('product profitability refuses FIFO costs when movement quantity does not r
  assert.equal(rows[0].profit,null);
  assert.equal(rows[0].incompleteOrders,1);
 });
+
+test('overall financial profit is withheld when FIFO movement quantity differs from delivered quantity',()=>{
+ const metrics=Logic.calculateSalesFinancials([{
+  delivery:'Teslim Edildi',saleTotal:200,product:'Zeytinyağı',qty:2,qtyUnit:'L',
+  stockDeducted:true,stockMovements:[{qty:1.5,cost:100}],pkgCost:0
+ }]);
+ assert.equal(metrics.costDataComplete,false);
+ assert.equal(metrics.netProfit,null);
+ assert.equal(metrics.incompleteCostOrders,1);
+});

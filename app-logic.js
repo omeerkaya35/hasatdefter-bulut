@@ -377,8 +377,17 @@
         const moved = movementQuantities[product] || 0;
         if (expected > 0 && Math.abs(moved - expected) >= 0.001) productAttributionIncomplete = true;
       }
-      const incomplete = !hasCompleteProductCost(order) || !hasRecordedPackageCost(order) || productAttributionIncomplete;
       const packageTotal = Math.max(0, Number(order.pkgCost) || 0);
+      const usesDisposablePackaging = lineData.some(item =>
+        item.qty > 0 && item.product !== 'Ceviz' && Boolean(item.line.pkg) &&
+        item.line.pkg !== 'Ambalajsız' && !isReturnableContainer(item.line.pkg));
+      // For multi-product orders, do not invent a per-product packaging split
+      // when package counts/cost basis are absent. Single-product orders remain
+      // fully attributable because the whole recorded package cost belongs there.
+      const packageAllocationIncomplete = packageTotal > 0 && usesDisposablePackaging &&
+        lineProducts.size > 1 && packageEstimateSum <= 0;
+      const incomplete = !hasCompleteProductCost(order) || !hasRecordedPackageCost(order) ||
+        productAttributionIncomplete || packageAllocationIncomplete;
       const movementCostApplied = new Set();
       for (const item of lineData) {
         const row = getRow(item.product);

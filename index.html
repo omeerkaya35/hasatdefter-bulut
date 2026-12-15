@@ -3494,7 +3494,7 @@
             ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap']
             : (isWalnut ? ['Poşet','Ambalajsız'] : ['Ambalajsız'])));
       pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
-      if (options.includes(previous)) pkg.value = previous;
+      pkg.value = options.includes(previous) ? previous : options[0];
       if (isEmptyBottle) pkg.value = '750 ml Cam Şişe';
       const unpackaged = pkg.value === 'Ambalajsız';
       const walnutBag = isWalnut && pkg.value === 'Poşet';
@@ -3718,9 +3718,9 @@
       const personName = document.getElementById('wasteName').value.trim();
       const product = document.getElementById('wasteProduct').value;
       const pkg = document.getElementById('wastePackage').value || 'Ambalajsız';
+      const qty = Number(document.getElementById('wasteQty').value);
       const isWalnutBag = product === 'Ceviz' && pkg === 'Poşet';
       const packageCount = pkg === 'Ambalajsız' ? 0 : (isWalnutBag ? HasatLogic.getWalnutBagCount(qty) : Math.max(1, Math.floor(Number(document.getElementById('wastePackageCount').value) || 0)));
-      const qty = Number(document.getElementById('wasteQty').value);
       const isEmptyBottle = type === 'Hediye' && product === 'Boş 750 ml Cam Şişe';
       const isOil = product === 'Zeytinyağı';
       const qtyUnit = isEmptyBottle ? 'adet' : (isOil ? 'L' : 'kg');

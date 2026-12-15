@@ -3494,7 +3494,7 @@
             ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap']
             : (isWalnut ? ['Poşet','Ambalajsız'] : ['Ambalajsız'])));
       pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
-      pkg.value = options.includes(previous) ? previous : options[0];
+      pkg.value = isGift && product.value === 'Zeytinyağı' ? '750 ml Cam Şişe' : (options.includes(previous) ? previous : options[0]);
       if (isEmptyBottle) pkg.value = '750 ml Cam Şişe';
       const unpackaged = pkg.value === 'Ambalajsız';
       const walnutBag = isWalnut && pkg.value === 'Poşet';

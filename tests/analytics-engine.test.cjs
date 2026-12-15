@@ -190,3 +190,14 @@ test('product profitability refuses FIFO lot labels without a matching product i
  assert.equal(rows[0].profit,null);
  assert.equal(rows[0].incompleteOrders,1);
 });
+
+test('product profitability refuses FIFO costs when movement quantity does not reconcile to sold stock quantity',()=>{
+ const rows=Logic.aggregateProductProfitability([{
+  delivery:'Teslim Edildi',saleTotal:200,stockDeducted:true,
+  lines:[{product:'Zeytinyağı',qty:2,qtyUnit:'L',unitPrice:100,pkg:'Ambalajsız'}],
+  stockMovements:[{name:'Oil lot',category:'Zeytinyağı',qty:1.5,cost:100}],pkgCost:0
+ }]);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].profit,null);
+ assert.equal(rows[0].incompleteOrders,1);
+});

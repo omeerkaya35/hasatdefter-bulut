@@ -501,7 +501,7 @@ test('fire/numune maliyeti stoktan düşülen FIFO partilerinin gerçek maliyeti
 });
 
 
-test('hediye türü yalnızca 750 ml cam şişe zeytinyağına izin verir ve adetten litreyi hesaplar', () => {
+test('hediye türü ürün seçimini korur ve zeytinyağı ambalaj miktarını hesaplar', () => {
   const harness = createHarness({
     stock: [{ id: 'oil', name: 'Yağ', category: 'Zeytinyağı', qty: 10, cost: 100 }],
     pkgStock: { '750 ml Cam Şişe': 10 },
@@ -513,11 +513,35 @@ test('hediye türü yalnızca 750 ml cam şişe zeytinyağına izin verir ve ade
   assert.equal(harness.el('wasteProduct').value, 'Zeytinyağı');
   assert.equal(harness.el('wasteProduct').disabled, false);
   assert.equal(harness.el('wastePackage').value, '750 ml Cam Şişe');
-  assert.equal(harness.el('wastePackage').disabled, true);
+  assert.equal(harness.el('wastePackage').disabled, false);
   harness.el('wastePackageCount').value = '3';
   harness.el('wastePackageCount').handlers.input();
   assert.equal(harness.el('wasteQty').value, '2.25');
-  assert.match(harness.el('wasteQtyUnit').textContent, /0,75 L/);
+  assert.match(harness.el('wasteQtyUnit').textContent, /Toplam litre/);
+});
+
+test('ceviz hediye çıkışında alıcı adı kaydedilir ve poşet adedi otomatik hesaplanır', () => {
+  const harness = createHarness({
+    stock: [{ id: 'walnut', name: 'Ceviz', category: 'Ceviz', qty: 20, cost: 80 }],
+    pkgStock: { 'Poşet': 20 },
+    pkgCosts: { 'Poşet': 2 },
+    wasteLogs: [], orders: [], procurements: []
+  });
+  harness.el('wasteType').value = 'Hediye';
+  harness.el('wasteProduct').value = 'Ceviz';
+  harness.el('wasteProduct').handlers.change();
+  assert.equal(harness.el('wasteProduct').value, 'Ceviz');
+  harness.el('wasteName').value = 'Ahmet';
+  harness.el('wasteQty').value = '6';
+  harness.el('wastePackage').value = 'Poşet';
+  harness.el('wastePackage').handlers.change();
+  assert.equal(harness.el('wastePackageCount').value, '2');
+  harness.el('wasteForm').handlers.submit({ preventDefault() {} });
+  const saved = harness.state.wasteLogs[0];
+  assert.equal(saved.personName, 'Ahmet');
+  assert.equal(saved.product, 'Ceviz');
+  assert.equal(saved.type, 'Hediye');
+  assert.equal(saved.packageCount, 2);
 });
 
 

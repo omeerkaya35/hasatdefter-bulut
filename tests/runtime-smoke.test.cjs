@@ -1161,7 +1161,8 @@ test('order list filters and sorts by selected product quantity range', () => {
   harness.el('orderMinQuantityFilter').handlers.input();
   assert.ok(body.innerHTML.includes('Çok Müşteri'));
   assert.ok(!body.innerHTML.includes('Az Müşteri'));
-  harness.el('orderMinQuantityFilter').value='';
+  harness.el('orderMinQuantityFilter').value='0';
+  harness.el('orderMinQuantityFilter').handlers.input();
   harness.el('orderMaxQuantityFilter').value='6';
   harness.el('orderMaxQuantityFilter').handlers.input();
   assert.ok(body.innerHTML.includes('Az Müşteri'));

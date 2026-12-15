@@ -33,3 +33,26 @@ test('question engine answers supported questions and refuses unsupported profit
  assert.match(Analytics.answer('Bugüne kadar toplam satış cirom ne kadar?',state).value,/250/);
  assert.equal(Analytics.answer('En çok hangi müşteriden kâr ettim?',state).status,'partial');
 });
+
+test('consignment analysis reconciles sent, sold, returned and remaining quantities',()=>{
+ const state={consignments:[
+  {id:'c1',partner:'Bayi A',product:'Zeytinyağı',sentQty:20,soldQty:8,returnedQty:3,unitPrice:400,date:'2026-12-01'},
+  {id:'c2',partner:'Bayi B',product:'Ceviz',sentQty:10,soldQty:4,returnedQty:1,unitPrice:250,date:'2026-12-02'}
+ ],orders:[],stock:[],procurements:[]};
+ const sent=Analytics.answer('Konsinye olarak verdiğim ürünlerin toplam miktarı nedir?',state);
+ const sold=Analytics.answer('Konsinye satışlardan elde ettiğim gelir ne kadar?',state);
+ const remaining=Analytics.answer('Henüz geri dönmeyen konsinye ürünler hangileri?',state);
+ assert.match(sent.value,/30/);assert.match(sold.value,/4\.200/);assert.match(remaining.value,/14/);
+});
+test('consignment cost is not fabricated without FIFO lot linkage',()=>{
+ const state={consignments:[{product:'Zeytinyağı',sentQty:20,soldQty:10,returnedQty:0,unitPrice:400}],orders:[],stock:[],procurements:[]};
+ assert.equal(Analytics.answer('Konsinyedeki ürünlerin toplam maliyeti nedir?',state).status,'incomplete');
+});
+test('non-sales waste, gift and sample amounts are calculated separately',()=>{
+ const state={wasteLogs:[
+  {type:'Fire',qty:2,costImpact:100},{type:'Hediye',qty:1,costImpact:50},{type:'Numune',qty:3,costImpact:75}
+ ],orders:[],stock:[],procurements:[]};
+ assert.match(Analytics.answer('Fire kayıtlarının toplam maliyeti ne kadar?',state).value,/₺100/);
+ assert.match(Analytics.answer('Ne kadar ürünü hediye olarak çıkardım?',state).value,/1/);
+ assert.match(Analytics.answer('Hediye ve numune çıkışlarının toplam maliyeti nedir?',state).value,/₺50/);
+});

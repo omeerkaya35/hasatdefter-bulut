@@ -313,12 +313,13 @@
     const rows = {};
     const delivered = (Array.isArray(orders) ? orders : []).filter(o => o && o.delivery === 'Teslim Edildi');
     const keyFor = value => {
-      const name = String(value || '').trim().toLocaleLowerCase('tr-TR');
-      if (name.includes('zeytinyağı')) return 'Zeytinyağı';
-      if (name.includes('ceviz')) return 'Ceviz';
-      if (name.includes('incir a3') || name === 'a3') return 'Kuru İncir A3';
-      if (name.includes('incir')) return name.includes('a3') ? 'Kuru İncir A3' : 'Kuru İncir Duble Premium';
-      return String(value || 'Diğer');
+      const original = String(value || '').trim();
+      const name = original.toLocaleLowerCase('tr-TR');
+      if (name === 'zeytinyağı' || name === 'zeytinyağı (natürel sızma)') return 'Zeytinyağı';
+      if (name === 'ceviz') return 'Ceviz';
+      if (name === 'a3' || name === 'kuru incir a3') return 'Kuru İncir A3';
+      if (name === 'kuru incir duble premium' || name === 'duble premium') return 'Kuru İncir Duble Premium';
+      return original || 'Diğer';
     };
     const getRow = name => rows[name] || (rows[name] = {
       product: name, quantity: 0, revenue: 0, productCost: 0, packageCost: 0,
@@ -342,11 +343,19 @@
       const packageEstimateSum = lineData.reduce((s, x) => s + x.packageEstimate, 0);
       const movements = getValidCostMovements(order);
       const movementCosts = {};
+      const lineProducts = new Set(lineData.map(item => item.product));
+      let productAttributionIncomplete = false;
       for (const movement of movements) {
-        const product = keyFor(movement.name || movement.category);
+        // Stock movement name can be a lot label (e.g. "Oil batch"); category/product
+        // is the product identity. Never assign a lot label to an unrelated product.
+        const rawProduct = movement.product || movement.category ||
+          (lineProducts.has(keyFor(movement.name)) ? movement.name : '');
+        if (!rawProduct) { productAttributionIncomplete = true; continue; }
+        const product = keyFor(rawProduct);
+        if (!lineProducts.has(product)) { productAttributionIncomplete = true; continue; }
         movementCosts[product] = (movementCosts[product] || 0) + Number(movement.qty) * Number(movement.cost);
       }
-      const incomplete = !hasCompleteProductCost(order) || !hasRecordedPackageCost(order);
+      const incomplete = !hasCompleteProductCost(order) || !hasRecordedPackageCost(order) || productAttributionIncomplete;
       const packageTotal = Math.max(0, Number(order.pkgCost) || 0);
       const movementCostApplied = new Set();
       for (const item of lineData) {

@@ -500,6 +500,26 @@ test('fire/numune maliyeti stoktan düşülen FIFO partilerinin gerçek maliyeti
 });
 
 
+test('hediye türü yalnızca 750 ml cam şişe zeytinyağına izin verir ve adetten litreyi hesaplar', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil', name: 'Yağ', category: 'Zeytinyağı', qty: 10, cost: 100 }],
+    pkgStock: { '750 ml Cam Şişe': 10 },
+    pkgCosts: { '750 ml Cam Şişe': 48 },
+    wasteLogs: [], orders: [], procurements: []
+  });
+  harness.el('wasteType').value = 'Hediye';
+  harness.el('wasteType').handlers.change();
+  assert.equal(harness.el('wasteProduct').value, 'Zeytinyağı');
+  assert.equal(harness.el('wasteProduct').disabled, true);
+  assert.equal(harness.el('wastePackage').value, '750 ml Cam Şişe');
+  assert.equal(harness.el('wastePackage').disabled, true);
+  harness.el('wastePackageCount').value = '3';
+  harness.el('wastePackageCount').handlers.input();
+  assert.equal(harness.el('wasteQty').value, '2.25');
+  assert.match(harness.el('wasteQtyUnit').textContent, /0,75 L/);
+});
+
+
 test('isimli ve ambalajlı hediye çıkışı ürün ile ambalaj stoğunu ve maliyetini düşer', () => {
   const harness = createHarness({
     stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 5, cost: 100 }],

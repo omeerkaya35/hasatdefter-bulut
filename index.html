@@ -3705,7 +3705,7 @@
 
 
     document.getElementById('wasteType').addEventListener('change', () => {
-      if (document.getElementById('wasteType').value === 'Hediye' && document.getElementById('wasteProduct').value === 'Zeytinyağı') document.getElementById('wastePackage').value = '';
+      if (document.getElementById('wasteType').value === 'Hediye' && document.getElementById('wasteProduct').value === 'Zeytinyağı') document.getElementById('wastePackage').value = '750 ml Cam Şişe';
       syncWasteForm();
     });
     document.getElementById('wasteProduct').addEventListener('change', syncWasteForm);

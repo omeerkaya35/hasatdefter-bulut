@@ -117,3 +117,16 @@ test('product profitability and pricing questions never fall through to aggregat
   assert.match(result.title,/Ürün bazında kârlılık/,q);
  }
 });
+
+test('stock coverage and unmatched supplier price comparisons fail closed',()=>{
+ const state={orders:[{delivery:'Teslim Edildi',date:'2026-12-01',saleTotal:1000,lines:[{product:'Zeytinyağı',qty:1,unitPrice:1000}],stockDeducted:true,stockMovements:[{qty:1,cost:500}],pkgCost:0}],stock:[{name:'Zeytinyağı',qty:20,cost:500}],procurements:[
+  {supplier:'Tedarikçi A',product:'Zeytinyağı',qty:10,goodsCost:2000,shipCost:0,pkgCost:0},
+  {supplier:'Tedarikçi B',product:'Ceviz',qty:10,goodsCost:1000,shipCost:0,pkgCost:0}
+ ]};
+ const coverage=Analytics.answer('Stoklarım mevcut satış hızımla kaç gün yeter?',state);
+ assert.equal(coverage.status,'incomplete');
+ assert.match(coverage.title,/Stok yeterlilik süresi/);
+ const suppliers=Analytics.answer('Hangi tedarikçiden daha uygun fiyatla alım yaptım?',state);
+ assert.equal(suppliers.status,'incomplete');
+ assert.match(suppliers.title,/Tedarikçi fiyat karşılaştırması/);
+});

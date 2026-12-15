@@ -4222,11 +4222,17 @@
     function analyticsMoney(v){return fmtTRY(v);}
     function showAnalyticsAnswer(question){
       const box=document.getElementById('analysisAnswer');if(!box)return;
-      if(!window.HasatAnalytics){try{box.textContent=answerCatalogQuestion(question)||'Bu soru için yeterli kayıt bulunamadı.';}catch(e){box.textContent='Analiz hesaplanırken teknik hata oluştu.';}box.classList.remove('hidden');return;}
+      let catalogText='';
+      try{catalogText=answerCatalogQuestion(question)||'';}catch(e){console.error('Catalog route failed',e);}
+      const unverified='Bu analiz sorusunun hesaplama yöntemi henüz çapraz doğrulanmadı.';
+      if(catalogText&&!catalogText.toLocaleLowerCase('tr').includes(unverified.toLocaleLowerCase('tr'))){
+        box.classList.remove('hidden');box.textContent=catalogText;box.scrollIntoView({behavior:'smooth',block:'nearest'});return;
+      }
+      if(!window.HasatAnalytics){box.classList.remove('hidden');box.textContent=catalogText||'Bu soru için yeterli kayıt bulunamadı.';return;}
       let result;try{result=window.HasatAnalytics.answer(question,state,{period:document.getElementById('analysisPeriod')?.value||'all'});}catch(e){console.error(e);result={title:'Analiz hatası',value:'Hesaplama tamamlanamadı.',detail:e.message||'Teknik hata',status:'error'};}
       const statusLabel={ok:'Doğrulanmış',partial:'Kısmi kapsam',incomplete:'Maliyet eksik',unsupported:'Desteklenmiyor',error:'Hata'};
       box.classList.remove('hidden');
-      box.textContent=(result.title||question)+'\\n'+(result.value||'—')+'\\n\\n'+(result.detail||'')+'\\n\\nKapsam: '+(result.basis||'Uygulama kayıtları')+' · Dönem: '+(result.period||'all')+' · Durum: '+(statusLabel[result.status]||'Bilgi');
+      box.textContent=(result.title||question)+'\\n'+(result.value||'—')+'\\n\\n'+(result.detail||catalogText||'')+'\\n\\nKapsam: '+(result.basis||'Uygulama kayıtları')+' · Dönem: '+(result.period||'all')+' · Durum: '+(statusLabel[result.status]||'Bilgi');
       box.scrollIntoView({behavior:'smooth',block:'nearest'});
     }
     function renderAnalyticsCenter(){

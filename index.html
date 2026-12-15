@@ -1175,7 +1175,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Tedarik Tarihi</label>
-            <input id="procDate" type="date" required class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+            <input id="procDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Parti Adı (İsteğe Bağlı)</label>
@@ -2377,7 +2377,12 @@
             name: movement.name || movement.category || 'Geri yüklenen stok',
             category: movement.category || 'Diğer',
             qty: 0,
-            cost: Number(movement.cost) || 0
+            cost: Number(movement.cost) || 0,
+            procurementId: movement.procurementId || null,
+            batchCode: movement.batchCode || null,
+            batchName: movement.batchName || movement.name || null,
+            procurementDate: movement.procurementDate || null,
+            supplier: movement.supplier || null
           };
           state.stock.push(batch);
         }
@@ -3728,9 +3733,9 @@
         if (revisedQty <= 0) { showToast('Tedarik miktarı sıfırdan büyük olmalıdır.'); return false; }
         batch.qty = Number((revisedQty - alreadyConsumed).toFixed(3));
         batch.cost = Number((procurementTotal(newRecord) / revisedQty).toFixed(4));
-        newRecord.procurementDate = newRecord.procurementDate || oldRecord.procurementDate || HasatLogic.toLocalDateKey(new Date());
+        newRecord.procurementDate = newRecord.procurementDate || oldRecord.procurementDate || '';
         newRecord.batchCode = oldRecord.batchCode || HasatLogic.getProcurementBatchCode(state.procurements, newRecord.product, newRecord.procurementDate);
-        newRecord.batchName = String(newRecord.batchName || oldRecord.batchName || '').trim() || (newRecord.supplier || 'Üretici') + ' · ' + newRecord.procurementDate;
+        newRecord.batchName = String(newRecord.batchName || oldRecord.batchName || '').trim() || (newRecord.supplier || 'Üretici') + (newRecord.procurementDate ? ' · ' + newRecord.procurementDate : '');
         batch.name = `${newRecord.batchCode} · ${newRecord.batchName}`;
         batch.batchCode = newRecord.batchCode;
         batch.batchName = newRecord.batchName;
@@ -3744,6 +3749,10 @@
       return false;
     }
 
+    if (document.getElementById('procDate') && !document.getElementById('procDate').value) {
+      document.getElementById('procDate').value = HasatLogic.toLocalDateKey(new Date());
+    }
+
     document.getElementById('procForm').addEventListener('submit', e => {
       e.preventDefault();
       const product = document.getElementById('procProduct').value;
@@ -3754,7 +3763,7 @@
       const supplier = document.getElementById('procSupplier').value.trim() || 'Üretici';
       const paidAmount = Math.max(0, parseFloat(document.getElementById('procPaid').value) || 0);
       const dueDate = document.getElementById('procDueDate').value || '';
-      const procurementDate = document.getElementById('procDate').value || HasatLogic.toLocalDateKey(new Date());
+      const procurementDate = document.getElementById('procDate').value || (oldRecord && oldRecord.procurementDate) || (oldRecord ? '' : HasatLogic.toLocalDateKey(new Date()));
       const batchName = document.getElementById('procBatchName').value.trim();
       const idx = editingProcId ? state.procurements.findIndex(x => x.id === editingProcId) : -1;
       const oldRecord = idx >= 0 ? state.procurements[idx] : null;

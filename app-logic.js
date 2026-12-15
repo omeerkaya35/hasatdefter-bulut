@@ -318,7 +318,7 @@
       if (name === 'zeytinyağı' || name === 'zeytinyağı (natürel sızma)') return 'Zeytinyağı';
       if (name === 'ceviz') return 'Ceviz';
       if (name === 'a3' || name === 'kuru incir a3') return 'Kuru İncir A3';
-      if (name === 'kuru incir duble premium' || name === 'duble premium') return 'Kuru İncir Duble Premium';
+      if (name === 'kuru incir' || name === 'kuru incir duble' || name === 'kuru incir duble premium' || name === 'duble premium') return 'Kuru İncir Duble Premium';
       return original || 'Diğer';
     };
     const getRow = name => rows[name] || (rows[name] = {

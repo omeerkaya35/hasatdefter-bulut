@@ -4222,9 +4222,11 @@
     function analyticsMoney(v){return fmtTRY(v);}
     function showAnalyticsAnswer(question){
       const box=document.getElementById('analyticsAnswer');if(!box)return;
+      if(!window.HasatAnalytics){try{box.textContent=answerCatalogQuestion(question)||'Bu soru için yeterli kayıt bulunamadı.';}catch(e){box.textContent='Analiz hesaplanırken teknik hata oluştu.';}box.classList.remove('hidden');return;}
       let result;try{result=window.HasatAnalytics.answer(question,state,{period:document.getElementById('analysisPeriod')?.value||'all'});}catch(e){console.error(e);result={title:'Analiz hatası',value:'Hesaplama tamamlanamadı.',detail:e.message||'Teknik hata',status:'error'};}
-      const colors={ok:'text-olive-800',partial:'text-amberwarm-700',incomplete:'text-amberwarm-700',unsupported:'text-[#69766d]',error:'text-red-700'};
-      box.classList.remove('hidden');box.innerHTML='<div class="flex items-start justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-wider text-[#69766d]">Analiz sonucu</p><h4 class="font-bold mt-1">'+escapeHtml(result.title||question)+'</h4></div><span class="text-xs font-semibold '+(colors[result.status]||colors.ok)+'">'+(result.status==='ok'?'Doğrulanmış':result.status==='partial'?'Kısmi kapsam':result.status==='incomplete'?'Maliyet eksik':result.status==='unsupported'?'Desteklenmiyor':'Hata')+'</span></div><p class="text-xl sm:text-2xl font-extrabold mt-3 '+(colors[result.status]||colors.ok)+' whitespace-pre-wrap">'+escapeHtml(result.value||'—')+'</p><p class="text-sm text-[#536057] mt-3 whitespace-pre-wrap">'+escapeHtml(result.detail||'')+'</p><p class="text-[11px] text-[#849087] mt-3 pt-3 border-t border-[#e2e9e0]">Kapsam: '+escapeHtml(result.basis||'Uygulama kayıtları')+' · Dönem: '+escapeHtml(result.period||'all')+'</p>';
+      const statusLabel={ok:'Doğrulanmış',partial:'Kısmi kapsam',incomplete:'Maliyet eksik',unsupported:'Desteklenmiyor',error:'Hata'};
+      box.classList.remove('hidden');
+      box.textContent=(result.title||question)+'\\n'+(result.value||'—')+'\\n\\n'+(result.detail||'')+'\\n\\nKapsam: '+(result.basis||'Uygulama kayıtları')+' · Dönem: '+(result.period||'all')+' · Durum: '+(statusLabel[result.status]||'Bilgi');
       box.scrollIntoView({behavior:'smooth',block:'nearest'});
     }
     function renderAnalyticsCenter(){

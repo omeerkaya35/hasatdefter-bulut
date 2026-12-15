@@ -1023,6 +1023,7 @@
           <p class="text-xs text-[#60675e]">Bayiye çıkan ürün FIFO stoktan düşer; ciroya ancak satış bildirildikçe girer</p>
         </div>
         <form id="consForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <label class="text-xs text-[#60675e] sm:col-span-2">Bayi işlem türü<select id="consSaleMode" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"><option value="consignment">Konsinye satış</option><option value="direct">Net satış (normal sipariş)</option></select></label>
           <input id="consPartner" type="text" required placeholder="Bayi / Yer adı" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           <label class="text-xs text-[#60675e]">Teslim tarihi<input id="consDate" type="date" required class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
           <select id="consProduct" class="px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
@@ -2898,6 +2899,7 @@
       });
     });
 
+    let dealerDirectSaleMeta = null;
     document.getElementById('orderForm').addEventListener('submit', e => {
       e.preventDefault();
       const customer = (document.getElementById('orderCustomer').value || '').trim();
@@ -3008,7 +3010,8 @@
         })(),
         discountPct: 0,
         stockDeducted: oldOrder ? !!oldOrder.stockDeducted : false,
-        createdAt: oldOrder && oldOrder.createdAt ? oldOrder.createdAt : new Date().toISOString()
+        createdAt: oldOrder && oldOrder.createdAt ? oldOrder.createdAt : new Date().toISOString(),
+        ...(dealerDirectSaleMeta || {})
       };
       HasatLogic.applyOrderHeaderSummary(newOrder);
       if (oldOrder && oldOrder.stockDeducted) {
@@ -3050,7 +3053,8 @@
       document.getElementById('orderShipping').value = '0';
       document.getElementById('orderDate').value = HasatLogic.toLocalDateKey(new Date());
       document.getElementById('orderDeliveryDate').value = '';
-      showToast(oldOrder ? (mergeIndex >= 0 ? 'Sipariş, müşterinin 3 günlük siparişine eklendi.' : 'Sipariş güncellendi.') : 'Sipariş kaydedildi.');
+      dealerDirectSaleMeta = null;
+      showToast(oldOrder ? (mergeIndex >= 0 ? 'Bayi net satışı, müşterinin 3 günlük siparişine eklendi.' : 'Sipariş güncellendi.') : 'Bayi net satışı normal müşteri siparişi olarak kaydedildi.');
     });
 
     const orderPeriodEl = document.getElementById('orderPeriodFilter');
@@ -4372,6 +4376,36 @@
       const paymentTerm = document.getElementById('consPaymentTerm').value;
       const dueDate = document.getElementById('consDueDate').value || '';
       const date = document.getElementById('consDate').value || HasatLogic.toLocalDateKey(new Date());
+      const saleMode = document.getElementById('consSaleMode').value;
+      if (saleMode === 'direct') {
+        if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (product !== 'Ceviz' && (!packageLabel || packageCount <= 0))) {
+          showToast('Bayi, miktar, ambalaj, fiyat ve vade bilgilerini kontrol edin.'); return;
+        }
+        let buyer = (state.customers || []).find(x => String(x.name || '').trim().toLocaleLowerCase('tr-TR') === partner.toLocaleLowerCase('tr-TR'));
+        if (!buyer) { buyer = { id: 'c_' + Date.now(), name: partner, note: 'Bayi' }; state.customers.push(buyer); }
+        renderCustomerSelect(partner);
+        document.getElementById('orderCustomer').value = partner;
+        document.getElementById('orderNote').value = 'Bayi net satışı';
+        document.getElementById('orderDelivery').value = 'Teslim Edildi';
+        document.getElementById('orderPayment').value = payment;
+        document.getElementById('orderShipping').value = '0';
+        document.getElementById('orderDate').value = date;
+        document.getElementById('orderDeliveryDate').value = date;
+        const listPrice = getOrderListUnitPrice(product, packageLabel, sentQty) || unitPrice;
+        draftOrderLines = [{
+          product, qty: Number(sentQty.toFixed(3)), qtyUnit: product === 'Zeytinyağı' ? 'L' : 'kg',
+          pkg: product === 'Ceviz' ? '' : packageLabel, unitPrice,
+          listUnitPriceSnapshot: listPrice, discountPct: listPrice > 0 ? Math.max(0, (listPrice-unitPrice)/listPrice*100) : 0
+        }];
+        dealerDirectSaleMeta = { dealerSale: true, dealerName: partner, paymentTerm, dueDate: paymentTerm === 'Vadeli' ? dueDate : '' };
+        renderDraftOrderLines();
+        document.getElementById('orderForm').requestSubmit();
+        if (dealerDirectSaleMeta) {
+          dealerDirectSaleMeta = null;
+          showToast('Net bayi satışı siparişe aktarılamadı; stok ve konsinye kaydı oluşturulmadı.');
+        }
+        return;
+      }
       if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (product !== 'Ceviz' && (!packageLabel || packageCount <= 0))) {
         showToast('Bayi, miktar, ambalaj ve birim fiyat bilgilerini kontrol edin.');
         return;

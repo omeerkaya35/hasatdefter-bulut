@@ -3704,7 +3704,10 @@
     });
 
 
-    document.getElementById('wasteType').addEventListener('change', syncWasteForm);
+    document.getElementById('wasteType').addEventListener('change', () => {
+      if (document.getElementById('wasteType').value === 'Hediye' && document.getElementById('wasteProduct').value === 'Zeytinyağı') document.getElementById('wastePackage').value = '';
+      syncWasteForm();
+    });
     document.getElementById('wasteProduct').addEventListener('change', syncWasteForm);
     document.getElementById('wastePackage').addEventListener('change', syncWasteForm);
     document.getElementById('wastePackageCount').addEventListener('input', syncWasteForm);

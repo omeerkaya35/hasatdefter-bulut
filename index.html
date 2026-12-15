@@ -17,6 +17,7 @@
   <script src="./cloud-sync.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="./app-logic.js"></script>
+  <script src="./analytics-engine.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -1290,8 +1291,31 @@
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-5"><div class="card p-5"><h3 class="font-semibold mb-3">Tedarik partileri</h3><div id="costLotTable" class="overflow-x-auto text-sm"></div></div><div class="card p-5"><h3 class="font-semibold mb-3">Mevcut stok maliyeti</h3><div id="costStockTable" class="space-y-2 text-sm"></div></div></div>
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
 <div class="card p-5 space-y-3"><h3 class="font-semibold">Sabit işletme giderleri</h3><p class="text-xs text-[#60675e]">Elektrik, telefon, depolama, araç vb. giderleri kaydedin. Bu kayıtlar olmadan net kâr iddiasında bulunulmaz.</p><form id="operatingExpenseForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><input id="operatingExpenseDate" type="date" required class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseName" required placeholder="Gider adı" class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseAmount" type="number" min="0.01" step="0.01" required placeholder="Tutar ₺" class="px-3 py-2 text-sm rounded-lg border"/><input id="operatingExpenseNote" placeholder="Açıklama (isteğe bağlı)" class="px-3 py-2 text-sm rounded-lg border"/><button class="sm:col-span-2 px-4 py-2 rounded-xl bg-olive-800 text-white" type="submit">Gideri kaydet</button></form><div id="operatingExpenseHistory" class="space-y-2 text-xs"></div></div></div></section>
-<section id="panel-smart-analysis" class="hidden space-y-6"><div class="card p-5 space-y-3"><h2 class="text-xl font-bold">Hazır İşletme Analizleri</h2><p class="text-sm text-[#60675e]">110 hazır soru. Yanıtlar uygulamadaki kayıtlar üzerinden yerel olarak hesaplanır; ücretli yapay zekâ servisi kullanılmaz. Eksik veri varsa açıkça belirtilir.</p><input id="analysisQuestionSearch" type="search" placeholder="Sorularda ara..." class="w-full px-3 py-2 rounded-lg border"/><div id="analysisQuestionGroups" class="space-y-3"></div></div></section>
-    <section id="panel-ai-report" class="hidden space-y-6">
+<section id="panel-smart-analysis" class="hidden space-y-5">
+  <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3 px-1">
+    <div><p class="text-xs font-bold uppercase tracking-[.18em] text-olive-700">HasatDefter · Yönetim zekâsı</p><h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">Analiz Merkezi</h2><p class="text-sm text-[#69766d] mt-1">İşletmenizin performansını ölçün, sapmaları görün, kararlarınızı veriye dayandırın.</p></div>
+    <div class="flex items-center gap-2"><label for="analysisPeriod" class="text-xs font-semibold text-[#69766d]">Dönem</label><select id="analysisPeriod" class="px-3 py-2 text-sm rounded-xl border border-[#dce5dc] bg-white"><option value="all">Tüm zamanlar</option><option value="year">Bu yıl</option><option value="month">Bu ay</option><option value="90d">Son 90 gün</option><option value="30d">Son 30 gün</option><option value="7d">Son 7 gün</option></select></div>
+  </div>
+  <div id="analyticsHealthBanner" class="rounded-2xl border p-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-wider text-[#69766d]">Veri güvenilirliği</p><p id="analyticsHealthTitle" class="font-bold mt-1">Kontroller hazırlanıyor</p><p id="analyticsHealthText" class="text-xs text-[#69766d] mt-1">Hesaplamalar kaynak kayıtlarla karşılaştırılıyor.</p></div><div id="analyticsHealthCounts" class="flex gap-2 text-xs"></div></div>
+  <div id="analyticsKpis" class="grid grid-cols-2 xl:grid-cols-4 gap-3"></div>
+  <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+    <div class="card p-4 sm:p-5 xl:col-span-3 space-y-3"><div class="flex items-center justify-between gap-2"><div><h3 class="font-bold">Satış ve kârlılık eğilimi</h3><p class="text-xs text-[#69766d]">Teslim edilmiş siparişler üzerinden</p></div><span class="text-xs text-[#69766d]">Aylık görünüm</span></div><div class="relative h-64"><canvas id="analyticsTrendChart"></canvas></div></div>
+    <div class="card p-4 sm:p-5 xl:col-span-2 space-y-3"><div><h3 class="font-bold">Ürün cirosu dağılımı</h3><p class="text-xs text-[#69766d]">Gerçekleşen satışlar</p></div><div class="relative h-64"><canvas id="analyticsProductChart"></canvas></div></div>
+  </div>
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+    <div class="card p-4 sm:p-5"><div class="flex items-center justify-between mb-3"><div><h3 class="font-bold">Müşteri performansı</h3><p class="text-xs text-[#69766d]">Ciro ve açık bakiye</p></div><span class="text-xs text-[#69766d]">İlk 8</span></div><div id="analyticsCustomerRows" class="divide-y divide-[#edf0eb]"></div></div>
+    <div class="card p-4 sm:p-5"><div class="flex items-center justify-between mb-3"><div><h3 class="font-bold">Denetim bulguları</h3><p class="text-xs text-[#69766d]">Veri tutarlılığı ve hesaplama engelleri</p></div><span id="analyticsAuditBadge" class="text-xs font-semibold rounded-full px-2.5 py-1 bg-[#eef2ec]">0 bulgu</span></div><div id="analyticsAuditRows" class="space-y-2"></div></div>
+  </div>
+  <div class="card p-4 sm:p-5 space-y-4">
+    <div><p class="text-xs font-bold uppercase tracking-wider text-olive-700">Etkileşimli analiz</p><h3 class="text-xl font-extrabold mt-1">İşletmenize sorun</h3><p class="text-xs text-[#69766d] mt-1">Hazır analizleri seçin veya kendi sorunuzu yazın. Her yanıt kullanılan veri kapsamını ve sınırlamaları belirtir.</p></div>
+    <form id="analyticsAskForm" class="flex flex-col sm:flex-row gap-2"><input id="analyticsAskInput" class="flex-1 min-w-0 px-4 py-3 rounded-xl border border-[#dce5dc] bg-[#fbfcfa] text-sm" placeholder="Örn. En yüksek ciroyu hangi üründen elde ettim?" autocomplete="off"/><button class="px-5 py-3 rounded-xl bg-olive-800 text-white text-sm font-semibold" type="submit">Analiz et</button></form>
+    <div id="analyticsAnswer" class="hidden rounded-xl border border-[#dce5dc] bg-[#f7f9f6] p-4"></div>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2"><div><h4 class="font-bold">Analiz kütüphanesi</h4><p class="text-xs text-[#69766d]">Sorular kategoriye göre düzenlendi; listeyi arayarak daraltabilirsiniz.</p></div><span id="analysisQuestionCount" class="text-xs text-[#69766d]">110 analiz</span></div>
+    <input id="analysisQuestionSearch" type="search" placeholder="Analizlerde ara..." class="w-full px-4 py-2.5 rounded-xl border border-[#dce5dc] text-sm"/>
+    <div id="analysisQuestionGroups" class="space-y-2"></div>
+  </div>
+</section>
+<section id="panel-ai-report" class="hidden space-y-6">
       <div class="card p-6 space-y-3">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="max-w-3xl">
@@ -1751,7 +1775,7 @@
       });
       renderCharts();
       if (tabName === 'procurement' || tabName === 'cost-management') renderCostManagement();
-      if (tabName === 'reports') renderAnalysisQuestions();
+      if (tabName === 'reports') { renderAnalysisQuestions(); renderAnalyticsCenter(); }
     }
 
     function renderAll() {
@@ -1773,6 +1797,7 @@
 
       document.getElementById('kpiStockValue').textContent = fmtTRY(totalStockVal);
       updateCloudUI();
+      if (!document.getElementById('panel-smart-analysis')?.classList.contains('hidden')) renderAnalyticsCenter();
       const supplierDebt = (state.procurements || []).reduce((a, p) => {
         const t = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
         return a + Math.max(0, t - (Number(p.paidAmount) || 0));
@@ -4185,7 +4210,43 @@
       ['Yönetici Uyarıları',['Şu anda işletmemde en acil çözmem gereken üç konu nedir?','Hangi ürünlerin stoklarını yenilemeliyim?','Mevcut stok ve satış hızına göre ne zaman yeniden alım yapmalıyım?','İşletmemin toplam brüt kârı ne kadar?','Sabit giderlerimi de hesaba kattığımda net kârım ne kadar?','Satış, maliyet ve tahsilat verilerime göre işletmenin genel durumu nedir?','Önümüzdeki dönem için hangi somut işletme kararlarını almalıyım?','Sabit işletme giderlerimin toplamı ne kadar?','Maliyet artışları ve açık alacaklar birlikte değerlendirildiğinde risklerim nelerdir?','Kayıtlarıma göre en önemli üç maliyet kontrolü önerin nedir?']]
     ];
     const REMOVED_ANALYSIS_QUESTIONS = new Set(['Günlük ortalama satış tutarım ne kadar?','En düşük maliyetle aldığım parti hangisi?','En yüksek maliyetle aldığım parti hangisi?','Son alışım önceki alışlarıma göre ne kadar pahalı?','En fazla alım yaptığım tedarikçi kim?','En hızlı tükenen ürün hangisi?','En yavaş tükenen ürün hangisi?','Ürünlerimin mevcut satış fiyatları maliyetlerini karşılıyor mu?','Hangi ürünlerde zarar etme riski bulunuyor?','Hangi müşterilerden tahsilat takibi yapmalıyım?']);
-    function renderAnalysisQuestions(){const host=document.getElementById('analysisQuestionGroups');if(!host)return;const search=document.getElementById('analysisQuestionSearch');const term=(search?.value||'').toLocaleLowerCase('tr');host.innerHTML=ANALYSIS_QUESTION_GROUPS.map(g=>{const rows=g[1].filter(q=>!REMOVED_ANALYSIS_QUESTIONS.has(q)&&q.toLocaleLowerCase('tr').includes(term));if(!rows.length)return '';return '<details class="rounded-xl border p-3" open><summary class="cursor-pointer font-semibold text-sm">'+escapeHtml(g[0])+' ('+rows.length+')</summary><div class="grid grid-cols-1 md:grid-cols-2 gap-2 pt-3">'+rows.map((q,i)=>'<div class="min-w-0"><button type="button" data-analysis-index="'+i+'" data-analysis-question="'+escapeHtml(q)+'" class="w-full text-left text-sm p-3 rounded-lg border hover:bg-[#f4f7f3] active:bg-[#e8eee7]">'+escapeHtml(q)+'</button><div data-analysis-answer class="hidden mt-2 rounded-lg border border-olive-200 bg-[#f4f7f3] p-3 text-sm whitespace-pre-wrap break-words"></div></div>').join('')+'</div></details>';}).join('')||'<p class="text-sm">Eşleşen soru yok.</p>';}
+    let analyticsTrendChart=null, analyticsProductChart=null;
+    const ANALYTICS_FAVORITES=['Bugüne kadar toplam satış cirom ne kadar?','Ürün bazında toplam satış cirom nedir?','İşletmemin toplam brüt kârı ne kadar?','Hangi müşterilerin ödenmemiş borcu var?','Mevcut ürün stoklarımın miktarı nedir?','Tedarikçi borçlarımın toplamı ne kadar?'];
+    function renderAnalysisQuestions(){
+      const host=document.getElementById('analysisQuestionGroups');if(!host)return;
+      const search=document.getElementById('analysisQuestionSearch'),term=(search?.value||'').toLocaleLowerCase('tr');
+      const groups=ANALYSIS_QUESTION_GROUPS.map(g=>({name:g[0],questions:g[1].filter(q=>!REMOVED_ANALYSIS_QUESTIONS.has(q)&&q.toLocaleLowerCase('tr').includes(term))})).filter(g=>g.questions.length);
+      const count=groups.reduce((s,g)=>s+g.questions.length,0),counter=document.getElementById('analysisQuestionCount');if(counter)counter.textContent=count+' analiz';
+      host.innerHTML=groups.map((g,i)=>'<details class="rounded-xl border border-[#e5eae3] bg-white overflow-hidden"><summary class="cursor-pointer list-none flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#f8faf7]"><span class="font-semibold text-sm">'+escapeHtml(g.name)+'</span><span class="flex items-center gap-2"><span class="text-xs text-[#849087]">'+g.questions.length+' analiz</span><span class="text-[#849087]">⌄</span></span></summary><div class="px-3 pb-3 grid grid-cols-1 md:grid-cols-2 gap-2">'+g.questions.map(q=>'<button type="button" data-analysis-question="'+escapeHtml(q)+'" class="text-left text-sm px-3 py-3 rounded-lg border border-[#edf0eb] hover:border-[#b9cbb9] hover:bg-[#f5f8f4]">'+escapeHtml(q)+'<span class="block text-[11px] text-[#8a948c] mt-1">Analizi çalıştır →</span></button>').join('')+'</div></details>').join('')||'<p class="text-sm text-[#69766d] py-3">Aramanızla eşleşen analiz bulunamadı.</p>';
+    }
+    function analyticsMoney(v){return fmtTRY(v);}
+    function showAnalyticsAnswer(question){
+      const box=document.getElementById('analyticsAnswer');if(!box)return;
+      let result;try{result=window.HasatAnalytics.answer(question,state,{period:document.getElementById('analysisPeriod')?.value||'all'});}catch(e){console.error(e);result={title:'Analiz hatası',value:'Hesaplama tamamlanamadı.',detail:e.message||'Teknik hata',status:'error'};}
+      const colors={ok:'text-olive-800',partial:'text-amberwarm-700',incomplete:'text-amberwarm-700',unsupported:'text-[#69766d]',error:'text-red-700'};
+      box.classList.remove('hidden');box.innerHTML='<div class="flex items-start justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-wider text-[#69766d]">Analiz sonucu</p><h4 class="font-bold mt-1">'+escapeHtml(result.title||question)+'</h4></div><span class="text-xs font-semibold '+(colors[result.status]||colors.ok)+'">'+(result.status==='ok'?'Doğrulanmış':result.status==='partial'?'Kısmi kapsam':result.status==='incomplete'?'Maliyet eksik':result.status==='unsupported'?'Desteklenmiyor':'Hata')+'</span></div><p class="text-xl sm:text-2xl font-extrabold mt-3 '+(colors[result.status]||colors.ok)+' whitespace-pre-wrap">'+escapeHtml(result.value||'—')+'</p><p class="text-sm text-[#536057] mt-3 whitespace-pre-wrap">'+escapeHtml(result.detail||'')+'</p><p class="text-[11px] text-[#849087] mt-3 pt-3 border-t border-[#e2e9e0]">Kapsam: '+escapeHtml(result.basis||'Uygulama kayıtları')+' · Dönem: '+escapeHtml(result.period||'all')+'</p>';
+      box.scrollIntoView({behavior:'smooth',block:'nearest'});
+    }
+    function renderAnalyticsCenter(){
+      if(!document.getElementById('analyticsKpis')||!window.HasatAnalytics)return;
+      const period=document.getElementById('analysisPeriod')?.value||'all',d=window.HasatAnalytics.compute(state,{period}),fmt=analyticsMoney;
+      const kpis=[['Satış cirosu',fmt(d.revenue),'Teslim edilmiş siparişler'],['Brüt kâr',d.grossProfit===null?'Hesaplanamadı':fmt(d.grossProfit),d.costComplete?'FIFO maliyetleri doğrulandı':d.incomplete+' siparişte maliyet eksiği'],['Tahsilat',fmt(d.collected),'Tahsilat / ciro'],['Açık müşteri alacağı',fmt(d.receivable),'Seçilen dönem'],['Mevcut stok değeri',fmt(d.stockValue),'Ürün stokları'],['Tedarikçi borcu',fmt(d.supplierDebt),'Kayıtlı tedarik partileri'],['Ambalaj stok değeri',fmt(d.packageValue),'Kayıtlı birim maliyetler'],['Sabit işletme gideri',fmt(d.expenseTotal),'Tüm kayıtlı giderler']];
+      document.getElementById('analyticsKpis').innerHTML=kpis.map((x,i)=>'<div class="card p-3.5 sm:p-4"><p class="text-[11px] sm:text-xs font-medium text-[#758178]">'+x[0]+'</p><p class="text-lg sm:text-xl font-extrabold tracking-tight mt-1 '+(i===1&&d.grossProfit===null?'text-amberwarm-700':'text-[#203d2d]')+'">'+x[1]+'</p><p class="text-[10px] sm:text-xs text-[#879188] mt-1">'+x[2]+'</p></div>').join('');
+      const banner=document.getElementById('analyticsHealthBanner'),title=document.getElementById('analyticsHealthTitle'),desc=document.getElementById('analyticsHealthText'),counts=document.getElementById('analyticsHealthCounts'),a=d.audit;
+      banner.className='rounded-2xl border p-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 '+(a.health==='risk'?'border-red-200':a.health==='attention'?'border-amber-200':'border-[#dce8dc]');
+      title.textContent=a.health==='risk'?'Önemli veri tutarsızlıkları bulundu':a.health==='attention'?'İncelenmesi gereken kayıtlar var':'Temel veri kontrolleri temiz';
+      desc.textContent=a.checkedOrders+' sipariş, '+d.procurements.length+' tedarik ve '+d.stock.length+' stok kaydı kontrol edildi. Bu kontrol tam muhasebe denetimi yerine geçmez.';
+      counts.innerHTML='<span class="rounded-full bg-red-50 text-red-700 px-2.5 py-1">'+a.counts.high+' kritik</span><span class="rounded-full bg-amber-50 text-amber-700 px-2.5 py-1">'+a.counts.medium+' uyarı</span>';
+      const cust=Object.values(d.customers).sort((x,y)=>y.revenue-x.revenue).slice(0,8);
+      document.getElementById('analyticsCustomerRows').innerHTML=cust.map(x=>'<div class="py-2.5 flex items-center justify-between gap-3"><div class="min-w-0"><p class="text-sm font-semibold truncate">'+escapeHtml(x.customer)+'</p><p class="text-[11px] text-[#849087]">'+x.orders+' sipariş · Açık: '+fmt(x.receivable)+'</p></div><strong class="text-sm whitespace-nowrap">'+fmt(x.revenue)+'</strong></div>').join('')||'<p class="text-sm text-[#69766d] py-3">Seçilen dönemde teslim edilmiş satış yok.</p>';
+      document.getElementById('analyticsAuditBadge').textContent=a.issues.length+' bulgu';
+      document.getElementById('analyticsAuditRows').innerHTML=a.issues.slice(0,7).map(x=>'<div class="flex gap-2 items-start text-xs"><span class="mt-1 w-2 h-2 rounded-full shrink-0 '+(x.severity==='high'?'bg-red-500':'bg-amber-500')+'"></span><span>'+escapeHtml(x.message)+'</span></div>').join('')||'<p class="text-sm text-[#69766d] py-3">Bu denetim kapsamındaki kontrollerde bulgu yok.</p>';
+      const months={};d.selected.forEach(o=>{const k=(o.orderDate||o.date||o.deliveryDate||'').slice(0,7);if(!/^\d{4}-\d{2}$/.test(k))return;months[k]=(months[k]||0)+Number(o.saleTotal||0);});
+      const labels=Object.keys(months).sort().slice(-12),trendData=labels.map(k=>months[k]);
+      if(window.Chart){const ctx=document.getElementById('analyticsTrendChart');if(ctx){if(analyticsTrendChart)analyticsTrendChart.destroy();analyticsTrendChart=new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'Ciro',data:trendData,borderColor:'#42694b',backgroundColor:'rgba(66,105,75,.10)',fill:true,tension:.35,borderWidth:2.5,pointRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,grid:{color:'rgba(90,110,90,.10)'},ticks:{callback:v=>new Intl.NumberFormat('tr-TR',{notation:'compact'}).format(v)}},x:{grid:{display:false}}}}});}}
+      const products=Object.values(d.productMap).sort((x,y)=>y.revenue-x.revenue).slice(0,7);
+      if(window.Chart){const ctx=document.getElementById('analyticsProductChart');if(ctx){if(analyticsProductChart)analyticsProductChart.destroy();analyticsProductChart=new Chart(ctx,{type:'doughnut',data:{labels:products.map(x=>x.product),datasets:[{data:products.map(x=>x.revenue),backgroundColor:['#496b50','#789477','#b18a5a','#9fb6a0','#6e8580','#c9b48e','#a9aaa0'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom',labels:{boxWidth:9,usePointStyle:true,font:{size:10}}}}}});}}
+    }
     function answerCatalogQuestion(q){
       const orders=state.orders||[],procs=state.procurements||[],stock=state.stock||[];const sum=(a,b)=>a+(Number(b)||0);
       const revenue=orders.reduce((a,o)=>a+(Number(o.saleTotal)||0),0),collected=orders.reduce((a,o)=>a+(o.payment==='Ödendi'?(Number(o.saleTotal)||0):0),0),receivable=Math.max(0,revenue-collected),buy=procs.reduce((a,p)=>a+procurementTotal(p),0),stockValue=stock.reduce((a,x)=>a+(Number(x.qty)||0)*(Number(x.cost)||0),0),pkgValue=Object.keys(state.pkgStock||{}).reduce((a,k)=>a+(Number(state.pkgStock[k])||0)*(Number(state.pkgCosts[k])||0),0);
@@ -4260,7 +4321,10 @@
       const pf=document.getElementById('costPackageForm');if(pf&&!pf.dataset.bound){pf.dataset.bound='1';pf.addEventListener('submit',e=>{e.preventDefault();const name=pkg.value,date=document.getElementById('costPackageDate').value,qty=Number(document.getElementById('costPackageQty').value),unitPrice=Number(document.getElementById('costPackageUnitPrice').value);if(!name||!date||qty<=0||unitPrice<=0)return showToast('Ambalaj bilgilerini kontrol edin.');const prev=structuredClone(state),oldQty=Number(state.pkgStock[name])||0,oldCost=Number(state.pkgCosts[name])||0;state.packagingPurchases=state.packagingPurchases||[];state.packagingPurchases.push({id:'pkg_'+Date.now(),name,date,qty,unitPrice,total:qty*unitPrice});state.pkgStock[name]=oldQty+qty;state.pkgCosts[name]=Number(((oldQty*oldCost+qty*unitPrice)/(oldQty+qty)).toFixed(4));if(!saveState()){state=prev;return;}pf.reset();document.getElementById('costPackageDate').value=today;renderAll();renderCostManagement();showToast('Ambalaj alımı kaydedildi.');});}
       const ef=document.getElementById('operatingExpenseForm');if(ef&&!ef.dataset.bound){ef.dataset.bound='1';ef.addEventListener('submit',e=>{e.preventDefault();const date=document.getElementById('operatingExpenseDate').value,name=document.getElementById('operatingExpenseName').value.trim(),amount=Number(document.getElementById('operatingExpenseAmount').value),note=document.getElementById('operatingExpenseNote').value.trim();if(!date||!name||amount<=0)return showToast('Gider bilgilerini kontrol edin.');const prev=structuredClone(state);state.operatingExpenses=state.operatingExpenses||[];state.operatingExpenses.push({id:'expense_'+Date.now(),date,name,amount,note});if(!saveState()){state=prev;return;}ef.reset();document.getElementById('operatingExpenseDate').value=today;renderAll();renderCostManagement();showToast('Gider kaydedildi.');});}
     }
-    document.getElementById('analysisQuestionGroups').addEventListener('click',e=>{const b=e.target.closest('[data-analysis-question]');if(!b)return;const out=b.parentElement?.querySelector('[data-analysis-answer]');if(!out)return;document.querySelectorAll('#analysisQuestionGroups [data-analysis-answer]').forEach(el=>{el.classList.add('hidden');el.textContent='';});out.classList.remove('hidden');try{out.textContent=answerCatalogQuestion(b.dataset.analysisQuestion)||'Bu soru için yeterli kayıt bulunamadı.';}catch(err){console.error('Analiz sorusu yanıtlanamadı:',err);out.textContent='Bu sorunun yanıtı oluşturulurken teknik hata oluştu. Sayfayı yenileyip tekrar deneyin.';}});
+    document.getElementById('analysisQuestionGroups').addEventListener('click',e=>{const b=e.target.closest('[data-analysis-question]');if(b)showAnalyticsAnswer(b.dataset.analysisQuestion);});
+    document.getElementById('analyticsAskForm').addEventListener('submit',e=>{e.preventDefault();const q=document.getElementById('analyticsAskInput').value.trim();if(q)showAnalyticsAnswer(q);});
+    document.getElementById('analysisPeriod').addEventListener('change',()=>{renderAnalyticsCenter();const box=document.getElementById('analyticsAnswer');if(box)box.classList.add('hidden');});
+
     document.getElementById('analysisQuestionSearch').addEventListener('input',renderAnalysisQuestions);
     function answerAdvisorQuestion(q) {
       const s = q.toLowerCase();

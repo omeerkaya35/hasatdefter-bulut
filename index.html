@@ -3419,13 +3419,49 @@
       }).join('') || '<tr><td colspan="7" class="py-4 text-sm text-[#60675e]">Henüz tedarik kaydı yok.</td></tr>';
     }
 
+    const WASTE_PACKAGE_CAPACITY = {
+      '750 ml Cam Şişe': 0.75, '1L PET Şişe': 1, '3L PET Şişe': 3,
+      '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5,
+      '500g Sızdırmaz Kap': 0.5, '1 kg Sızdırmaz Kap': 1, '2 kg Sızdırmaz Kap': 2,
+      'Ambalajsız': 0
+    };
+    function syncWasteForm() {
+      const product = document.getElementById('wasteProduct');
+      const pkg = document.getElementById('wastePackage');
+      const count = document.getElementById('wastePackageCount');
+      const qty = document.getElementById('wasteQty');
+      const unit = document.getElementById('wasteQtyUnit');
+      if (!product || !pkg || !count || !qty) return;
+      const previous = pkg.value;
+      const options = product.value === 'Zeytinyağı'
+        ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız']
+        : (product.value.startsWith('Kuru İncir')
+          ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap']
+          : ['Ambalajsız']);
+      pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
+      if (options.includes(previous)) pkg.value = previous;
+      const unpackaged = pkg.value === 'Ambalajsız';
+      count.disabled = unpackaged;
+      qty.readOnly = !unpackaged;
+      qty.step = product.value === 'Zeytinyağı' ? '0.01' : '0.5';
+      qty.min = product.value === 'Zeytinyağı' ? '0.01' : '0.5';
+      unit.textContent = product.value === 'Zeytinyağı' ? 'Toplam litre' : 'Toplam kg';
+      if (!unpackaged) {
+        const capacity = WASTE_PACKAGE_CAPACITY[pkg.value] || 0;
+        const packageCount = Math.max(1, Number(count.value) || 1);
+        qty.value = Number((packageCount * capacity).toFixed(2)).toString();
+      } else {
+        count.value = '0';
+        if (!(Number(qty.value) > 0)) qty.value = product.value === 'Zeytinyağı' ? '1' : '0.5';
+      }
+    }
     function renderWasteAndCrm() {
       const wList = document.getElementById('wasteList');
       if (wList) {
         const logs = state.wasteLogs || [];
         wList.innerHTML = logs.map(w => `
-          <li class="py-2 flex items-center justify-between">
-            <span><strong>${escapeHtml(w.type)}</strong> · ${escapeHtml(w.product)} (${Number(w.qty).toFixed(3)} ${escapeHtml(w.qtyUnit || 'kg')})</span>
+          <li class="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+            <span><strong>${escapeHtml(w.type)}</strong> · ${escapeHtml(w.personName || w.name || 'İsim belirtilmemiş')} · ${escapeHtml(w.product)} · ${escapeHtml(w.package || 'Ambalajsız')} ${Number(w.packageCount) > 0 ? '× ' + Number(w.packageCount) : ''} · ${Number(w.qty).toFixed(2)} ${escapeHtml(w.qtyUnit || 'kg')}</span>
             <span class="text-xs text-amberwarm-700 font-medium">${fmtTRY(w.costImpact)}</span>
           </li>
         `).join('') || '<li class="py-2 text-xs text-[#60675e]">Fire, hediye veya numune çıkışı yok.</li>';
@@ -3604,28 +3640,58 @@
     });
 
 
+    document.getElementById('wasteProduct').addEventListener('change', syncWasteForm);
+    document.getElementById('wastePackage').addEventListener('change', syncWasteForm);
+    document.getElementById('wastePackageCount').addEventListener('input', syncWasteForm);
+    syncWasteForm();
     document.getElementById('wasteForm').addEventListener('submit', e => {
       e.preventDefault();
       const type = document.getElementById('wasteType').value;
+      const personName = document.getElementById('wasteName').value.trim();
       const product = document.getElementById('wasteProduct').value;
-      const qty = Math.max(0.5, parseFloat(document.getElementById('wasteQty').value) || 0);
-      const previousState = structuredClone(state);
-      const stMatches = getStockMatches(product);
-      const fifoMovements = [];
-      if (!applyFifoStockDelta(product, qty, -1, fifoMovements)) {
-        showToast('Yetersiz stok. Fire/hediye/numune kaydı oluşturulmadı.');
+      const pkg = document.getElementById('wastePackage').value || 'Ambalajsız';
+      const packageCount = pkg === 'Ambalajsız' ? 0 : Math.max(1, Math.floor(Number(document.getElementById('wastePackageCount').value) || 0));
+      const qty = Number(document.getElementById('wasteQty').value);
+      const isOil = product === 'Zeytinyağı';
+      const qtyUnit = isOil ? 'L' : 'kg';
+      if (!personName || !Number.isFinite(qty) || qty <= 0 || (!isOil && product.startsWith('Kuru İncir') && Math.abs(qty * 2 - Math.round(qty * 2)) > 0.000001)) {
+        showToast('İlgili kişi adı ve geçerli miktar girin.');
         return;
       }
-      // Cost impact must use the exact FIFO batches removed from inventory,
-      // not the weighted-average value of the remaining stock.
-      const costImpact = Number(fifoMovements.reduce((sum, movement) =>
-        sum + (Number(movement.qty) || 0) * (Number(movement.cost) || 0), 0).toFixed(2));
+      const packageKey = packageCount > 0 ? pkg : null;
+      const packageStock = Number((state.pkgStock || {})[pkg]) || 0;
+      if (packageKey && packageStock < packageCount) {
+        showToast(`${pkg} ambalaj stoğu yetersiz (${packageStock} / ${packageCount}). Çıkış kaydedilmedi.`);
+        return;
+      }
+      const stockQty = isOil
+        ? HasatLogic.orderLineStockQty({ product, qty, qtyUnit: 'L' }, state.oilKgPerLiter)
+        : Number(qty.toFixed(3));
+      const previousState = structuredClone(state);
+      const fifoMovements = [];
+      if (!applyFifoStockDelta(product, stockQty, -1, fifoMovements)) {
+        showToast('Yetersiz ürün stoğu. Fire/hediye/numune kaydı oluşturulmadı.');
+        return;
+      }
+      if (packageKey) {
+        state.pkgStock = state.pkgStock || structuredClone(DEFAULT_STATE.pkgStock);
+        state.pkgStock[pkg] = Math.max(0, (Number(state.pkgStock[pkg]) || 0) - packageCount);
+      }
+      const productCost = fifoMovements.reduce((sum, movement) =>
+        sum + (Number(movement.qty) || 0) * (Number(movement.cost) || 0), 0);
+      const packageCost = packageCount * (Number((state.pkgCosts || {})[pkg]) || 0);
+      const costImpact = Number((productCost + packageCost).toFixed(2));
       state.wasteLogs = state.wasteLogs || [];
-      state.wasteLogs.unshift({ id: 'w_' + Date.now(), type, product, qty, qtyUnit: 'kg', costImpact });
+      state.wasteLogs.unshift({
+        id: 'w_' + Date.now(), type, personName, product, package: pkg,
+        packageCount, qty, qtyUnit, stockQty, costImpact,
+        productCostImpact: Number(productCost.toFixed(2)),
+        packageCostImpact: Number(packageCost.toFixed(2))
+      });
       if (!saveState()) { state = previousState; renderAll(); renderWasteAndCrm(); return; }
       renderAll();
       renderWasteAndCrm();
-      showToast(`${type} çıkışı FIFO stoktan düşüldü.`);
+      showToast(`${type} çıkışı ürün ve ambalaj stoğundan düşüldü.`);
     });
 
 

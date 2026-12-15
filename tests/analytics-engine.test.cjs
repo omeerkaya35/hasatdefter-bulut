@@ -228,3 +228,30 @@ test('product profitability withholds multi-product packaging allocation when pa
  assert.ok(rows.every(row=>row.profit===null));
  assert.ok(rows.every(row=>row.incompleteOrders===1));
 });
+
+
+test('period analytics include only waste and expenses dated inside the selected period',()=>{
+ const today=new Date();
+ const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const currentDate=key(today),previousDate=key(new Date(today.getFullYear(),today.getMonth()-1,15));
+ const state={orders:[],stock:[],procurements:[],
+  operatingExpenses:[{date:currentDate,amount:100},{date:previousDate,amount:200}],
+  wasteLogs:[{date:currentDate,type:'Fire',costImpact:25},{date:previousDate,type:'Fire',costImpact:75}]};
+ const d=Analytics.compute(state,{period:'month'});
+ assert.equal(d.expenseTotal,100);
+ assert.equal(d.wasteCost,25);
+ assert.equal(d.periodWasteIncomplete,false);
+ assert.equal(d.netProfit,-125);
+ assert.equal(d.waste.length,1);
+ assert.equal(Analytics.answer('Bu ay fire maliyetim ne kadar?',state,{period:'month'}).value.includes('25'),true);
+});
+
+test('period net profit is withheld when an undated non-sales cost cannot be allocated',()=>{
+ const today=new Date(),key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const state={orders:[],stock:[],procurements:[],operatingExpenses:[],
+  wasteLogs:[{date:key(today),type:'Fire',costImpact:25},{type:'Numune',costImpact:50}]};
+ const d=Analytics.compute(state,{period:'month'});
+ assert.equal(d.wasteCost,25);
+ assert.equal(d.periodWasteIncomplete,true);
+ assert.equal(d.netProfit,null);
+});

@@ -576,8 +576,11 @@
       const customer = String(order.customer || '').trim().toLocaleLowerCase('tr-TR');
       const delivery = order.delivery || 'Teslim Edilmedi';
       const deducted = order.stockDeducted === true;
+      const dealerSale = order.dealerSale === true;
+      const dealerName = String(order.dealerName || '').trim().toLocaleLowerCase('tr-TR');
       const group = customer && Number.isFinite(entry.day) ? groups.find(g =>
         g.customer === customer && g.delivery === delivery && g.stockDeducted === deducted &&
+        g.dealerSale === dealerSale && (!dealerSale || g.dealerName === dealerName) &&
         Math.max(g.endDay, entry.day) - Math.min(g.startDay, entry.day) <= Math.max(0, Number(maxDays) || 0)
       ) : null;
       if (!group) {
@@ -585,7 +588,7 @@
           ? order.lines.map(line => ({ ...line })) : [snapshot(order).lines[0]];
         const initial = { ...order, lines: firstLines };
         groups.push({
-          order: initial, customer, delivery, stockDeducted: deducted,
+          order: initial, customer, delivery, stockDeducted: deducted, dealerSale, dealerName,
           startDay: entry.day, endDay: entry.day,
           originals: Array.isArray(order.mergedOrderRecords)
             ? order.mergedOrderRecords.map(item => ({ ...item })) : [snapshot(order)]

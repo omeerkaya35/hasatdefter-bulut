@@ -648,7 +648,7 @@
       'Ceviz': 'CEV'
     };
     const prefix = prefixes[String(product || '')] || String(product || 'URUN')
-      .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '').toUpperCase().slice(0, 8) || 'URUN';
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '').toUpperCase().slice(0, 8) || 'URUN';
     const year = String(date || toLocalDateKey(new Date())).slice(0, 4);
     const stem = `${prefix}-${year}-`;
     const used = (Array.isArray(procurements) ? procurements : [])

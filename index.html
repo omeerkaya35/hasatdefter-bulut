@@ -3523,9 +3523,12 @@
       if (wList) {
         const logs = state.wasteLogs || [];
         wList.innerHTML = logs.map(w => `
-          <li class="py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-            <span><strong>${escapeHtml(w.type)}</strong> · ${escapeHtml(w.personName || w.name || 'İsim belirtilmemiş')} · ${escapeHtml(w.product)} · ${escapeHtml(w.package || 'Ambalajsız')} ${Number(w.packageCount) > 0 ? '× ' + Number(w.packageCount) : ''} · ${Number(w.qty).toFixed(2)} ${escapeHtml(w.qtyUnit || 'kg')}</span>
-            <span class="text-xs text-amberwarm-700 font-medium">${fmtTRY(w.costImpact)}</span>
+          <li class="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="min-w-0">
+              <p><strong>${escapeHtml(w.type)}</strong> · ${escapeHtml(w.personName || w.name || 'İsim belirtilmemiş')} · ${escapeHtml(w.product)} · ${escapeHtml(w.package || 'Ambalajsız')} ${Number(w.packageCount) > 0 ? '× ' + Number(w.packageCount) : ''} · ${Number(w.qty).toFixed(2)} ${escapeHtml(w.qtyUnit || 'kg')}</p>
+              <p class="text-xs text-amberwarm-700 font-medium mt-1">Stok maliyeti: ${fmtTRY(w.costImpact)}</p>
+            </div>
+            <button type="button" data-edit-waste="${escapeHtml(w.id)}" class="self-start sm:self-center px-3 py-1.5 text-xs rounded-lg border border-[#dce5dc] text-olive-800 hover:bg-olive-50">Düzelt</button>
           </li>
         `).join('') || '<li class="py-2 text-xs text-[#60675e]">Fire, hediye veya numune çıkışı yok.</li>';
       }
@@ -3751,12 +3754,138 @@
         id: 'w_' + Date.now(), type, personName, product, package: pkg,
         packageCount, qty, qtyUnit, stockQty, costImpact,
         productCostImpact: Number(productCost.toFixed(2)),
-        packageCostImpact: Number(packageCost.toFixed(2))
+        packageCostImpact: Number(packageCost.toFixed(2)),
+        stockMovements: fifoMovements.map(m => ({ ...m }))
       });
       if (!saveState()) { state = previousState; renderAll(); renderWasteAndCrm(); return; }
       renderAll();
       renderWasteAndCrm();
       showToast(`${type} çıkışı ürün ve ambalaj stoğundan düşüldü.`);
+    });
+
+    // Satış dışı çıkış düzeltmeleri stok, FIFO maliyeti ve tüm raporları birlikte günceller.
+    document.getElementById('wasteList').addEventListener('click', e => {
+      const editButton = e.target.closest('[data-edit-waste]');
+      if (!editButton) return;
+      const item = (state.wasteLogs || []).find(x => x.id === editButton.dataset.editWaste);
+      if (!item) return;
+
+      const typeChoices = ['Fire', 'Hediye', 'Numune'];
+      const productChoices = ['Zeytinyağı', 'Boş 750 ml Cam Şişe', 'Kuru İncir Duble Premium', 'Kuru İncir A3', 'Ceviz'];
+      const nextTypeInput = prompt('Çıkış türü: 1 = Fire, 2 = Hediye, 3 = Numune', String(Math.max(0, typeChoices.indexOf(item.type)) + 1));
+      if (nextTypeInput === null) return;
+      const nextTypeIndex = Number(nextTypeInput) - 1;
+      if (!Number.isInteger(nextTypeIndex) || !typeChoices[nextTypeIndex]) { showToast('Geçersiz çıkış türü.'); return; }
+      const nextType = typeChoices[nextTypeIndex];
+
+      const currentProductIndex = Math.max(0, productChoices.indexOf(item.product));
+      const nextProductInput = prompt('Ürün seçin:\n' + productChoices.map((p, i) => (i + 1) + ' = ' + p).join('\n'), String(currentProductIndex + 1));
+      if (nextProductInput === null) return;
+      const nextProductIndex = Number(nextProductInput) - 1;
+      if (!Number.isInteger(nextProductIndex) || !productChoices[nextProductIndex]) { showToast('Geçersiz ürün seçimi.'); return; }
+      const nextProduct = productChoices[nextProductIndex];
+      if (nextType !== 'Hediye' && nextProduct === 'Boş 750 ml Cam Şişe') { showToast('Boş şişe yalnızca hediye çıkışı olarak kaydedilebilir.'); return; }
+      if (nextType === 'Hediye' && !['Zeytinyağı', 'Boş 750 ml Cam Şişe'].includes(nextProduct)) { showToast('Hediye çıkışında zeytinyağı veya boş şişe seçilebilir.'); return; }
+
+      const nextPerson = prompt('İlgili kişi / alıcı adı:', item.personName || item.name || '');
+      if (nextPerson === null) return;
+      if (!nextPerson.trim()) { showToast('İlgili kişi / alıcı adı boş bırakılamaz.'); return; }
+
+      const isEmptyBottle = nextType === 'Hediye' && nextProduct === 'Boş 750 ml Cam Şişe';
+      const packageChoices = isEmptyBottle ? ['750 ml Cam Şişe'] :
+        (nextProduct === 'Zeytinyağı' ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız'] :
+        (nextProduct.startsWith('Kuru İncir') ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'] : ['Ambalajsız']));
+      const currentPackageIndex = Math.max(0, packageChoices.indexOf(item.package || 'Ambalajsız'));
+      const packageInput = prompt('Ambalaj seçin:\n' + packageChoices.map((p, i) => (i + 1) + ' = ' + p).join('\n'), String(currentPackageIndex + 1));
+      if (packageInput === null) return;
+      const packageIndex = Number(packageInput) - 1;
+      if (!Number.isInteger(packageIndex) || !packageChoices[packageIndex]) { showToast('Geçersiz ambalaj seçimi.'); return; }
+      const nextPackage = packageChoices[packageIndex];
+      const isUnpackaged = nextPackage === 'Ambalajsız';
+      const nextPackageCountInput = isUnpackaged ? '0' : prompt('Ambalaj adedi:', String(Math.max(1, Number(item.packageCount) || 1)));
+      if (nextPackageCountInput === null) return;
+      const nextPackageCount = isUnpackaged ? 0 : Number(nextPackageCountInput);
+      if (!Number.isInteger(nextPackageCount) || (!isUnpackaged && nextPackageCount < 1)) { showToast('Ambalaj adedi geçersiz.'); return; }
+      const unit = isEmptyBottle ? 'adet' : (nextProduct === 'Zeytinyağı' ? 'L' : 'kg');
+      const capacity = isEmptyBottle ? 1 : (WASTE_PACKAGE_CAPACITY[nextPackage] || 0);
+      const defaultQty = capacity > 0 ? Number((capacity * Math.max(1, nextPackageCount)).toFixed(2)) : Number(item.qty) || 1;
+      const qtyInput = isUnpackaged ? prompt('Çıkış miktarı (' + unit + '):', String(defaultQty)) :
+        (isEmptyBottle ? String(nextPackageCount) : String(defaultQty));
+      if (qtyInput === null) return;
+      const nextQty = Number(qtyInput);
+      if (!Number.isFinite(nextQty) || nextQty <= 0 || (!isEmptyBottle && nextProduct.startsWith('Kuru İncir') && Math.abs(nextQty * 2 - Math.round(nextQty * 2)) > 0.000001)) {
+        showToast('Çıkış miktarı geçersiz.'); return;
+      }
+      if (!isUnpackaged && !isEmptyBottle && Math.abs(nextQty - capacity * nextPackageCount) > 0.001) {
+        showToast('Miktar, ambalaj kapasitesi ile ambalaj adedine eşit olmalıdır.'); return;
+      }
+      if (isEmptyBottle && nextQty !== nextPackageCount) { showToast('Boş şişe adedi ile çıkış miktarı aynı olmalıdır.'); return; }
+
+      const previousState = structuredClone(state);
+      const oldIsEmptyBottle = item.type === 'Hediye' && item.product === 'Boş 750 ml Cam Şişe';
+      const oldStockQty = Number(item.stockQty) || (item.product === 'Zeytinyağı'
+        ? HasatLogic.orderLineStockQty({ product: item.product, qty: Number(item.qty) || 0, qtyUnit: 'L' }, state.oilKgPerLiter)
+        : (oldIsEmptyBottle ? 0 : Number(item.qty) || 0));
+      const oldPackageCount = Math.max(0, Number(item.packageCount) || 0);
+      const oldPackage = item.package || 'Ambalajsız';
+
+      // Önce eski hareketi geri al; ardından düzeltilmiş hareketi aynı FIFO kurallarıyla uygula.
+      if (!oldIsEmptyBottle && oldStockQty > 0) {
+        const oldMovements = Array.isArray(item.stockMovements) ? item.stockMovements : [];
+        if (oldMovements.length) {
+          for (const movement of oldMovements) {
+            const batch = (state.stock || []).find(x => x.id === movement.stockId);
+            if (!batch) { state = previousState; showToast('Eski FIFO stok partisi bulunamadı. Veri güvenliği için düzeltme uygulanmadı.'); return; }
+          }
+          oldMovements.forEach(movement => {
+            const batch = state.stock.find(x => x.id === movement.stockId);
+            batch.qty = Number(((Number(batch.qty) || 0) + (Number(movement.qty) || 0)).toFixed(3));
+          });
+        } else if (!applyFifoStockDelta(item.product, oldStockQty, 1)) {
+          state = previousState; showToast('Eski ürün stoğu güvenle geri yüklenemedi; düzeltme uygulanmadı.'); return;
+        }
+      }
+      if (oldPackageCount > 0 && oldPackage !== 'Ambalajsız') {
+        state.pkgStock = state.pkgStock || structuredClone(DEFAULT_STATE.pkgStock);
+        state.pkgStock[oldPackage] = (Number(state.pkgStock[oldPackage]) || 0) + oldPackageCount;
+      }
+
+      const nextPackageStock = Number((state.pkgStock || {})[nextPackage]) || 0;
+      if (!isUnpackaged && nextPackageStock < nextPackageCount) {
+        state = previousState; showToast(nextPackage + ' ambalaj stoğu yetersiz. Düzeltme uygulanmadı.'); return;
+      }
+      const nextStockQty = isEmptyBottle ? 0 : (nextProduct === 'Zeytinyağı'
+        ? HasatLogic.orderLineStockQty({ product: nextProduct, qty: nextQty, qtyUnit: 'L' }, state.oilKgPerLiter)
+        : Number(nextQty.toFixed(3)));
+      const nextMovements = [];
+      if (!isEmptyBottle && !applyFifoStockDelta(nextProduct, nextStockQty, -1, nextMovements)) {
+        state = previousState; showToast('Düzeltilen ürün için yeterli stok yok. Düzeltme uygulanmadı.'); return;
+      }
+      if (!isUnpackaged) state.pkgStock[nextPackage] = Math.max(0, (Number(state.pkgStock[nextPackage]) || 0) - nextPackageCount);
+
+      const productCost = nextMovements.reduce((sum, movement) => sum + (Number(movement.qty) || 0) * (Number(movement.cost) || 0), 0);
+      const packageCost = nextPackageCount * (Number((state.pkgCosts || {})[nextPackage]) || 0);
+      Object.assign(item, {
+        type: nextType, personName: nextPerson.trim(), product: nextProduct,
+        package: nextPackage, packageCount: nextPackageCount, qty: nextQty,
+        qtyUnit: unit, stockQty: nextStockQty,
+        productCostImpact: Number(productCost.toFixed(2)),
+        packageCostImpact: Number(packageCost.toFixed(2)),
+        costImpact: Number((productCost + packageCost).toFixed(2)),
+        stockMovements: nextMovements
+      });
+      if (!saveState()) {
+        state = previousState; renderAll(); renderWasteAndCrm(); return;
+      }
+      renderAll();
+      renderWasteAndCrm();
+      renderOrders();
+      renderProcurements();
+      renderConsignments();
+      renderExecutiveReport();
+      renderAiAdvisor();
+      renderAiSourceReport();
+      showToast('Satış dışı çıkış düzeltildi; stok, FIFO maliyeti ve analizler güncellendi.');
     });
 
 

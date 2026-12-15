@@ -317,8 +317,7 @@
       if (name.includes('zeytinyağı')) return 'Zeytinyağı';
       if (name.includes('ceviz')) return 'Ceviz';
       if (name.includes('incir a3') || name === 'a3') return 'Kuru İncir A3';
-      if (name.includes('incir')) return name.includes('premium') || name.includes('duble')
-        ? 'Kuru İncir Duble Premium' : 'Kuru İncir';
+      if (name.includes('incir')) return name.includes('a3') ? 'Kuru İncir A3' : 'Kuru İncir Duble Premium';
       return String(value || 'Diğer');
     };
     const getRow = name => rows[name] || (rows[name] = {

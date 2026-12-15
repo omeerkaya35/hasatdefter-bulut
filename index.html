@@ -2393,7 +2393,10 @@
         const category = getStockCategory(product);
         stockNeeds.set(category, (stockNeeds.get(category) || 0) + stockQty);
         const pkg = calcOrderPkgCost(product, line.qty, line.pkg);
-        if (pkg.packageKey && pkg.count > 0) packageNeeds.set(pkg.packageKey, (packageNeeds.get(pkg.packageKey) || 0) + pkg.count);
+        // Returnable bulk drums are containers, not disposable packaging stock.
+        if (pkg.packageKey && pkg.count > 0 && !HasatLogic.isReturnableContainer(pkg.packageKey)) {
+          packageNeeds.set(pkg.packageKey, (packageNeeds.get(pkg.packageKey) || 0) + pkg.count);
+        }
       }
       if (sign < 0) {
         for (const [category, required] of stockNeeds) {
@@ -2981,7 +2984,10 @@
           qtyUnit: isOil ? 'L' : 'kg',
           listUnitPriceSnapshot: Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, qty),
           pkg: line.product === 'Ceviz' ? '' : line.pkg,
-          pkgCount: calcOrderPkgCost(line.product, qty, line.pkg).count
+          pkgCount: calcOrderPkgCost(line.product, qty, line.pkg).count,
+          // Freeze the package cost at order entry; later price changes must not
+          // rewrite the historical product-level profitability allocation.
+          pkgCostSnapshot: calcOrderPkgCost(line.product, qty, line.pkg).totalPkg
         };
         if (isOil) lineCopy.effectiveQty = lineCopy.qty;
         lineCopies.push(lineCopy);

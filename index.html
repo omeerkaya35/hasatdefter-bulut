@@ -1405,6 +1405,7 @@
       consignments: [],
       procurements: [],
       packagingPurchases: [],
+      packageStockAdjustments: [],
       operatingExpenses: [],
       wasteLogs: [],
       customerGroups: [],
@@ -1427,7 +1428,7 @@
       for (const key of ['calc', 'pkgCosts', 'pkgStock', 'listPrices']) {
         merged[key] = { ...(base[key] || {}), ...(source[key] && typeof source[key] === 'object' ? source[key] : {}) };
       }
-      const arrayKeys = ['stock', 'stockAuditIssues', 'legacyPackagingBalances', 'tasks', 'customers', 'orders', 'weeklyClosings', 'consignments', 'procurements', 'packagingPurchases', 'operatingExpenses', 'wasteLogs', 'customerGroups', 'reminders'];
+      const arrayKeys = ['stock', 'stockAuditIssues', 'legacyPackagingBalances', 'tasks', 'customers', 'orders', 'weeklyClosings', 'consignments', 'procurements', 'packagingPurchases', 'packageStockAdjustments', 'operatingExpenses', 'wasteLogs', 'customerGroups', 'reminders'];
       for (const key of arrayKeys) {
         merged[key] = Array.isArray(source[key])
           ? source[key].filter(item => item && typeof item === 'object' && !Array.isArray(item))
@@ -2696,18 +2697,22 @@
       renderAnalyticsSummary();
     }
 
+    document.getElementById('pkgCostGrid').addEventListener('focusin', e => {
+      const key = e.target.dataset.pkgStock;
+      if (key) e.target.dataset.previousValue = String(Number(state.pkgStock && state.pkgStock[key]) || 0);
+    });
     document.getElementById('pkgCostGrid').addEventListener('input', e => {
       const cKey = e.target.dataset.pkgCost;
       const sKey = e.target.dataset.pkgStock;
       if (cKey) {
         state.pkgCosts[cKey] = parseFloat(e.target.value) || 0;
+        saveState();
       } else if (sKey) {
         state.pkgStock = state.pkgStock || structuredClone(DEFAULT_STATE.pkgStock);
         state.pkgStock[sKey] = Math.max(0, parseInt(e.target.value, 10) || 0);
       } else {
         return;
       }
-      saveState();
       state.pkgCosts['750 ml Cam Şişe'] = state.pkgCosts['750 ml Cam Şişe'] ?? 48;
       state.pkgCosts['1L PET Şişe'] = state.pkgCosts['1L PET Şişe'] ?? 26;
       state.pkgStock['750 ml Cam Şişe'] = state.pkgStock['750 ml Cam Şişe'] ?? 100;
@@ -2716,7 +2721,25 @@
       // destroys focus after the first keystroke in some browsers.
       renderAll();
     });
-    document.getElementById('pkgCostGrid').addEventListener('change', () => {
+    document.getElementById('pkgCostGrid').addEventListener('change', e => {
+      const key = e.target.dataset.pkgStock;
+      if (key) {
+        const previousQty = Math.max(0, parseInt(e.target.dataset.previousValue, 10) || 0);
+        const newQty = Math.max(0, Number(state.pkgStock && state.pkgStock[key]) || 0);
+        if (previousQty !== newQty) {
+          state.packageStockAdjustments = Array.isArray(state.packageStockAdjustments) ? state.packageStockAdjustments : [];
+          state.packageStockAdjustments.push({
+            id: 'pkg_adj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            date: new Date().toISOString(),
+            name: key,
+            previousQty,
+            newQty,
+            delta: newQty - previousQty,
+            source: 'manual_stock_adjustment'
+          });
+          saveState();
+        }
+      }
       renderPackagingCosts();
     });
 
@@ -4896,7 +4919,20 @@
       const qty = Math.max(0, parseInt(document.getElementById('pkgNewQty').value, 10) || 0);
       if (!name) return;
       state.pkgCosts[name] = cost;
-      state.pkgStock[name] = (Number(state.pkgStock[name]) || 0) + qty;
+      const previousQty = Number(state.pkgStock[name]) || 0;
+      state.pkgStock[name] = previousQty + qty;
+      if (qty > 0) {
+        state.packageStockAdjustments = Array.isArray(state.packageStockAdjustments) ? state.packageStockAdjustments : [];
+        state.packageStockAdjustments.push({
+          id: 'pkg_adj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          date: new Date().toISOString(),
+          name,
+          previousQty,
+          newQty: state.pkgStock[name],
+          delta: qty,
+          source: 'package_type_opening_or_addition'
+        });
+      }
       saveState();
       renderAll();
       renderPackagingCosts();

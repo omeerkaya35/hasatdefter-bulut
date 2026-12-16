@@ -271,7 +271,7 @@
         sum + Math.max(0, Number(movement && movement.qty) || 0), 0);
       return order && order.stockDeducted === true && movements.length > 0 &&
         exceptions.length === 0 && getValidCostMovements(order).length === movements.length &&
-        Math.abs(moved - expected) < 0.001;
+        (expected <= 0 || Math.abs(moved - expected) < 0.001);
     }
     if (!hasCompleteProductIdentity) return false;
     const expectedByProduct = new Map();

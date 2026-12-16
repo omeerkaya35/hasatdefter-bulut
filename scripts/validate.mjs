@@ -22,6 +22,11 @@ assert.match(html, /<script src="\.\/app-logic\.js"><\/script>/, 'app-logic.js m
 assert.match(html, /<script src="\.\/analytics-engine\.js"><\/script>/, 'Analytics engine must load before app code');
 assert.match(html, /id="orderForm"/, 'Order form must exist');
 assert.match(html, /id="procForm"/, 'Procurement form must exist');
+assert.match(html, /function getSupplierPayable\(record\)/, 'Supplier debt must use a single explicit payment-basis helper');
+assert.match(html, /function getLegacyUnallocatedBalance\(record\)/, 'Legacy payment allocations must remain separately visible');
+assert.match(html, /supplierPaidAmount/, 'New procurement records must store supplier-only payments');
+assert.match(html, /getSupplierPayable\(p\)/, 'Procurement dashboards and reports must use the shared supplier payable calculation');
+assert.match(html, /paymentBasis: Object\.prototype\.hasOwnProperty/, 'AI source export must identify legacy versus supplier-only payment basis');
 assert.match(html, /data-line-unit="\$\{isOil \? 'L' : 'kg'\}"/, 'Order quantity unit must be explicit');
 assert.match(html, /normalizeState\(candidate\)/, 'JSON import must use state normalization');
 assert.match(html, /localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(state\)\)/, 'Local persistence must be implemented');

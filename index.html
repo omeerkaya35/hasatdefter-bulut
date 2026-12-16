@@ -506,6 +506,47 @@
       #analyticsKpis > .card p:nth-child(2) { font-size:.92rem; }
     }
 
+  
+    /* Shared responsive behavior for primary operational panels */
+    @media (max-width:767px) {
+      #panel-overview, #panel-orders, #panel-stock, #panel-procurement, #panel-tasks { min-width:0; }
+      #panel-overview .card, #panel-orders .card, #panel-stock .card, #panel-procurement .card { min-width:0; }
+      #panel-overview .card { padding:14px; }
+      #panel-orders .card, #panel-stock .card, #panel-procurement .card { padding:13px; }
+      #panel-orders input, #panel-orders select, #panel-orders textarea,
+      #panel-stock input, #panel-stock select, #panel-procurement input,
+      #panel-procurement select, #panel-tasks input, #panel-tasks select {
+        min-height:42px; font-size:16px;
+      }
+      #panel-orders button, #panel-stock button, #panel-procurement button, #panel-tasks button {
+        min-height:40px;
+      }
+      #panel-orders .overflow-x-auto, #panel-stock .overflow-x-auto, #panel-procurement .overflow-x-auto {
+        max-width:100%; overflow-x:auto; overscroll-behavior-x:contain;
+        -webkit-overflow-scrolling:touch; border:1px solid #edf0eb;
+        border-radius:12px; scrollbar-width:thin;
+      }
+      #panel-stock .overflow-x-auto table { min-width:650px; }
+      #panel-procurement .overflow-x-auto table { min-width:720px; }
+      #panel-orders .overflow-x-auto table { min-width:720px; }
+      #panel-stock .overflow-x-auto th, #panel-stock .overflow-x-auto td,
+      #panel-procurement .overflow-x-auto th, #panel-procurement .overflow-x-auto td,
+      #panel-orders .overflow-x-auto th, #panel-orders .overflow-x-auto td {
+        white-space:nowrap;
+      }
+      #panel-overview .grid { min-width:0; }
+      #panel-overview .grid > * { min-width:0; }
+      #panel-overview [data-dashboard-detail] { min-height:118px; }
+      #panel-overview #realizedSalesFinancialSummary .grid { gap:10px; }
+      #panel-overview #realizedSalesFinancialSummary .grid > div { min-width:0; overflow-wrap:anywhere; }
+      #panel-overview #realizedSalesFinancialSummary p[id] { font-size:1.05rem; }
+    }
+    @media (max-width:380px) {
+      #panel-overview .text-2xl { font-size:1.25rem; }
+      #panel-overview [data-dashboard-detail] { padding:11px; }
+      #panel-orders .grid, #panel-procurement .grid { gap:9px; }
+    }
+
   </style>
 </head>
 <body class="min-h-screen flex flex-col">

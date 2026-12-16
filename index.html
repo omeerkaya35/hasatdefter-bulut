@@ -1140,6 +1140,16 @@
           <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Ambalaj Türü Ekle</button>
         </form>
         <div id="pkgCostGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        <div class="border-t border-[#e7e5de] pt-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-semibold text-[#30372f]">İade Edilebilir Taşıma Bidonları</h3>
+              <p class="text-xs text-[#60675e]">İşletmeye ait bidonlar satılmaz ve tek kullanımlık ambalaj stoğundan düşülmez. Müşteriye teslim ve geri alış hareketleri burada izlenir.</p>
+            </div>
+            <button id="addReturnableContainerBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-[#dcd9cf] bg-white text-[#414a40] hover:bg-[#f8f7f4]">+ 80L bidon kaydet</button>
+          </div>
+          <div id="returnableContainerPanel" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+        </div>
       </div>
     </section>
 
@@ -1505,7 +1515,8 @@
       customerGroups: [],
       reminders: [],
       orderPeriod: 'all',
-      orders: []
+      orders: [],
+      returnableContainerAssets: []
     };
 
     const PRESETS = {
@@ -1522,7 +1533,7 @@
       for (const key of ['calc', 'pkgCosts', 'pkgStock', 'listPrices']) {
         merged[key] = { ...(base[key] || {}), ...(source[key] && typeof source[key] === 'object' ? source[key] : {}) };
       }
-      const arrayKeys = ['stock', 'stockAuditIssues', 'legacyPackagingBalances', 'tasks', 'customers', 'orders', 'weeklyClosings', 'consignments', 'procurements', 'packagingPurchases', 'packageStockAdjustments', 'operatingExpenses', 'wasteLogs', 'customerGroups', 'reminders'];
+      const arrayKeys = ['stock', 'stockAuditIssues', 'legacyPackagingBalances', 'tasks', 'customers', 'orders', 'weeklyClosings', 'consignments', 'procurements', 'packagingPurchases', 'packageStockAdjustments', 'operatingExpenses', 'wasteLogs', 'customerGroups', 'reminders', 'returnableContainerAssets'];
       for (const key of arrayKeys) {
         merged[key] = Array.isArray(source[key])
           ? source[key].filter(item => item && typeof item === 'object' && !Array.isArray(item))
@@ -1711,6 +1722,54 @@
       }
       merged.schemaVersion = 7;
       merged.inventoryClassificationMigration = inventoryClassificationMigration;
+
+      // Schema 8: physical returnable containers are tracked as business-owned
+      // assets, never as disposable packaging stock or a per-sale packaging cost.
+      let returnableContainerMigration = false;
+      const hasAssetLedger = Array.isArray(source.returnableContainerAssets) &&
+        source.returnableContainerAssets.length > 0;
+      if (sourceSchemaVersion < 8 && !hasAssetLedger) {
+        const reconstructedAssets = [];
+        let assetSequence = 0;
+        for (const order of merged.orders) {
+          if (order.delivery !== 'Teslim Edildi' || order.stockDeducted !== true) continue;
+          for (const line of orderLinesOf(order)) {
+            const product = line.product || order.product;
+            const packageLabel = String(line.pkg || '');
+            if (product !== 'Zeytinyağı' || !HasatLogic.isReturnableContainer(packageLabel)) continue;
+            const count = HasatLogic.getPackageCount(product, Number(line.qty) || 0, packageLabel);
+            for (let index = 0; index < count; index++) {
+              assetSequence += 1;
+              const issuedAt = order.deliveryDate || order.orderDate || null;
+              const acquiredNote = 'İlk nakliye sırasında işletme adına edinilen tekrar kullanılabilir taşıma bidonu. İlk tedarik/nakliye gideriyle ilişkisi ayrıca doğrulanmalı; bu geçişte ikinci kez maliyet kaydedilmedi.';
+              reconstructedAssets.push({
+                id: `rc_80l_migrated_${String(assetSequence).padStart(3, '0')}`,
+                package: packageLabel,
+                capacityL: HasatLogic.getOilPkgCapacity(packageLabel),
+                status: 'with_customer',
+                acquisitionDate: null,
+                acquisitionCost: null,
+                acquisitionNote: acquiredNote,
+                currentCustomer: order.customer || '',
+                currentOrderId: order.id || null,
+                issuedAt,
+                lastCustomer: order.customer || '',
+                lastOrderId: order.id || null,
+                returnedAt: null,
+                movements: [
+                  { type: 'acquired', date: null, note: acquiredNote },
+                  { type: 'issued', date: issuedAt, customer: order.customer || '', orderId: order.id || null,
+                    note: 'Mevcut teslim edilmiş siparişten geçmiş hareket olarak aktarıldı.' }
+                ]
+              });
+            }
+          }
+        }
+        merged.returnableContainerAssets = reconstructedAssets;
+        returnableContainerMigration = true;
+      }
+      merged.schemaVersion = 8;
+      merged.returnableContainerMigration = returnableContainerMigration;
       return merged;
     }
 
@@ -1720,16 +1779,16 @@
         if (!raw) return normalizeState(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
         // One-time recoverable snapshot before the first schema migration.
-        if (parsed && Number(parsed.schemaVersion || 0) < 7) {
+        if (parsed && Number(parsed.schemaVersion || 0) < 8) {
           try {
-            const backupKey = `${STORAGE_KEY}_migration_v7`;
+            const backupKey = `${STORAGE_KEY}_migration_v8`;
             if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, raw);
           } catch (backupError) {
             console.warn('Geçiş yedeği oluşturulamadı; mevcut kayıt yine de yükleniyor.', backupError);
           }
         }
         const normalized = normalizeState(parsed);
-        if (Number(parsed && parsed.schemaVersion) < 7) {
+        if (Number(parsed && parsed.schemaVersion) < 8) {
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); }
           catch (migrationSaveError) { console.warn('Geçiş verisi kaydedilemedi; ham geçiş yedeği korunuyor.', migrationSaveError); }
         }
@@ -2640,7 +2699,7 @@
 
 
     const PKG_OPTIONS = {
-      'Zeytinyağı': ['750 ml Cam Şişe', '1L PET Şişe', '3L PET Şişe', '3L Teneke', '5L PET Şişe', '5L Teneke', 'Ambalajsız'],
+      'Zeytinyağı': ['750 ml Cam Şişe', '1L PET Şişe', '3L PET Şişe', '3L Teneke', '5L PET Şişe', '5L Teneke', '80L İade Bidon', 'Ambalajsız'],
       'Kuru İncir Duble Premium': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap'],
       'Kuru İncir A3': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap']
     };
@@ -2673,6 +2732,120 @@
       else if (product === 'Zeytinyağı' || String(product || '').startsWith('Kuru İncir')) packageKey = pkgLabel;
       count = HasatLogic.getPackageCount(product, n, pkgLabel);
       return { bags: count, totalPkg: packageKey ? count * (Number(costs[packageKey]) || 0) : 0, packageKey, count };
+    }
+
+    function returnableContainerRequirements(order) {
+      const requirements = {};
+      if (!order) return requirements;
+      for (const line of orderLinesOf(order)) {
+        const product = line.product || order.product;
+        const packageLabel = String(line.pkg || '');
+        if (product !== 'Zeytinyağı' || !HasatLogic.isReturnableContainer(packageLabel)) continue;
+        const count = HasatLogic.getPackageCount(product, Number(line.qty) || 0, packageLabel);
+        if (count > 0) requirements[packageLabel] = (requirements[packageLabel] || 0) + count;
+      }
+      return requirements;
+    }
+
+    function returnableAssetsForOrder(order) {
+      if (!order || !order.id) return [];
+      return (state.returnableContainerAssets || []).filter(asset =>
+        asset && asset.status === 'with_customer' && asset.currentOrderId === order.id);
+    }
+
+    function hasOutstandingReturnableContainersForOrder(order) {
+      return returnableAssetsForOrder(order).length > 0;
+    }
+
+    function assignReturnableContainersForOrder(order) {
+      const requirements = returnableContainerRequirements(order);
+      const assets = state.returnableContainerAssets || (state.returnableContainerAssets = []);
+      for (const [packageLabel, required] of Object.entries(requirements)) {
+        const assigned = assets.filter(asset => asset.package === packageLabel &&
+          asset.status === 'with_customer' && asset.currentOrderId === order.id).length;
+        const missing = Math.max(0, required - assigned);
+        const available = assets.filter(asset => asset.package === packageLabel && asset.status === 'available');
+        if (available.length < missing) {
+          showToast(`${packageLabel} mevcut işletme stoğunda yetersiz. Kullanılabilir: ${available.length}, gerekli: ${missing}. Önce iade bidonu kaydedin veya mevcut bidonun iadesini alın.`);
+          return false;
+        }
+        for (const asset of available.slice(0, missing)) {
+          const issuedAt = order.deliveryDate || order.orderDate || HasatLogic.toLocalDateKey(new Date());
+          asset.status = 'with_customer';
+          asset.currentCustomer = order.customer || '';
+          asset.currentOrderId = order.id || null;
+          asset.issuedAt = issuedAt;
+          asset.returnedAt = null;
+          asset.lastCustomer = order.customer || '';
+          asset.lastOrderId = order.id || null;
+          asset.movements = Array.isArray(asset.movements) ? asset.movements : [];
+          asset.movements.push({ type: 'issued', date: issuedAt, customer: order.customer || '',
+            orderId: order.id || null, note: 'Sipariş tesliminde işletme malı iade bidonu müşteriye verildi.' });
+        }
+      }
+      return true;
+    }
+
+    function markReturnableContainersReturned(orderId) {
+      const order = (state.orders || []).find(item => item.id === orderId);
+      if (!order) return false;
+      const assets = returnableAssetsForOrder(order);
+      if (!assets.length) return false;
+      const returnedAt = HasatLogic.toLocalDateKey(new Date());
+      for (const asset of assets) {
+        asset.status = 'available';
+        asset.returnedAt = returnedAt;
+        asset.lastCustomer = asset.currentCustomer || order.customer || '';
+        asset.lastOrderId = order.id;
+        asset.currentCustomer = null;
+        asset.currentOrderId = null;
+        asset.issuedAt = null;
+        asset.movements = Array.isArray(asset.movements) ? asset.movements : [];
+        asset.movements.push({ type: 'returned', date: returnedAt, customer: order.customer || '',
+          orderId: order.id, note: 'Müşteriden fiziksel iade alındı.' });
+      }
+      return true;
+    }
+
+    function renderReturnableContainerPanel() {
+      const panel = document.getElementById('returnableContainerPanel');
+      if (!panel) return;
+      const assets = state.returnableContainerAssets || [];
+      const available = assets.filter(asset => asset.status === 'available').length;
+      const withCustomers = assets.filter(asset => asset.status === 'with_customer').length;
+      const cards = [
+        ['Toplam işletme bidonu', assets.length, 'İşletme mülkiyetinde'],
+        ['Depoda kullanılabilir', available, 'Yeni teslimata hazır'],
+        ['Müşterilerde', withCustomers, 'İadesi bekleniyor']
+      ];
+      panel.innerHTML = cards.map(([label, value, note]) => `
+        <div class="rounded-lg border border-[#e7e5de] bg-[#f8f7f4] p-3">
+          <div class="text-[11px] text-[#60675e]">${label}</div>
+          <div class="text-xl font-semibold text-[#30372f] tabular-nums">${value} adet</div>
+          <div class="text-[10px] text-[#737a70]">${note}</div>
+        </div>`).join('') + (assets.length ? `
+        <div class="sm:col-span-3 space-y-1.5 pt-1">${assets.map(asset => `
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e7e5de] px-3 py-2 text-xs">
+            <span class="font-medium">${escapeHtml(asset.package || '80L İade Bidon')} · ${escapeHtml(asset.id)}</span>
+            <span class="${asset.status === 'with_customer' ? 'text-amber-700' : 'text-olive-800'}">${asset.status === 'with_customer' ? 'Müşteride' : 'Depoda'}</span>
+            <span class="text-[#60675e]">${asset.status === 'with_customer' ? escapeHtml(asset.currentCustomer || 'Müşteri belirtilmemiş') : (asset.returnedAt ? 'Son iade: ' + escapeHtml(asset.returnedAt) : 'Henüz kullanılmadı')}</span>
+          </div>`).join('')}</div>` : '<p class="sm:col-span-3 text-xs text-[#60675e]">Henüz iade bidonu kaydedilmedi.</p>');
+    }
+
+    function addReturnableContainerAsset() {
+      state.returnableContainerAssets = Array.isArray(state.returnableContainerAssets) ? state.returnableContainerAssets : [];
+      const id = 'rc_80l_' + Date.now().toString(36);
+      const date = HasatLogic.toLocalDateKey(new Date());
+      state.returnableContainerAssets.push({
+        id, package: '80L İade Bidon', capacityL: 80, status: 'available',
+        acquisitionDate: date, acquisitionCost: null,
+        acquisitionNote: 'İşletmeye ait tekrar kullanılabilir taşıma bidonu. Bu kayıt tek başına yeni bir gider veya stok maliyeti oluşturmaz.',
+        currentCustomer: null, currentOrderId: null, issuedAt: null, returnedAt: null,
+        movements: [{ type: 'acquired', date, note: 'İşletme varlığı olarak kaydedildi; ayrıca maliyet yazılmadı.' }]
+      });
+      if (!saveState()) return;
+      renderReturnableContainerPanel();
+      showToast('80L iade bidonu işletme varlığı olarak kaydedildi.');
     }
 
     function orderLinesOf(order) {
@@ -2737,18 +2910,25 @@
 
       const previousStock = structuredClone(state.stock || []);
       const previousPkgStock = structuredClone(state.pkgStock || {});
+      const previousReturnableAssets = structuredClone(state.returnableContainerAssets || []);
       const previousMovements = Array.isArray(order.stockMovements)
         ? structuredClone(order.stockMovements) : null;
       const previousDeducted = order.stockDeducted;
       const rollback = () => {
         state.stock = previousStock;
         state.pkgStock = previousPkgStock;
+        state.returnableContainerAssets = previousReturnableAssets;
         order.stockDeducted = previousDeducted;
         if (previousMovements) order.stockMovements = previousMovements;
         else delete order.stockMovements;
       };
 
       try {
+        if (sign > 0 && hasOutstandingReturnableContainersForOrder(order)) {
+          showToast('Bu siparişin iade bidonu hâlâ müşteride. Önce fiziksel bidon iadesini kaydedin; ardından sipariş düzenlenebilir veya geri alınabilir.');
+          rollback();
+          return false;
+        }
         const lines = orderLinesOf(order);
         const stockNeeds = new Map();
         const packageNeeds = new Map();
@@ -2806,6 +2986,10 @@
           state.pkgStock = state.pkgStock || structuredClone(DEFAULT_STATE.pkgStock);
           state.pkgStock[key] = Math.max(0, (Number(state.pkgStock[key]) || 0) + sign * required);
         }
+        if (sign < 0 && !assignReturnableContainersForOrder(order)) {
+          rollback();
+          return false;
+        }
         order.stockDeducted = sign < 0;
         if (sign > 0) delete order.stockMovements;
         return true;
@@ -2842,6 +3026,7 @@
         </div>
       `;
       }).join('');
+      renderReturnableContainerPanel();
     }
 
     function renderCustomerSelect(selectedName) {
@@ -3050,13 +3235,22 @@
             : `${pkg.name} × ${pkg.count}`).join(', ');
           return `${group.product}: ${details}`;
         }).join(' · ');
+        const returnableRequired = Object.values(returnableContainerRequirements(o)).reduce((sum, count) => sum + count, 0);
+        const returnableOutstanding = returnableAssetsForOrder(o).length;
+        const returnableReturned = (state.returnableContainerAssets || []).filter(asset =>
+          asset.status === 'available' && asset.lastOrderId === o.id && asset.returnedAt).length;
+        const returnableStatus = returnableRequired > 0
+          ? (returnableOutstanding > 0 ? `<div class="text-[11px] text-amber-700 mt-1">İade bidonu müşteride: ${returnableOutstanding} adet</div>`
+            : (returnableReturned >= returnableRequired ? '<div class="text-[11px] text-olive-700 mt-1">İade bidonu geri alındı</div>'
+              : '<div class="text-[11px] text-amber-700 mt-1">İade bidonu kaydı kontrol edilmeli</div>'))
+          : '';
         const canEdit = true;
         return `
           <tr>
             <td class="py-3 pr-4 font-medium">${escapeHtml(o.customer || '')}${customerNote ? ` <span class="text-xs text-[#60675e] font-normal">(${escapeHtml(customerNote)})</span>` : ''}${o.note ? `<div class="text-xs text-[#60675e] font-normal">${escapeHtml(o.note)}</div>` : ''}</td>
             <td class="py-3 px-3 text-[#60675e]">${escapeHtml(productLabel)} <span class="text-[11px] text-amberwarm-700">(-%${info.discountPct.toFixed(1)})</span></td>
             <td class="py-3 px-3 text-right">${escapeHtml(qtyLabel)}</td>
-            <td class="py-3 px-3">${escapeHtml(pkgLabel)} <span class="text-xs text-[#60675e]">(${fmtTRY(info.pkgCost)} · Kargo ${fmtTRY(info.ship)})</span></td>
+            <td class="py-3 px-3">${escapeHtml(pkgLabel)} <span class="text-xs text-[#60675e]">(${fmtTRY(info.pkgCost)} · Kargo ${fmtTRY(info.ship)})</span>${returnableStatus}</td>
             <td class="py-3 px-3 space-y-1 text-xs">
               <div class="text-[#60675e]">Sip: ${escapeHtml((o.orderDate || (o.createdAt || '').slice(0, 10) || '-'))}</div>
               <input type="date" data-order-delivery-date="${o.id}" value="${escapeHtml(o.deliveryDate || '')}" class="px-1.5 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white" />
@@ -3070,6 +3264,7 @@
             </td>
             <td class="py-3 px-3 text-right font-semibold ${info.net === null ? 'text-amber-700' : (info.net >= 0 ? 'text-olive-800' : 'text-red-700')}">${info.net === null ? 'Maliyet eksik' : fmtTRY(info.net)}</td>
             <td class="py-3 pl-3 text-right whitespace-nowrap space-x-2">
+              ${returnableOutstanding > 0 ? `<button type="button" data-returnable-container-order="${o.id}" class="text-xs font-semibold text-olive-800 hover:underline">Bidon iade alındı</button>` : ''}
               <button type="button" data-order-detail="${o.id}" class="text-xs text-olive-700 hover:underline">Detay</button><button type="button" data-copy-order="${o.id}" class="text-xs text-olive-700 hover:underline">Fiş</button>
               ${canEdit ? `<button type="button" data-edit-order="${o.id}" class="text-xs text-olive-700 hover:underline">Düzenle</button>` : ''}
               <button type="button" data-del-order="${o.id}" class="text-xs text-red-700 hover:underline">Sil</button>
@@ -3079,6 +3274,9 @@
       }).join('') || '<tr><td colspan="9" class="py-4 text-sm text-[#60675e]">Bu dönemde sipariş yok.</td></tr>';
       renderAnalyticsSummary();
     }
+
+    const addReturnableContainerBtn = document.getElementById('addReturnableContainerBtn');
+    if (addReturnableContainerBtn) addReturnableContainerBtn.addEventListener('click', addReturnableContainerAsset);
 
     document.getElementById('pkgCostGrid').addEventListener('focusin', e => {
       const key = e.target.dataset.pkgStock;
@@ -3589,6 +3787,22 @@
       const copyId = action.dataset.copyOrder;
       const editId = action.dataset.editOrder;
       const delId = action.dataset.delOrder;
+      const returnContainerOrderId = action.dataset.returnableContainerOrder;
+      if (returnContainerOrderId) {
+        const previousState = structuredClone(state);
+        if (!markReturnableContainersReturned(returnContainerOrderId)) {
+          showToast('Bu siparişe bağlı, müşteride görünen iade bidonu bulunamadı.');
+          return;
+        }
+        if (!saveState()) {
+          state = previousState;
+          renderAll(); renderOrders(); renderPackagingCosts();
+          return;
+        }
+        renderAll(); renderOrders(); renderPackagingCosts();
+        showToast('İade bidonu depoya geri alındı olarak kaydedildi.');
+        return;
+      }
       if (copyId) {
         const o = state.orders.find(x => x.id === copyId);
         if (!o) return;
@@ -3602,6 +3816,10 @@
       if (editId) {
         const o = state.orders.find(x => x.id === editId);
         if (!o) return;
+        if (hasOutstandingReturnableContainersForOrder(o)) {
+          showToast('Bu siparişteki 80L iade bidonu henüz müşteride. Önce bidon iadesini kaydedin; sonra siparişi düzenleyebilirsiniz.');
+          return;
+        }
         const oldLines = orderLinesOf(o);
         draftOrderLines = oldLines.map(line => {
           const product = line.product || o.product;
@@ -3627,6 +3845,10 @@
       if (delId) {
         const previousDeleteState = structuredClone(state);
         const item = state.orders.find(x => x.id === delId);
+        if (item && hasOutstandingReturnableContainersForOrder(item)) {
+          showToast('Sipariş silinemez: 80L iade bidonu hâlâ müşteride. Önce fiziksel iade kaydını yapın.');
+          return;
+        }
         if (item && item.stockDeducted && !applyOrderStockDelta(item, 1)) {
           showToast('Sipariş silinmedi; stok geri yükleme işlemi başarısız.');
           return;
@@ -5461,9 +5683,9 @@
           applyState: (payload, meta) => {
             if (meta && meta.source === 'cloud') {
               try { localStorage.setItem(`${STORAGE_KEY}_before_cloud_${Date.now()}`, JSON.stringify(state)); } catch (_) {}
-              if (Number(payload && payload.schemaVersion || 0) < 7) {
+              if (Number(payload && payload.schemaVersion || 0) < 8) {
                 try {
-                  localStorage.setItem(`${STORAGE_KEY}_cloud_payload_before_v7_${Date.now()}`, JSON.stringify(payload || {}));
+                  localStorage.setItem(`${STORAGE_KEY}_cloud_payload_before_v8_${Date.now()}`, JSON.stringify(payload || {}));
                 } catch (backupError) {
                   console.error('Bulut verisi için geçiş yedeği oluşturulamadı; güvenli geçiş iptal edildi.', backupError);
                   showToast('Bulut geçiş yedeği oluşturulamadı. Veri güvenliği için eşitleme durduruldu.');
@@ -5475,15 +5697,17 @@
             const needsConsignmentPackagingSave = state.consignmentPackagingMigration === true;
             const needsHistoricalOrderGroupingSave = state.historicalOrderGroupingMigration === true;
             const needsInventoryClassificationSave = state.inventoryClassificationMigration === true;
+            const needsReturnableContainerSave = state.returnableContainerMigration === true;
             delete state.consignmentPackagingMigration;
             delete state.historicalOrderGroupingMigration;
             delete state.inventoryClassificationMigration;
+            delete state.returnableContainerMigration;
             delete state.cloudLabel;
             delete state.supabaseUrl;
             delete state.lastCloudSync;
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { console.error('Bulut verisi yerel kopyaya yazılamadı:', error); }
             renderAfterCloudLoad();
-            if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave || needsInventoryClassificationSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
+            if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave || needsInventoryClassificationSave || needsReturnableContainerSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
             if (meta && meta.source === 'cloud') showToast('Bulut kayıtları bu cihaza yüklendi.');
           },
           onStatus: status => updateCloudUI(status),

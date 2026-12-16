@@ -188,14 +188,39 @@ test('legacy data migration creates a recovery copy and preserves the oil sale a
     }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 7);
+  assert.equal(state.schemaVersion, 8);
   assert.equal(state.orders[0].qty, 10);
   assert.equal(state.orders[0].qtyUnit, 'L');
   assert.equal(state.orders[0].saleTotal, 4000);
   assert.equal(state.orders[0].payment, 'Ödenmedi');
   assert.equal(state.orders[0].legacyPartialCollectedAmount, 1000);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v7'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v8'));
   assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), JSON.stringify(state));
+});
+
+test('schema 8 migration tracks the existing 80L returnable drum as an asset at the customer', () => {
+  const harness = createHarness({
+    schemaVersion: 7,
+    oilKgPerLiter: 0.91,
+    orders: [{
+      id: 'suleyman-80l', customer: 'Süleyman Abi Çaycı',
+      product: 'Zeytinyağı', qty: 80, qtyUnit: 'L',
+      pkg: '80L İade Bidon', pkgCount: 1, saleTotal: 24000,
+      delivery: 'Teslim Edildi', stockDeducted: true,
+      orderDate: '2026-12-12', deliveryDate: '2026-12-12',
+      lines: [{ product: 'Zeytinyağı', qty: 80, qtyUnit: 'L', pkg: '80L İade Bidon', pkgCount: 1, unitPrice: 300 }],
+      stockMovements: [{ qty: 72.8, cost: 161.8868 }]
+    }]
+  });
+  const state = harness.getState();
+  assert.equal(state.schemaVersion, 8);
+  assert.equal(state.returnableContainerAssets.length, 1);
+  assert.equal(state.returnableContainerAssets[0].package, '80L İade Bidon');
+  assert.equal(state.returnableContainerAssets[0].capacityL, 80);
+  assert.equal(state.returnableContainerAssets[0].status, 'with_customer');
+  assert.equal(state.returnableContainerAssets[0].currentCustomer, 'Süleyman Abi Çaycı');
+  assert.equal(state.returnableContainerAssets[0].currentOrderId, 'suleyman-80l');
+  assert.equal(state.returnableContainerAssets[0].acquisitionCost, null);
 });
 
 test('cevizde ambalaj seçimi, otomatik poşet maliyeti ve stok düşümü uygulanmaz', () => {
@@ -360,7 +385,7 @@ test('geçerli eski şema yedeği normalleştirilir ve mevcut verinin kurtarma k
   harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
   const state = harness.getState();
   assert.equal(state.stock[0].id, 'restored-stock');
-  assert.equal(state.schemaVersion, 7);
+  assert.equal(state.schemaVersion, 8);
   const key = harness.getStorageKeys().find(item => item.startsWith('hasatdefter_bulut_v1_before_import_'));
   assert.ok(key);
   assert.equal(JSON.parse(harness.getStorageItem(key)).stock[0].id, 'old-stock');
@@ -897,7 +922,7 @@ test('schema seven migration groups historical customer orders and preserves a r
     ]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 7);
+  assert.equal(state.schemaVersion, 8);
   assert.equal(state.orders.length, 1);
   assert.equal(state.orders[0].saleTotal, 3880);
   assert.equal(state.orders[0].payment, 'Ödenmedi');
@@ -905,7 +930,7 @@ test('schema seven migration groups historical customer orders and preserves a r
   assert.equal(state.orders[0].lines.length, 2);
   assert.equal(state.orders[0].stockMovements.length, 2);
   assert.equal(state.orders[0].mergedOrderRecords.length, 2);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v7'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v8'));
 });
 
 
@@ -938,7 +963,7 @@ test('schema seven migration separates A3 stock, restores Premium quantity and r
     wasteLogs: [{ id: 'waste-oil', product: 'Zeytinyağı', qty: 1, costImpact: 161.89 }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 7);
+  assert.equal(state.schemaVersion, 8);
   assert.equal(state.stock.find(x => x.id === 'premium-batch').category, 'Kuru İncir Duble Premium');
   assert.equal(state.stock.find(x => x.id === 'premium-batch').qty, 10);
   assert.equal(state.stockAuditIssues[0].product, 'Kuru İncir A3');
@@ -953,7 +978,7 @@ test('schema seven migration separates A3 stock, restores Premium quantity and r
   assert.equal(state.orders[0].product, 'Çok kalemli sipariş');
   assert.equal(state.orders[0].qtyUnit, 'karma');
   assert.equal(state.wasteLogs[0].qtyUnit, 'kg');
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v7'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v8'));
 });
 
 

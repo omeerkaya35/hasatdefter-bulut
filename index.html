@@ -3708,6 +3708,11 @@
       // Each new purchase has its own FIFO stock row. Sales consume the oldest rows first.
       if (!oldRecord && newRecord) {
         const batchId = `stock_${newRecord.id}`;
+        const existingBatch = (state.stock || []).find(item => item.id === batchId);
+        if (existingBatch) {
+          showToast('Bu tedarik kaydının stok parti kimliği zaten mevcut. Olası çift kayıt nedeniyle işlem durduruldu.');
+          return false;
+        }
         const qty = Math.max(0, Number(newRecord.qty) || 0);
         if (qty <= 0) { showToast('Tedarik miktarı sıfırdan büyük olmalıdır.'); return false; }
         const category = getStockCategory(newRecord.product);
@@ -3734,8 +3739,8 @@
 
       if (oldRecord && !newRecord) {
         const batch = oldRecord.stockBatchId ? state.stock.find(item => item.id === oldRecord.stockBatchId) : null;
-        if (!batch) {
-          showToast('Bu eski tedarik kaydının stok partisi eşleştirilemiyor. Stok güvenliği için silme engellendi; mevcut kayıt korundu.');
+        if (!batch || (batch.procurementId && batch.procurementId !== oldRecord.id)) {
+          showToast('Bu tedarik kaydının stok partisi kimliği doğrulanamadı. Stok güvenliği için silme engellendi; mevcut kayıt korundu.');
           return false;
         }
         const addedQty = Math.max(0, Number(oldRecord.stockQtyAdded) || Number(oldRecord.qty) || 0);
@@ -3763,6 +3768,10 @@
             return false;
           }
           return true; // Supplier, payment and due-date edits do not change inventory.
+        }
+        if (batch.procurementId && batch.procurementId !== oldRecord.id) {
+          showToast('Tedarik kaydı ile stok partisi farklı kimliklere bağlı. Değişiklik güvenlik nedeniyle engellendi.');
+          return false;
         }
 
         const oldCategory = getStockCategory(oldRecord.product);

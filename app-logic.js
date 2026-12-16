@@ -286,15 +286,22 @@
       const explicit = String(movement && movement.product || '').trim();
       const category = String(movement && movement.category || '').trim();
       const name = String(movement && movement.name || '').trim();
-      let product = expectedByProduct.has(explicit) ? explicit :
-        (expectedByProduct.has(category) ? category : '');
+      // A stock-card/lot label in `product` is not necessarily the sales product.
+      // Prefer any exact identity that belongs to this order; do not let a stale
+      // non-matching label mask a valid canonical category or lot-name prefix.
+      const candidates = [explicit, category, name]
+        .filter(Boolean)
+        .map(value => expectedByProduct.has(value) ? value : '');
+      let product = candidates.find(Boolean) || '';
       if (!product && ['Kuru İncir', 'Kuru İncir Duble'].includes(category) &&
           expectedByProduct.has('Kuru İncir Duble Premium')) {
         product = 'Kuru İncir Duble Premium';
       }
       if (!product) {
         product = [...expectedByProduct.keys()].sort((a, b) => b.length - a.length)
-          .find(candidate => name === candidate || name.startsWith(candidate + ' ')) || '';
+          .find(candidate => name === candidate || name.startsWith(candidate + ' ') ||
+            explicit === candidate || explicit.startsWith(candidate + ' ') ||
+            category === candidate || category.startsWith(candidate + ' ')) || '';
       }
       if (!product) return false;
       movedByProduct.set(product, (movedByProduct.get(product) || 0) +

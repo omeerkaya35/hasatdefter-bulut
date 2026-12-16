@@ -420,3 +420,32 @@ test('line-level sale-time package cost snapshots satisfy completeness without o
  assert.equal(oil.incompleteOrders,0);
  assert.equal(oil.profit,970);
 });
+
+
+test('a missing A3 FIFO cost in a mixed order does not hide verified profitability of other products',()=>{
+ const order={
+  delivery:'Teslim Edildi',stockDeducted:true,saleTotal:4500,pkgCost:0,shippingCost:0,
+  lines:[
+   {product:'Zeytinyağı',qty:10,qtyUnit:'L',pkg:'Ambalajsız',unitPrice:200,pkgCostSnapshot:0},
+   {product:'Kuru İncir Duble Premium',qty:10,qtyUnit:'kg',pkg:'',unitPrice:150,pkgCostSnapshot:0},
+   {product:'Ceviz',qty:2,qtyUnit:'kg',pkg:'',unitPrice:300,pkgCostSnapshot:0},
+   {product:'Kuru İncir A3',qty:3,qtyUnit:'kg',pkg:'',unitPrice:150,pkgCostSnapshot:0}
+  ],
+  stockMovements:[
+   {product:'Zeytinyağı',category:'Zeytinyağı',qty:9.1,cost:200},
+   {product:'Kuru İncir Duble Premium (Parti 01)',category:'Kuru İncir Duble Premium',qty:10,cost:80},
+   {product:'Ceviz (Parti 02)',category:'Ceviz',qty:2,cost:120}
+  ],
+  costExceptions:[{product:'Kuru İncir A3',qty:3,reason:'Historical A3 FIFO cost not attributed'}]
+ };
+ const rows=Logic.aggregateProductProfitability([order],[],[],{});
+ const byName=Object.fromEntries(rows.map(row=>[row.product,row]));
+ assert.equal(byName['Zeytinyağı'].incompleteOrders,0);
+ assert.equal(byName['Kuru İncir Duble Premium'].incompleteOrders,0);
+ assert.equal(byName['Ceviz'].incompleteOrders,0);
+ assert.equal(byName['Kuru İncir A3'].incompleteOrders,1);
+ assert.equal(byName['Zeytinyağı'].profit,1810);
+ assert.equal(byName['Kuru İncir Duble Premium'].profit,700);
+ assert.equal(byName['Ceviz'].profit,360);
+ assert.equal(byName['Kuru İncir A3'].profit,null);
+});

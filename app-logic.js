@@ -640,9 +640,40 @@
       });
   }
 
+  function getProcurementBatchCode(procurements = [], product, date = toLocalDateKey(new Date())) {
+    const prefixes = {
+      'Zeytinyağı': 'ZY',
+      'Kuru İncir Duble Premium': 'INC-DP',
+      'Kuru İncir A3': 'INC-A3',
+      'Ceviz': 'CEV'
+    };
+    const prefix = prefixes[String(product || '')] || String(product || 'URUN')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '').toUpperCase().slice(0, 8) || 'URUN';
+    const year = String(date || toLocalDateKey(new Date())).slice(0, 4);
+    const stem = `${prefix}-${year}-`;
+    const used = (Array.isArray(procurements) ? procurements : [])
+      .filter(item => item && item.product === product && String(item.batchCode || '').startsWith(stem))
+      .map(item => Number(String(item.batchCode).slice(stem.length)) || 0);
+    const legacyCount = (Array.isArray(procurements) ? procurements : [])
+      .filter(item => item && item.product === product && !item.batchCode &&
+        String(item.procurementDate || item.date || '').slice(0, 4) === year).length;
+    const next = Math.max(0, ...used) + legacyCount + 1;
+    return `${stem}${String(next).padStart(3, '0')}`;
+  }
+
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
     let remaining = Math.max(0, Number(quantity) || 0);
-    const matches = stockMatches(stock, product);
+    // FIFO is chronological, never dependent on array insertion/display order.
+    // Undated legacy stock is treated as older than newly dated batches; its relative order is preserved.
+    const matches = stockMatches(stock, product).map((item, index) => ({ item, index }))
+      .sort((a, b) => {
+        const dateA = String(a.item.procurementDate || a.item.receivedAt || a.item.createdAt || '');
+        const dateB = String(b.item.procurementDate || b.item.receivedAt || b.item.createdAt || '');
+        if (dateA && dateB && dateA !== dateB) return dateA.localeCompare(dateB);
+        if (dateA && !dateB) return 1;
+        if (!dateA && dateB) return -1;
+        return a.index - b.index;
+      }).map(entry => entry.item);
     const available = matches.reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0);
     if (sign < 0 && available + 0.000001 < remaining) return false;
     if (!matches.length) return sign > 0 ? false : remaining === 0;
@@ -656,7 +687,12 @@
             name: item.name,
             category: item.category,
             cost: Number(item.cost) || 0,
-            qty: Number(take.toFixed(3))
+            qty: Number(take.toFixed(3)),
+            procurementId: item.procurementId || null,
+            batchCode: item.batchCode || null,
+            batchName: item.batchName || item.name || null,
+            procurementDate: item.procurementDate || item.receivedAt || item.createdAt || null,
+            supplier: item.supplier || null
           });
         }
         item.qty = Number((Number(item.qty) - take).toFixed(3));
@@ -698,6 +734,7 @@
     aggregateSalesByProduct,
     mergeHistoricalOrders,
     applyOrderHeaderSummary,
-    applyFifoStockDelta
+    applyFifoStockDelta,
+    getProcurementBatchCode
   });
 });

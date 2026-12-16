@@ -1991,7 +1991,8 @@
         return a + getSupplierPayable(p);
       }, 0);
       const wasteLoss = (state.wasteLogs || []).reduce((a, w) => a + (Number(w.costImpact) || 0), 0);
-      document.getElementById('kpiStockMeta').textContent = `${state.stock.length} kayıt · Üretici Borcu: ${fmtTRY(supplierDebt)}`;
+      const legacyProcurementBalance = (state.procurements || []).reduce((sum, p) => sum + getLegacyUnallocatedBalance(p), 0);
+      document.getElementById('kpiStockMeta').textContent = `${state.stock.length} kayıt · Teyitli üretici borcu: ${fmtTRY(supplierDebt)} · Eski kayıt bakiyesi (teyit gerekli): ${fmtTRY(legacyProcurementBalance)}`;
       const actualMetrics = HasatLogic.calculateSalesFinancials(
         state.orders || [], state.operatingExpenses || [], state.wasteLogs || []
       );
@@ -4172,8 +4173,8 @@
                   <div>Nakliye ambalajı: ${fmtTRY(p.pkgCost)}</div>
                   <div>Toplam edinim maliyeti: <strong>${fmtTRY(total)}</strong></div>
                   <div>${hasExplicitSupplierPayment ? "Üreticiye ödenen" : "Eski kayıtta genel ödeme"}: ${fmtTRY(hasExplicitSupplierPayment ? p.supplierPaidAmount : p.paidAmount)}</div>
-                  <div>Üreticiye kalan borç: <strong class="text-amberwarm-700">${fmtTRY(supplierDebt)}</strong></div>
-                  ${hasExplicitSupplierPayment ? "" : '<div class="text-amberwarm-700">Eski kayıt: ödeme dağılımı doğrulanmadığından geçmiş borç hesabı değiştirilmedi. Üreticiye yapılan ödeme ayrıca teyit edilmelidir.</div>'}
+                  <div>${hasExplicitSupplierPayment ? 'Üreticiye kalan borç' : 'Eski kayıt bakiyesi (üretici borcu olarak doğrulanmadı)'}: <strong class="text-amberwarm-700">${fmtTRY(hasExplicitSupplierPayment ? supplierDebt : getLegacyUnallocatedBalance(p))}</strong></div>
+                  ${hasExplicitSupplierPayment ? "" : '<div class="text-amberwarm-700">Önceki ödeme alanı ham ürün ve lojistik giderlerini birlikte kapsayabiliyordu. Bu tutar üretici borcuna dahil edilmedi; ödeme dağılımı teyit edilmelidir.</div>'}
                   <div>Parti birim maliyeti (lojistik dahil): ${fmtTRY(unit)} / kg</div>
                 </div>
               </details>
@@ -4183,7 +4184,7 @@
             <td class="py-3 px-3 text-right">${fmtTRY(p.shipCost)}</td>
             <td class="py-3 px-3 text-right">${fmtTRY(p.pkgCost)}</td>
             <td class="py-3 px-3 text-right font-semibold">${fmtTRY(total)}</td>
-            <td class="py-3 px-3 text-right ${supplierDebt > 0 ? 'text-amberwarm-700 font-semibold' : 'text-olive-800'}">${fmtTRY(supplierDebt)}</td>
+            <td class="py-3 px-3 text-right ${supplierDebt > 0 ? 'text-amberwarm-700 font-semibold' : 'text-olive-800'}">${fmtTRY(hasExplicitSupplierPayment ? supplierDebt : getLegacyUnallocatedBalance(p))}${hasExplicitSupplierPayment ? '' : ' · teyit gerekli'}</td>
             <td class="py-3 px-3">${escapeHtml(p.dueDate || '-')}</td>
             <td class="py-3 px-3 text-right font-semibold text-olive-800">${fmtTRY(unit)} / kg</td>
             <td class="py-3 pl-3 text-right">
@@ -4286,10 +4287,11 @@
     // Legacy records keep their historical all-in payment/debt interpretation
     // until their payment allocation is explicitly verified by the user.
     function getSupplierPayable(record) {
-      if (!record) return 0;
-      if (Object.prototype.hasOwnProperty.call(record, 'supplierPaidAmount')) {
-        return Math.max(0, (Number(record.goodsCost) || 0) - (Number(record.supplierPaidAmount) || 0));
-      }
+      if (!record || !Object.prototype.hasOwnProperty.call(record, 'supplierPaidAmount')) return 0;
+      return Math.max(0, (Number(record.goodsCost) || 0) - (Number(record.supplierPaidAmount) || 0));
+    }
+    function getLegacyUnallocatedBalance(record) {
+      if (!record || Object.prototype.hasOwnProperty.call(record, 'supplierPaidAmount')) return 0;
       return Math.max(0, procurementTotal(record) - (Number(record.paidAmount) || 0));
     }
 
@@ -4695,7 +4697,7 @@
       const cards = [
         { title: 'Nakit Akışı & Tahsilat Oranı', val: `%${rev > 0 ? ((col / rev) * 100).toFixed(1) : '0.0'}`, note: `Tahsilat ${fmtTRY(col)} / Ciro ${fmtTRY(rev)}` },
         { title: 'Fiyatlama & İndirim Disiplini', val: `%${avgDisc.toFixed(1)}`, note: 'Sipariş başına ortalama liste sapması' },
-        { title: 'Tedarik Riski & Borç Dengesi', val: fmtTRY(debt), note: `${(state.procurements || []).length} tedarik kaydı izleniyor` },
+        { title: 'Tedarik Riski & Borç Dengesi', val: fmtTRY(debt), note: `Teyitli üretici borcu · Eski kayıt bakiyesi (teyit gerekli): ${fmtTRY((state.procurements || []).reduce((sum,p)=>sum+getLegacyUnallocatedBalance(p),0))}` },
         { title: 'Müşteri & Tekrar Potansiyeli', val: `${(state.reminders || []).length} plan`, note: `${(state.customerGroups || []).length} aktif segment grubu` }
       ];
       grid.innerHTML = cards.map(c => `
@@ -4859,7 +4861,7 @@
         missingCostStock,
         riskFlags: { lowStock, lowPackages, missingCostPackaging, missingCostStock,
           stockAuditIssues: state.stockAuditIssues || [],
-          unpaidOrderCount: orders.length-paidOrders, openSupplierDebt: supplierDebt }
+          unpaidOrderCount: orders.length-paidOrders, openSupplierDebt: supplierDebt, legacyUnallocatedBalance }
       };
     }
 
@@ -5054,6 +5056,7 @@
         productTotals[name] = { qty: Number(row.quantity) || 0, revenue: Number(row.revenue) || 0 };
       });
       const supplierDebt=procs.reduce((a,p)=>a+getSupplierPayable(p),0);
+      const legacyUnallocatedBalance=procs.reduce((a,p)=>a+getLegacyUnallocatedBalance(p),0);
       const procurementSum=procs.reduce((a,p)=>a+procurementTotal(p),0);
       const packageStock=state.pkgStock||{},packageCosts=state.pkgCosts||{};
       if(verifiedQuestion==='Bu ay toplam satış cirom ne kadar?')return 'Bu ay kayıtlı satış cirosu ('+monthKey+'): '+money(totalFor(monthOrders));
@@ -5127,7 +5130,8 @@
       const lowSt = state.stock.filter(x => x.qty <= (Number(state.minStockThreshold) || 0)).map(x => `${x.name} (${x.qty})`);
 
       if (s.includes('borç') || s.includes('tedarik') || s.includes('vade')) {
-        return `Toplam açık üretici borcunuz ${fmtTRY(debt)}. Tedarik sekmesinden vade tarihlerini kontrol edebilirsiniz.`;
+        const legacyBalance = (state.procurements || []).reduce((sum,p)=>sum+getLegacyUnallocatedBalance(p),0);
+        return `Teyitli açık üretici borcunuz ${fmtTRY(debt)}. Eski kayıtlarda ödeme dağılımı doğrulanmamış bakiye ${fmtTRY(legacyBalance)}; bu tutar üretici borcuna eklenmedi. Tedarik sekmesinden kayıtları teyit edin.`;
       }
       if (s.includes('alacak') || s.includes('tahsilat') || s.includes('ciro')) {
         return `Ciro ${fmtTRY(rev)}, tahsilat ${fmtTRY(col)}, kalan alacak ${fmtTRY(Math.max(0, rev - col))}.`;
@@ -5217,6 +5221,7 @@
         goodsCost: Number(p.goodsCost) || 0, shipCost: Number(p.shipCost) || 0,
         pkgCost: Number(p.pkgCost) || 0, paidAmount: Number(p.paidAmount) || 0,
         supplierPaidAmount: Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? Number(p.supplierPaidAmount) || 0 : null,
+        legacyUnallocatedBalance: getLegacyUnallocatedBalance(p),
         paymentBasis: Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? 'raw-product-only' : 'legacy-all-in-unverified',
         dueDate: p.dueDate || ''
       }));

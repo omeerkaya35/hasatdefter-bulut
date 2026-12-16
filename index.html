@@ -1258,7 +1258,7 @@
             <input id="procUnitGoodsCost" type="number" step="0.01" min="0" value="300" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-[#4b5249] mb-1">Toptan Temin (₺)</label>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Ham Ürün Bedeli (₺)</label>
             <input id="procGoodsCost" type="number" step="0.01" min="0" required value="30000" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           </div>
           <div>
@@ -1282,7 +1282,7 @@
             <input id="procSupplier" type="text" placeholder="Örn: Ayvalık Kooperatifi" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-[#4b5249] mb-1">Ödenen Tutar (₺)</label>
+            <label class="block text-xs font-medium text-[#4b5249] mb-1">Üreticiye Ödenen (₺)</label>
             <input id="procPaid" type="number" step="10" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           </div>
           <div>
@@ -1300,10 +1300,13 @@
               <tr class="border-b border-[#e7e5de] text-xs uppercase text-[#60675e]">
                 <th class="py-2.5 pr-4">Üretici / Ürün</th>
                 <th class="py-2.5 px-3 text-right">Miktar (kg)</th>
-                <th class="py-2.5 px-3 text-right">Toplam</th>
-                <th class="py-2.5 px-3 text-right">Kalan Borç</th>
+                <th class="py-2.5 px-3 text-right">Ham Ürün</th>
+                <th class="py-2.5 px-3 text-right">Nakliye</th>
+                <th class="py-2.5 px-3 text-right">Nakliye Ambalajı</th>
+                <th class="py-2.5 px-3 text-right">Toplam Maliyet</th>
+                <th class="py-2.5 px-3 text-right">Üreticiye Kalan</th>
                 <th class="py-2.5 px-3">Vade</th>
-                <th class="py-2.5 px-3 text-right">Birim (₺/kg)</th>
+                <th class="py-2.5 px-3 text-right">Birim Maliyet (₺/kg)</th>
                 <th class="py-2.5 pl-3 text-right">İşlem</th>
               </tr>
             </thead>
@@ -4140,7 +4143,9 @@
       const list = state.procurements || [];
       tbody.innerHTML = list.map(p => {
         const total = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
-        const debt = Math.max(0, total - (Number(p.paidAmount) || 0));
+        // paidAmount means the amount paid directly to the raw-product supplier.
+        // Logistics expenses are included in stock cost, but not in supplier debt.
+        const supplierDebt = Math.max(0, (Number(p.goodsCost) || 0) - (Number(p.paidAmount) || 0));
         const unit = p.qty > 0 ? total / p.qty : 0;
         const batch = (state.stock || []).find(item => item.id === p.stockBatchId);
         const remaining = batch ? Math.max(0, Number(batch.qty) || 0) : 0;
@@ -4162,14 +4167,22 @@
                   <div>Başlangıç miktarı: ${Number(added).toLocaleString('tr-TR', {maximumFractionDigits:3})} kg</div>
                   <div>Tüketilen miktar: ${Number(consumed).toLocaleString('tr-TR', {maximumFractionDigits:3})} kg</div>
                   <div>Kalan parti stoğu: <strong>${Number(remaining).toLocaleString('tr-TR', {maximumFractionDigits:3})} kg</strong></div>
-                  <div>Parti birim maliyeti: ${fmtTRY(unit)} / kg</div>
-                  <div>Toplam parti maliyeti: ${fmtTRY(total)}</div>
+                  <div>Ham ürün bedeli: <strong>${fmtTRY(p.goodsCost)}</strong></div>
+                  <div>Nakliye gideri: ${fmtTRY(p.shipCost)}</div>
+                  <div>Nakliye ambalajı: ${fmtTRY(p.pkgCost)}</div>
+                  <div>Toplam edinim maliyeti: <strong>${fmtTRY(total)}</strong></div>
+                  <div>Üreticiye ödenen: ${fmtTRY(p.paidAmount)}</div>
+                  <div>Üreticiye kalan borç: <strong class="text-amberwarm-700">${fmtTRY(supplierDebt)}</strong></div>
+                  <div>Parti birim maliyeti (lojistik dahil): ${fmtTRY(unit)} / kg</div>
                 </div>
               </details>
             </td>
             <td class="py-3 px-3 text-right">${Number(p.qty).toLocaleString('tr-TR', { maximumFractionDigits: 2 })} kg</td>
-            <td class="py-3 px-3 text-right">${fmtTRY(total)}</td>
-            <td class="py-3 px-3 text-right ${debt > 0 ? 'text-amberwarm-700 font-semibold' : 'text-olive-800'}">${fmtTRY(debt)}</td>
+            <td class="py-3 px-3 text-right">${fmtTRY(p.goodsCost)}</td>
+            <td class="py-3 px-3 text-right">${fmtTRY(p.shipCost)}</td>
+            <td class="py-3 px-3 text-right">${fmtTRY(p.pkgCost)}</td>
+            <td class="py-3 px-3 text-right font-semibold">${fmtTRY(total)}</td>
+            <td class="py-3 px-3 text-right ${supplierDebt > 0 ? 'text-amberwarm-700 font-semibold' : 'text-olive-800'}">${fmtTRY(supplierDebt)}</td>
             <td class="py-3 px-3">${escapeHtml(p.dueDate || '-')}</td>
             <td class="py-3 px-3 text-right font-semibold text-olive-800">${fmtTRY(unit)} / kg</td>
             <td class="py-3 pl-3 text-right">
@@ -4177,7 +4190,7 @@
             </td>
           </tr>
         `;
-      }).join('') || '<tr><td colspan="7" class="py-4 text-sm text-[#60675e]">Henüz tedarik kaydı yok.</td></tr>';
+      }).join('') || '<tr><td colspan="10" class="py-4 text-sm text-[#60675e]">Henüz tedarik kaydı yok.</td></tr>';
     }
 
     const WASTE_PACKAGE_CAPACITY = {

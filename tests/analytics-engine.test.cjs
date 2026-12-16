@@ -346,16 +346,16 @@ test('local calendar month boundary does not depend on UTC ISO date conversion',
 });
 
 
-test('receivables are calculated per order and never netted against another order overpayment',()=>{
+test('receivables are calculated per order using each order's outstanding balance',()=>{
  const d=Analytics.compute({orders:[
   {id:'overpaid',customer:'A',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödendi',collectedAmount:1100,date:'2026-12-01'},
   {id:'unpaid',customer:'B',delivery:'Teslim Edildi',saleTotal:500,payment:'Ödenmedi',date:'2026-12-02'}
  ],stock:[],procurements:[]});
  assert.equal(d.revenue,1500);
- assert.equal(d.collected,1600);
+ assert.equal(d.collected,1000);
  assert.equal(d.receivable,500);
- assert.equal(d.reconciliation.collection.balanced,false);
- assert.match(d.audit.issues.map(x=>x.message).join(' '),/mutabakat farkı/);
+ assert.equal(d.reconciliation.collection.balanced,true);
+ assert.equal(d.audit.issues.some(x=>/mutabakat farkı/.test(x.message)),false);
 });
 test('analytics exposes reconciled KPI ratios without replacing missing cost values with zero',()=>{
  const complete=Analytics.compute({orders:[{

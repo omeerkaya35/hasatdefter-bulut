@@ -343,3 +343,39 @@ test('legacy generic dried fig waste is consolidated into Premium profitability,
   assert.equal(rows.find(row => row.product === 'Kuru İncir Duble Premium').wasteCost, 666.87);
   assert.equal(rows.find(row => row.product === 'Kuru İncir A3').wasteCost, 50);
 });
+
+
+test('finansal toplamlar ciro, maliyet, tahsilat ve alacak arasında çapraz mutabakat verir', () => {
+  const orders = [
+    {
+      delivery: 'Teslim Edildi', saleTotal: 1000, payment: 'Ödenmedi',
+      legacyPartialCollectedAmount: 250, stockDeducted: true,
+      lines: [{ product: 'Ceviz', qty: 2, qtyUnit: 'kg', pkg: 'Ambalajsız' }],
+      stockMovements: [{ stockId: 'walnut-1', product: 'Ceviz', category: 'Ceviz', qty: 2, cost: 100 }],
+      pkgCost: 0, shippingCost: 20
+    },
+    {
+      delivery: 'Teslim Edildi', saleTotal: 500, payment: 'Ödendi',
+      stockDeducted: true,
+      lines: [{ product: 'Ceviz', qty: 1, qtyUnit: 'kg', pkg: 'Ambalajsız' }],
+      stockMovements: [{ stockId: 'walnut-2', product: 'Ceviz', category: 'Ceviz', qty: 1, cost: 100 }],
+      pkgCost: 0, shippingCost: 10
+    },
+    { delivery: 'Teslim Edilmedi', saleTotal: 300, payment: 'Ödenmedi', stockDeducted: false }
+  ];
+  const metrics = Logic.calculateSalesFinancials(orders, [{ amount: 40 }], [{ costImpact: 15 }]);
+
+  assert.equal(metrics.revenue, 1500);
+  assert.equal(metrics.collected, 750);
+  assert.equal(metrics.receivable, 750);
+  assert.equal(metrics.revenue, metrics.collected + metrics.receivable);
+  assert.equal(metrics.undeliveredValue, 300);
+  assert.equal(metrics.productCost, 300);
+  assert.equal(metrics.packageCost, 0);
+  assert.equal(metrics.shippingCost, 30);
+  assert.equal(metrics.salesCost, metrics.productCost + metrics.packageCost + metrics.shippingCost);
+  assert.equal(metrics.salesProfit, metrics.revenue - metrics.salesCost);
+  assert.equal(metrics.totalCost, metrics.salesCost + metrics.operatingExpenseTotal + metrics.wasteCost);
+  assert.equal(metrics.netProfit, metrics.revenue - metrics.totalCost);
+  assert.equal(metrics.netProfit, 1115);
+});

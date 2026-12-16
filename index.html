@@ -461,6 +461,29 @@
       main { padding-left: 14px !important; padding-right: 14px !important; }
     }
 
+  
+    /* Balanced responsive refinements shared by desktop and Android */
+    [data-stock-batch], [data-product-detail] { cursor:pointer; }
+    [data-order-detail] { min-height:32px; padding:5px 3px; }
+    .card table { border-collapse:separate; border-spacing:0; }
+    @media (max-width: 767px) {
+      main { padding-left:12px !important; padding-right:12px !important; }
+      .card.p-5 { padding:14px; }
+      .card > div:has(> table), .card > div:has(table) { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+      .card table { min-width:620px; }
+      #panel-overview > .grid:first-child { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #panel-overview > .grid:first-child > .card:last-child { grid-column:1 / -1; }
+      #dashboardDetailModal { align-items:flex-end; padding:10px; }
+      #dashboardDetailModal > section { max-height:86dvh; border-radius:20px 20px 14px 14px; }
+      #dashboardDetailRows { max-height:calc(86dvh - 72px); }
+      button, [role="button"], select, input { touch-action:manipulation; }
+    }
+    @media (max-width: 390px) {
+      #panel-overview > .grid:first-child { gap:9px; }
+      #panel-overview > .grid:first-child > .card { padding:12px; }
+      #panel-overview .text-2xl { font-size:1.25rem; }
+    }
+
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -519,7 +542,7 @@
             <i data-lucide="package" class="w-4 h-4 text-olive-700"></i>
           </div>
           <p id="kpiStockValue" class="text-2xl font-bold mt-2 tracking-tight">₺0</p>
-          <p id="kpiStockMeta" class="text-xs text-[#60675e] mt-1">3 aktif ürün grubu</p>
+          <p id="kpiStockMeta" class="text-xs text-[#60675e] mt-1">3 aktif ürün grubu</p><div id="kpiStockComposition" class="mt-3 h-1.5 rounded-full bg-[#edf0e9] overflow-hidden"><div class="h-full bg-[#527451] rounded-full" style="width:100%"></div></div>
         </div>
         <div class="card p-5 cursor-pointer hover:border-olive-300 focus-within:ring-2 focus-within:ring-olive-200" role="button" tabindex="0" data-dashboard-detail="netProfit" aria-label="Gerçekleşen net kâr ayrıntılarını aç">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
@@ -527,7 +550,7 @@
             <i data-lucide="trending-up" class="w-4 h-4 text-olive-700"></i>
           </div>
           <p id="kpiNetProfit" class="text-2xl font-bold mt-2 tracking-tight text-olive-800">₺0</p>
-          <p id="kpiProfitMeta" class="text-xs text-[#60675e] mt-1">Teslim edilmiş satışlar · kayıtlı maliyetler</p>
+          <p id="kpiProfitMeta" class="text-xs text-[#60675e] mt-1">Teslim edilmiş satışlar · kayıtlı maliyetler</p><div class="mt-2 flex items-center justify-between gap-2"><svg id="kpiProfitSpark" viewBox="0 0 120 24" class="w-28 h-6" role="img" aria-label="Son altı haftanın net kâr eğilimi"></svg><span id="kpiProfitTrend" class="text-[10px] text-[#69766d]">Son 6 hafta</span></div>
         </div>
         <div class="card p-5 cursor-pointer hover:border-olive-300 focus-within:ring-2 focus-within:ring-olive-200" role="button" tabindex="0" data-dashboard-detail="margin" aria-label="Gerçekleşen net kâr marjı ayrıntılarını aç">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
@@ -535,7 +558,7 @@
             <i data-lucide="percent" class="w-4 h-4 text-amberwarm-600"></i>
           </div>
           <p id="kpiMargin" class="text-2xl font-bold mt-2 tracking-tight">0%</p>
-          <p id="kpiBreakEven" class="text-xs text-[#60675e] mt-1">Başabaş: ₺0</p>
+          <p id="kpiBreakEven" class="text-xs text-[#60675e] mt-1">Başabaş: ₺0</p><div class="mt-2 flex items-center justify-between gap-2"><svg id="kpiMarginSpark" viewBox="0 0 120 24" class="w-28 h-6" role="img" aria-label="Son altı haftanın kâr marjı eğilimi"></svg><span id="kpiMarginTrend" class="text-[10px] text-[#69766d]">Son 6 hafta</span></div>
         </div>
         <div class="card p-5 cursor-pointer hover:border-olive-300 focus-within:ring-2 focus-within:ring-olive-200" role="button" tabindex="0" data-dashboard-detail="tasks" aria-label="Açık görevler ve kritik stok uyarıları ayrıntılarını aç">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
@@ -551,7 +574,7 @@
             <i data-lucide="wallet" class="w-4 h-4 text-olive-700"></i>
           </div>
           <p id="kpiRevenue" class="text-2xl font-bold mt-2 tracking-tight">₺0</p>
-          <p id="kpiCollected" class="text-xs text-[#60675e] mt-1">Tahsilat: ₺0</p>
+          <p id="kpiCollected" class="text-xs text-[#60675e] mt-1">Tahsilat: ₺0</p><div class="mt-2 flex items-center justify-between gap-2"><svg id="kpiRevenueSpark" viewBox="0 0 120 24" class="w-28 h-6" role="img" aria-label="Son altı haftanın ciro eğilimi"></svg><span id="kpiRevenueTrend" class="text-[10px] text-[#69766d]">Son 6 hafta</span></div>
         </div>
       </div>
 
@@ -761,7 +784,7 @@
           </button>
         </div>
 
-                <div class="mb-4 p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] flex flex-wrap items-center gap-4">
+                <div id="stockSummaryGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4"></div><div class="mb-4 p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] flex flex-wrap items-center gap-4">
           <span class="text-xs font-semibold text-[#4b5249]">Stok Alarm Eşikleri:</span>
           <label class="flex items-center gap-2 text-xs text-[#60675e]">
             Ürün (kg)
@@ -1780,6 +1803,45 @@
       if (tabName === 'reports') { renderAnalysisQuestions(); renderAnalyticsCenter(); }
     }
 
+
+    function renderKpiTrendSparklines() {
+      const delivered = (state.orders || []).filter(order => order && order.delivery === 'Teslim Edildi');
+      const monday = date => { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); const day = (d.getDay()+6)%7; d.setDate(d.getDate()-day); d.setHours(0,0,0,0); return d; };
+      const currentWeek = monday(new Date());
+      const buckets = Array.from({length:6},(_,i)=>({start:new Date(currentWeek.getTime()-(5-i)*7*86400000),revenue:0,profit:0,complete:true}));
+      delivered.forEach(order=>{
+        const raw=order.orderDate||order.deliveryDate||order.date||(order.createdAt||'').slice(0,10);
+        const date=new Date(String(raw).slice(0,10)+'T12:00:00');
+        if(!Number.isFinite(date.getTime())) return;
+        const week=monday(date), index=buckets.findIndex(b=>b.start.getTime()===week.getTime());
+        if(index<0)return;
+        buckets[index].revenue+=Number(order.saleTotal)||0;
+        const profit=computeOrderNetProfit(order);
+        if(profit.net===null){buckets[index].complete=false;} else buckets[index].profit+=Number(profit.net)||0;
+      });
+      const draw=(id,values,color)=>{
+        const svg=document.getElementById(id);if(!svg)return;
+        if(!values.length||values.every(v=>v===0)){svg.innerHTML='<path d="M2 20 L118 20" stroke="#cbd5c8" stroke-width="1.5" fill="none"/>';return;}
+        const min=Math.min(0,...values),max=Math.max(1,...values),range=max-min||1;
+        const points=values.map((v,i)=>(4+i*112/(values.length-1||1))+','+(20-((v-min)/range)*16)).join(' ');
+        svg.innerHTML='<polyline points="'+points+'" fill="none" stroke="'+color+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+      };
+      draw('kpiRevenueSpark',buckets.map(b=>b.revenue),'#527451');
+      draw('kpiProfitSpark',buckets.map(b=>b.profit),'#c09a61');
+      draw('kpiMarginSpark',buckets.map(b=>b.revenue>0&&b.complete?b.profit/b.revenue*100:0),'#86a9bd');
+      const trend=(id,values,complete=true)=>{
+        const el=document.getElementById(id);if(!el)return;
+        const a=values[values.length-2]||0,b=values[values.length-1]||0;
+        if(!complete){el.textContent='Eksik maliyet';return;}
+        if(a===0){el.textContent='Son 6 hafta';return;}
+        const pct=(b-a)/Math.abs(a)*100;
+        el.textContent=(pct>0?'↑ ':pct<0?'↓ ':'→ ')+Math.abs(pct).toFixed(1)+'%';
+        el.className='text-[10px] '+(pct>0?'text-olive-700':pct<0?'text-amber-700':'text-[#69766d]');
+      };
+      trend('kpiRevenueTrend',buckets.map(b=>b.revenue));
+      trend('kpiProfitTrend',buckets.map(b=>b.profit),buckets.slice(-2).every(b=>b.complete));
+      trend('kpiMarginTrend',buckets.map(b=>b.revenue>0&&b.complete?b.profit/b.revenue*100:0),buckets.slice(-2).every(b=>b.complete));
+    }
     function renderAll() {
       const rawStockVal = state.stock.reduce((acc, item) => acc + item.qty * item.cost, 0);
       const pkgCatalogVal = Object.keys(state.pkgCosts || {}).reduce((a, k) => a + (Number(state.pkgCosts[k]) || 0) * (Number((state.pkgStock || {})[k]) || 0), 0);
@@ -1829,6 +1891,11 @@
       document.getElementById('kpiRevenue').textContent = fmtTRY(totalRevenue);
       document.getElementById('kpiCollected').textContent = `Tahsilat: ${fmtTRY(collected)} · Kalan: ${fmtTRY(remainingReceivable)}`;
       document.getElementById('kpiLowStock').textContent = `${lowStockItems.length + lowPkgCount} kritik stok uyarısı`;
+      const stockComposition=document.getElementById('kpiStockComposition');
+      if(stockComposition){const raw=Math.max(0,rawStockVal),total=raw+Math.max(0,pkgCatalogVal),pct=total>0?raw/total*100:100;stockComposition.innerHTML='<div class="h-full bg-[#527451] rounded-full" style="width:'+pct.toFixed(1)+'%"></div>';stockComposition.title='Ürün stok değeri '+fmtTRY(raw)+' · Ambalaj stok değeri '+fmtTRY(pkgCatalogVal);}
+      renderKpiTrendSparklines();
+      const stockSummary=document.getElementById('stockSummaryGrid');
+      if(stockSummary){const lotCount=(state.stock||[]).length,stockQty=(state.stock||[]).reduce((sum,item)=>sum+(Number(item.qty)||0),0),avgCost=stockQty>0?rawStockVal/stockQty:0;stockSummary.innerHTML=[['Aktif stok partisi',String(lotCount)],['Toplam fiziksel stok',stockQty.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg'],['Ağırlıklı ortalama maliyet',fmtTRY(avgCost)+' / kg']].map(([label,value])=>'<div class="rounded-xl border border-[#e7e9e1] bg-[#fbfcf9] p-3"><p class="text-[11px] text-[#758071]">'+label+'</p><p class="mt-1 text-base font-semibold text-[#26382b]">'+value+'</p></div>').join('');}
 
       // Calculator fields & output
       const c = state.calc;
@@ -1848,8 +1915,8 @@
       tbody.innerHTML = state.stock.map(item => {
         const isLow = item.qty <= (Number(state.minStockThreshold) || 0);
         return `
-          <tr>
-            <td class="py-3 pr-4 font-medium">${escapeHtml(item.name)}</td>
+          <tr data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button" class="cursor-pointer hover:bg-[#f7f8f4]">
+            <td class="py-3 pr-4 font-medium">${escapeHtml(item.name)}<span class="block text-[10px] font-normal text-[#758071]">Parti ayrıntısı için dokun</span></td>
             <td class="py-3 px-3 text-[#60675e]">${escapeHtml(item.category)}</td>
             <td class="py-3 px-3 text-right ${isLow ? 'text-amberwarm-700 font-semibold' : ''}">${Number(item.qty).toFixed(2)} kg</td>
             <td class="py-3 px-3 text-right">${fmtTRY(item.cost)}</td>
@@ -1971,6 +2038,53 @@
       ];
       return [];
     }
+
+    function showOrderDashboardDetail(orderId) {
+      const order=(state.orders||[]).find(item=>String(item.id)===String(orderId));if(!order)return;
+      const info=computeOrderNetProfit(order),lines=orderLinesOf(order);
+      openDashboardDetail('Sipariş ayrıntısı · '+(order.customer||'Müşteri'),[
+        'Müşteri: '+(order.customer||'—'),'Sipariş tarihi: '+(order.orderDate||order.date||'—'),
+        'Teslim tarihi: '+(order.deliveryDate||'—'),'Teslim durumu: '+(order.delivery||'—'),
+        'Ödeme durumu: '+(order.payment||'—'),'Sipariş cirosu: '+fmtTRY(order.saleTotal),
+        'Tahsilat: '+fmtTRY(getOrderCollected(order)),
+        'Kalan alacak: '+fmtTRY(Math.max(0,(Number(order.saleTotal)||0)-getOrderCollected(order))),
+        'Ürün satırları:',...lines.map(line=>(line.product||order.product||'Ürün')+' · '+Number(line.qty||0).toLocaleString('tr-TR',{maximumFractionDigits:2})+' '+(line.qtyUnit||(line.product==='Zeytinyağı'?'L':'kg'))+' · '+fmtTRY((Number(line.qty)||0)*(Number(line.unitPrice)||0))),
+        'FIFO ürün maliyeti: '+(info.productCost===null?'Eksik':fmtTRY(info.productCost)),
+        'Ambalaj gideri: '+fmtTRY(info.pkgCost),'Satış nakliyesi: '+fmtTRY(info.ship),
+        'Net kâr: '+(info.net===null?'Eksik maliyet':fmtTRY(info.net)),
+        'FIFO hareket adedi: '+(Array.isArray(order.stockMovements)?order.stockMovements.length:0),
+        'Bu görünüm salt okunurdur; sipariş kaydını değiştirmez.'
+      ]);
+    }
+    function showStockBatchDetail(batchId) {
+      const batch=(state.stock||[]).find(item=>String(item.id)===String(batchId));if(!batch)return;
+      const procurement=(state.procurements||[]).find(item=>String(item.id)===String(batch.procurementId)||String(item.stockBatchId)===String(batch.id));
+      const initial=procurement?Number(procurement.stockQtyAdded||procurement.qty||0):Number(batch.qty)||0;
+      const remaining=Number(batch.qty)||0,consumed=Math.max(0,initial-remaining);
+      openDashboardDetail((batch.batchCode||batch.name||'Stok partisi')+' · parti ayrıntısı',[
+        'Ürün: '+(batch.category||batch.name||'—'),'Parti adı: '+(batch.batchName||'—'),
+        'Parti kodu: '+(batch.batchCode||'Tarihsel kayıt'),
+        'Tedarikçi: '+(batch.supplier||(procurement&&procurement.supplier)||'—'),
+        'Tedarik tarihi: '+(batch.procurementDate||(procurement&&procurement.procurementDate)||'—'),
+        'Başlangıç miktarı: '+initial.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg',
+        'Tüketilen miktar: '+consumed.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg',
+        'Kalan miktar: '+remaining.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg',
+        'Birim FIFO maliyeti: '+fmtTRY(batch.cost),
+        'Kalan stok değeri: '+fmtTRY(remaining*(Number(batch.cost)||0)),
+        'Tedarik toplamı: '+(procurement?fmtTRY(procurementTotal(procurement)):'Tedarik bağlantısı yok'),
+        'Tedarikçi borcu: '+(procurement?fmtTRY(Math.max(0,procurementTotal(procurement)-(Number(procurement.paidAmount)||0))):'—'),
+        'Parti geçmişi salt okunur gösterilir; FIFO tüketim sırası değiştirilmez.'
+      ]);
+    }
+    document.addEventListener('click',event=>{
+      const orderButton=event.target.closest('[data-order-detail]');
+      if(orderButton){event.preventDefault();showOrderDashboardDetail(orderButton.dataset.orderDetail);return;}
+      const batchRow=event.target.closest('[data-stock-batch]');
+      if(batchRow){showStockBatchDetail(batchRow.dataset.stockBatch);}
+    });
+    document.addEventListener('keydown',event=>{
+      if((event.key==='Enter'||event.key===' ')&&event.target.matches('[data-stock-batch]')){event.preventDefault();event.target.click();}
+    });
     function showProductDashboardDetail(productName) {
       const row = HasatLogic.aggregateProductProfitability(
         state.orders || [], state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}
@@ -2896,7 +3010,7 @@
             </td>
             <td class="py-3 px-3 text-right font-semibold ${info.net === null ? 'text-amber-700' : (info.net >= 0 ? 'text-olive-800' : 'text-red-700')}">${info.net === null ? 'Maliyet eksik' : fmtTRY(info.net)}</td>
             <td class="py-3 pl-3 text-right whitespace-nowrap space-x-2">
-              <button type="button" data-copy-order="${o.id}" class="text-xs text-olive-700 hover:underline">Fiş</button>
+              <button type="button" data-order-detail="${o.id}" class="text-xs text-olive-700 hover:underline">Detay</button><button type="button" data-copy-order="${o.id}" class="text-xs text-olive-700 hover:underline">Fiş</button>
               ${canEdit ? `<button type="button" data-edit-order="${o.id}" class="text-xs text-olive-700 hover:underline">Düzenle</button>` : ''}
               <button type="button" data-del-order="${o.id}" class="text-xs text-red-700 hover:underline">Sil</button>
             </td>

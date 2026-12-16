@@ -22,6 +22,9 @@ assert.match(html, /<script src="\.\/app-logic\.js"><\/script>/, 'app-logic.js m
 assert.match(html, /<script src="\.\/analytics-engine\.js"><\/script>/, 'Analytics engine must load before app code');
 assert.match(html, /id="orderForm"/, 'Order form must exist');
 assert.match(html, /id="procForm"/, 'Procurement form must exist');
+assert.match(html, /id="analyticsTrendGranularity"/, 'Analytics trend must expose daily, weekly and monthly views');
+assert.match(html, /data-analytics-audit-index/, 'Audit findings must be individually actionable');
+assert.match(analytics, /function aggregateTrend\(/, 'Analytics engine must provide tested calendar-bucket aggregation');
 assert.match(html, /data-line-unit="\$\{isOil \? 'L' : 'kg'\}"/, 'Order quantity unit must be explicit');
 assert.match(html, /normalizeState\(candidate\)/, 'JSON import must use state normalization');
 assert.match(html, /localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(state\)\)/, 'Local persistence must be implemented');

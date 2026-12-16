@@ -419,3 +419,36 @@ test('product quantity aggregation preserves units and refuses to add unlike uni
  assert.equal(result.status,'incomplete');
  assert.match(result.detail,/farklı miktar birimleri/i);
 });
+
+
+test('trend aggregation supports daily, Monday-based weekly, and monthly views',()=>{
+ const orders=[
+  {id:'t1',delivery:'Teslim Edildi',saleTotal:125,date:'2026-11-30'},
+  {id:'t2',delivery:'Teslim Edildi',saleTotal:75,date:'2026-12-01'},
+  {id:'t3',delivery:'Teslim Edildi',saleTotal:300,date:'2026-12-07'},
+  {id:'t4',delivery:'Teslim Edildi',saleTotal:500,date:'2026-12-14'},
+  {id:'t5',delivery:'Teslim Edilmedi',saleTotal:900,date:'2026-12-15'}
+ ];
+ const daily=Analytics.aggregateTrend(orders,'day');
+ assert.equal(daily.length,4);
+ assert.deepEqual(daily.map(x=>x.key),['2026-11-30','2026-12-01','2026-12-07','2026-12-14']);
+ assert.equal(daily[0].revenue,125);
+ const weekly=Analytics.aggregateTrend(orders,'week');
+ assert.equal(weekly.length,3);
+ assert.deepEqual(weekly.map(x=>x.startDate),['2026-11-30','2026-12-07','2026-12-14']);
+ assert.equal(weekly[0].revenue,200);
+ assert.equal(weekly[0].orderCount,2);
+ assert.equal(weekly[0].endDate,'2026-12-06');
+ const monthly=Analytics.aggregateTrend(orders,'month');
+ assert.equal(monthly.length,2);
+ assert.deepEqual(monthly.map(x=>x.key),['2026-11','2026-12']);
+ assert.equal(monthly[1].revenue,875);
+ assert.equal(monthly[1].orderCount,3);
+});
+
+test('trend aggregation applies bounded history limits and defaults unknown granularity to monthly',()=>{
+ const orders=[];
+ for(let day=1;day<=15;day++)orders.push({id:'d'+day,delivery:'Teslim Edildi',saleTotal:day,date:'2026-12-'+String(day).padStart(2,'0')});
+ assert.equal(Analytics.aggregateTrend(orders,'day',{limit:5}).length,5);
+ assert.equal(Analytics.aggregateTrend(orders,'unknown').length,1);
+});

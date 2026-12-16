@@ -7,6 +7,33 @@ const lines=o=>A(o&&o.lines).length?o.lines:[o||{}], delivered=o=>o&&o.delivery=
 const paid=o=>typeof L.getOrderCollected==='function'?L.getOrderCollected(o):(o&&o.payment==='Ödendi'?N(o.saleTotal):Math.min(N(o&&o.saleTotal),N(o&&o.legacyPartialCollectedAmount)));
 const product=s=>{const x=norm(s);if(x==='zeytinyagi'||x==='zeytinyagi (natürel sizma)')return 'Zeytinyağı';if(x==='ceviz')return 'Ceviz';if(x==='kuru incir a3'||x==='incir a3'||x==='a3')return 'Kuru İncir A3';if(x==='kuru incir duble premium')return 'Kuru İncir Duble Premium';return String(s||'Diğer').trim();};
 function filterPeriod(rows,p){if(!p||p==='all')return A(rows);const end=new Date(),start=new Date(end);if(p==='month')start.setDate(1);else if(p==='year')start.setMonth(0,1);else start.setDate(end.getDate()-(p==='7d'?6:p==='30d'?29:89));const key=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day;},s=key(start),e=key(end);return A(rows).filter(o=>{const k=date(o);return k&&k>=s&&k<=e;});}
+function aggregateTrend(rows,granularity='month',options={}){
+ const mode=['day','week','month'].includes(granularity)?granularity:'month';
+ const defaults={day:30,week:12,month:12};
+ const requested=Number(options.limit);
+ const limit=Number.isFinite(requested)&&requested>0?Math.min(366,Math.floor(requested)):defaults[mode];
+ const pad=n=>String(n).padStart(2,'0');
+ const keyOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+ const parse=d=>{const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return null;const x=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return Number.isNaN(x.getTime())?null:x;};
+ const dateLabel=d=>pad(d.getDate())+'.'+pad(d.getMonth()+1);
+ const buckets=new Map();
+ A(rows).forEach(order=>{
+  if(!delivered(order))return;
+  const raw=date(order),day=parse(raw);if(!day)return;
+  let start=new Date(day.getFullYear(),day.getMonth(),day.getDate()),end=new Date(start),key;
+  if(mode==='week'){const offset=(start.getDay()+6)%7;start.setDate(start.getDate()-offset);end=new Date(start);end.setDate(end.getDate()+6);key=keyOf(start);}
+  else if(mode==='month'){start=new Date(start.getFullYear(),start.getMonth(),1);end=new Date(start.getFullYear(),start.getMonth()+1,0);key=start.getFullYear()+'-'+pad(start.getMonth()+1);}
+  else key=keyOf(start);
+  if(!buckets.has(key)){
+   const label=mode==='month'
+    ?new Intl.DateTimeFormat('tr-TR',{month:'short',year:'numeric'}).format(start)
+    :mode==='week'?dateLabel(start)+'–'+dateLabel(end):dateLabel(start);
+   buckets.set(key,{key,startDate:keyOf(start),endDate:keyOf(end),label,revenue:0,orderCount:0,orders:[]});
+  }
+  const bucket=buckets.get(key);bucket.revenue+=Math.max(0,N(order.saleTotal));bucket.orderCount++;bucket.orders.push(order);
+ });
+ return [...buckets.values()].sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(-limit).map(bucket=>({...bucket,revenue:M(bucket.revenue)}));
+}
 function fmtAudit(v){return new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2}).format(N(v));}
 function audit(state,d){const issues=[],ids=new Set();A(state.orders).forEach((o,i)=>{const id=String(o.id||'');if(id&&ids.has(id))issues.push(['high','Aynı sipariş kimliği birden fazla kez kullanılmış: '+id]);if(id)ids.add(id);if(!date(o))issues.push(['medium','Tarihi eksik sipariş: '+(o.customer||id||i)]);if(N(o.saleTotal)<0)issues.push(['high','Negatif satış tutarı: '+(o.customer||id||i)]);if(paid(o)>N(o.saleTotal)+.01)issues.push(['high','Tahsilat tutarı sipariş toplamını aşıyor: '+(o.customer||id||i)]);if(delivered(o)){const ms=A(o.stockMovements),valid=ms.filter(m=>m&&!m.missingCost&&N(m.qty)>0&&N(m.cost)>0);if(o.stockDeducted!==true)issues.push(['high','Teslim edilmiş siparişte stok düşümü işaretli değil: '+(o.customer||id||i)]);if(!ms.length||valid.length!==ms.length||A(o.costExceptions).length)issues.push(['medium','FIFO maliyet bağlantısı eksik: '+(o.customer||id||i)]);if(typeof L.hasRecordedPackageCost==='function'&&!L.hasRecordedPackageCost(o))issues.push(['medium','Ambalaj maliyeti doğrulanamıyor: '+(o.customer||id||i)]);const lr=lines(o).reduce((s,l)=>s+N(l.qty)*N(l.unitPrice),0);if(lines(o).length>1&&lr>0&&Math.abs(lr-N(o.saleTotal))>1)issues.push(['medium','Sipariş toplamı ile ürün satırları cirosu farklı: '+(o.customer||id||i)]);}});
 d.stock.forEach(x=>{if(x.qty<0)issues.push(['high','Negatif stok: '+x.name]);if(N(x.cost)<0)issues.push(['high','Negatif birim maliyet: '+x.name]);});Object.entries(state.pkgStock||{}).forEach(([name,qty])=>{if(N(qty)<0)issues.push(['high','Negatif ambalaj stoğu: '+name]);});A(state.consignments).forEach(c=>{const sent=N(c.sentQty),sold=N(c.soldQty),returned=N(c.returnedQty);if(sold<0||returned<0||sent<0||sold+returned>sent+0.000001)issues.push(['high','Konsinye miktarları verilen miktarla uyuşmuyor: '+(c.partner||c.id||'Bayi')]);});
@@ -200,5 +227,5 @@ function explain(question,state={},opts={}){
  };
 }
 
-return Object.freeze({compute,answer,audit,filterPeriod,resolveIntent,explain,version:'2.0.0'});
+return Object.freeze({compute,answer,audit,filterPeriod,aggregateTrend,resolveIntent,explain,version:'2.1.0'});
 });

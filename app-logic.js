@@ -240,10 +240,18 @@
       if (qty <= 0 || product === 'Ceviz') return false;
       return Boolean(line.pkg) && line.pkg !== 'Ambalajsız' && !isReturnableContainer(line.pkg);
     });
+    const snapshotsComplete = lines.length > 0 && lines.every(line =>
+      line && line.pkgCostSnapshot !== null && line.pkgCostSnapshot !== '' &&
+      Number.isFinite(Number(line.pkgCostSnapshot)) && Number(line.pkgCostSnapshot) >= 0);
+    const snapshotTotal = snapshotsComplete
+      ? lines.reduce((sum, line) => sum + Number(line.pkgCostSnapshot), 0) : null;
     const cost = order && order.pkgCost;
-    const hasNumericCost = cost !== null && cost !== '' && Number.isFinite(Number(cost)) && Number(cost) >= 0;
+    const hasOrderCost = cost !== null && cost !== '' && Number.isFinite(Number(cost)) && Number(cost) >= 0;
+    const recordedCost = snapshotsComplete ? snapshotTotal : (hasOrderCost ? Number(cost) : null);
+    // Prefer immutable line-level sale-time snapshots when every line has one.
+    // Legacy orders continue to use their order-level package-cost total.
     // Returnable bulk drums are not a packaging expense; zero cost is valid.
-    return hasNumericCost && (!disposablePackagingUsed || Number(cost) > 0);
+    return recordedCost !== null && (!disposablePackagingUsed || recordedCost > 0);
   }
 
   function getValidCostMovements(order) {
@@ -462,7 +470,10 @@
         const moved = movementQuantities[product] || 0;
         if (expected > 0 && Math.abs(moved - expected) >= 0.001) productAttributionIncomplete = true;
       }
-      const packageTotal = Math.max(0, Number(order.pkgCost) || 0);
+      const hasCompletePackageSnapshots = lineData.length > 0 && lineData.every(item => item.hasPackageSnapshot);
+      const packageTotal = hasCompletePackageSnapshots
+        ? lineData.reduce((sum, item) => sum + Math.max(0, Number(item.line.pkgCostSnapshot) || 0), 0)
+        : Math.max(0, Number(order.pkgCost) || 0);
       const usesDisposablePackaging = lineData.some(item =>
         item.qty > 0 && item.product !== 'Ceviz' && Boolean(item.line.pkg) &&
         item.line.pkg !== 'Ambalajsız' && !isReturnableContainer(item.line.pkg));

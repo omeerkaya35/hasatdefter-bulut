@@ -258,11 +258,27 @@
     const exceptions = Array.isArray(order && order.costExceptions) ? order.costExceptions : [];
     const lines = Array.isArray(order && order.lines) && order.lines.length
       ? order.lines : [order || {}];
+    const productLabels = lines.map(line =>
+      String(line && (line.product || (order && order.product)) || '').trim());
+    const hasAnyProductIdentity = productLabels.some(Boolean);
+    const hasCompleteProductIdentity = productLabels.every(Boolean);
+    // Older records may contain only aggregate FIFO quantities and no product
+    // label at all. Preserve their historical order-wide reconciliation; a
+    // partially labelled record is ambiguous and must not be treated as complete.
+    if (!hasAnyProductIdentity) {
+      const expected = lines.reduce((sum, line) => sum + orderLineStockQty(line || {}), 0);
+      const moved = movements.reduce((sum, movement) =>
+        sum + Math.max(0, Number(movement && movement.qty) || 0), 0);
+      return order && order.stockDeducted === true && movements.length > 0 &&
+        exceptions.length === 0 && getValidCostMovements(order).length === movements.length &&
+        Math.abs(moved - expected) < 0.001;
+    }
+    if (!hasCompleteProductIdentity) return false;
     const expectedByProduct = new Map();
-    for (const line of lines) {
-      const product = String(line && (line.product || (order && order.product)) || '').trim();
-      const qty = orderLineStockQty(line || {});
-      if (!product || qty < 0) return false;
+    for (let index = 0; index < lines.length; index += 1) {
+      const product = productLabels[index];
+      const qty = orderLineStockQty(lines[index] || {});
+      if (qty < 0) return false;
       expectedByProduct.set(product, (expectedByProduct.get(product) || 0) + qty);
     }
     const movedByProduct = new Map();

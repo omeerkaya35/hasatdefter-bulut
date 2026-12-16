@@ -379,3 +379,27 @@ test('finansal toplamlar ciro, maliyet, tahsilat ve alacak arasında çapraz mut
   assert.equal(metrics.netProfit, metrics.revenue - metrics.totalCost);
   assert.equal(metrics.netProfit, 1115);
 });
+
+
+test('FIFO movement stock-card label does not override matching canonical product category in profitability',()=>{
+ const order={
+  delivery:'Teslim Edildi',stockDeducted:true,saleTotal:3000,pkgCost:0,shippingCost:0,
+  lines:[
+   {product:'Zeytinyağı',qty:5,qtyUnit:'L',pkg:'Ambalajsız',unitPrice:400},
+   {product:'Ceviz',qty:2,qtyUnit:'kg',pkg:'',unitPrice:500}
+  ],
+  stockMovements:[
+   {product:'Zeytinyağı (Tedarik Partisi 001)',category:'Zeytinyağı',name:'Parti 001',qty:4.55,cost:200},
+   {product:'Ceviz (Tedarik Partisi 002)',category:'Ceviz',name:'Parti 002',qty:2,cost:300}
+  ]
+ };
+ const rows=Logic.aggregateProductProfitability([order],[],[],{});
+ const oil=rows.find(row=>row.product==='Zeytinyağı');
+ const walnut=rows.find(row=>row.product==='Ceviz');
+ assert.equal(oil.incompleteOrders,0);
+ assert.equal(walnut.incompleteOrders,0);
+ assert.equal(oil.productCost,910);
+ assert.equal(walnut.productCost,600);
+ assert.equal(oil.profit,2000-910);
+ assert.equal(walnut.profit,1000-600);
+});

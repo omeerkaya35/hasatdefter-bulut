@@ -1297,3 +1297,74 @@ test('dealer net sale uses the standard customer order, FIFO stock, packaging an
   assert.equal(state.stock[0].qty,5.45);
   assert.equal(state.pkgStock['5L Teneke'],3);
 });
+
+
+test('silinen teslim edilmiş siparişin FIFO ve ambalaj stoğu yalnızca bir kez geri yüklenir', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 5.45, cost: 200 }],
+    pkgStock: { '5L Teneke': 59 },
+    orders: [{
+      id: 'order-delete-1', customer: 'Test', product: 'Zeytinyağı', qty: 5, qtyUnit: 'L',
+      lines: [{ product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', pkgCount: 1 }],
+      saleTotal: 2000, delivery: 'Teslim Edildi', stockDeducted: true,
+      stockMovements: [{ stockId: 'oil-batch', category: 'Zeytinyağı', product: 'Zeytinyağı', qty: 4.55, cost: 200 }],
+      pkgCost: 145
+    }]
+  });
+  const click = () => harness.el('orderTableBody').handlers.click({
+    target: { closest: () => ({ dataset: { delOrder: 'order-delete-1' } }) }
+  });
+  click();
+  let state = harness.getState();
+  assert.equal(state.orders.length, 0);
+  assert.equal(state.stock.find(x => x.id === 'oil-batch').qty, 10);
+  assert.equal(state.pkgStock['5L Teneke'], 60);
+
+  click();
+  state = harness.getState();
+  assert.equal(state.orders.length, 0);
+  assert.equal(state.stock.find(x => x.id === 'oil-batch').qty, 10);
+  assert.equal(state.pkgStock['5L Teneke'], 60);
+});
+
+test('tüketilmiş tedarik partisi silinemez; stok ve tedarik kaydı korunur', () => {
+  const harness = createHarness({
+    procurements: [{
+      id: 'proc-delete-1', product: 'Zeytinyağı', qty: 10, stockQtyAdded: 10,
+      stockBatchId: 'stock_proc-delete-1', goodsCost: 2000
+    }],
+    stock: [{
+      id: 'stock_proc-delete-1', category: 'Zeytinyağı', qty: 7, cost: 200,
+      procurementId: 'proc-delete-1'
+    }]
+  });
+  harness.el('procTableBody').handlers.click({ target: { dataset: { delProc: 'proc-delete-1' } } });
+  const state = harness.getState();
+  assert.equal(state.procurements.length, 1);
+  assert.equal(state.stock.length, 1);
+  assert.equal(state.stock[0].qty, 7);
+});
+
+test('kalan stoğu bulunan tedarik partisi silinince yalnızca ilgili parti kaldırılır', () => {
+  const harness = createHarness({
+    procurements: [{
+      id: 'proc-delete-2', product: 'Zeytinyağı', qty: 10, stockQtyAdded: 10,
+      stockBatchId: 'stock_proc-delete-2', goodsCost: 2000
+    }],
+    stock: [
+      { id: 'stock_proc-delete-2', category: 'Zeytinyağı', qty: 10, cost: 200, procurementId: 'proc-delete-2' },
+      { id: 'other-batch', category: 'Zeytinyağı', qty: 4, cost: 210, procurementId: 'other-proc' }
+    ]
+  });
+  const click = () => harness.el('procTableBody').handlers.click({
+    target: { dataset: { delProc: 'proc-delete-2' } }
+  });
+  click();
+  let state = harness.getState();
+  assert.equal(state.procurements.length, 0);
+  assert.deepEqual(state.stock.map(x => x.id), ['other-batch']);
+  click();
+  state = harness.getState();
+  assert.equal(state.procurements.length, 0);
+  assert.deepEqual(state.stock.map(x => x.id), ['other-batch']);
+});

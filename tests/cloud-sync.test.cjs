@@ -25,7 +25,7 @@ function makeClient() {
         return { data: { subscription: { unsubscribe() {} } } };
       },
       async getSession() { return { data: { session: null }, error: null }; },
-      async signInWithPassword() {
+      async signInWithPassword({ email } = {}) {
         const session = { user: { id: String(email || '').startsWith('second') ? 'user-2' : 'user-1', email: email || 'owner@example.test' } };
         if (authListener) authListener('SIGNED_IN', session);
         return { data: { session, user: session.user }, error: null };

@@ -134,7 +134,10 @@
         });
     }
 
-    async function saveNow() {
+    let saveInFlight = null;
+    let saveQueued = false;
+
+    async function performSaveNow() {
       if (!user) throw new Error('Önce HasatDefter hesabıyla giriş yapın.');
       if (!cloudInitialized) throw new Error('Bulutta henüz ana kayıt yok. Eski cihaz verisi otomatik veya elle üzerine yazılamaz; önce doğru bulut yedeği belirlenmelidir.');
       if (applyingRemote) return { skipped: true };
@@ -161,6 +164,23 @@
       cloudInitialized = true;
       publishStatus('connected', 'Tüm değişiklikler buluta kaydedildi.');
       return saved;
+    }
+
+    // Serialize manual and debounced writes; coalesce concurrent requests.
+    function saveNow() {
+      if (saveInFlight) {
+        saveQueued = true;
+        return saveInFlight;
+      }
+      saveInFlight = (async () => {
+        let result = await performSaveNow();
+        while (saveQueued) {
+          saveQueued = false;
+          result = await performSaveNow();
+        }
+        return result;
+      })().finally(() => { saveInFlight = null; });
+      return saveInFlight;
     }
 
     function scheduleSave() {

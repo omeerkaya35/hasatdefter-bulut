@@ -173,12 +173,17 @@
         return saveInFlight;
       }
       saveInFlight = (async () => {
-        let result = await performSaveNow();
-        while (saveQueued) {
+        try {
+          let result = await performSaveNow();
+          while (saveQueued) {
+            saveQueued = false;
+            result = await performSaveNow();
+          }
+          return result;
+        } catch (error) {
           saveQueued = false;
-          result = await performSaveNow();
+          throw error;
         }
-        return result;
       })().finally(() => { saveInFlight = null; });
       return saveInFlight;
     }

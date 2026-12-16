@@ -262,6 +262,50 @@ test('ceviz için otomatik poşet maliyeti ve ambalaj adedi hesaplanmaz', () => 
   }), true);
 });
 
+test('çok ürünlü siparişte toplam FIFO miktarı tutsa bile ürün bazlı parti kayması maliyeti eksik sayılır', () => {
+  const order = {
+    delivery: 'Teslim Edildi',
+    stockDeducted: true,
+    saleTotal: 3000,
+    pkgCost: 0,
+    lines: [
+      { product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: 'Ambalajsız', unitPrice: 400 },
+      { product: 'Ceviz', qty: 2, qtyUnit: 'kg', pkg: '', unitPrice: 500 }
+    ],
+    // Total movement quantity is 6.55 kg, but the product identities are reversed.
+    stockMovements: [
+      { stockId: 'oil', category: 'Zeytinyağı', qty: 2, cost: 200 },
+      { stockId: 'walnut', category: 'Ceviz', qty: 4.55, cost: 300 }
+    ]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), true);
+  const result = Logic.calculateSalesFinancials([order], [], []);
+  assert.equal(result.costDataComplete, false);
+  assert.equal(result.incompleteCostOrders, 1);
+  assert.equal(result.netProfit, null);
+});
+
+test('FIFO maliyet mutabakatı doğru ürün ve miktar eşleşmesinde tamamlanır', () => {
+  const order = {
+    delivery: 'Teslim Edildi',
+    stockDeducted: true,
+    saleTotal: 3000,
+    pkgCost: 0,
+    lines: [
+      { product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: 'Ambalajsız', unitPrice: 400 },
+      { product: 'Ceviz', qty: 2, qtyUnit: 'kg', pkg: '', unitPrice: 500 }
+    ],
+    stockMovements: [
+      { stockId: 'oil', category: 'Zeytinyağı', qty: 4.55, cost: 200 },
+      { stockId: 'walnut', category: 'Ceviz', qty: 2, cost: 300 }
+    ]
+  };
+  const result = Logic.calculateSalesFinancials([order], [], []);
+  assert.equal(result.costDataComplete, true);
+  assert.equal(result.productCost, 1510);
+  assert.equal(result.netProfit, 1490);
+});
+
 test('A3 maliyet istisnası bulunan siparişten kesin kâr üretilmez', () => {
   const order = {
     delivery: 'Teslim Edildi', stockDeducted: true, saleTotal: 1000, pkgCost: 0,

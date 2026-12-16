@@ -34,6 +34,10 @@ test('ambalaj adetleri ürün ve gerçek miktara göre hesaplanır', () => {
   assert.equal(Logic.getPackageCount('Zeytinyağı', 5, '5L Teneke'), 1);
   assert.equal(Logic.getOilPkgCapacity('3L Teneke'), 3);
   assert.equal(Logic.getPackageCount('Zeytinyağı', 6, '3L Teneke'), 2);
+  assert.equal(Logic.getPackageCount('Zeytinyağı', 80, '80L İade Bidon'), 1);
+  assert.equal(Logic.getPackageCount('Zeytinyağı', 160, '80L İade Bidon'), 2);
+  assert.equal(Logic.getOilPkgCapacity('80L İade Bidon'), 80);
+  assert.equal(Logic.isReturnableContainer('80L İade Bidon'), true);
   assert.equal(Logic.getPackageCount('Zeytinyağı', 5, '750 ml Cam Şişe'), 7);
   assert.equal(Logic.getPackageCount('Kuru İncir Duble Premium', 1.2, '1 kg Sızdırmaz Kap'), 2);
   assert.equal(Logic.getPackageCount('Ceviz', 4.5, ''), 0);
@@ -211,6 +215,15 @@ test('tek satırlı siparişte gerçekleşen birim fiyat ile sipariş toplamı u
   assert.notEqual(rows.Ceviz.revenue, 90);
 });
 
+
+test('80L iade bidonu tek kullanımlık ambalaj maliyeti sayılmaz', () => {
+  const order = {
+    product: 'Zeytinyağı', qty: 80, qtyUnit: 'L', pkg: '80L İade Bidon',
+    pkgCost: 0,
+    lines: [{ product: 'Zeytinyağı', qty: 80, qtyUnit: 'L', pkg: '80L İade Bidon', pkgCostSnapshot: 0 }]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), true);
+});
 
 test('ambalaj kullanıldığı halde kayıtlı ambalaj maliyeti sıfırsa net kâr kesinleştirilmez', () => {
   const order = {

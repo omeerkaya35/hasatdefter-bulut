@@ -4854,7 +4854,7 @@
       const grouped=new Map();
       d.selected.forEach(order=>{
         const raw=String(order.orderDate||order.date||order.deliveryDate||(order.createdAt||'').slice(0,10)||'').slice(0,10);
-        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(raw))return;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return;
         const parsed=new Date(raw+'T12:00:00');
         if(!Number.isFinite(parsed.getTime()))return;
         let key,label;

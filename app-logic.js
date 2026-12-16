@@ -13,6 +13,7 @@
     '3L Teneke': 3,
     '5L PET Şişe': 5,
     '5L Teneke': 5,
+    '80L İade Bidon': 80,
     'Ambalajsız': 1
   });
   const FIG_PACKAGE_CAPACITIES = Object.freeze({

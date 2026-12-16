@@ -403,3 +403,20 @@ test('FIFO movement stock-card label does not override matching canonical produc
  assert.equal(oil.profit,2000-910);
  assert.equal(walnut.profit,1000-600);
 });
+
+
+test('line-level sale-time package cost snapshots satisfy completeness without order-level pkgCost',()=>{
+ const order={
+  delivery:'Teslim Edildi',stockDeducted:true,saleTotal:2000,shippingCost:0,
+  lines:[{product:'Zeytinyağı',qty:5,qtyUnit:'L',pkg:'5L Teneke',pkgCount:1,unitPrice:400,pkgCostSnapshot:120}],
+  stockMovements:[{product:'Zeytinyağı',category:'Zeytinyağı',qty:4.55,cost:200}]
+ };
+ assert.equal(Logic.hasRecordedPackageCost(order),true);
+ const rows=Logic.aggregateProductProfitability([order],[],[],{});
+ const oil=rows.find(row=>row.product==='Zeytinyağı');
+ assert.ok(oil);
+ assert.equal(oil.packageCost,120);
+ assert.equal(oil.productCost,910);
+ assert.equal(oil.incompleteOrders,0);
+ assert.equal(oil.profit,970);
+});

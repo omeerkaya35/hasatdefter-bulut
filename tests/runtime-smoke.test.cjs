@@ -91,6 +91,7 @@ function createHarness(seedState = {}, now = new Date()) {
     getStorageItem(key) { return storage.get(key) || null; },
     getStorageKeys() { return [...storage.keys()]; },
     setPromptResponses(values) { promptResponses.push(...values); },
+    setAnalyticsEngine(engine) { window.HasatAnalytics = engine; },
     el(id) { return document.getElementById(id); }
   };
 }
@@ -1463,4 +1464,42 @@ test('başka tedarik kaydına ait stok partisi yanlış kaydı silmeye veya düz
   assert.equal(state.procurements.length, 1);
   assert.equal(state.stock.length, 1);
   assert.equal(state.stock[0].id, 'shared-stock-id');
+});
+
+
+test('analysis catalog falls through to the verified analytics engine for supported questions', () => {
+  const harness = createHarness({
+    orders: [{
+      id: 'analysis-order-1',
+      customer: 'Test Customer',
+      product: 'Zeytinyağı',
+      qty: 5,
+      qtyUnit: 'L',
+      saleTotal: 2000,
+      delivery: 'Teslim Edildi',
+      payment: 'Ödendi',
+      collectedAmount: 2000,
+      orderDate: '2026-12-15',
+      stockDeducted: true,
+      stockMovements: [{ stockId: 'batch-1', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 4.55, cost: 200 }],
+      pkgCost: 145,
+      lines: [{ product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', unitPrice: 400 }]
+    }],
+    stock: [{ id: 'batch-1', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 5.45, cost: 200 }],
+    procurements: [],
+    customers: [],
+    operatingExpenses: [],
+    wasteLogs: [],
+    consignments: []
+  });
+  harness.setAnalyticsEngine(require('../analytics-engine.js'));
+  harness.el('analyticsAskInput').value = 'En çok sattığım ürün hangisi?';
+  harness.el('analyticsAskForm').handlers.submit({
+    preventDefault() {},
+    currentTarget: harness.el('analyticsAskForm')
+  });
+  const answer = harness.el('analysisAnswer').textContent;
+  assert.match(answer, /Zeytinyağı/);
+  assert.doesNotMatch(answer, /hesaplama yöntemi henüz çapraz doğrulanmadı/i);
+  assert.match(answer, /Durum: Doğrulanmış/);
 });

@@ -506,3 +506,26 @@ test('mixed legacy and new order allocates exact new snapshots separately from l
  assert.equal(byName['Zeytinyağı'].incompleteOrders,0);
  assert.equal(byName['Kuru İncir Duble Premium'].incompleteOrders,0);
 });
+
+
+test('delivered multi-product sales aggregate reconciles product rows to order revenue for dashboard charts',()=>{
+ const delivered=[
+  {delivery:'Teslim Edildi',saleTotal:1000,lines:[
+   {product:'Zeytinyağı',qty:2,qtyUnit:'L',unitPrice:300},
+   {product:'Ceviz',qty:2,qtyUnit:'kg',unitPrice:200}
+  ]},
+  {delivery:'Teslim Edildi',saleTotal:700,lines:[
+   {product:'Kuru İncir Duble Premium',qty:2,qtyUnit:'kg',unitPrice:250},
+   {product:'Kuru İncir A3',qty:1,qtyUnit:'kg',unitPrice:200}
+  ]}
+ ];
+ const rows=Logic.aggregateSalesByProduct(delivered);
+ const totalRevenue=Object.values(rows).reduce((sum,row)=>sum+row.revenue,0);
+ assert.equal(totalRevenue,1700);
+ assert.equal(rows['Zeytinyağı'].quantity,2);
+ assert.equal(rows['Ceviz'].quantity,2);
+ assert.equal(rows['Kuru İncir Duble Premium'].quantity,2);
+ assert.equal(rows['Kuru İncir A3'].quantity,1);
+ assert.equal(Logic.aggregateSalesByProduct(delivered.length)['Zeytinyağı'],undefined,
+  'passing an order count instead of delivered order rows must not silently create chart data');
+});

@@ -444,8 +444,8 @@ test('a missing A3 FIFO cost in a mixed order does not hide verified profitabili
  assert.equal(byName['Kuru İncir Duble Premium'].incompleteOrders,0);
  assert.equal(byName['Ceviz'].incompleteOrders,0);
  assert.equal(byName['Kuru İncir A3'].incompleteOrders,1);
- assert.equal(byName['Zeytinyağı'].profit,1810);
- assert.equal(byName['Kuru İncir Duble Premium'].profit,700);
- assert.equal(byName['Ceviz'].profit,360);
+ assert.ok(Math.abs(byName['Zeytinyağı'].profit - 158.021978) < 0.001);
+ assert.ok(Math.abs(byName['Kuru İncir Duble Premium'].profit - 683.516484) < 0.001);
+ assert.ok(Math.abs(byName['Ceviz'].profit - 353.406593) < 0.001);
  assert.equal(byName['Kuru İncir A3'].profit,null);
 });

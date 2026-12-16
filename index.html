@@ -1944,7 +1944,8 @@
       const productNote = document.getElementById('productProfitabilityNote');
       if (productNote) {
         const incompleteProducts = productRows.filter(row => row.incompleteOrders > 0).length;
-        productNote.textContent = `Ürün maliyeti FIFO stok hareketlerinden alınır. Siparişin gerçek toplam ambalaj maliyeti ürün satırlarına, kayıtlı güncel ambalaj birim fiyatlarının ağırlığıyla dağıtılır; geçmiş ambalaj fiyatı satır bazında saklanmadığından bu ürün bazlı dağıtım tahsisidir. Nakliye de ciro payına göre dağıtılır. ${incompleteProducts ? incompleteProducts + ' ürün grubunda eksik maliyet bulunan sipariş var; bu grupların kârı gösterilmez.' : 'Ürün maliyet kayıtları tamam.'} ${(state.operatingExpenses || []).length ? 'Kayıtlı işletme giderleri ciro payına göre dağıtıldı.' : 'İşletme gideri kaydı yok; bu nedenle gerçek net kâr, kaydedilmiş giderler üzerinden hesaplanır ve kayıt dışı giderleri içermez.'}`;
+        const hasLegacyPackageAllocation = (state.orders || []).some(order => Array.isArray(order.lines) && order.lines.some(line => line.pkgCostSnapshot === null || line.pkgCostSnapshot === undefined || line.pkgCostSnapshot === ''));
+        productNote.textContent = `Ürün maliyeti FIFO stok hareketlerinden alınır. Yeni siparişlerde ambalaj maliyeti satış anında her ürün satırına sabitlenir; sonraki ambalaj fiyatı değişiklikleri geçmiş satışları değiştirmez. Eski satır bazlı maliyet kaydı bulunmayan siparişlerde kayıtlı sipariş toplamı, ambalaj adedi ve saklanan maliyet ağırlıklarıyla tahsis edilir. Nakliye ciro payına göre dağıtılır. ${hasLegacyPackageAllocation ? 'Geçmiş siparişlerin bir kısmında ambalaj dağıtımı tahsisidir; yeni siparişlerde kesin satış anı kaydı kullanılır. ' : ''}${incompleteProducts ? incompleteProducts + ' ürün grubunda eksik maliyet bulunan sipariş var; bu grupların kârı gösterilmez.' : 'Ürün maliyet kayıtları tamam.'} ${(state.operatingExpenses || []).length ? 'Kayıtlı işletme giderleri ciro payına göre dağıtıldı.' : 'İşletme gideri kaydı yok; bu nedenle gerçek net kâr, kaydedilmiş giderler üzerinden hesaplanır ve kayıt dışı giderleri içermez.'}`;
       }
       const note = document.getElementById('financialDataQualityNote');
       if (note) {
@@ -4142,8 +4143,9 @@
       const stockValue = stock.reduce((sum, x) => sum + (Number(x.qty)||0) * (Number(x.cost)||0), 0);
       const packageValue = Object.entries(state.pkgStock || {}).reduce((sum, [name, qty]) => sum + (Number(qty)||0) * (Number((state.pkgCosts||{})[name])||0), 0);
       const paidOrders = orders.filter(o => o.payment === 'Ödendi').length;
-      const deliveredOrders = orders.filter(o => o.delivery === 'Teslim Edildi').length;
-      const byProduct = HasatLogic.aggregateSalesByProduct(deliveredOrders);
+      const deliveredOrderRows = orders.filter(o => o.delivery === 'Teslim Edildi');
+      const deliveredOrders = deliveredOrderRows.length;
+      const byProduct = HasatLogic.aggregateSalesByProduct(deliveredOrderRows);
       const productRevenueTotal = Object.values(byProduct).reduce((sum, row) => sum + (Number(row.revenue) || 0), 0);
       const productRevenueVariance = Number((revenue - productRevenueTotal).toFixed(2));
       const byCustomer = {};

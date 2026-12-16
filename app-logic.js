@@ -434,13 +434,13 @@
       const lineRevenueSum = lineData.reduce((s, x) => s + x.revenue, 0);
       const orderRevenue = Math.max(0, Number(order.saleTotal) || 0);
       const revenueScale = lineRevenueSum > 0 ? orderRevenue / lineRevenueSum : 0;
-      const packageAllocationWeightTotal = lineData.reduce((s, x) => s + x.packageAllocationWeight, 0);
       const packagedProducts = new Set(lineData.filter(x =>
         x.qty > 0 && x.product !== 'Ceviz' && x.line.pkg && x.line.pkg !== 'Ambalajsız' &&
         !isReturnableContainer(x.line.pkg)).map(x => x.product));
-      const hasLegacyPackageAllocation = lineData.some(x =>
+      const legacyPackageLines = lineData.filter(x => !x.hasPackageSnapshot);
+      const hasLegacyPackageAllocation = legacyPackageLines.some(x =>
         x.qty > 0 && x.product !== 'Ceviz' && x.line.pkg && x.line.pkg !== 'Ambalajsız' &&
-        !isReturnableContainer(x.line.pkg) && !x.hasPackageSnapshot);
+        !isReturnableContainer(x.line.pkg));
       const allMovements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
       const movements = getValidCostMovements(order);
       const movementCosts = {};
@@ -496,25 +496,39 @@
           unresolvedProducts.add(product);
         }
       }
-      const hasCompletePackageSnapshots = lineData.length > 0 && lineData.every(item => item.hasPackageSnapshot);
-      const packageTotal = hasCompletePackageSnapshots
-        ? lineData.reduce((sum, item) => sum + Math.max(0, Number(item.line.pkgCostSnapshot) || 0), 0)
-        : Math.max(0, Number(order.pkgCost) || 0);
+      const snapshotPackageTotal = lineData.reduce((sum, item) =>
+        sum + (item.hasPackageSnapshot ? Math.max(0, Number(item.line.pkgCostSnapshot) || 0) : 0), 0);
+      const recordedPackageTotal = Math.max(0, Number(order.pkgCost) || 0);
+      // In mixed legacy/new orders, pkgCost includes the legacy aggregate plus
+      // the immutable snapshots of newly added lines. Subtract snapshots first
+      // so the legacy residual is allocated only across legacy lines.
+      const packageTotal = Math.max(recordedPackageTotal, snapshotPackageTotal);
+      const legacyPackageResidual = legacyPackageLines.length
+        ? Math.max(0, packageTotal - snapshotPackageTotal) : 0;
+      const legacyWeightTotal = legacyPackageLines.reduce((sum, item) =>
+        sum + Math.max(0, Number(item.packageAllocationWeight) || 0), 0);
       const usesDisposablePackaging = lineData.some(item =>
         item.qty > 0 && item.product !== 'Ceviz' && Boolean(item.line.pkg) &&
         item.line.pkg !== 'Ambalajsız' && !isReturnableContainer(item.line.pkg));
-      // For multi-product orders, do not invent a per-product packaging split
-      // when package counts/cost basis are absent. Single-product orders remain
-      // fully attributable because the whole recorded package cost belongs there.
-      // New order lines carry the exact package cost captured at sale time.
-      // Legacy lines without that snapshot are allocated by package count, never
-      // by today's mutable package price. Their product-level split remains flagged.
-      const legacyPackageAllocationResolvable = lineData.every(item =>
-        item.hasPackageSnapshot || item.hasResolvablePackageCost);
-      const packageAllocationIncomplete = packageTotal > 0 && usesDisposablePackaging &&
+      // New lines always use their immutable sale-time cost. Only legacy lines
+      // without snapshots share the residual historical order-level package cost.
+      const legacyPackageAllocationResolvable = legacyPackageLines.every(item =>
+        item.hasResolvablePackageCost);
+      const packageAllocationIncomplete = legacyPackageResidual > 0 && usesDisposablePackaging &&
         packagedProducts.size > 1 && hasLegacyPackageAllocation &&
         !legacyPackageAllocationResolvable;
       const packageCostComplete = hasRecordedPackageCost(order);
+      for (const item of lineData) {
+        if (item.hasPackageSnapshot) {
+          item.packageCostAllocated = Math.max(0, Number(item.line.pkgCostSnapshot) || 0);
+        } else {
+          const weight = Math.max(0, Number(item.packageAllocationWeight) || 0);
+          const fallbackShare = legacyPackageLines.length
+            ? 1 / legacyPackageLines.length : 0;
+          item.packageCostAllocated = legacyPackageResidual *
+            (legacyWeightTotal > 0 ? weight / legacyWeightTotal : fallbackShare);
+        }
+      }
       const movementCostApplied = new Set();
       for (const item of lineData) {
         const row = getRow(item.product);
@@ -525,10 +539,7 @@
           row.productCost += movementCosts[item.product] || 0;
           movementCostApplied.add(item.product);
         }
-        const packageWeight = packageAllocationWeightTotal > 0
-          ? item.packageAllocationWeight / packageAllocationWeightTotal
-          : share;
-        row.packageCost += packageTotal * packageWeight;
+        row.packageCost += Math.max(0, Number(item.packageCostAllocated) || 0);
         row.shippingCost += Math.max(0, Number(order.shippingCost) || 0) * share;
         const productUsesPackaging = item.qty > 0 && item.product !== 'Ceviz' &&
           Boolean(item.line.pkg) && item.line.pkg !== 'Ambalajsız' &&

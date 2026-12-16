@@ -2065,14 +2065,10 @@
       const metrics = HasatLogic.calculateSalesFinancials(state.orders || [], state.operatingExpenses || [], state.wasteLogs || []);
       const lowProducts = (state.stock || []).filter(item => Number(item.qty) <= (Number(state.minStockThreshold) || 0));
       const lowPackages = Object.entries(state.pkgStock || {}).filter(([, qty]) => Number(qty) <= (Number(state.pkgAlertThreshold) || 0));
-      if (key === 'lowStock' || key === 'tasks') return [
-        'Kritik ürün stokları:',
-        ...lowProducts.map(item => item.name + ' · ' + Number(item.qty).toFixed(2) + ' kg · eşik ' + (Number(state.minStockThreshold) || 0)),
-        'Kritik ambalaj stokları:',
-        ...lowPackages.map(([name, qty]) => name + ' · ' + Number(qty).toFixed(2) + ' adet · eşik ' + (Number(state.pkgAlertThreshold) || 0)),
-        'Açık görevler:',
-        ...(state.tasks || []).filter(task => !task.done).map(task => task.text)
-      ];
+      if (key === 'lowStock' || key === 'tasks') {
+        const productThreshold=Number(state.minStockThreshold)||0,packageThreshold=Number(state.pkgAlertThreshold)||0,openTasks=(state.tasks||[]).filter(task=>!task.done);
+        return ['Uyarı ölçütü: Mevcut miktarı alarm eşiğine eşit veya daha düşük olan kalemler kritik kabul edilir.','Ürün stok alarm eşiği: '+productThreshold.toFixed(2)+' kg',...(lowProducts.length?lowProducts.map(item=>'KRİTİK · '+item.name+' · mevcut '+Number(item.qty).toFixed(2)+' kg · eşik '+productThreshold.toFixed(2)+' kg):['Kritik seviyede ürün stoğu yok.']),'Ambalaj stok alarm eşiği: '+packageThreshold.toFixed(2)+' adet',...(lowPackages.length?lowPackages.map(([name,qty])=>'KRİTİK · '+name+' · mevcut '+Number(qty).toFixed(2)+' adet · eşik '+packageThreshold.toFixed(2)+' adet):['Kritik seviyede ambalaj stoğu yok.']),'Açık görevler:',...(openTasks.length?openTasks.map(task=>task.text):['Açık görev bulunmuyor.']),'Bu pencere salt okunurdur; kayıtları değiştirmez.'];
+      }
       if (key === 'stockValue') return [
         ...(state.stock || []).map(item => item.name + ' · ' + Number(item.qty).toFixed(2) + ' kg × ' + money(item.cost) + ' = ' + money(Number(item.qty) * Number(item.cost))),
         ...Object.entries(state.pkgStock || {}).map(([name, qty]) => name + ' · ' + Number(qty).toFixed(2) + ' adet · katalog değeri ' + money(Number(qty) * Number((state.pkgCosts || {})[name] || 0))),
@@ -2441,7 +2437,6 @@
       }
       const meta = document.getElementById('dailyAnalyticsMeta');
       if (meta) meta.textContent = rows.length + ' günlük veri';
-      renderDailySalesAnalytics();
     }
 
     function escapeHtml(str) {

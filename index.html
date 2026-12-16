@@ -2369,13 +2369,26 @@
     }
 
     function restoreOrderStockMovements(movements) {
-      for (const movement of movements || []) {
+      const rows = Array.isArray(movements) ? movements : [];
+      // Validate the complete ledger before changing any batch. Never invent a new
+      // identity for a movement that cannot be traced to its original stock row.
+      if (!rows.length || rows.some(movement =>
+        !movement || !String(movement.stockId || '').trim() ||
+        !(Number(movement.qty) > 0) || !Number.isFinite(Number(movement.qty)) ||
+        !String(movement.category || '').trim()
+      )) return false;
+      for (const movement of rows) {
+        const batch = state.stock.find(item => item.id === movement.stockId);
+        if (batch && movement.procurementId && batch.procurementId &&
+            batch.procurementId !== movement.procurementId) return false;
+      }
+      for (const movement of rows) {
         let batch = state.stock.find(item => item.id === movement.stockId);
         if (!batch) {
           batch = {
-            id: movement.stockId || `restored_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            name: movement.name || movement.category || 'Geri yüklenen stok',
-            category: movement.category || 'Diğer',
+            id: movement.stockId,
+            name: movement.batchName || movement.name || movement.category,
+            category: movement.product || movement.category,
             qty: 0,
             cost: Number(movement.cost) || 0,
             procurementId: movement.procurementId || null,
@@ -2386,64 +2399,96 @@
           };
           state.stock.push(batch);
         }
-        batch.qty = Number(((Number(batch.qty) || 0) + (Number(movement.qty) || 0)).toFixed(3));
+        batch.qty = Number(((Number(batch.qty) || 0) + Number(movement.qty)).toFixed(3));
       }
+      return true;
     }
 
     function applyOrderStockDelta(order, sign) {
-      const lines = orderLinesOf(order);
-      const stockNeeds = new Map();
-      const packageNeeds = new Map();
-      for (const line of lines) {
-        const product = line.product || order.product;
-        const stockQty = orderLineStockQty(line);
-        const category = getStockCategory(product);
-        stockNeeds.set(category, (stockNeeds.get(category) || 0) + stockQty);
-        const pkg = calcOrderPkgCost(product, line.qty, line.pkg);
-        // Returnable bulk drums are containers, not disposable packaging stock.
-        if (pkg.packageKey && pkg.count > 0 && !HasatLogic.isReturnableContainer(pkg.packageKey)) {
-          packageNeeds.set(pkg.packageKey, (packageNeeds.get(pkg.packageKey) || 0) + pkg.count);
-        }
-      }
-      if (sign < 0) {
-        for (const [category, required] of stockNeeds) {
-          const available = getStockMatches(category).reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0);
-          if (available + 0.000001 < required) {
-            showToast(`${category} stoğu yetersiz (${available.toFixed(2)} kg / ${required.toFixed(2)} kg). Teslim kaydedilmedi.`);
-            return false;
-          }
-        }
-        for (const [key, required] of packageNeeds) {
-          const available = Number((state.pkgStock || {})[key]) || 0;
-          if (available < required) {
-            showToast(`${key} ambalaj stoğu yetersiz (${available} / ${required}). Teslim kaydedilmedi.`);
-            return false;
-          }
-        }
-      }
+      if (!order || (sign !== 1 && sign !== -1)) return false;
+      // Make repeated delivery/edit/delete callbacks idempotent.
+      if (sign > 0 && order.stockDeducted !== true) return true;
+      if (sign < 0 && order.stockDeducted === true) return true;
 
-      if (sign > 0 && Array.isArray(order.stockMovements) && order.stockMovements.length) {
-        restoreOrderStockMovements(order.stockMovements);
-      } else {
-        const movements = [];
+      const previousStock = structuredClone(state.stock || []);
+      const previousPkgStock = structuredClone(state.pkgStock || {});
+      const previousMovements = Array.isArray(order.stockMovements)
+        ? structuredClone(order.stockMovements) : null;
+      const previousDeducted = order.stockDeducted;
+      const rollback = () => {
+        state.stock = previousStock;
+        state.pkgStock = previousPkgStock;
+        order.stockDeducted = previousDeducted;
+        if (previousMovements) order.stockMovements = previousMovements;
+        else delete order.stockMovements;
+      };
+
+      try {
+        const lines = orderLinesOf(order);
+        const stockNeeds = new Map();
+        const packageNeeds = new Map();
         for (const line of lines) {
           const product = line.product || order.product;
           const stockQty = orderLineStockQty(line);
-          if (stockQty > 0 && !applyFifoStockDelta(product, stockQty, sign, sign < 0 ? movements : undefined)) {
-            showToast(`${product} stok hareketi uygulanamadı.`);
-            return false;
+          const category = getStockCategory(product);
+          stockNeeds.set(category, (stockNeeds.get(category) || 0) + stockQty);
+          const pkg = calcOrderPkgCost(product, line.qty, line.pkg);
+          if (pkg.packageKey && pkg.count > 0 && !HasatLogic.isReturnableContainer(pkg.packageKey)) {
+            packageNeeds.set(pkg.packageKey, (packageNeeds.get(pkg.packageKey) || 0) + pkg.count);
           }
         }
-        if (sign < 0) order.stockMovements = movements;
-      }
 
-      for (const [key, required] of packageNeeds) {
-        state.pkgStock = state.pkgStock || structuredClone(DEFAULT_STATE.pkgStock);
-        state.pkgStock[key] = Math.max(0, (Number(state.pkgStock[key]) || 0) + sign * required);
+        if (sign < 0) {
+          for (const [category, required] of stockNeeds) {
+            const available = getStockMatches(category).reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0);
+            if (available + 0.000001 < required) {
+              showToast(`${category} stoğu yetersiz (${available.toFixed(2)} kg / ${required.toFixed(2)} kg). Teslim kaydedilmedi.`);
+              rollback();
+              return false;
+            }
+          }
+          for (const [key, required] of packageNeeds) {
+            const available = Number((state.pkgStock || {})[key]) || 0;
+            if (available < required) {
+              showToast(`${key} ambalaj stoğu yetersiz (${available} / ${required}). Teslim kaydedilmedi.`);
+              rollback();
+              return false;
+            }
+          }
+        }
+
+        if (sign > 0 && Array.isArray(order.stockMovements) && order.stockMovements.length) {
+          if (!restoreOrderStockMovements(order.stockMovements)) {
+            showToast('Siparişin FIFO parti kimlikleri doğrulanamadı. Stok güvenliği için işlem durduruldu.');
+            rollback();
+            return false;
+          }
+        } else {
+          const movements = [];
+          for (const line of lines) {
+            const product = line.product || order.product;
+            const stockQty = orderLineStockQty(line);
+            if (stockQty > 0 && !applyFifoStockDelta(product, stockQty, sign, sign < 0 ? movements : undefined)) {
+              showToast(`${product} stok hareketi uygulanamadı.`);
+              rollback();
+              return false;
+            }
+          }
+          if (sign < 0) order.stockMovements = movements;
+        }
+
+        for (const [key, required] of packageNeeds) {
+          state.pkgStock = state.pkgStock || structuredClone(DEFAULT_STATE.pkgStock);
+          state.pkgStock[key] = Math.max(0, (Number(state.pkgStock[key]) || 0) + sign * required);
+        }
+        order.stockDeducted = sign < 0;
+        if (sign > 0) delete order.stockMovements;
+        return true;
+      } catch (error) {
+        rollback();
+        console.error('Sipariş stok hareketi geri alındı:', error);
+        return false;
       }
-      order.stockDeducted = sign < 0;
-      if (sign > 0) delete order.stockMovements;
-      return true;
     }
 
     function renderPackagingCosts() {
@@ -3108,6 +3153,10 @@
           showToast('Eski siparişin stok hareketi geri alınamadı; kayıt değiştirilmedi.');
           return;
         }
+        // newOrder was copied before the old ledger was restored; clear its old
+        // deduction marker so the replacement lines are deducted exactly once.
+        newOrder.stockDeducted = false;
+        delete newOrder.stockMovements;
       }
       if (delivery === 'Teslim Edildi') {
         if (!applyOrderStockDelta(newOrder, -1)) {

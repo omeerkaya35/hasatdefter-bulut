@@ -234,3 +234,23 @@ test('late save response from a previous account cannot change the new account r
   assert.equal(sync.getRevision(), 20);
   sync.dispose();
 });
+
+
+test('initial signed-out session notifies the UI and publishes local-only status', async () => {
+  const fake = makeClient();
+  const users = [];
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => ({}),
+    applyState: () => {},
+    onUser: user => users.push(user),
+    onStatus: status => statuses.push(status)
+  });
+
+  await sync.init();
+  assert.deepEqual(users, [null]);
+  assert.equal(sync.isSignedIn(), false);
+  assert.ok(statuses.some(status => status.state === 'local'));
+  sync.dispose();
+});

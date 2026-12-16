@@ -194,7 +194,7 @@ test('legacy data migration creates a recovery copy and preserves the oil sale a
   assert.equal(state.orders[0].saleTotal, 4000);
   assert.equal(state.orders[0].payment, 'Ödenmedi');
   assert.equal(state.orders[0].legacyPartialCollectedAmount, 1000);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v7'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v8'));
   assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), JSON.stringify(state));
 });
 
@@ -930,7 +930,7 @@ test('schema seven migration groups historical customer orders and preserves a r
   assert.equal(state.orders[0].lines.length, 2);
   assert.equal(state.orders[0].stockMovements.length, 2);
   assert.equal(state.orders[0].mergedOrderRecords.length, 2);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v7'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v8'));
 });
 
 
@@ -978,7 +978,7 @@ test('schema seven migration separates A3 stock, restores Premium quantity and r
   assert.equal(state.orders[0].product, 'Çok kalemli sipariş');
   assert.equal(state.orders[0].qtyUnit, 'karma');
   assert.equal(state.wasteLogs[0].qtyUnit, 'kg');
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v7'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v8'));
 });
 
 

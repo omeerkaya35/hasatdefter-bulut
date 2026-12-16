@@ -1912,7 +1912,10 @@
         modal.className = 'fixed inset-0 z-[100] hidden items-center justify-center bg-[#172018]/45 p-3 sm:p-6';
         modal.innerHTML = '<section role="dialog" aria-modal="true" aria-labelledby="dashboardDetailTitle" class="w-full max-w-xl max-h-[82vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-[#e4e9e2]"><header class="flex items-center justify-between gap-3 border-b border-[#edf1ec] px-5 py-4"><h2 id="dashboardDetailTitle" class="font-semibold text-[#263326]"></h2><button type="button" data-close-dashboard-detail class="rounded-lg px-3 py-1.5 text-sm bg-[#f1f3ee] hover:bg-[#e7ebe3]" aria-label="Detay penceresini kapat">Kapat</button></header><div id="dashboardDetailRows" class="overflow-y-auto p-5 space-y-2 text-sm"></div></section>';
         document.body.appendChild(modal);
+      }
+      if (!modal.dataset.closeBound) {
         modal.addEventListener('click', event => { if (event.target === modal || event.target.closest('[data-close-dashboard-detail]')) closeDashboardDetail(); });
+        modal.dataset.closeBound = '1';
       }
       document.getElementById('dashboardDetailTitle').textContent = title;
       const host = document.getElementById('dashboardDetailRows');
@@ -5330,5 +5333,14 @@
       else arrangeAnalytics();
     })();
   </script>
+  <div id="dashboardDetailModal" class="fixed inset-0 z-[100] hidden items-center justify-center bg-[#172018]/45 p-3 sm:p-6" aria-hidden="true">
+    <section role="dialog" aria-modal="true" aria-labelledby="dashboardDetailTitle" class="w-full max-w-xl max-h-[82vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-[#e4e9e2]">
+      <header class="flex items-center justify-between gap-3 border-b border-[#edf1ec] px-5 py-4">
+        <h2 id="dashboardDetailTitle" class="font-semibold text-[#263326]"></h2>
+        <button type="button" data-close-dashboard-detail class="rounded-lg px-3 py-1.5 text-sm bg-[#f1f3ee] hover:bg-[#e7ebe3]" aria-label="Detay penceresini kapat">Kapat</button>
+      </header>
+      <div id="dashboardDetailRows" class="overflow-y-auto p-5 space-y-2 text-sm"></div>
+    </section>
+  </div>
 </body>
 </html>

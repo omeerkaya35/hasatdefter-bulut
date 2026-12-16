@@ -97,7 +97,7 @@ const INTENTS=[
  {id:'customer_receivables',canonical:'Hangi müşterilerin ödenmemiş borcu var?',phrases:['musteri alacaklari','acik musteri bakiyesi','odenmemis musteri borclari','kimden alacagim var','musteri bazinda kalan borc'],formula:'Teslim edilmiş sipariş toplamından kayıtlı tahsilat çıkarılır; negatif bakiye sıfırlanır.'},
  {id:'total_receivables',canonical:'Toplam tahsil edilmemiş alacağım ne kadar?',phrases:['toplam acik alacagim','tahsil edilmemis alacak','kalan musteri alacagi','musterilerden toplam alacagim'],formula:'Teslim edilmiş siparişlerin saleTotal toplamı eksi tahsilat toplamı.'},
  {id:'collection_total',canonical:'Toplam tahsil ettiğim tutar ne kadar?',phrases:['toplam tahsilat','ne kadar para tahsil ettim','kasaya giren satis parasi','tahsil ettigim toplam tutar'],formula:'Teslim edilmiş siparişlerde getOrderCollected toplamı.'},
- {id:'collection_rate',canonical:'Satışlarımın ne kadarı tahsil edilmiş durumda?',phrases:['tahsilat oranim','ciromun ne kadari tahsil edildi','satis tahsilat yuzdesi','tahsil edilen satis orani'],formula:'Tahsilat toplamı / teslim edilmiş satış cirosu × 100.'},
+ {id:'collection_rate',canonical:'Tahsilat oranım yüzde kaç?',phrases:['tahsilat oranim','ciromun ne kadari tahsil edildi','satis tahsilat yuzdesi','tahsil edilen satis orani'],formula:'Tahsilat toplamı / teslim edilmiş satış cirosu × 100.'},
  {id:'supplier_debt',canonical:'Tedarikçi borçlarımın toplamı ne kadar?',phrases:['tedarikci borclari','ureticiye ne kadar borcum var','tedarikcilere kalan borc','tedarikci acik bakiye'],formula:'Her tedarik kaydında doğrudan gider toplamı eksi paidAmount; sonuç sıfırın altına inmez.'},
  {id:'supplier_spend',canonical:'Tedarikçi bazında toplam alım tutarım ne kadar?',phrases:['tedarikci bazinda toplam alim','tedarikcilere gore alis tutari','hangi tedarikciden ne kadar aldim','tedarikci harcamalari'],formula:'Mal bedeli + nakliye + diğer doğrudan giderler tedarikçi bazında toplanır.'},
  {id:'stock_quantity',canonical:'Mevcut ürün stoklarımın miktarı nedir?',phrases:['mevcut urun stok miktari','hangi urunden ne kadar stok var','eldeki urun miktarlari','stok durumum'],formula:'Güncel ürün stok kartlarındaki miktarlar listelenir.'},
@@ -117,6 +117,8 @@ const INTENTS=[
 ];
 function resolveIntent(question){
  const q=norm(question),tokens=q.split(/[^a-z0-9]+/).filter(Boolean);
+ // Product-level profit/pricing requires product-to-FIFO allocation; never map it to aggregate profit.
+ if(q.includes('urun')&&(q.includes('kar')||q.includes('karlilik')||q.includes('marj')||q.includes('fiyat')))return null;
  let best=null;
  for(const intent of INTENTS){
   for(const phrase of intent.phrases){

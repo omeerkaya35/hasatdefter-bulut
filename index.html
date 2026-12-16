@@ -2049,7 +2049,7 @@
         'Tahsilat: '+fmtTRY(getOrderCollected(order)),
         'Kalan alacak: '+fmtTRY(Math.max(0,(Number(order.saleTotal)||0)-getOrderCollected(order))),
         'Ürün satırları:',...lines.map(line=>(line.product||order.product||'Ürün')+' · '+Number(line.qty||0).toLocaleString('tr-TR',{maximumFractionDigits:2})+' '+(line.qtyUnit||(line.product==='Zeytinyağı'?'L':'kg'))+' · '+fmtTRY((Number(line.qty)||0)*(Number(line.unitPrice)||0))),
-        'FIFO ürün maliyeti: '+(info.productCost===null?'Eksik':fmtTRY(info.productCost)),
+        'FIFO ürün maliyeti: '+(Array.isArray(order.stockMovements)&&order.stockMovements.length?fmtTRY(order.stockMovements.reduce((sum,movement)=>sum+(Number(movement.qty)||0)*(Number(movement.cost)||0),0)):'Eksik / FIFO hareketi yok'),
         'Ambalaj gideri: '+fmtTRY(info.pkgCost),'Satış nakliyesi: '+fmtTRY(info.ship),
         'Net kâr: '+(info.net===null?'Eksik maliyet':fmtTRY(info.net)),
         'FIFO hareket adedi: '+(Array.isArray(order.stockMovements)?order.stockMovements.length:0),

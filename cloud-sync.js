@@ -42,6 +42,7 @@
     let disposed = false;
     let applyingRemote = false;
     let handledUserId = null;
+    let sessionInitialized = false;
     let cloudInitialized = false;
     // Every account transition invalidates pending reads, writes and realtime callbacks.
     let sessionEpoch = 0;
@@ -239,7 +240,8 @@
       const nextUser = session && session.user ? session.user : null;
       const nextUserId = nextUser ? nextUser.id : null;
       const currentUserId = user ? user.id : null;
-      if (nextUserId === currentUserId && handledUserId === nextUserId) return;
+      if (sessionInitialized && nextUserId === currentUserId && handledUserId === nextUserId) return;
+      sessionInitialized = true;
 
       // Invalidate all asynchronous work and channel callbacks before changing identity.
       sessionEpoch += 1;

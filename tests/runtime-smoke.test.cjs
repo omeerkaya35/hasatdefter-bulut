@@ -1511,17 +1511,25 @@ test('analysis catalog falls through to the verified analytics engine for suppor
 
 
 test('analytics center makes audit findings actionable and opens source-linked read-only details',()=>{
-  const harness=createHarness({
-    orders:[{
-      id:'audit-order-1',customer:'Süleyman Abi Çaycı',orderDate:'2026-12-15',
-      delivery:'Teslim Edildi',saleTotal:900,payment:'Ödenmedi',
-      lines:[{product:'Zeytinyağı',qty:3,qtyUnit:'L',unitPrice:300,pkg:'5L Teneke',pkgCount:1}],
-      stockDeducted:true,stockMovements:[{stockId:'oil-lot-1',name:'Oil lot',category:'Zeytinyağı',qty:2.73,cost:200}],pkgCost:10
-    }],
-    stock:[{id:'oil-lot-1',name:'Oil lot',category:'Zeytinyağı',qty:5,cost:200}],
-    procurements:[],consignments:[]
-  });
-  harness.setAnalyticsEngine(HasatAnalytics);
+  const sourceOrder={
+    id:'audit-order-1',customer:'Süleyman Abi Çaycı',orderDate:'2026-12-15',
+    delivery:'Teslim Edildi',saleTotal:900,payment:'Ödenmedi',
+    lines:[{product:'Zeytinyağı',qty:3,qtyUnit:'L',unitPrice:300,pkg:'5L Teneke',pkgCount:0}],
+    stockDeducted:true,stockMovements:[{stockId:'oil-lot-1',name:'Oil lot',category:'Zeytinyağı',qty:2.73,cost:200}],pkgCost:10
+  };
+  const finding={severity:'high',message:'Sipariş ambalaj adedi ürün miktarıyla uyuşmuyor: Süleyman Abi Çaycı · Zeytinyağı'};
+  const fakeAnalytics={
+    compute(){
+      return {
+        selected:[sourceOrder],revenue:900,grossProfit:300,costComplete:true,incomplete:0,
+        collected:0,receivable:900,stockValue:1000,supplierDebt:0,packageValue:0,expenseTotal:0,
+        procurements:[],stock:[],customers:{},productMap:{},
+        audit:{health:'risk',counts:{high:1,medium:0},checkedOrders:1,issues:[finding]}
+      };
+    }
+  };
+  const harness=createHarness({orders:[sourceOrder],stock:[{id:'oil-lot-1',name:'Oil lot',category:'Zeytinyağı',qty:5,cost:200}],procurements:[],consignments:[]});
+  harness.setAnalyticsEngine(fakeAnalytics);
   harness.el('analysisPeriod').handlers.change();
   assert.match(harness.el('analyticsAuditRows').innerHTML,/data-analytics-audit-index/);
   const button={dataset:{analyticsAuditIndex:'0'},closest(){return this;}};
@@ -1529,18 +1537,32 @@ test('analytics center makes audit findings actionable and opens source-linked r
   assert.match(harness.el('dashboardDetailTitle').textContent,/Denetim bulgusu/);
   const detail=harness.el('dashboardDetailRows').children.map(x=>x.textContent).join(' ');
   assert.match(detail,/audit-order-1/);
+  assert.match(detail,/Ambalaj adedi kontrolü/);
   assert.match(detail,/Önerilen kontrol/);
+  harness.el('analyticsHealthBanner').handlers.click({target:harness.el('analyticsHealthBanner')});
+  assert.match(harness.el('dashboardDetailTitle').textContent,/denetim özeti/);
+  const summary=harness.el('dashboardDetailRows').children.map(x=>x.textContent).join(' ');
+  assert.match(summary,/KRİTİK/);
 });
 
 test('analytics trend granularity switches daily, weekly and monthly without changing source records',()=>{
-  const harness=createHarness({
-    orders:[
-      {id:'trend-1',customer:'A',orderDate:'2026-12-14',delivery:'Teslim Edildi',saleTotal:100,payment:'Ödendi',stockDeducted:true,stockMovements:[{qty:1,cost:40}],pkgCost:0},
-      {id:'trend-2',customer:'B',orderDate:'2026-12-16',delivery:'Teslim Edildi',saleTotal:200,payment:'Ödendi',stockDeducted:true,stockMovements:[{qty:1,cost:80}],pkgCost:0}
-    ],stock:[],procurements:[]
-  });
+  const sourceOrders=[
+    {id:'trend-1',customer:'A',orderDate:'2026-12-14',delivery:'Teslim Edildi',saleTotal:100,payment:'Ödendi',stockDeducted:true,stockMovements:[{qty:1,cost:40}],pkgCost:0,lines:[{product:'Zeytinyağı',qty:1,qtyUnit:'L',unitPrice:100}]},
+    {id:'trend-2',customer:'B',orderDate:'2026-12-16',delivery:'Teslim Edildi',saleTotal:200,payment:'Ödendi',stockDeducted:true,stockMovements:[{qty:1,cost:80}],pkgCost:0,lines:[{product:'Zeytinyağı',qty:1,qtyUnit:'L',unitPrice:200}]}
+  ];
+  const fakeAnalytics={
+    compute(){
+      return {
+        selected:sourceOrders,revenue:300,grossProfit:180,costComplete:true,incomplete:0,
+        collected:300,receivable:0,stockValue:0,supplierDebt:0,packageValue:0,expenseTotal:0,
+        procurements:[],stock:[],customers:{},productMap:{},
+        audit:{health:'good',counts:{high:0,medium:0},checkedOrders:2,issues:[]}
+      };
+    }
+  };
+  const harness=createHarness({orders:sourceOrders,stock:[],procurements:[]});
   const before=JSON.stringify(harness.getState().orders);
-  harness.setAnalyticsEngine(HasatAnalytics);
+  harness.setAnalyticsEngine(fakeAnalytics);
   harness.el('analysisPeriod').handlers.change();
   const selector=harness.el('analyticsTrendGranularity');
   selector.value='week';selector.handlers.change();

@@ -4714,7 +4714,7 @@
       ['Yönetici Uyarıları',['Şu anda işletmemde en acil çözmem gereken üç konu nedir?','Hangi ürünlerin stoklarını yenilemeliyim?','Mevcut stok ve satış hızına göre ne zaman yeniden alım yapmalıyım?','İşletmemin toplam brüt kârı ne kadar?','Sabit giderlerimi de hesaba kattığımda net kârım ne kadar?','Satış, maliyet ve tahsilat verilerime göre işletmenin genel durumu nedir?','Önümüzdeki dönem için hangi somut işletme kararlarını almalıyım?','Sabit işletme giderlerimin toplamı ne kadar?','Maliyet artışları ve açık alacaklar birlikte değerlendirildiğinde risklerim nelerdir?','Kayıtlarıma göre en önemli üç maliyet kontrolü önerin nedir?']]
     ];
     const REMOVED_ANALYSIS_QUESTIONS = new Set(['Günlük ortalama satış tutarım ne kadar?','En düşük maliyetle aldığım parti hangisi?','En yüksek maliyetle aldığım parti hangisi?','Son alışım önceki alışlarıma göre ne kadar pahalı?','En fazla alım yaptığım tedarikçi kim?','En hızlı tükenen ürün hangisi?','En yavaş tükenen ürün hangisi?','Ürünlerimin mevcut satış fiyatları maliyetlerini karşılıyor mu?','Hangi ürünlerde zarar etme riski bulunuyor?','Hangi müşterilerden tahsilat takibi yapmalıyım?']);
-    let analyticsTrendChart=null, analyticsProductChart=null, analyticsAuditIssues=[];
+    let analyticsTrendChart=null, analyticsProductChart=null, analyticsAuditIssues=[], analyticsAuditSummary=null;
     const ANALYTICS_FAVORITES=['Bugüne kadar toplam satış cirom ne kadar?','Ürün bazında toplam satış cirom nedir?','İşletmemin toplam brüt kârı ne kadar?','Hangi müşterilerin ödenmemiş borcu var?','Mevcut ürün stoklarımın miktarı nedir?','Tedarikçi borçlarımın toplamı ne kadar?'];
     function renderAnalysisQuestions(){
       const host=document.getElementById('analysisQuestionGroups');if(!host)return;
@@ -4824,6 +4824,7 @@
       document.getElementById('analyticsAuditBadge').textContent=a.issues.length+' bulgu';
       document.getElementById('analyticsAuditRows').innerHTML=a.issues.slice(0,7).map(x=>'<div class="flex gap-2 items-start text-xs"><span class="mt-1 w-2 h-2 rounded-full shrink-0 '+(x.severity==='high'?'bg-red-500':'bg-amber-500')+'"></span><span>'+escapeHtml(x.message)+'</span></div>').join('')||'<p class="text-sm text-[#69766d] py-3">Bu denetim kapsamındaki kontrollerde bulgu yok.</p>';
       analyticsAuditIssues=a.issues||[];
+      analyticsAuditSummary={checkedOrders:a.checkedOrders,counts:{high:Number(a.counts&&a.counts.high)||0,medium:Number(a.counts&&a.counts.medium)||0},issues:analyticsAuditIssues.slice()};
       const auditHost=document.getElementById('analyticsAuditRows');
       if(auditHost&&!auditHost.dataset.auditBound){
         auditHost.addEventListener('click',event=>{
@@ -4836,9 +4837,9 @@
       }
       if(banner&&!banner.dataset.auditBound){
         const openAuditSummary=()=>openDashboardDetail('Veri güvenilirliği · denetim özeti',[
-          'Kontrol edilen sipariş: '+a.checkedOrders,
-          'Kritik bulgu: '+a.counts.high+' · Uyarı: '+a.counts.medium,
-          ...(analyticsAuditIssues.length?analyticsAuditIssues.map((issue,index)=>(index+1)+'. '+(issue.severity==='high'?'KRİTİK':'UYARI')+' · '+issue.message):['Bu denetim kapsamındaki kontrollerde bulgu yok.']),
+          'Kontrol edilen sipariş: '+(analyticsAuditSummary?.checkedOrders??0),
+          'Kritik bulgu: '+(analyticsAuditSummary?.counts.high??0)+' · Uyarı: '+(analyticsAuditSummary?.counts.medium??0),
+          ...((analyticsAuditSummary?.issues||[]).length?(analyticsAuditSummary.issues.map((issue,index)=>(index+1)+'. '+(issue.severity==='high'?'KRİTİK':'UYARI')+' · '+issue.message)):['Bu denetim kapsamındaki kontrollerde bulgu yok.']),
           'Not: Bu kontrol tam muhasebe denetimi yerine geçmez. Bulgu ayrıntıları kaynak kayıtlarla birlikte incelenmelidir.'
         ]);
         banner.addEventListener('click',openAuditSummary);
@@ -4865,7 +4866,7 @@
           key=HasatLogic.toLocalDateKey(start);
           const startLabel=new Intl.DateTimeFormat('tr-TR',{day:'2-digit',month:'short'}).format(start);
           const endLabel=new Intl.DateTimeFormat('tr-TR',{day:'2-digit',month:'short'}).format(end);
-          label=start.getMonth()===end.getMonth()?startLabel.replace(/\\s/g,'')+'–'+end.getDate()+'.'+String(end.getMonth()+1).padStart(2,'0'):startLabel+'–'+endLabel;
+          label=start.getMonth()===end.getMonth()?startLabel.replace(/\s/g,'')+'–'+end.getDate()+'.'+String(end.getMonth()+1).padStart(2,'0'):startLabel+'–'+endLabel;
         }else{
           key=raw.slice(0,7);
           label=new Intl.DateTimeFormat('tr-TR',{month:'short',year:'2-digit'}).format(new Date(key+'-01T12:00:00'));

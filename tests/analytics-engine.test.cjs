@@ -417,5 +417,5 @@ test('product quantity aggregation preserves units and refuses to add unlike uni
  ],stock:[]};
  const result=Analytics.answer('Zeytinyağı toplam satış miktarı kaç?',state);
  assert.equal(result.status,'incomplete');
- assert.match(result.detail,/farklı miktar birimleri/);
+ assert.match(result.detail,/farklı miktar birimleri/i);
 });

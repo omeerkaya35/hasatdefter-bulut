@@ -4706,7 +4706,7 @@
       const button=event.target.closest('[data-analytics-customer]');
       if(!button)return;
       const name=button.dataset.analyticsCustomer;
-      const orders=(state.orders||[]).filter(order=>order&&order.delivery==='Teslim Edildi'&&String(order.customer||'')===name);
+      const selectedPeriod=document.getElementById('analysisPeriod')?.value||'all';const orders=window.HasatAnalytics?window.HasatAnalytics.compute(state,{period:selectedPeriod}).selected.filter(order=>String(order.customer||'')===name):(state.orders||[]).filter(order=>order&&order.delivery==='Teslim Edildi'&&String(order.customer||'')===name);
       openDashboardDetail(name+' · müşteri performansı',['Teslim edilmiş sipariş: '+orders.length,'Toplam ciro: '+fmtTRY(orders.reduce((sum,order)=>sum+(Number(order.saleTotal)||0),0)),'Tahsilat: '+fmtTRY(orders.reduce((sum,order)=>sum+getOrderCollected(order),0)),'Açık bakiye: '+fmtTRY(orders.reduce((sum,order)=>sum+Math.max(0,(Number(order.saleTotal)||0)-getOrderCollected(order)),0)),'Sipariş dökümü:',...orders.map(order=>(order.orderDate||order.date||order.deliveryDate||'Tarih yok')+' · '+fmtTRY(order.saleTotal)+' · '+(computeOrderNetProfit(order).net===null?'Maliyet eksik':fmtTRY(computeOrderNetProfit(order).net)))]);
     });
     function renderAnalyticsCenter(){
@@ -4747,7 +4747,7 @@
       const products=Object.values(d.productMap).sort((x,y)=>y.revenue-x.revenue).slice(0,7);
       if(window.Chart){const ctx=document.getElementById('analyticsProductChart');if(ctx){if(analyticsProductChart)analyticsProductChart.destroy();analyticsProductChart=new Chart(ctx,{type:'doughnut',data:{labels:products.map(x=>x.product),datasets:[{data:products.map(x=>x.revenue),backgroundColor:['#496b50','#789477','#b18a5a','#9fb6a0','#6e8580','#c9b48e','#a9aaa0'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',onClick:(event,elements)=>{
         if(!elements.length)return;const product=products[elements[0].index];if(!product)return;
-        openDashboardDetail(product.product+' · ürün cirosu',['Satış cirosu: '+fmt(product.revenue),'Satılan miktar: '+Number(product.quantity||0).toLocaleString('tr-TR',{maximumFractionDigits:2}),'Sipariş adedi: '+(product.orders||0),'Bu grafik ciro dağılımını gösterir; kesin ürün kârı için ürün kârlılığı tablosu esas alınmalıdır.']);
+        openDashboardDetail(product.product+' · ürün cirosu',['Satış cirosu: '+fmt(product.revenue),'Satılan miktar: '+Number(product.quantity||0).toLocaleString('tr-TR',{maximumFractionDigits:2}),'Satış satırı: '+(product.orders||0),'Bu grafik ciro dağılımını gösterir; kesin ürün kârı için ürün kârlılığı tablosu esas alınmalıdır.']);
       },plugins:{legend:{position:'bottom',labels:{boxWidth:9,usePointStyle:true,font:{size:10}}},tooltip:{callbacks:{label:context=>context.label+': '+fmt(Number(context.raw)||0)}}}}});}}
 
     }

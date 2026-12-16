@@ -346,7 +346,7 @@ test('local calendar month boundary does not depend on UTC ISO date conversion',
 });
 
 
-test('receivables are calculated per order using each order's outstanding balance',()=>{
+test("receivables are calculated per order using each order's outstanding balance",()=>{
  const d=Analytics.compute({orders:[
   {id:'overpaid',customer:'A',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödendi',collectedAmount:1100,date:'2026-12-01'},
   {id:'unpaid',customer:'B',delivery:'Teslim Edildi',saleTotal:500,payment:'Ödenmedi',date:'2026-12-02'}

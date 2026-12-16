@@ -416,12 +416,19 @@
         const hasPackageSnapshot = line.pkgCostSnapshot !== null && line.pkgCostSnapshot !== '' &&
           Number.isFinite(Number(line.pkgCostSnapshot)) && Number(line.pkgCostSnapshot) >= 0;
         const packageCount = Math.max(0, Number(line.pkgCount) || 0);
+        const packageUnitCost = Math.max(0, Number(packageCosts && packageCosts[line.pkg]) || 0);
+        const usesPackage = qty > 0 && product !== 'Ceviz' && Boolean(line.pkg) &&
+          line.pkg !== 'Ambalajsız' && !isReturnableContainer(line.pkg);
         return {
           line, product, qty, revenue,
           hasPackageSnapshot,
+          hasResolvablePackageCost: !usesPackage || (packageCount > 0 && packageUnitCost > 0),
+          // Legacy line snapshots are absent. Use package count × current catalog
+          // unit cost as the relative weight, then reconcile shares to the exact
+          // historical order-level package total. This preserves the ledger total.
           packageAllocationWeight: hasPackageSnapshot
             ? Math.max(0, Number(line.pkgCostSnapshot))
-            : packageCount
+            : (usesPackage ? packageCount * packageUnitCost : 0)
         };
       });
       const lineRevenueSum = lineData.reduce((s, x) => s + x.revenue, 0);
@@ -502,8 +509,11 @@
       // New order lines carry the exact package cost captured at sale time.
       // Legacy lines without that snapshot are allocated by package count, never
       // by today's mutable package price. Their product-level split remains flagged.
+      const legacyPackageAllocationResolvable = lineData.every(item =>
+        item.hasPackageSnapshot || item.hasResolvablePackageCost);
       const packageAllocationIncomplete = packageTotal > 0 && usesDisposablePackaging &&
-        packagedProducts.size > 1 && hasLegacyPackageAllocation;
+        packagedProducts.size > 1 && hasLegacyPackageAllocation &&
+        !legacyPackageAllocationResolvable;
       const packageCostComplete = hasRecordedPackageCost(order);
       const movementCostApplied = new Set();
       for (const item of lineData) {

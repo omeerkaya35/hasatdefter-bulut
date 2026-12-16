@@ -133,3 +133,33 @@ test('cloud sync does not auto-upload local data when the cloud account has no s
   assert.ok(statuses.some(status => status.state === 'empty'));
   sync.dispose();
 });
+
+
+test('concurrent cloud save requests are serialized and queued write uses latest revision', async () => {
+  const fake = makeClient();
+  const calls = [];
+  let releaseFirst;
+  fake.client.rpc = async (_name, args) => {
+    calls.push(args);
+    if (calls.length === 1) return await new Promise(resolve => {
+      releaseFirst = () => resolve({ data: [{ revision: 5, updated_at: '2026-12-16T00:00:00Z' }], error: null });
+    });
+    return { data: [{ revision: 6, updated_at: '2026-12-16T00:00:01Z' }], error: null };
+  };
+  let currentState = { stock: [{ id: 'first', qty: 1 }] };
+  const sync = HasatCloud.create({ sdk: { createClient: () => fake.client }, getState: () => currentState, applyState: () => {} });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  const first = sync.syncNow();
+  currentState = { stock: [{ id: 'latest', qty: 9 }] };
+  const second = sync.syncNow();
+  assert.equal(calls.length, 1, 'second request must not race the first RPC');
+  releaseFirst();
+  await Promise.all([first, second]);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].p_expected_revision, 4);
+  assert.equal(calls[1].p_expected_revision, 5);
+  assert.equal(calls[1].p_payload.stock[0].id, 'latest');
+  assert.equal(sync.getRevision(), 6);
+  sync.dispose();
+});

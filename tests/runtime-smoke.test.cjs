@@ -485,7 +485,7 @@ test('smart analysis exact routes calculate period sales, supplier debt, packagi
     stock: [{ id: 'oil', name: 'Zeytinyağı', category: 'Zeytinyağı', qty: 10, cost: 200 }],
     pkgStock: { '5L Teneke': 4 }, pkgCosts: { '5L Teneke': 100 },
     procurements: [
-      { id: 'p1', supplier: 'Tedarikçi A', product: 'Zeytinyağı', qty: 10, goodsCost: 2000, shipCost: 100, pkgCost: 50, paidAmount: 1000 }
+      { id: 'p1', supplier: 'Tedarikçi A', product: 'Zeytinyağı', qty: 10, goodsCost: 2000, shipCost: 100, pkgCost: 50, supplierPaidAmount: 1000 }
     ],
     orders: [
       { id: 'paid', customer: 'Ali', product: 'Zeytinyağı', qty: 2, saleTotal: 1000, payment: 'Ödendi', orderDate: '2026-12-14', lines: [{ product: 'Zeytinyağı', qty: 2, unitPrice: 500 }] },
@@ -499,10 +499,30 @@ test('smart analysis exact routes calculate period sales, supplier debt, packagi
     harness.el('analysisQuestionGroups').handlers.click({ target: button });
     return answer.textContent;
   };
-  assert.match(ask('Tedarikçi borçlarımın toplamı ne kadar?'), /₺1\.150/);
+  assert.match(ask('Tedarikçi borçlarımın toplamı ne kadar?'), /₺1\.000/);
   assert.match(ask('Ambalaj stoklarımın toplam mali değeri nedir?'), /₺41\.930/);
   assert.match(ask('Satışlarımın ne kadarı tahsil edilmiş durumda?'), /%66\.7/);
   assert.match(ask('Ürün bazında toplam satış cirom nedir?'), /Zeytinyağı: ₺1\.000/);
+});
+
+
+test('legacy procurement payments are excluded from confirmed supplier debt and shown as unallocated balance', () => {
+  const harness = createHarness({
+    stock: [], orders: [],
+    procurements: [
+      { id: 'legacy-p1', supplier: 'Eski Tedarikçi', product: 'Zeytinyağı', qty: 10,
+        goodsCost: 2000, shipCost: 100, pkgCost: 50, paidAmount: 1000 }
+    ]
+  });
+  const answer = harness.el('analysisAnswer');
+  const button = {
+    dataset: { analysisQuestion: 'Tedarikçi borçlarımın toplamı ne kadar?' },
+    parentElement: { querySelector() { return answer; } }
+  };
+  button.closest = () => button;
+  harness.el('analysisQuestionGroups').handlers.click({ target: button });
+  assert.match(answer.textContent, /Teyitli açık üretici borcunuz ₺0,00/);
+  assert.match(answer.textContent, /Eski kayıtlarda ödeme dağılımı doğrulanmamış bakiye ₺1\.150,00/);
 });
 
 

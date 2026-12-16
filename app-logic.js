@@ -258,10 +258,51 @@
     const exceptions = Array.isArray(order && order.costExceptions) ? order.costExceptions : [];
     const lines = Array.isArray(order && order.lines) && order.lines.length
       ? order.lines : [order || {}];
-    const expectedStockQty = lines.reduce((sum, line) => sum + orderLineStockQty(line), 0);
-    const movedStockQty = movements.reduce((sum, movement) =>
-      sum + Math.max(0, Number(movement && movement.qty) || 0), 0);
-    const quantityReconciles = expectedStockQty <= 0 || Math.abs(movedStockQty - expectedStockQty) < 0.001;
+    const productLabels = lines.map(line =>
+      String(line && (line.product || (order && order.product)) || '').trim());
+    const hasAnyProductIdentity = productLabels.some(Boolean);
+    const hasCompleteProductIdentity = productLabels.every(Boolean);
+    // Older records may contain only aggregate FIFO quantities and no product
+    // label at all. Preserve their historical order-wide reconciliation; a
+    // partially labelled record is ambiguous and must not be treated as complete.
+    if (!hasAnyProductIdentity) {
+      const expected = lines.reduce((sum, line) => sum + orderLineStockQty(line || {}), 0);
+      const moved = movements.reduce((sum, movement) =>
+        sum + Math.max(0, Number(movement && movement.qty) || 0), 0);
+      return order && order.stockDeducted === true && movements.length > 0 &&
+        exceptions.length === 0 && getValidCostMovements(order).length === movements.length &&
+        (expected <= 0 || Math.abs(moved - expected) < 0.001);
+    }
+    if (!hasCompleteProductIdentity) return false;
+    const expectedByProduct = new Map();
+    for (let index = 0; index < lines.length; index += 1) {
+      const product = productLabels[index];
+      const qty = orderLineStockQty(lines[index] || {});
+      if (qty < 0) return false;
+      expectedByProduct.set(product, (expectedByProduct.get(product) || 0) + qty);
+    }
+    const movedByProduct = new Map();
+    for (const movement of movements) {
+      const explicit = String(movement && movement.product || '').trim();
+      const category = String(movement && movement.category || '').trim();
+      const name = String(movement && movement.name || '').trim();
+      let product = expectedByProduct.has(explicit) ? explicit :
+        (expectedByProduct.has(category) ? category : '');
+      if (!product && ['Kuru İncir', 'Kuru İncir Duble'].includes(category) &&
+          expectedByProduct.has('Kuru İncir Duble Premium')) {
+        product = 'Kuru İncir Duble Premium';
+      }
+      if (!product) {
+        product = [...expectedByProduct.keys()].sort((a, b) => b.length - a.length)
+          .find(candidate => name === candidate || name.startsWith(candidate + ' ')) || '';
+      }
+      if (!product) return false;
+      movedByProduct.set(product, (movedByProduct.get(product) || 0) +
+        Math.max(0, Number(movement && movement.qty) || 0));
+    }
+    const quantityReconciles = [...expectedByProduct.entries()].every(([product, expected]) =>
+      Math.abs((movedByProduct.get(product) || 0) - expected) < 0.001) &&
+      [...movedByProduct.keys()].every(product => expectedByProduct.has(product));
     return order && order.stockDeducted === true && movements.length > 0 &&
       exceptions.length === 0 && getValidCostMovements(order).length === movements.length &&
       quantityReconciles;

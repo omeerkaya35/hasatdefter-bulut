@@ -42,7 +42,10 @@
     let disposed = false;
     let applyingRemote = false;
     let handledUserId = null;
+    let sessionInitialized = false;
     let cloudInitialized = false;
+    // Every account transition invalidates pending reads, writes and realtime callbacks.
+    let sessionEpoch = 0;
 
     const deviceId = getOrCreateDeviceId();
 
@@ -80,74 +83,92 @@
       }
     }
 
-    async function loadCloudState() {
-      if (!user) return;
+    function isCurrentSession(epoch, userId) {
+      return !disposed && epoch === sessionEpoch && !!user && user.id === userId;
+    }
+
+    async function loadCloudState(targetUser, epoch) {
+      const userId = targetUser && targetUser.id;
+      if (!userId || !isCurrentSession(epoch, userId)) return false;
       publishStatus('loading', 'Bulut kayıtları yükleniyor…');
       const { data, error } = await client
         .from(CONFIG.table)
         .select('payload,revision,updated_at')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .maybeSingle();
+      if (!isCurrentSession(epoch, userId)) return false;
       if (error) throw error;
 
       if (data && data.payload && typeof data.payload === 'object') {
         revision = Number(data.revision) || 0;
         cloudInitialized = true;
         applyState(data.payload, { source: 'cloud', revision, updatedAt: data.updated_at });
+        if (!isCurrentSession(epoch, userId)) return false;
         publishStatus('connected', 'Bulut verileri yüklendi.');
       } else {
         revision = 0;
         cloudInitialized = false;
         publishStatus('empty', 'Bulutta henüz kayıt yok. Bu cihazdaki veriler otomatik yüklenmedi; önce doğru yedeği seçip elle eşitleyin.');
       }
-      subscribeRealtime();
+      if (isCurrentSession(epoch, userId)) subscribeRealtime(epoch, userId);
+      return true;
     }
 
-    function subscribeRealtime() {
-      if (!user || disposed) return;
+    function subscribeRealtime(epoch, userId) {
+      if (!isCurrentSession(epoch, userId)) return;
       stopRealtime();
       channel = client
-        .channel(`hasatdefter-${user.id}`)
+        .channel(`hasatdefter-${userId}`)
         .on('postgres_changes', {
           event: '*',
           schema: 'public',
           table: CONFIG.table,
-          filter: `user_id=eq.${user.id}`
+          filter: `user_id=eq.${userId}`
         }, event => {
+          if (!isCurrentSession(epoch, userId)) return;
           const row = event && event.new;
           if (!row || !row.payload) return;
           const incomingRevision = Number(row.revision) || 0;
           if (incomingRevision <= revision) return;
-          revision = incomingRevision;
-          if (row.updated_by_device === deviceId) return;
+          if (row.updated_by_device === deviceId) {
+            revision = incomingRevision;
+            return;
+          }
           applyingRemote = true;
           try {
+            revision = incomingRevision;
             applyState(row.payload, { source: 'realtime', revision, updatedAt: row.updated_at });
-            publishStatus('connected', 'Diğer cihazdaki değişiklikler alındı.');
+            if (isCurrentSession(epoch, userId)) publishStatus('connected', 'Diğer cihazdaki değişiklikler alındı.');
           } finally {
             applyingRemote = false;
           }
         })
         .subscribe(status => {
+          if (!isCurrentSession(epoch, userId)) return;
           if (status === 'SUBSCRIBED') publishStatus('connected', 'Bulut eşitlemesi aktif.');
           else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') publishStatus('warning', 'Canlı eşitleme bağlantısı kesildi; yeniden bağlanılıyor.');
         });
     }
 
     let saveInFlight = null;
-    let saveQueued = false;
 
-    async function performSaveNow() {
-      if (!user) throw new Error('Önce HasatDefter hesabıyla giriş yapın.');
+    async function performSaveNow(epoch) {
+      const targetUser = user;
+      const userId = targetUser && targetUser.id;
+      if (!userId) throw new Error('Önce HasatDefter hesabıyla giriş yapın.');
+      if (!isCurrentSession(epoch, userId)) return { skipped: true, stale: true };
       if (!cloudInitialized) throw new Error('Bulutta henüz ana kayıt yok. Eski cihaz verisi otomatik veya elle üzerine yazılamaz; önce doğru bulut yedeği belirlenmelidir.');
       if (applyingRemote) return { skipped: true };
+      const expectedRevision = revision;
       publishStatus('syncing', 'Değişiklikler buluta aktarılıyor…');
       const payload = cleanPayload(getState());
       const { data, error } = await client.rpc(CONFIG.rpc, {
         p_payload: payload,
         p_device_id: deviceId,
-      p_expected_revision: revision
+        p_expected_revision: expectedRevision
       });
+      // A response belonging to a previous login must never mutate the new session's revision/status.
+      if (!isCurrentSession(epoch, userId)) return { skipped: true, stale: true };
       if (error) {
         const message = error.message || 'Bilinmeyen hata';
         if (String(message).includes('STATE_CONFLICT') || error.code === '40001') {
@@ -166,59 +187,84 @@
       return saved;
     }
 
-    // Serialize manual and debounced writes; coalesce concurrent requests.
+    // Writes are serialized only within the same login epoch. A previous account's
+    // in-flight request cannot queue a payload for the next account.
     function saveNow() {
-      if (saveInFlight) {
-        saveQueued = true;
-        return saveInFlight;
+      const epoch = sessionEpoch;
+      if (saveInFlight && saveInFlight.epoch === epoch) {
+        saveInFlight.queued = true;
+        return saveInFlight.promise;
       }
-      saveInFlight = (async () => {
+      const flight = { epoch, queued: false, promise: null };
+      flight.promise = (async () => {
         try {
-          let result = await performSaveNow();
-          while (saveQueued) {
-            saveQueued = false;
-            result = await performSaveNow();
+          let result = await performSaveNow(epoch);
+          while (flight.queued && epoch === sessionEpoch && !disposed) {
+            flight.queued = false;
+            result = await performSaveNow(epoch);
           }
           return result;
         } catch (error) {
-          saveQueued = false;
+          flight.queued = false;
           throw error;
         }
-      })().finally(() => { saveInFlight = null; });
-      return saveInFlight;
+      })().finally(() => {
+        if (saveInFlight === flight) saveInFlight = null;
+      });
+      saveInFlight = flight;
+      return flight.promise;
+    }
+
+    function clearPendingSave() {
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = null;
     }
 
     function scheduleSave() {
       if (!user || !cloudInitialized || applyingRemote || disposed) return;
-      if (saveTimer) clearTimeout(saveTimer);
+      clearPendingSave();
+      const epoch = sessionEpoch;
+      const userId = user.id;
       publishStatus('syncing', 'Değişiklikler sıraya alındı…');
       saveTimer = setTimeout(() => {
         saveTimer = null;
-        saveNow().catch(error => console.error('HasatDefter bulut eşitleme hatası:', error));
+        if (!isCurrentSession(epoch, userId)) return;
+        saveNow().catch(error => {
+          if (isCurrentSession(epoch, userId)) console.error('HasatDefter bulut eşitleme hatası:', error);
+        });
       }, 900);
     }
 
     async function handleSession(session) {
       if (disposed) return;
       const nextUser = session && session.user ? session.user : null;
+      const nextUserId = nextUser ? nextUser.id : null;
+      const currentUserId = user ? user.id : null;
+      if (sessionInitialized && nextUserId === currentUserId && handledUserId === nextUserId) return;
+      sessionInitialized = true;
+
+      // Invalidate all asynchronous work and channel callbacks before changing identity.
+      sessionEpoch += 1;
+      const epoch = sessionEpoch;
+      clearPendingSave();
+      stopRealtime();
+      user = nextUser;
+      handledUserId = nextUserId;
+      revision = 0;
+      cloudInitialized = false;
+      applyingRemote = false;
+      onUser(user);
+
       if (!nextUser) {
-        user = null;
-        handledUserId = null;
-        revision = 0;
-        cloudInitialized = false;
-        stopRealtime();
-        onUser(null);
         publishStatus('local', 'Bu cihazda kayıt; bulut hesabına giriş yapılmadı.');
         return;
       }
-      user = nextUser;
-      onUser(user);
-      if (handledUserId === user.id) return;
-      handledUserId = user.id;
       try {
-        await loadCloudState();
+        await loadCloudState(nextUser, epoch);
       } catch (error) {
-        publishStatus('error', `Bulut verisi alınamadı: ${error.message || 'Bağlantı hatası'}`);
+        if (isCurrentSession(epoch, nextUserId)) {
+          publishStatus('error', `Bulut verisi alınamadı: ${error.message || 'Bağlantı hatası'}`);
+        }
       }
     }
 
@@ -267,7 +313,10 @@
 
     function dispose() {
       disposed = true;
-      if (saveTimer) clearTimeout(saveTimer);
+      sessionEpoch += 1;
+      user = null;
+      cloudInitialized = false;
+      clearPendingSave();
       stopRealtime();
       if (sessionSubscription) sessionSubscription.unsubscribe();
     }

@@ -262,6 +262,50 @@ test('ceviz için otomatik poşet maliyeti ve ambalaj adedi hesaplanmaz', () => 
   }), true);
 });
 
+test('çok ürünlü siparişte toplam FIFO miktarı tutsa bile ürün bazlı parti kayması maliyeti eksik sayılır', () => {
+  const order = {
+    delivery: 'Teslim Edildi',
+    stockDeducted: true,
+    saleTotal: 3000,
+    pkgCost: 0,
+    lines: [
+      { product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: 'Ambalajsız', unitPrice: 400 },
+      { product: 'Ceviz', qty: 2, qtyUnit: 'kg', pkg: '', unitPrice: 500 }
+    ],
+    // Total movement quantity is 6.55 kg, but the product identities are reversed.
+    stockMovements: [
+      { stockId: 'oil', category: 'Zeytinyağı', qty: 2, cost: 200 },
+      { stockId: 'walnut', category: 'Ceviz', qty: 4.55, cost: 300 }
+    ]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), true);
+  const result = Logic.calculateSalesFinancials([order], [], []);
+  assert.equal(result.costDataComplete, false);
+  assert.equal(result.incompleteCostOrders, 1);
+  assert.equal(result.netProfit, null);
+});
+
+test('FIFO maliyet mutabakatı doğru ürün ve miktar eşleşmesinde tamamlanır', () => {
+  const order = {
+    delivery: 'Teslim Edildi',
+    stockDeducted: true,
+    saleTotal: 3000,
+    pkgCost: 0,
+    lines: [
+      { product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: 'Ambalajsız', unitPrice: 400 },
+      { product: 'Ceviz', qty: 2, qtyUnit: 'kg', pkg: '', unitPrice: 500 }
+    ],
+    stockMovements: [
+      { stockId: 'oil', category: 'Zeytinyağı', qty: 4.55, cost: 200 },
+      { stockId: 'walnut', category: 'Ceviz', qty: 2, cost: 300 }
+    ]
+  };
+  const result = Logic.calculateSalesFinancials([order], [], []);
+  assert.equal(result.costDataComplete, true);
+  assert.equal(result.productCost, 1510);
+  assert.equal(result.netProfit, 1490);
+});
+
 test('A3 maliyet istisnası bulunan siparişten kesin kâr üretilmez', () => {
   const order = {
     delivery: 'Teslim Edildi', stockDeducted: true, saleTotal: 1000, pkgCost: 0,
@@ -298,4 +342,40 @@ test('legacy generic dried fig waste is consolidated into Premium profitability,
   assert.equal(rows.some(row => row.product === 'Kuru İncir'), false);
   assert.equal(rows.find(row => row.product === 'Kuru İncir Duble Premium').wasteCost, 666.87);
   assert.equal(rows.find(row => row.product === 'Kuru İncir A3').wasteCost, 50);
+});
+
+
+test('finansal toplamlar ciro, maliyet, tahsilat ve alacak arasında çapraz mutabakat verir', () => {
+  const orders = [
+    {
+      delivery: 'Teslim Edildi', saleTotal: 1000, payment: 'Ödenmedi',
+      legacyPartialCollectedAmount: 250, stockDeducted: true,
+      lines: [{ product: 'Ceviz', qty: 2, qtyUnit: 'kg', pkg: 'Ambalajsız' }],
+      stockMovements: [{ stockId: 'walnut-1', product: 'Ceviz', category: 'Ceviz', qty: 2, cost: 100 }],
+      pkgCost: 0, shippingCost: 20
+    },
+    {
+      delivery: 'Teslim Edildi', saleTotal: 500, payment: 'Ödendi',
+      stockDeducted: true,
+      lines: [{ product: 'Ceviz', qty: 1, qtyUnit: 'kg', pkg: 'Ambalajsız' }],
+      stockMovements: [{ stockId: 'walnut-2', product: 'Ceviz', category: 'Ceviz', qty: 1, cost: 100 }],
+      pkgCost: 0, shippingCost: 10
+    },
+    { delivery: 'Teslim Edilmedi', saleTotal: 300, payment: 'Ödenmedi', stockDeducted: false }
+  ];
+  const metrics = Logic.calculateSalesFinancials(orders, [{ amount: 40 }], [{ costImpact: 15 }]);
+
+  assert.equal(metrics.revenue, 1500);
+  assert.equal(metrics.collected, 750);
+  assert.equal(metrics.receivable, 750);
+  assert.equal(metrics.revenue, metrics.collected + metrics.receivable);
+  assert.equal(metrics.undeliveredValue, 300);
+  assert.equal(metrics.productCost, 300);
+  assert.equal(metrics.packageCost, 0);
+  assert.equal(metrics.shippingCost, 30);
+  assert.equal(metrics.salesCost, metrics.productCost + metrics.packageCost + metrics.shippingCost);
+  assert.equal(metrics.salesProfit, metrics.revenue - metrics.salesCost);
+  assert.equal(metrics.totalCost, metrics.salesCost + metrics.operatingExpenseTotal + metrics.wasteCost);
+  assert.equal(metrics.netProfit, metrics.revenue - metrics.totalCost);
+  assert.equal(metrics.netProfit, 1115);
 });

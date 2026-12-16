@@ -7,6 +7,7 @@ const HasatCloud = require('../cloud-sync.js');
 function makeClient() {
   let authListener = null;
   let realtimeListener = null;
+  let loadHandler = null;
   let cloudRow = {
     payload: { stock: [{ id: 's1', qty: 12 }], orders: [{ id: 'o1' }] },
     revision: 4,
@@ -24,8 +25,8 @@ function makeClient() {
         return { data: { subscription: { unsubscribe() {} } } };
       },
       async getSession() { return { data: { session: null }, error: null }; },
-      async signInWithPassword() {
-        const session = { user: { id: 'user-1', email: 'owner@example.test' } };
+      async signInWithPassword({ email } = {}) {
+        const session = { user: { id: String(email || '').startsWith('second') ? 'user-2' : 'user-1', email: email || 'owner@example.test' } };
         if (authListener) authListener('SIGNED_IN', session);
         return { data: { session, user: session.user }, error: null };
       },
@@ -36,7 +37,7 @@ function makeClient() {
       const query = {
         select() { return this; },
         eq() { return this; },
-        async maybeSingle() { return { data: cloudRow, error: null }; }
+        async maybeSingle() { return loadHandler ? await loadHandler() : { data: cloudRow, error: null }; }
       };
       return query;
     },
@@ -51,7 +52,9 @@ function makeClient() {
     client,
     rpcCalls,
     emitRealtime(row) { if (realtimeListener) realtimeListener({ new: row }); },
-    setCloudRow(row) { cloudRow = row; }
+    setCloudRow(row) { cloudRow = row; },
+    setLoadHandler(handler) { loadHandler = handler; },
+    emitAuth(session) { if (authListener) authListener(session ? 'SIGNED_IN' : 'SIGNED_OUT', session); }
   };
 }
 
@@ -161,5 +164,93 @@ test('concurrent cloud save requests are serialized and queued write uses latest
   assert.equal(calls[1].p_expected_revision, 5);
   assert.equal(calls[1].p_payload.stock[0].id, 'latest');
   assert.equal(sync.getRevision(), 6);
+  sync.dispose();
+});
+
+
+test('late cloud read from a previous account cannot overwrite the newly signed-in account', async () => {
+  const fake = makeClient();
+  const pendingLoads = [];
+  fake.setLoadHandler(() => new Promise(resolve => pendingLoads.push(resolve)));
+  const applied = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => ({}),
+    applyState: (payload, meta) => applied.push({ payload, meta })
+  });
+  await sync.init();
+
+  const firstLogin = sync.signIn('owner@example.test', 'password');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pendingLoads.length, 1);
+
+  fake.emitAuth({ user: { id: 'user-2', email: 'second@example.test' } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pendingLoads.length, 2);
+
+  pendingLoads[1]({
+    data: { payload: { owner: 'second' }, revision: 20, updated_at: '2026-12-16T00:02:00Z' },
+    error: null
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  pendingLoads[0]({
+    data: { payload: { owner: 'first' }, revision: 5, updated_at: '2026-12-16T00:01:00Z' },
+    error: null
+  });
+  await firstLogin;
+
+  assert.deepEqual(applied.map(x => x.payload.owner), ['second']);
+  assert.equal(sync.getUser().id, 'user-2');
+  assert.equal(sync.getRevision(), 20);
+  sync.dispose();
+});
+
+test('late save response from a previous account cannot change the new account revision or status', async () => {
+  const fake = makeClient();
+  let releaseSave;
+  fake.client.rpc = async () => await new Promise(resolve => { releaseSave = resolve; });
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => ({ owner: 'first' }),
+    applyState: () => {}
+  });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'password');
+  const pendingSave = sync.syncNow();
+  await new Promise(resolve => setImmediate(resolve));
+
+  fake.emitAuth(null);
+  fake.setCloudRow({
+    payload: { owner: 'second' }, revision: 20, updated_at: '2026-12-16T00:03:00Z'
+  });
+  fake.emitAuth({ user: { id: 'user-2', email: 'second@example.test' } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(sync.getUser().id, 'user-2');
+  assert.equal(sync.getRevision(), 20);
+
+  releaseSave({ data: [{ revision: 5, updated_at: '2026-12-16T00:01:00Z' }], error: null });
+  await pendingSave;
+  assert.equal(sync.getUser().id, 'user-2');
+  assert.equal(sync.getRevision(), 20);
+  sync.dispose();
+});
+
+
+test('initial signed-out session notifies the UI and publishes local-only status', async () => {
+  const fake = makeClient();
+  const users = [];
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => ({}),
+    applyState: () => {},
+    onUser: user => users.push(user),
+    onStatus: status => statuses.push(status)
+  });
+
+  await sync.init();
+  assert.deepEqual(users, [null]);
+  assert.equal(sync.isSignedIn(), false);
+  assert.ok(statuses.some(status => status.state === 'local'));
   sync.dispose();
 });

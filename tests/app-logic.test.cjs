@@ -471,3 +471,38 @@ test('legacy mixed packaged orders allocate recorded package total by package co
  assert.ok(Math.abs(byName['Kuru İncir Duble Premium'].packageCost - 7.7966102) < 0.001);
  assert.ok(Math.abs(byName['Zeytinyağı'].packageCost + byName['Kuru İncir Duble Premium'].packageCost - 115) < 0.001);
 });
+
+
+test('sale-time package snapshots remain authoritative after catalog packaging prices change',()=>{
+ const order={
+  delivery:'Teslim Edildi',stockDeducted:true,saleTotal:1500,pkgCost:17,shippingCost:0,
+  lines:[{product:'Kuru İncir Duble Premium',qty:1,qtyUnit:'kg',pkg:'1 kg Sızdırmaz Kap',pkgCount:1,unitPrice:1500,pkgCostSnapshot:17}],
+  stockMovements:[{product:'Kuru İncir Duble Premium',category:'Kuru İncir Duble Premium',qty:1,cost:500}]
+ };
+ const rows=Logic.aggregateProductProfitability([order],[],[],{'1 kg Sızdırmaz Kap':99});
+ const row=rows.find(item=>item.product==='Kuru İncir Duble Premium');
+ assert.equal(row.incompleteOrders,0);
+ assert.equal(row.packageCost,17);
+ assert.equal(row.profit,983);
+});
+
+test('mixed legacy and new order allocates exact new snapshots separately from legacy package residual',()=>{
+ const order={
+  delivery:'Teslim Edildi',stockDeducted:true,saleTotal:2000,pkgCost:108,shippingCost:0,
+  lines:[
+   {product:'Zeytinyağı',qty:5,qtyUnit:'L',pkg:'5L Teneke',pkgCount:1,unitPrice:300},
+   {product:'Kuru İncir Duble Premium',qty:1,qtyUnit:'kg',pkg:'1 kg Sızdırmaz Kap',pkgCount:1,unitPrice:500,pkgCostSnapshot:8}
+  ],
+  stockMovements:[
+   {product:'Zeytinyağı',category:'Zeytinyağı',qty:4.55,cost:100},
+   {product:'Kuru İncir Duble Premium',category:'Kuru İncir Duble Premium',qty:1,cost:50}
+  ]
+ };
+ const rows=Logic.aggregateProductProfitability([order],[],[],{'5L Teneke':110,'1 kg Sızdırmaz Kap':99});
+ const byName=Object.fromEntries(rows.map(row=>[row.product,row]));
+ assert.equal(byName['Zeytinyağı'].packageCost,100);
+ assert.equal(byName['Kuru İncir Duble Premium'].packageCost,8);
+ assert.ok(Math.abs(byName['Zeytinyağı'].packageCost + byName['Kuru İncir Duble Premium'].packageCost - order.pkgCost) < 0.001);
+ assert.equal(byName['Zeytinyağı'].incompleteOrders,0);
+ assert.equal(byName['Kuru İncir Duble Premium'].incompleteOrders,0);
+});

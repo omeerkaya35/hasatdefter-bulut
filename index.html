@@ -5062,7 +5062,7 @@
       if(verifiedQuestion==='Bu ay toplam satış cirom ne kadar?')return 'Bu ay kayıtlı satış cirosu ('+monthKey+'): '+money(totalFor(monthOrders));
       if(verifiedQuestion==='Bu yıl toplam satış cirom ne kadar?')return 'Bu yıl kayıtlı satış cirosu ('+yearKey+'): '+money(totalFor(yearOrders));
       if(verifiedQuestion==='Bu ay kaç sipariş aldım?')return 'Bu ay alınan sipariş sayısı ('+monthKey+'): '+monthOrders.length;
-      if(verifiedQuestion==='Tedarikçi borçlarımın toplamı ne kadar?')return 'Teyitli açık üretici borcu: '+money(supplierDebt)+'. Eski kayıtlarda ödeme dağılımı doğrulanmamış bakiye (üretici borcuna dahil edilmedi): '+money(legacyUnallocatedBalance);
+      if(verifiedQuestion==='Tedarikçi borçlarımın toplamı ne kadar?')return 'Teyitli açık üretici borcunuz '+money(supplierDebt)+'. Eski kayıtlarda ödeme dağılımı doğrulanmamış bakiye '+money(legacyUnallocatedBalance)+'; bu tutar üretici borcuna dahil edilmedi.';
       if(verifiedQuestion==='Bu dönem toplam ürün tedarik maliyetim nedir?')return 'Kayıtlı tedarik toplamı (mal + nakliye + diğer doğrudan giderler): '+money(procurementSum);
       if(verifiedQuestion==='Toplam nakliye ve tedarik giderim ne kadar?')return 'Tedarik kayıtlarındaki nakliye giderleri: '+money(procs.reduce((a,p)=>a+(Number(p.shipCost)||0),0));
       if(verifiedQuestion==='Sabit işletme giderlerimin toplamı ne kadar?')return 'Kayıtlı sabit işletme giderleri toplamı: '+money((state.operatingExpenses||[]).reduce((a,x)=>a+(Number(x.amount)||0),0));

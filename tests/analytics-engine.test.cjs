@@ -344,3 +344,30 @@ test('local calendar month boundary does not depend on UTC ISO date conversion',
  assert.equal(result.period,'month');
  assert.equal(result.status,'ok');
 });
+
+
+test('receivables are calculated per order and never netted against another order overpayment',()=>{
+ const d=Analytics.compute({orders:[
+  {id:'overpaid',customer:'A',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödendi',collectedAmount:1100,date:'2026-12-01'},
+  {id:'unpaid',customer:'B',delivery:'Teslim Edildi',saleTotal:500,payment:'Ödenmedi',date:'2026-12-02'}
+ ],stock:[],procurements:[]});
+ assert.equal(d.revenue,1500);
+ assert.equal(d.collected,1600);
+ assert.equal(d.receivable,500);
+ assert.equal(d.reconciliation.collection.balanced,false);
+ assert.match(d.audit.issues.map(x=>x.message).join(' '),/mutabakat farkı/);
+});
+test('analytics exposes reconciled KPI ratios without replacing missing cost values with zero',()=>{
+ const complete=Analytics.compute({orders:[{
+  id:'ratio',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödendi',collectedAmount:1000,date:'2026-12-01',
+  stockDeducted:true,stockMovements:[{qty:1,cost:400}],pkgCost:100,shippingCost:50
+ }],stock:[],procurements:[]});
+ assert.equal(complete.salesCost,550);
+ assert.equal(complete.grossProfit,450);
+ assert.equal(complete.grossMargin,45);
+ assert.equal(complete.collectionRate,100);
+ assert.equal(complete.reconciliation.salesCost.balanced,true);
+ const incomplete=Analytics.compute({orders:[{id:'missing',delivery:'Teslim Edildi',saleTotal:1000,date:'2026-12-01',stockDeducted:false,stockMovements:[],pkgCost:null}],stock:[],procurements:[]});
+ assert.equal(incomplete.grossProfit,null);
+ assert.equal(incomplete.grossMargin,null);
+});

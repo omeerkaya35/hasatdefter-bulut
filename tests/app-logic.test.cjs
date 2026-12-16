@@ -449,3 +449,25 @@ test('a missing A3 FIFO cost in a mixed order does not hide verified profitabili
  assert.ok(Math.abs(byName['Ceviz'].profit - 353.406593) < 0.001);
  assert.equal(byName['Kuru İncir A3'].profit,null);
 });
+
+
+test('legacy mixed packaged orders allocate recorded package total by package count and catalog unit cost',()=>{
+ const order={
+  delivery:'Teslim Edildi',stockDeducted:true,saleTotal:2000,pkgCost:115,shippingCost:0,
+  lines:[
+   {product:'Zeytinyağı',qty:5,qtyUnit:'L',pkg:'5L Teneke',pkgCount:1,unitPrice:300},
+   {product:'Kuru İncir Duble Premium',qty:1,qtyUnit:'kg',pkg:'1 kg Sızdırmaz Kap',pkgCount:1,unitPrice:500}
+  ],
+  stockMovements:[
+   {product:'Zeytinyağı',category:'Zeytinyağı',qty:4.55,cost:100},
+   {product:'Kuru İncir Duble Premium',category:'Kuru İncir Duble Premium',qty:1,cost:50}
+  ]
+ };
+ const rows=Logic.aggregateProductProfitability([order],[],[],{'5L Teneke':110,'1 kg Sızdırmaz Kap':8});
+ const byName=Object.fromEntries(rows.map(row=>[row.product,row]));
+ assert.equal(byName['Zeytinyağı'].incompleteOrders,0);
+ assert.equal(byName['Kuru İncir Duble Premium'].incompleteOrders,0);
+ assert.ok(Math.abs(byName['Zeytinyağı'].packageCost - 107.2033898) < 0.001);
+ assert.ok(Math.abs(byName['Kuru İncir Duble Premium'].packageCost - 7.7966102) < 0.001);
+ assert.ok(Math.abs(byName['Zeytinyağı'].packageCost + byName['Kuru İncir Duble Premium'].packageCost - 115) < 0.001);
+});

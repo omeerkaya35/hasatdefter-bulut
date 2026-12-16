@@ -1383,10 +1383,10 @@
     <div><p class="text-xs font-bold uppercase tracking-[.18em] text-olive-700">HasatDefter · Yönetim zekâsı</p><h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">Analiz Merkezi</h2><p class="text-sm text-[#69766d] mt-1">İşletmenizin performansını ölçün, sapmaları görün, kararlarınızı veriye dayandırın.</p></div>
     <div class="flex items-center gap-2"><label for="analysisPeriod" class="text-xs font-semibold text-[#69766d]">Dönem</label><select id="analysisPeriod" class="px-3 py-2 text-sm rounded-xl border border-[#dce5dc] bg-white"><option value="all">Tüm zamanlar</option><option value="year">Bu yıl</option><option value="month">Bu ay</option><option value="90d">Son 90 gün</option><option value="30d">Son 30 gün</option><option value="7d">Son 7 gün</option></select></div>
   </div>
-  <div id="analyticsHealthBanner" class="rounded-2xl border p-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-wider text-[#69766d]">Veri güvenilirliği</p><p id="analyticsHealthTitle" class="font-bold mt-1">Kontroller hazırlanıyor</p><p id="analyticsHealthText" class="text-xs text-[#69766d] mt-1">Hesaplamalar kaynak kayıtlarla karşılaştırılıyor.</p></div><div id="analyticsHealthCounts" class="flex gap-2 text-xs"></div></div>
+  <div id="analyticsHealthBanner" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="dashboardDetailModal" aria-label="Veri güvenilirliği denetim bulgularının ayrıntılarını aç" class="rounded-2xl border p-4 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-olive-300"><div><p class="text-xs font-semibold uppercase tracking-wider text-[#69766d]">Veri güvenilirliği</p><p id="analyticsHealthTitle" class="font-bold mt-1">Kontroller hazırlanıyor</p><p id="analyticsHealthText" class="text-xs text-[#69766d] mt-1">Hesaplamalar kaynak kayıtlarla karşılaştırılıyor.</p><p class="text-[11px] text-olive-700 font-semibold mt-2">Denetim ayrıntılarını aç →</p></div><div id="analyticsHealthCounts" class="flex gap-2 text-xs"></div></div>
   <div id="analyticsKpis" class="grid grid-cols-2 xl:grid-cols-4 gap-3"></div>
   <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
-    <div class="card p-4 sm:p-5 xl:col-span-3 space-y-3"><div class="flex items-center justify-between gap-2"><div><h3 class="font-bold">Satış ve kârlılık eğilimi</h3><p class="text-xs text-[#69766d]">Teslim edilmiş siparişler üzerinden</p></div><span class="text-xs text-[#69766d]">Aylık görünüm</span></div><p id="analyticsTrendNote" class="text-[11px] text-[#849087]">Aylık ciro ve sipariş kârı</p><div class="relative h-64 sm:h-72"><canvas id="analyticsTrendChart"></canvas></div></div>
+    <div class="card p-4 sm:p-5 xl:col-span-3 space-y-3"><div class="flex items-center justify-between gap-2"><div><h3 class="font-bold">Satış ve kârlılık eğilimi</h3><p class="text-xs text-[#69766d]">Teslim edilmiş siparişler üzerinden</p></div><label class="sr-only" for="analyticsTrendGranularity">Grafik dönem grubu</label><select id="analyticsTrendGranularity" aria-label="Grafik görünümü: günlük, haftalık veya aylık" class="text-xs text-[#4f6655] font-semibold border border-[#dce5dc] rounded-lg bg-white px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-olive-200"><option value="month">Aylık görünüm</option><option value="week">Haftalık görünüm</option><option value="day">Günlük görünüm</option></select></div><p id="analyticsTrendNote" class="text-[11px] text-[#849087]">Aylık ciro ve sipariş kârı</p><div class="relative h-64 sm:h-72"><canvas id="analyticsTrendChart"></canvas></div></div>
     <div class="card p-4 sm:p-5 xl:col-span-2 space-y-3"><div><h3 class="font-bold">Ürün cirosu dağılımı</h3><p class="text-xs text-[#69766d]">Gerçekleşen satışlar</p></div><div class="relative h-64"><canvas id="analyticsProductChart"></canvas></div></div>
   </div>
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -4714,7 +4714,7 @@
       ['Yönetici Uyarıları',['Şu anda işletmemde en acil çözmem gereken üç konu nedir?','Hangi ürünlerin stoklarını yenilemeliyim?','Mevcut stok ve satış hızına göre ne zaman yeniden alım yapmalıyım?','İşletmemin toplam brüt kârı ne kadar?','Sabit giderlerimi de hesaba kattığımda net kârım ne kadar?','Satış, maliyet ve tahsilat verilerime göre işletmenin genel durumu nedir?','Önümüzdeki dönem için hangi somut işletme kararlarını almalıyım?','Sabit işletme giderlerimin toplamı ne kadar?','Maliyet artışları ve açık alacaklar birlikte değerlendirildiğinde risklerim nelerdir?','Kayıtlarıma göre en önemli üç maliyet kontrolü önerin nedir?']]
     ];
     const REMOVED_ANALYSIS_QUESTIONS = new Set(['Günlük ortalama satış tutarım ne kadar?','En düşük maliyetle aldığım parti hangisi?','En yüksek maliyetle aldığım parti hangisi?','Son alışım önceki alışlarıma göre ne kadar pahalı?','En fazla alım yaptığım tedarikçi kim?','En hızlı tükenen ürün hangisi?','En yavaş tükenen ürün hangisi?','Ürünlerimin mevcut satış fiyatları maliyetlerini karşılıyor mu?','Hangi ürünlerde zarar etme riski bulunuyor?','Hangi müşterilerden tahsilat takibi yapmalıyım?']);
-    let analyticsTrendChart=null, analyticsProductChart=null;
+    let analyticsTrendChart=null, analyticsProductChart=null, analyticsAuditIssues=[], analyticsAuditSummary=null;
     const ANALYTICS_FAVORITES=['Bugüne kadar toplam satış cirom ne kadar?','Ürün bazında toplam satış cirom nedir?','İşletmemin toplam brüt kârı ne kadar?','Hangi müşterilerin ödenmemiş borcu var?','Mevcut ürün stoklarımın miktarı nedir?','Tedarikçi borçlarımın toplamı ne kadar?'];
     function renderAnalysisQuestions(){
       const host=document.getElementById('analysisQuestionGroups');if(!host)return;
@@ -4750,6 +4750,64 @@
       const selectedPeriod=document.getElementById('analysisPeriod')?.value||'all';const orders=window.HasatAnalytics?window.HasatAnalytics.compute(state,{period:selectedPeriod}).selected.filter(order=>String(order.customer||'')===name):(state.orders||[]).filter(order=>order&&order.delivery==='Teslim Edildi'&&String(order.customer||'')===name);
       openDashboardDetail(name+' · müşteri performansı',['Teslim edilmiş sipariş: '+orders.length,'Toplam ciro: '+fmtTRY(orders.reduce((sum,order)=>sum+(Number(order.saleTotal)||0),0)),'Tahsilat: '+fmtTRY(orders.reduce((sum,order)=>sum+getOrderCollected(order),0)),'Açık bakiye: '+fmtTRY(orders.reduce((sum,order)=>sum+Math.max(0,(Number(order.saleTotal)||0)-getOrderCollected(order)),0)),'Sipariş dökümü:',...orders.map(order=>(order.orderDate||order.date||order.deliveryDate||'Tarih yok')+' · '+fmtTRY(order.saleTotal)+' · '+(computeOrderNetProfit(order).net===null?'Maliyet eksik':fmtTRY(computeOrderNetProfit(order).net)))]);
     });
+    function analyticsAuditDetailRows(issue){
+      const message=String(issue&&issue.message||'Denetim bulgusu');
+      const severity=issue&&issue.severity==='high'?'Kritik':issue&&issue.severity==='medium'?'Uyarı':'Bilgi';
+      const rows=['Önem düzeyi: '+severity,'Bulgu: '+message,'Bu panel kayıtları değiştirmez; yalnızca kaynak veriyi ve kontrol yöntemini gösterir.'];
+      const tail=message.includes(': ')?message.slice(message.indexOf(': ')+2):'';
+      const parts=tail.split(' · ');
+      const customer=parts[0]||'';
+      const productName=parts[1]||'';
+      const matchingOrders=(state.orders||[]).filter(order=>customer&&String(order.customer||'')===customer);
+      const order=matchingOrders.find(item=>!productName||orderLinesOf(item).some(line=>(line.product||item.product)===productName))||matchingOrders[0];
+      if(order){
+        rows.push('Kaynak sipariş: '+(order.id||'Kimlik kaydı yok'));
+        rows.push('Tarih: '+(order.orderDate||order.deliveryDate||order.date||(order.createdAt||'').slice(0,10)||'Tarih yok')+' · Teslim durumu: '+(order.delivery||'Belirtilmemiş'));
+        rows.push('Müşteri: '+(order.customer||'Belirtilmemiş')+' · Sipariş toplamı: '+fmtTRY(order.saleTotal));
+        rows.push('Tahsilat: '+fmtTRY(getOrderCollected(order))+' · Ödeme durumu: '+(order.payment||'Belirtilmemiş'));
+        orderLinesOf(order).forEach(line=>{
+          const name=line.product||order.product||'Ürün';
+          const qty=Number(line.qty)||0;
+          const unit=line.qtyUnit||order.qtyUnit||(name==='Zeytinyağı'?'L':'kg');
+          const pkg=line.pkg||'Ambalajsız';
+          rows.push('Ürün satırı: '+name+' · '+qty.toLocaleString('tr-TR',{maximumFractionDigits:3})+' '+unit+' · '+pkg+' · Kayıtlı ambalaj adedi: '+(line.pkgCount===undefined?'Belirtilmemiş':line.pkgCount));
+          if(line.pkg&&typeof HasatLogic.getPackageCount==='function'){
+            rows.push('Ambalaj adedi kontrolü: beklenen '+HasatLogic.getPackageCount(name,qty,line.pkg)+' · kayıtlı '+(line.pkgCount===undefined?'yok':line.pkgCount));
+          }
+        });
+        const movements=Array.isArray(order.stockMovements)?order.stockMovements:[];
+        rows.push('Stok hareketi: '+(order.stockDeducted===true?'Düşüm işaretli':'Düşüm işaretli değil')+' · '+movements.length+' FIFO hareket kaydı');
+        movements.forEach(m=>rows.push('FIFO: '+(m.batchCode||m.batchName||m.name||m.stockId||'Parti bilinmiyor')+' · '+(Number(m.qty)||0)+' miktar × '+fmtTRY(m.cost)+(m.missingCost?' · maliyet eksik':'')));
+        if(Array.isArray(order.costExceptions)&&order.costExceptions.length)order.costExceptions.forEach(x=>rows.push('Maliyet istisnası: '+(x.reason||x.product||'Açıklama yok')));
+      }
+      if(message.includes('Negatif stok:')||message.includes('Negatif birim maliyet:')){
+        const name=tail,items=(state.stock||[]).filter(x=>String(x.name||'')===name||String(x.category||'')===name);
+        items.forEach(item=>rows.push('Stok partisi: '+(item.batchCode||item.id||'Kimlik yok')+' · '+item.name+' · kalan '+item.qty+' · birim maliyet '+fmtTRY(item.cost)));
+        rows.push('Önerilen kontrol: ilgili stok partisinin tedarik, satış, fire ve konsinye hareketlerini karşılaştırın. Fiziksel sayım olmadan miktarı otomatik düzeltmeyin.');
+      }else if(message.includes('Negatif ambalaj stoğu:')){
+        rows.push('Mevcut ambalaj miktarı: '+((state.pkgStock||{})[tail]??'Kayıt bulunamadı')+' adet');
+        rows.push('Önerilen kontrol: ambalaj alımı, sipariş tüketimi, konsinye çıkışı ve iadelerini karşılaştırın.');
+      }else if(message.includes('Konsinye miktarları')){
+        const cons=(state.consignments||[]).filter(c=>String(c.partner||'')===tail||String(c.id||'')===tail);
+        cons.forEach(c=>rows.push('Konsinye: '+(c.id||'Kimlik yok')+' · '+c.product+' · verilen '+c.sentQty+' · satılan '+c.soldQty+' · iade '+c.returnedQty));
+        rows.push('Önerilen kontrol: satılan + iade edilen miktar, gönderilen miktarı aşmamalı. Kaydı değiştirmeden önce bayi mutabakatı yapın.');
+      }else if(message.includes('tedarik')){
+        const supplier=tail,records=(state.procurements||[]).filter(p=>String(p.supplier||'')===supplier);
+        records.forEach(p=>rows.push('Tedarik: '+(p.batchCode||p.id||'Kimlik yok')+' · '+p.product+' · miktar '+p.qty+' · toplam '+fmtTRY(procurementTotal(p))+' · ödenen '+fmtTRY(p.paidAmount)));
+        rows.push('Önerilen kontrol: aynı parti kimliğinin tekil olmasını ve toplam/ödenen tutarların kaynak belgelerle uyumunu kontrol edin.');
+      }else if(message.includes('ambalaj adedi')){
+        rows.push('Önerilen kontrol: sipariş satırındaki ürün miktarı, ambalaj türü ve ambalaj adedini fiziki sevk kaydıyla karşılaştırın. Otomatik miktar değiştirilmedi.');
+      }else if(message.includes('FIFO')||message.includes('stok düşümü')){
+        rows.push('Önerilen kontrol: teslim durumu, FIFO parti hareketleri, parti maliyetleri ve maliyet istisnalarını birlikte inceleyin.');
+      }else if(message.includes('tahsilat')||message.includes('sipariş toplamı')){
+        rows.push('Önerilen kontrol: sipariş başlığı, satır toplamları ve tahsilat kayıtlarını kaynak belge üzerinden mutabıklaştırın.');
+      }
+      if(!order&&!rows.some(x=>x.startsWith('Stok partisi:')||x.startsWith('Konsinye:')||x.startsWith('Tedarik:'))){
+        rows.push('Kaynak kayıt otomatik eşleştirilemedi. Bulgu metnindeki kayıt adını Siparişler, Tedarik veya Stok ekranında arayın.');
+      }
+      return rows;
+    }
+
     function renderAnalyticsCenter(){
       if(!document.getElementById('analyticsKpis')||!window.HasatAnalytics)return;
       const period=document.getElementById('analysisPeriod')?.value||'all',d=window.HasatAnalytics.compute(state,{period}),fmt=analyticsMoney;
@@ -4765,26 +4823,88 @@
       document.getElementById('analyticsCustomerRows').innerHTML=cust.map(x=>'<button type="button" data-analytics-customer="'+escapeHtml(x.customer)+'" class="w-full py-3 flex items-center justify-between gap-3 text-left border-b border-[#edf0eb] last:border-0 hover:bg-[#f7f9f6] rounded-lg px-2"><span class="min-w-0"><span class="block text-sm font-semibold truncate">'+escapeHtml(x.customer)+'</span><span class="block text-[11px] text-[#849087]">'+x.orders+' sipariş · Açık: '+fmt(x.receivable)+'</span></span><strong class="text-sm whitespace-nowrap">'+fmt(x.revenue)+'</strong></button>').join('')||'<p class="text-sm text-[#69766d] py-3">Seçilen dönemde teslim edilmiş satış yok.</p>';
       document.getElementById('analyticsAuditBadge').textContent=a.issues.length+' bulgu';
       document.getElementById('analyticsAuditRows').innerHTML=a.issues.slice(0,7).map(x=>'<div class="flex gap-2 items-start text-xs"><span class="mt-1 w-2 h-2 rounded-full shrink-0 '+(x.severity==='high'?'bg-red-500':'bg-amber-500')+'"></span><span>'+escapeHtml(x.message)+'</span></div>').join('')||'<p class="text-sm text-[#69766d] py-3">Bu denetim kapsamındaki kontrollerde bulgu yok.</p>';
-      const months={};
+      analyticsAuditIssues=a.issues||[];
+      analyticsAuditSummary={checkedOrders:a.checkedOrders,counts:{high:Number(a.counts&&a.counts.high)||0,medium:Number(a.counts&&a.counts.medium)||0},issues:analyticsAuditIssues.slice()};
+      const auditHost=document.getElementById('analyticsAuditRows');
+      if(auditHost&&!auditHost.dataset.auditBound){
+        auditHost.addEventListener('click',event=>{
+          const button=event.target.closest('button');
+          if(!button||button.dataset.analyticsAuditIndex===undefined)return;
+          const index=Number(button.dataset.analyticsAuditIndex),issue=analyticsAuditIssues[index];
+          if(issue)openDashboardDetail('Denetim bulgusu · '+(issue.severity==='high'?'Kritik':'Uyarı'),analyticsAuditDetailRows(issue));
+        });
+        auditHost.dataset.auditBound='1';
+      }
+      if(banner&&!banner.dataset.auditBound){
+        const openAuditSummary=()=>openDashboardDetail('Veri güvenilirliği · denetim özeti',[
+          'Kontrol edilen sipariş: '+(analyticsAuditSummary?.checkedOrders??0),
+          'Kritik bulgu: '+(analyticsAuditSummary?.counts.high??0)+' · Uyarı: '+(analyticsAuditSummary?.counts.medium??0),
+          ...((analyticsAuditSummary?.issues||[]).length?(analyticsAuditSummary.issues.map((issue,index)=>(index+1)+'. '+(issue.severity==='high'?'KRİTİK':'UYARI')+' · '+issue.message)):['Bu denetim kapsamındaki kontrollerde bulgu yok.']),
+          'Not: Bu kontrol tam muhasebe denetimi yerine geçmez. Bulgu ayrıntıları kaynak kayıtlarla birlikte incelenmelidir.'
+        ]);
+        banner.addEventListener('click',openAuditSummary);
+        banner.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openAuditSummary();}});
+        banner.dataset.auditBound='1';
+      }
+      document.getElementById('analyticsAuditBadge').textContent=a.issues.length+' bulgu';
+      auditHost.innerHTML=a.issues.map((x,i)=>'<button type="button" data-analytics-audit-index="'+i+'" aria-label="Denetim bulgusu ayrıntılarını aç: '+escapeHtml(x.message)+'" class="w-full flex items-start gap-2 rounded-xl border border-[#edf0eb] bg-white px-3 py-3 text-left hover:border-[#c8d7c8] hover:bg-[#f8faf7] focus:outline-none focus:ring-2 focus:ring-olive-200"><span class="mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold '+(x.severity==='high'?'bg-red-50 text-red-700':'bg-amber-50 text-amber-800')+'">'+(x.severity==='high'?'KRİTİK':'UYARI')+'</span><span class="min-w-0 flex-1"><span class="block text-xs leading-5 text-[#3f4c40]">'+escapeHtml(x.message)+'</span><span class="block text-[10px] font-semibold text-olive-700 mt-1">Kaydı ve kontrol ayrıntısını aç →</span></span></button>').join('')||'<p class="text-sm text-[#69766d] py-3">Bu denetim kapsamındaki kontrollerde bulgu yok.</p>';
+      const granularitySelect=document.getElementById('analyticsTrendGranularity');
+      const granularity=granularitySelect?.value||'month';
+      const granularityName=granularity==='day'?'Günlük':granularity==='week'?'Haftalık':'Aylık';
+      const grouped=new Map();
       d.selected.forEach(order=>{
-        const key=String(order.orderDate||order.date||order.deliveryDate||'').slice(0,7);
-        if(!/^\\d{4}-\\d{2}$/.test(key))return;
-        if(!months[key])months[key]={revenue:0,profit:0,orders:0,complete:true,rows:[]};
-        const month=months[key];month.revenue+=Number(order.saleTotal)||0;month.orders++;month.rows.push(order);
-        const orderProfit=computeOrderNetProfit(order);
-        if(orderProfit.net===null)month.complete=false;else month.profit+=Number(orderProfit.net)||0;
+        const raw=String(order.orderDate||order.date||order.deliveryDate||(order.createdAt||'').slice(0,10)||'').slice(0,10);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return;
+        const parsed=new Date(raw+'T12:00:00');
+        if(!Number.isFinite(parsed.getTime()))return;
+        let key,label;
+        if(granularity==='day'){
+          key=raw;label=raw.slice(8,10)+'.'+raw.slice(5,7);
+        }else if(granularity==='week'){
+          const start=new Date(parsed);start.setDate(start.getDate()-((start.getDay()+6)%7));
+          const end=new Date(start);end.setDate(end.getDate()+6);
+          key=HasatLogic.toLocalDateKey(start);
+          const startLabel=new Intl.DateTimeFormat('tr-TR',{day:'2-digit',month:'short'}).format(start);
+          const endLabel=new Intl.DateTimeFormat('tr-TR',{day:'2-digit',month:'short'}).format(end);
+          label=start.getMonth()===end.getMonth()?startLabel.replace(/\s/g,'')+'–'+end.getDate()+'.'+String(end.getMonth()+1).padStart(2,'0'):startLabel+'–'+endLabel;
+        }else{
+          key=raw.slice(0,7);
+          label=new Intl.DateTimeFormat('tr-TR',{month:'short',year:'2-digit'}).format(new Date(key+'-01T12:00:00'));
+        }
+        if(!grouped.has(key))grouped.set(key,{key,label,revenue:0,profit:0,orders:0,complete:true,rows:[]});
+        const bucket=grouped.get(key);
+        bucket.revenue+=Number(order.saleTotal)||0;bucket.orders++;bucket.rows.push(order);
+        const info=computeOrderNetProfit(order);
+        if(info.net===null)bucket.complete=false;else bucket.profit+=Number(info.net)||0;
       });
-      const labels=Object.keys(months).sort().slice(-12),monthly=labels.map(key=>months[key]);
-      const revenueSeries=monthly.map(row=>row.revenue),profitSeries=monthly.map(row=>row.complete?row.profit:null);
+      const limits={day:31,week:20,month:12};
+      const trendRows=[...grouped.values()].sort((x,y)=>x.key.localeCompare(y.key)).slice(-(limits[granularity]||12));
+      const labels=trendRows.map(row=>row.label),revenueSeries=trendRows.map(row=>row.revenue),profitSeries=trendRows.map(row=>row.complete?row.profit:null);
       const trendNote=document.getElementById('analyticsTrendNote');
-      if(trendNote)trendNote.textContent=monthly.some(row=>!row.complete)?'Ciro ve sipariş kârı aylık gösterilir. FIFO/ambalaj maliyeti eksik ayların kârı boş bırakılır.':'Ciro ve sipariş kârı, teslim edilmiş siparişlerden aylık hesaplanır.';
-      if(window.Chart){const ctx=document.getElementById('analyticsTrendChart');if(ctx){if(analyticsTrendChart)analyticsTrendChart.destroy();analyticsTrendChart=new Chart(ctx,{type:'line',data:{labels,datasets:[
-        {label:'Ciro',data:revenueSeries,borderColor:'#42694b',backgroundColor:'rgba(66,105,75,.08)',fill:true,tension:.32,borderWidth:2.5,pointRadius:2.5,pointHoverRadius:6},
-        {label:'Sipariş kârı',data:profitSeries,borderColor:'#bd8954',backgroundColor:'rgba(189,137,84,.06)',fill:false,tension:.32,borderWidth:2,pointRadius:2.5,pointHoverRadius:6,spanGaps:false}
-      ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},onClick:(event,elements)=>{
-        if(!elements.length)return;const idx=elements[0].index,row=monthly[idx];if(!row)return;
-        openDashboardDetail(labels[idx]+' · aylık performans',['Teslim edilmiş sipariş: '+row.orders,'Ciro: '+fmt(row.revenue),'Sipariş kârı: '+(row.complete?fmt(row.profit):'Eksik FIFO/ambalaj maliyeti'),'Siparişler:',...row.rows.map(order=>(order.customer||'Müşteri belirtilmemiş')+' · '+fmt(order.saleTotal))]);
-      },plugins:{legend:{display:true,position:'bottom',labels:{usePointStyle:true,boxWidth:8,font:{size:10}}},tooltip:{callbacks:{label:context=>context.dataset.label+': '+(context.raw===null?'Maliyet eksik':fmt(context.raw))}}},scales:{y:{beginAtZero:true,grid:{color:'rgba(90,110,90,.10)'},ticks:{callback:v=>new Intl.NumberFormat('tr-TR',{notation:'compact'}).format(v)}},x:{grid:{display:false},ticks:{maxRotation:0}}}}});}}
+      if(trendNote){
+        trendNote.textContent=!trendRows.length
+          ?'Seçilen dönemde tarih bilgisi bulunan teslim edilmiş sipariş yok.'
+          :granularityName+' ciro ve sipariş kârı gösterilir. '+(trendRows.some(row=>!row.complete)?'FIFO/ambalaj maliyeti eksik dönemlerin kârı boş bırakılır.':'Kâr, kayıtlı FIFO ürün ve ambalaj maliyetlerinden hesaplanır.')+' '+trendRows.length+' dönem gösteriliyor.';
+      }
+      if(window.Chart){
+        const ctx=document.getElementById('analyticsTrendChart');
+        if(ctx){
+          if(analyticsTrendChart)analyticsTrendChart.destroy();
+          analyticsTrendChart=new Chart(ctx,{type:'line',data:{labels,datasets:[
+            {label:'Ciro',data:revenueSeries,borderColor:'#42694b',backgroundColor:'rgba(66,105,75,.08)',fill:true,tension:.32,borderWidth:2.5,pointRadius:2.5,pointHoverRadius:6},
+            {label:'Sipariş kârı',data:profitSeries,borderColor:'#bd8954',backgroundColor:'rgba(189,137,84,.06)',fill:false,tension:.32,borderWidth:2,pointRadius:2.5,pointHoverRadius:6,spanGaps:false}
+          ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},onClick:(event,elements)=>{
+            if(!elements.length)return;const idx=elements[0].index,row=trendRows[idx];if(!row)return;
+            openDashboardDetail(row.label+' · '+granularityName.toLocaleLowerCase('tr-TR')+' performans',[
+              'Teslim edilmiş sipariş: '+row.orders,
+              'Ciro: '+fmt(row.revenue),
+              'Sipariş kârı: '+(row.complete?fmt(row.profit):'Eksik FIFO/ambalaj maliyeti'),
+              'Sipariş dökümü:',
+              ...row.rows.map(order=>(order.orderDate||order.date||order.deliveryDate||'Tarih yok')+' · '+(order.customer||'Müşteri belirtilmemiş')+' · '+fmt(order.saleTotal)+' · '+(computeOrderNetProfit(order).net===null?'Maliyet eksik':fmt(computeOrderNetProfit(order).net)))
+            ]);
+          },plugins:{legend:{display:true,position:'bottom',labels:{usePointStyle:true,boxWidth:8,font:{size:10}}},tooltip:{callbacks:{label:context=>context.dataset.label+': '+(context.raw===null?'Maliyet eksik':fmt(context.raw))}}},scales:{y:{beginAtZero:true,grid:{color:'rgba(90,110,90,.10)'},ticks:{callback:v=>new Intl.NumberFormat('tr-TR',{notation:'compact'}).format(v)}},x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true}}}}});
+        }
+      }
       const products=Object.values(d.productMap).sort((x,y)=>y.revenue-x.revenue).slice(0,7);
       if(window.Chart){const ctx=document.getElementById('analyticsProductChart');if(ctx){if(analyticsProductChart)analyticsProductChart.destroy();analyticsProductChart=new Chart(ctx,{type:'doughnut',data:{labels:products.map(x=>x.product),datasets:[{data:products.map(x=>x.revenue),backgroundColor:['#496b50','#789477','#b18a5a','#9fb6a0','#6e8580','#c9b48e','#a9aaa0'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',onClick:(event,elements)=>{
         if(!elements.length)return;const product=products[elements[0].index];if(!product)return;
@@ -4869,6 +4989,7 @@
     document.getElementById('analysisQuestionGroups').addEventListener('click',e=>{const b=e.target.closest('[data-analysis-question]');if(b)showAnalyticsAnswer(b.dataset.analysisQuestion);});
     document.getElementById('analyticsAskForm').addEventListener('submit',e=>{e.preventDefault();const q=document.getElementById('analyticsAskInput').value.trim();if(q)showAnalyticsAnswer(q);});
     document.getElementById('analysisPeriod').addEventListener('change',()=>{renderAnalyticsCenter();const box=document.getElementById('analysisAnswer');if(box)box.classList.add('hidden');});
+    document.getElementById('analyticsTrendGranularity').addEventListener('change',renderAnalyticsCenter);
 
     document.getElementById('analysisQuestionSearch').addEventListener('input',renderAnalysisQuestions);
     function answerAdvisorQuestion(q) {

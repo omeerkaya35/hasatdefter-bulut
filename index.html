@@ -4409,6 +4409,10 @@
       const pkgCost = Math.max(0, parseFloat(document.getElementById('procPkgCost').value) || 0);
       const supplier = document.getElementById('procSupplier').value.trim() || 'Üretici';
       const supplierPaidAmount = Math.max(0, parseFloat(document.getElementById('procPaid').value) || 0);
+      if (supplierPaidAmount > goodsCost + 0.005) {
+        showToast('Üreticiye yapılan ödeme ham ürün bedelini aşamaz. Nakliye ve ambalaj giderleri ayrı izlenir.');
+        return;
+      }
       const dueDate = document.getElementById('procDueDate').value || '';
       const idx = editingProcId ? state.procurements.findIndex(x => x.id === editingProcId) : -1;
       const oldRecord = idx >= 0 ? state.procurements[idx] : null;
@@ -4726,8 +4730,7 @@
       const receivable = Math.max(0, revenue - collected);
       const procurementTotal = procurements.reduce((sum, p) => sum + (Number(p.goodsCost)||0) + (Number(p.shipCost)||0) + (Number(p.pkgCost)||0), 0);
       const supplierDebt = procurements.reduce((sum, p) => {
-        const total = (Number(p.goodsCost)||0) + (Number(p.shipCost)||0) + (Number(p.pkgCost)||0);
-        return sum + Math.max(0, total - (Number(p.paidAmount)||0));
+        return sum + getSupplierPayable(p);
       }, 0);
       const wasteCost = wasteLogs.reduce((sum, w) => sum + (Number(w.costImpact)||0), 0);
       const operatingExpenses = Array.isArray(state.operatingExpenses) ? state.operatingExpenses : [];
@@ -5118,8 +5121,7 @@
         return a + getOrderCollected(o);
       }, 0);
       const debt = (state.procurements || []).reduce((a, p) => {
-        const t = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
-        return a + Math.max(0, t - (Number(p.paidAmount) || 0));
+        return a + getSupplierPayable(p);
       }, 0);
       const waste = (state.wasteLogs || []).reduce((a, w) => a + (Number(w.costImpact) || 0), 0);
       const lowSt = state.stock.filter(x => x.qty <= (Number(state.minStockThreshold) || 0)).map(x => `${x.name} (${x.qty})`);
@@ -5215,6 +5217,8 @@
         qty: Number(p.qty) || 0, unitPrice: Number(p.unitPrice) || 0,
         goodsCost: Number(p.goodsCost) || 0, shipCost: Number(p.shipCost) || 0,
         pkgCost: Number(p.pkgCost) || 0, paidAmount: Number(p.paidAmount) || 0,
+        supplierPaidAmount: Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? Number(p.supplierPaidAmount) || 0 : null,
+        paymentBasis: Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? 'raw-product-only' : 'legacy-all-in-unverified',
         dueDate: p.dueDate || ''
       }));
       const customers = (state.customers || []).map(c => ({

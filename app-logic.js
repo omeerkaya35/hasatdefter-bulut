@@ -437,13 +437,13 @@
           const key = String(candidate).trim().toLocaleLowerCase('tr-TR');
           return movementName === key || movementName.startsWith(key + ' ');
         });
-        const categoryMatch = movement.category && lineProducts.has(keyFor(movement.category))
-          ? movement.category : '';
-        const rawProduct = movement.product || categoryMatch || nameMatch || movement.category ||
-          (lineProducts.has(keyFor(movement.name)) ? movement.name : '');
-        if (!rawProduct) { productAttributionIncomplete = true; continue; }
-        const product = keyFor(rawProduct);
-        if (!lineProducts.has(product)) { productAttributionIncomplete = true; continue; }
+        // Resolve against products actually present on this order. Historical stock
+        // movements may carry a stock-card label in product while category contains
+        // the canonical sales product. A non-matching label must not override a valid match.
+        const candidates = [movement.product, movement.category, nameMatch, movement.name]
+          .filter(Boolean).map(value => keyFor(value));
+        const product = candidates.find(candidate => lineProducts.has(candidate)) || '';
+        if (!product) { productAttributionIncomplete = true; continue; }
         movementCosts[product] = (movementCosts[product] || 0) + Number(movement.qty) * Number(movement.cost);
         movementQuantities[product] = (movementQuantities[product] || 0) + Number(movement.qty);
       }

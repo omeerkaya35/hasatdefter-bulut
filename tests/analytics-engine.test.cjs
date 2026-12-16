@@ -306,3 +306,116 @@ test('audit detects order packaging total that differs from complete line snapsh
  }],stock:[]});
  assert.match(d.audit.issues.map(x=>x.message).join(' '),/toplam ambalaj maliyeti ile ürün satırı maliyetleri uyuşmuyor/);
 });
+
+
+test('natural-language resolver maps Turkish business phrasing to auditable metrics',()=>{
+ const state={orders:[{id:'nl-1',customer:'Müşteri A',delivery:'Teslim Edildi',saleTotal:1250,payment:'Ödendi',collectedAmount:1250,date:new Date().getFullYear()+'-01-10',stockDeducted:true,stockMovements:[{qty:1,cost:500}],pkgCost:0,lines:[{product:'Zeytinyağı',qty:1,unitPrice:1250}]}],stock:[],procurements:[]};
+ const result=Analytics.answer('Ürünlere göre ciromu göster',state);
+ assert.equal(result.intent,'product_revenue');
+ assert.ok(result.confidence>=0.9);
+ assert.match(result.value,/Zeytinyağı/);
+ assert.match(result.formula,/gerçekleşen satış/);
+ assert.equal(result.engineVersion,'2.0.0');
+});
+test('natural-language resolver tolerates a minor Turkish business-term typo without guessing',()=>{
+ const state={orders:[{id:'nl-2',customer:'Müşteri B',delivery:'Teslim Edildi',saleTotal:700,payment:'Ödendi',collectedAmount:700,date:new Date().getFullYear()+'-01-11'}],stock:[],procurements:[]};
+ const result=Analytics.answer('Toplam tahsilat tutarim ne kadar',state);
+ assert.equal(result.intent,'collection_total');
+ assert.match(result.value,/700/);
+ assert.ok(result.confidence>=0.9);
+});
+test('explain returns formula, provenance and data quality for an analytics answer',()=>{
+ const state={orders:[{id:'ex-1',customer:'A',delivery:'Teslim Edildi',saleTotal:500,payment:'Ödendi',collectedAmount:500,date:'2026-12-01',stockDeducted:true,stockMovements:[{qty:1,cost:200}],pkgCost:0}],stock:[],procurements:[]};
+ const result=Analytics.explain('Müşterilere göre ciroyu listele',state);
+ assert.equal(result.intent,'customer_revenue');
+ assert.equal(result.status,'ok');
+ assert.equal(result.evidence.deliveredOrders,1);
+ assert.ok(result.formula.length>10);
+ assert.equal(result.dataQuality.health,'good');
+});
+test('unknown or unsupported natural-language questions remain unsupported, never forced into a nearby metric',()=>{
+ const result=Analytics.answer('Yarın hava nasıl olacak?',{orders:[],stock:[],procurements:[]});
+ assert.equal(result.status,'unsupported');
+ assert.equal(result.intent,'unresolved');
+ assert.equal(result.confidence,0);
+});
+test('local calendar month boundary does not depend on UTC ISO date conversion',()=>{
+ const result=Analytics.answer('Bu ay satış cirom ne kadar?',{orders:[],stock:[],procurements:[]});
+ assert.equal(result.period,'month');
+ assert.equal(result.status,'ok');
+});
+
+
+test("receivables are calculated per order using each order's outstanding balance",()=>{
+ const d=Analytics.compute({orders:[
+  {id:'overpaid',customer:'A',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödendi',collectedAmount:1100,date:'2026-12-01'},
+  {id:'unpaid',customer:'B',delivery:'Teslim Edildi',saleTotal:500,payment:'Ödenmedi',date:'2026-12-02'}
+ ],stock:[],procurements:[]});
+ assert.equal(d.revenue,1500);
+ assert.equal(d.collected,1000);
+ assert.equal(d.receivable,500);
+ assert.equal(d.reconciliation.collection.balanced,true);
+ assert.equal(d.audit.issues.some(x=>/mutabakat farkı/.test(x.message)),false);
+});
+test('analytics exposes reconciled KPI ratios without replacing missing cost values with zero',()=>{
+ const complete=Analytics.compute({orders:[{
+  id:'ratio',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödendi',collectedAmount:1000,date:'2026-12-01',
+  stockDeducted:true,stockMovements:[{qty:1,cost:400}],pkgCost:100,shippingCost:50
+ }],stock:[],procurements:[]});
+ assert.equal(complete.salesCost,550);
+ assert.equal(complete.grossProfit,450);
+ assert.equal(complete.grossMargin,45);
+ assert.equal(complete.collectionRate,100);
+ assert.equal(complete.reconciliation.salesCost.balanced,true);
+ const incomplete=Analytics.compute({orders:[{id:'missing',delivery:'Teslim Edildi',saleTotal:1000,date:'2026-12-01',stockDeducted:false,stockMovements:[],pkgCost:null}],stock:[],procurements:[]});
+ assert.equal(incomplete.grossProfit,null);
+ assert.equal(incomplete.grossMargin,null);
+});
+
+
+test('natural-language resolver handles a one-character typo in a multiword business query',()=>{
+ const state={orders:[{id:'typo-1',customer:'A',delivery:'Teslim Edildi',saleTotal:700,payment:'Ödendi',collectedAmount:700,date:'2026-12-01'}],stock:[],procurements:[]};
+ const result=Analytics.answer('Toplam tahsil ettigim tutarr',state);
+ assert.equal(result.intent,'collection_total');
+ assert.equal(result.status,'ok');
+ assert.ok(result.confidence>=0.8);
+ assert.match(result.value,/700/);
+});
+test('collection-rate intent returns the ratio and its underlying numerator and denominator',()=>{
+ const state={orders:[
+  {id:'cr-1',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödendi',collectedAmount:1000,date:'2026-12-01'},
+  {id:'cr-2',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödenmedi',date:'2026-12-02'}
+ ],stock:[],procurements:[]};
+ const result=Analytics.answer('Tahsilat oranım yüzde kaç?',state);
+ assert.equal(result.intent,'collection_rate');
+ assert.equal(result.value,'%50.0');
+ assert.match(result.detail,/₺1\.000/);
+});
+
+
+test('product-specific olive oil sales quantity answers natural Turkish kg and litre questions with configured conversion',()=>{
+ const state={oilKgPerLiter:0.91,orders:[{
+  id:'oil-quantity-1',delivery:'Teslim Edildi',date:'2026-12-01',saleTotal:910,
+  lines:[{product:'Zeytinyağı',qty:10,qtyUnit:'L',unitPrice:91}]
+ }],stock:[],procurements:[]};
+ const kg=Analytics.answer('Toplam zeytinyağı satışı kaç kilo?',state);
+ assert.equal(kg.status,'ok');
+ assert.match(kg.title,/zeytinyağı satış miktarı/i);
+ assert.match(kg.value,/9,1 kg/);
+ assert.match(kg.detail,/10 L × 0,91 kg\/L/);
+ const spaced=Analytics.answer('Zeytin yağı toplam kaç kg sattım?',state);
+ assert.equal(spaced.status,'ok');
+ assert.match(spaced.value,/9,1 kg/);
+ const litres=Analytics.answer('Kaç litre zeytinyağı sattım?',state);
+ assert.equal(litres.status,'ok');
+ assert.match(litres.value,/10 L/);
+});
+test('product quantity aggregation preserves units and refuses to add unlike units',()=>{
+ const state={orders:[
+  {delivery:'Teslim Edildi',saleTotal:100,date:'2026-12-01',lines:[{product:'Zeytinyağı',qty:2,qtyUnit:'L',unitPrice:50}]},
+  {delivery:'Teslim Edildi',saleTotal:100,date:'2026-12-02',lines:[{product:'Zeytinyağı',qty:1,qtyUnit:'kg',unitPrice:100}]}
+ ],stock:[]};
+ const result=Analytics.answer('Zeytinyağı toplam satış miktarı kaç?',state);
+ assert.equal(result.status,'incomplete');
+ assert.match(result.detail,/farklı miktar birimleri/i);
+});

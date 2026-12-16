@@ -4392,7 +4392,8 @@
       let result;try{result=window.HasatAnalytics.answer(question,state,{period:document.getElementById('analysisPeriod')?.value||'all'});}catch(e){console.error(e);result={title:'Analiz hatası',value:'Hesaplama tamamlanamadı.',detail:e.message||'Teknik hata',status:'error'};}
       const statusLabel={ok:'Doğrulanmış',partial:'Kısmi kapsam',incomplete:'Maliyet eksik',unsupported:'Desteklenmiyor',error:'Hata'};
       box.classList.remove('hidden');
-      box.textContent=(result.title||question)+'\\n'+(result.value||'—')+'\\n\\n'+(result.detail||catalogText||'')+'\\n\\nKapsam: '+(result.basis||'Uygulama kayıtları')+' · Dönem: '+(result.period||'all')+' · Durum: '+(statusLabel[result.status]||'Bilgi');
+      const quality=result.dataQuality||{},warnings=Array.isArray(result.warnings)?result.warnings:[];
+      box.textContent=(result.title||question)+'\\n'+(result.value||'—')+'\\n\\n'+(result.detail||catalogText||'')+'\\n\\nHesaplama: '+(result.formula||'Kayıtlı analiz kuralı')+'\\nSoru eşleşmesi: %'+Math.round((Number(result.confidence)||0)*100)+' · Veri kalitesi: '+(quality.health==='good'?'Temel kontroller temiz':quality.health==='attention'?'İnceleme gerekli':quality.health==='risk'?'Kritik tutarsızlık':'Kontrol edilmedi')+'\\nKapsam: '+(result.basis||'Uygulama kayıtları')+' · Dönem: '+(result.period||'all')+' · Durum: '+(statusLabel[result.status]||'Bilgi')+(warnings.length?'\\n\\nKontrol notları:\\n• '+warnings.join('\\n• '):'');
       box.scrollIntoView({behavior:'smooth',block:'nearest'});
     }
     function renderAnalyticsCenter(){

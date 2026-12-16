@@ -7,20 +7,21 @@ const lines=o=>A(o&&o.lines).length?o.lines:[o||{}], delivered=o=>o&&o.delivery=
 const paid=o=>typeof L.getOrderCollected==='function'?L.getOrderCollected(o):(o&&o.payment==='Ödendi'?N(o.saleTotal):Math.min(N(o&&o.saleTotal),N(o&&o.legacyPartialCollectedAmount)));
 const product=s=>{const x=norm(s);if(x==='zeytinyagi'||x==='zeytinyagi (natürel sizma)')return 'Zeytinyağı';if(x==='ceviz')return 'Ceviz';if(x==='kuru incir a3'||x==='incir a3'||x==='a3')return 'Kuru İncir A3';if(x==='kuru incir duble premium')return 'Kuru İncir Duble Premium';return String(s||'Diğer').trim();};
 function filterPeriod(rows,p){if(!p||p==='all')return A(rows);const end=new Date(),start=new Date(end);if(p==='month')start.setDate(1);else if(p==='year')start.setMonth(0,1);else start.setDate(end.getDate()-(p==='7d'?6:p==='30d'?29:89));const key=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day;},s=key(start),e=key(end);return A(rows).filter(o=>{const k=date(o);return k&&k>=s&&k<=e;});}
+function fmtAudit(v){return new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2}).format(N(v));}
 function audit(state,d){const issues=[],ids=new Set();A(state.orders).forEach((o,i)=>{const id=String(o.id||'');if(id&&ids.has(id))issues.push(['high','Aynı sipariş kimliği birden fazla kez kullanılmış: '+id]);if(id)ids.add(id);if(!date(o))issues.push(['medium','Tarihi eksik sipariş: '+(o.customer||id||i)]);if(N(o.saleTotal)<0)issues.push(['high','Negatif satış tutarı: '+(o.customer||id||i)]);if(paid(o)>N(o.saleTotal)+.01)issues.push(['high','Tahsilat tutarı sipariş toplamını aşıyor: '+(o.customer||id||i)]);if(delivered(o)){const ms=A(o.stockMovements),valid=ms.filter(m=>m&&!m.missingCost&&N(m.qty)>0&&N(m.cost)>0);if(o.stockDeducted!==true)issues.push(['high','Teslim edilmiş siparişte stok düşümü işaretli değil: '+(o.customer||id||i)]);if(!ms.length||valid.length!==ms.length||A(o.costExceptions).length)issues.push(['medium','FIFO maliyet bağlantısı eksik: '+(o.customer||id||i)]);if(typeof L.hasRecordedPackageCost==='function'&&!L.hasRecordedPackageCost(o))issues.push(['medium','Ambalaj maliyeti doğrulanamıyor: '+(o.customer||id||i)]);const lr=lines(o).reduce((s,l)=>s+N(l.qty)*N(l.unitPrice),0);if(lines(o).length>1&&lr>0&&Math.abs(lr-N(o.saleTotal))>1)issues.push(['medium','Sipariş toplamı ile ürün satırları cirosu farklı: '+(o.customer||id||i)]);}});
 d.stock.forEach(x=>{if(x.qty<0)issues.push(['high','Negatif stok: '+x.name]);if(N(x.cost)<0)issues.push(['high','Negatif birim maliyet: '+x.name]);});Object.entries(state.pkgStock||{}).forEach(([name,qty])=>{if(N(qty)<0)issues.push(['high','Negatif ambalaj stoğu: '+name]);});A(state.consignments).forEach(c=>{const sent=N(c.sentQty),sold=N(c.soldQty),returned=N(c.returnedQty);if(sold<0||returned<0||sent<0||sold+returned>sent+0.000001)issues.push(['high','Konsinye miktarları verilen miktarla uyuşmuyor: '+(c.partner||c.id||'Bayi')]);});
 d.procurements.forEach((p,i)=>{if(N(p.qty)<=0)issues.push(['high','Geçersiz tedarik miktarı: '+(p.product||i)]);if(N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost)<0)issues.push(['high','Negatif tedarik tutarı: '+(p.product||i)]);});
 const procurementIds=new Set();A(state.procurements).forEach((p,i)=>{const id=String(p.id||'');if(id&&procurementIds.has(id))issues.push(['high','Aynı tedarik kaydı kimliği birden fazla kez kullanılmış: '+id]);if(id)procurementIds.add(id);const total=N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost);if(N(p.paidAmount)<0)issues.push(['high','Negatif tedarikçi ödeme tutarı: '+(p.supplier||id||i)]);if(N(p.paidAmount)>total+0.01)issues.push(['high','Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor: '+(p.supplier||id||i)]);});
 A(state.orders).forEach(o=>{if(o.pkgCost!==null&&o.pkgCost!==undefined&&N(o.pkgCost)<0)issues.push(['high','Negatif sipariş ambalaj maliyeti: '+(o.customer||o.id||'Sipariş')]);const ls=lines(o);if(ls.length&&ls.every(l=>l.unitPrice!==null&&l.unitPrice!==undefined&&l.unitPrice!==''&&Number.isFinite(Number(l.unitPrice)))){const lr=ls.reduce((s,l)=>s+N(l.qty)*N(l.unitPrice),0);if(Math.abs(lr-N(o.saleTotal))>1)issues.push(['medium','Sipariş toplamı ile ürün satırları cirosu farklı: '+(o.customer||o.id||'Sipariş')]);}});
-A(state.orders).forEach(o=>{const ls=lines(o);const snapshotsComplete=ls.length>0&&ls.every(l=>l.pkgCostSnapshot!==null&&l.pkgCostSnapshot!==undefined&&l.pkgCostSnapshot!==''&&Number.isFinite(Number(l.pkgCostSnapshot))&&Number(l.pkgCostSnapshot)>=0);if(snapshotsComplete&&o.pkgCost!==null&&o.pkgCost!==undefined&&o.pkgCost!=='' ){const snapshotTotal=ls.reduce((sum,l)=>sum+Number(l.pkgCostSnapshot),0);if(Math.abs(snapshotTotal-N(o.pkgCost))>0.01)issues.push(['high','Sipariş toplam ambalaj maliyeti ile ürün satırı maliyetleri uyuşmuyor: '+(o.customer||o.id||'Sipariş')]);}if(typeof L.getPackageCount==='function')ls.forEach(l=>{if(l.pkgCount===null||l.pkgCount===undefined)return;const qty=N(l.qty),productName=l.product||o.product,pkg=l.pkg||'';if(qty<=0||!pkg)return;const expected=L.getPackageCount(productName,qty,pkg);if(Math.abs(expected-N(l.pkgCount))>0.001)issues.push(['high','Sipariş ambalaj adedi ürün miktarıyla uyuşmuyor: '+(o.customer||o.id||'Sipariş')+' · '+productName]);});});const counts={high:0,medium:0,low:0};issues.forEach(x=>counts[x[0]]++);return {issues:issues.map(x=>({severity:x[0],message:x[1]})),counts,health:counts.high?'risk':counts.medium?'attention':'good',checkedOrders:A(state.orders).length};}
-function compute(state={},opts={}){const orders=A(state.orders),allDelivered=orders.filter(delivered),selected=filterPeriod(allDelivered,opts.period||'all'),pending=orders.filter(o=>!delivered(o));let revenue=0,collected=0,productCost=0,packagingCost=0,shippingCost=0,incomplete=0;
-selected.forEach(o=>{revenue+=N(o.saleTotal);collected+=paid(o);const ms=A(o.stockMovements),valid=ms.filter(m=>m&&!m.missingCost&&N(m.qty)>0&&N(m.cost)>0);productCost+=valid.reduce((s,m)=>s+N(m.qty)*N(m.cost),0);const fifo=typeof L.hasCompleteProductCost==='function'?L.hasCompleteProductCost(o):(o.stockDeducted===true&&ms.length>0&&valid.length===ms.length&&!A(o.costExceptions).length);const pkg=typeof L.hasRecordedPackageCost==='function'?L.hasRecordedPackageCost(o):(o.pkgCost!==null&&o.pkgCost!==undefined&&Number.isFinite(Number(o.pkgCost)));if(!fifo||!pkg)incomplete++;if(pkg)packagingCost+=N(o.pkgCost);shippingCost+=N(o.shippingCost);});
+A(state.orders).forEach(o=>{const ls=lines(o);const snapshotsComplete=ls.length>0&&ls.every(l=>l.pkgCostSnapshot!==null&&l.pkgCostSnapshot!==undefined&&l.pkgCostSnapshot!==''&&Number.isFinite(Number(l.pkgCostSnapshot))&&Number(l.pkgCostSnapshot)>=0);if(snapshotsComplete&&o.pkgCost!==null&&o.pkgCost!==undefined&&o.pkgCost!=='' ){const snapshotTotal=ls.reduce((sum,l)=>sum+Number(l.pkgCostSnapshot),0);if(Math.abs(snapshotTotal-N(o.pkgCost))>0.01)issues.push(['high','Sipariş toplam ambalaj maliyeti ile ürün satırı maliyetleri uyuşmuyor: '+(o.customer||o.id||'Sipariş')]);}if(typeof L.getPackageCount==='function')ls.forEach(l=>{if(l.pkgCount===null||l.pkgCount===undefined)return;const qty=N(l.qty),productName=l.product||o.product,pkg=l.pkg||'';if(qty<=0||!pkg)return;const expected=L.getPackageCount(productName,qty,pkg);if(Math.abs(expected-N(l.pkgCount))>0.001)issues.push(['high','Sipariş ambalaj adedi ürün miktarıyla uyuşmuyor: '+(o.customer||o.id||'Sipariş')+' · '+productName]);});});if(d&&d.reconciliation&&d.reconciliation.collection&&!d.reconciliation.collection.balanced)issues.push(['high','Ciro, tahsilat ve açık alacak arasında mutabakat farkı: '+fmtAudit(d.reconciliation.collection.difference)]);const counts={high:0,medium:0,low:0};issues.forEach(x=>counts[x[0]]++);return {issues:issues.map(x=>({severity:x[0],message:x[1]})),counts,health:counts.high?'risk':counts.medium?'attention':'good',checkedOrders:A(state.orders).length};}
+function compute(state={},opts={}){const orders=A(state.orders),allDelivered=orders.filter(delivered),selected=filterPeriod(allDelivered,opts.period||'all'),pending=orders.filter(o=>!delivered(o));let revenue=0,collected=0,receivable=0,productCost=0,packagingCost=0,shippingCost=0,incomplete=0;
+selected.forEach(o=>{revenue+=N(o.saleTotal);collected+=paid(o);receivable+=Math.max(0,N(o.saleTotal)-paid(o));const ms=A(o.stockMovements),valid=ms.filter(m=>m&&!m.missingCost&&N(m.qty)>0&&N(m.cost)>0);productCost+=valid.reduce((s,m)=>s+N(m.qty)*N(m.cost),0);const fifo=typeof L.hasCompleteProductCost==='function'?L.hasCompleteProductCost(o):(o.stockDeducted===true&&ms.length>0&&valid.length===ms.length&&!A(o.costExceptions).length);const pkg=typeof L.hasRecordedPackageCost==='function'?L.hasRecordedPackageCost(o):(o.pkgCost!==null&&o.pkgCost!==undefined&&Number.isFinite(Number(o.pkgCost)));if(!fifo||!pkg)incomplete++;if(pkg)packagingCost+=N(o.pkgCost);shippingCost+=N(o.shippingCost);});
  const period=opts.period||'all',expenses=A(state.operatingExpenses),waste=A(state.wasteLogs),periodExpenses=filterPeriod(expenses,period),periodWaste=filterPeriod(waste,period),expenseTotal=periodExpenses.reduce((s,x)=>s+N(x.amount),0),wasteCost=periodWaste.reduce((s,x)=>s+N(x.costImpact),0),salesCost=productCost+packagingCost+shippingCost,costComplete=incomplete===0,periodWasteIncomplete=period!=='all'&&waste.some(x=>Math.abs(N(x.costImpact))>0.000001&&!date(x));
-const productMap={},customers={};selected.forEach(o=>{const ls=lines(o),lineRows=ls.map(l=>({line:l,name:product(l.product||o.product),qty:N(l.qty),lineRevenue:l.unitPrice!==null&&l.unitPrice!==''&&Number.isFinite(Number(l.unitPrice))?Math.max(0,N(l.qty)*N(l.unitPrice)):(ls.length===1?Math.max(0,N(o.saleTotal)):0)})),lineTotal=lineRows.reduce((s,x)=>s+x.lineRevenue,0),actualTotal=Math.max(0,N(o.saleTotal)),scale=lineTotal>0?actualTotal/lineTotal:0;lineRows.forEach(x=>{const r=productMap[x.name]||(productMap[x.name]={product:x.name,quantity:0,revenue:0,orders:0});r.quantity+=x.qty;r.revenue+=x.lineRevenue*scale;r.orders++;});const name=String(o.customer||'Belirtilmemiş').trim(),r=customers[name]||(customers[name]={customer:name,revenue:0,orders:0,collected:0,receivable:0});r.revenue+=N(o.saleTotal);r.orders++;r.collected+=paid(o);r.receivable+=Math.max(0,N(o.saleTotal)-paid(o));});
-Object.values(productMap).forEach(x=>x.revenue=M(x.revenue));Object.values(customers).forEach(x=>{x.revenue=M(x.revenue);x.collected=M(x.collected);x.receivable=M(x.receivable);});
+const productMap={},customers={};selected.forEach(o=>{const ls=lines(o),lineRows=ls.map(l=>({line:l,name:product(l.product||o.product),qty:N(l.qty),unit:String(l.qtyUnit||o.qtyUnit||(product(l.product||o.product)==='Zeytinyağı'?'L':'kg')).trim(),lineRevenue:l.unitPrice!==null&&l.unitPrice!==''&&Number.isFinite(Number(l.unitPrice))?Math.max(0,N(l.qty)*N(l.unitPrice)):(ls.length===1?Math.max(0,N(o.saleTotal)):0)})),lineTotal=lineRows.reduce((s,x)=>s+x.lineRevenue,0),actualTotal=Math.max(0,N(o.saleTotal)),scale=lineTotal>0?actualTotal/lineTotal:0;lineRows.forEach(x=>{const r=productMap[x.name]||(productMap[x.name]={product:x.name,quantity:0,unit:x.unit,unitMismatch:false,quantityByUnit:{},revenue:0,orders:0});if(!r.unit)r.unit=x.unit;if(r.unit!==x.unit)r.unitMismatch=true;r.quantityByUnit[x.unit]=(r.quantityByUnit[x.unit]||0)+x.qty;r.quantity+=x.qty;r.revenue+=x.lineRevenue*scale;r.orders++;});const name=String(o.customer||'Belirtilmemiş').trim(),r=customers[name]||(customers[name]={customer:name,revenue:0,orders:0,collected:0,receivable:0});r.revenue+=N(o.saleTotal);r.orders++;r.collected+=paid(o);r.receivable+=Math.max(0,N(o.saleTotal)-paid(o));});
+Object.values(productMap).forEach(x=>{x.revenue=M(x.revenue);Object.keys(x.quantityByUnit||{}).forEach(u=>x.quantityByUnit[u]=M(x.quantityByUnit[u]));});Object.values(customers).forEach(x=>{x.revenue=M(x.revenue);x.collected=M(x.collected);x.receivable=M(x.receivable);});
 const stock=A(state.stock).map(x=>({...x,qty:N(x.qty),value:M(N(x.qty)*N(x.cost))})),stockValue=stock.reduce((s,x)=>s+x.value,0),procurements=A(state.procurements),procTotal=p=>N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost),procurementSpend=procurements.reduce((s,p)=>s+procTotal(p),0),supplierDebt=procurements.reduce((s,p)=>s+Math.max(0,procTotal(p)-N(p.paidAmount)),0),pkgStock=state.pkgStock||{},pkgCosts=state.pkgCosts||{},packageValue=Object.keys(pkgStock).reduce((s,k)=>s+N(pkgStock[k])*N(pkgCosts[k]),0);
-const d={orders,allDelivered,selected,pending,revenue:M(revenue),allRevenue:M(allDelivered.reduce((s,o)=>s+N(o.saleTotal),0)),collected:M(collected),receivable:M(Math.max(0,revenue-collected)),productCost:M(productCost),packagingCost:M(packagingCost),shippingCost:M(shippingCost),salesCost:M(salesCost),grossProfit:costComplete?M(revenue-salesCost):null,netProfit:costComplete&&!periodWasteIncomplete?M(revenue-salesCost-expenseTotal-wasteCost):null,periodWasteIncomplete,expenseTotal:M(expenseTotal),wasteCost:M(wasteCost),costComplete,incomplete,productMap,customers,stock,stockValue:M(stockValue),procurements,procurementSpend:M(procurementSpend),supplierDebt:M(supplierDebt),pkgStock,pkgCosts,packageValue:M(packageValue),consignments:A(state.consignments),waste:periodWaste,expenses:periodExpenses};d.audit=audit(state,d);return d;}
-function answer(question,state={},opts={}){
+const d={orders,allDelivered,selected,pending,revenue:M(revenue),allRevenue:M(allDelivered.reduce((s,o)=>s+N(o.saleTotal),0)),collected:M(collected),receivable:M(receivable),productCost:M(productCost),packagingCost:M(packagingCost),shippingCost:M(shippingCost),salesCost:M(salesCost),grossProfit:costComplete?M(revenue-salesCost):null,netProfit:costComplete&&!periodWasteIncomplete?M(revenue-salesCost-expenseTotal-wasteCost):null,periodWasteIncomplete,expenseTotal:M(expenseTotal),wasteCost:M(wasteCost),costComplete,incomplete,productMap,customers,stock,stockValue:M(stockValue),procurements,procurementSpend:M(procurementSpend),supplierDebt:M(supplierDebt),pkgStock,pkgCosts,packageValue:M(packageValue),consignments:A(state.consignments),waste:periodWaste,expenses:periodExpenses};d.averageOrderValue=d.selected.length?M(d.revenue/d.selected.length):0;d.collectionRate=d.revenue>0?M(d.collected/d.revenue*100):0;d.grossMargin=d.grossProfit!==null&&d.revenue>0?M(d.grossProfit/d.revenue*100):null;d.netMargin=d.netProfit!==null&&d.revenue>0?M(d.netProfit/d.revenue*100):null;d.reconciliation={collection:{revenue:d.revenue,collected:d.collected,receivable:d.receivable,difference:M(d.revenue-d.collected-d.receivable),balanced:Math.abs(d.revenue-d.collected-d.receivable)<=0.01},salesCost:{productCost:d.productCost,packagingCost:d.packagingCost,shippingCost:d.shippingCost,total:d.salesCost,balanced:Math.abs(d.salesCost-d.productCost-d.packagingCost-d.shippingCost)<=0.01},profit:{grossProfit:d.grossProfit,netProfit:d.netProfit,costComplete:d.costComplete}};d.audit=audit(state,d);return d;}
+function answerCore(question,state={},opts={}){
 const q=norm(question),today=new Date(),period=opts.period&&opts.period!=='all'?opts.period:(q.includes('bu ay')?'month':q.includes('bu yil')?'year':q.includes('son 7 gun')?'7d':q.includes('son 30 gun')?'30d':q.includes('son uc ay')?'90d':'all');
 const d=compute(state,{period}),fmt=v=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(N(v));
 const list=(xs,fn)=>xs.length?xs.map(fn).join('\\n'):'Bu ölçütte kayıt bulunmuyor.';
@@ -28,10 +29,10 @@ const customers=Object.values(d.customers).sort((a,b)=>b.revenue-a.revenue),prod
 const out=(title,value,detail='',status='ok',chart=null)=>({title,value,detail,status,chart,period,basis:'Teslim edilmiş siparişler ve kayıtlı uygulama verileri'});
 const allOrders=d.allDelivered,monthly={};allOrders.forEach(o=>{const k=date(o).slice(0,7);if(/^\\d{4}-\\d{2}$/.test(k))monthly[k]=(monthly[k]||0)+N(o.saleTotal);});
 const monthKeys=Object.keys(monthly).sort(),monthNow=today.toISOString().slice(0,7);
-const previousMonth=(()=>{const x=new Date(today.getFullYear(),today.getMonth()-1,1);return x.toISOString().slice(0,7);})();
+const previousMonth=(()=>{const x=new Date(today.getFullYear(),today.getMonth()-1,1);return localDateKey(x).slice(0,7);})();
 const currentMonth=allOrders.filter(o=>date(o).startsWith(monthNow)),prevMonth=allOrders.filter(o=>date(o).startsWith(previousMonth));
 const sumSales=xs=>M(xs.reduce((s,o)=>s+N(o.saleTotal),0));
-const productQty=products.slice().sort((a,b)=>b.quantity-a.quantity);
+const productQty=products.slice().sort((a,b)=>b.quantity-a.quantity);const compact=q.replace(/[^a-z0-9]/g,'');const queryProduct=products.find(x=>{const name=norm(x.product).replace(/[^a-z0-9]/g,'');if(name==='zeytinyagi')return q.includes('zeytinyagi')||q.includes('zeytin yagi')||compact.includes('zeytinyagi');return name.length>=4&&compact.includes(name);});const asksQuantity=/\b(kac|miktar|kilo|kilogram|kg|litre|lt|adet)\b/.test(q)||q.includes('sattim')||q.includes('satis miktari');
 const supplierMap={};d.procurements.forEach(p=>{const k=String(p.supplier||'Belirtilmemiş');const x=supplierMap[k]||(supplierMap[k]={name:k,total:0,qty:0,count:0,debt:0});const t=N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost);x.total+=t;x.qty+=N(p.qty);x.count++;x.debt+=Math.max(0,t-N(p.paidAmount));});
 const suppliers=Object.values(supplierMap).sort((a,b)=>b.total-a.total);
 const cons=d.consignments.map(x=>({...x,remaining:Math.max(0,N(x.sentQty)-N(x.soldQty)-N(x.returnedQty)),soldValue:N(x.soldQty)*N(x.unitPrice)}));
@@ -39,7 +40,8 @@ const sumConsSold=M(cons.reduce((s,x)=>s+x.soldValue,0)),consRemaining=M(cons.re
 if(q.includes('gecen aya gore')||q.includes('gecen ayla')||q.includes('onceki aya gore')){const a=sumSales(currentMonth),b=sumSales(prevMonth),diff=a-b,pct=b?diff/b*100:null;return out('Aylık ciro karşılaştırması',fmt(a)+' · Önceki ay '+fmt(b),(diff>=0?'Artış: ':'Azalış: ')+fmt(Math.abs(diff))+' · Değişim: '+(pct===null?'Önceki ay verisi yok':'%'+pct.toFixed(1)),b?'ok':'partial');}
 if(q.includes('gecen yil')||q.includes('onceki yil')){const y=today.getFullYear(),prev=String(y-1),cur=String(y);const a=sumSales(allOrders.filter(o=>date(o).startsWith(cur))),b=sumSales(allOrders.filter(o=>date(o).startsWith(prev)));return out('Yıllık ciro karşılaştırması',fmt(a)+' · Geçen yıl '+fmt(b),(b?'Değişim: %'+((a-b)/b*100).toFixed(1):'Karşılaştırılacak geçen yıl kaydı yok.'),b?'ok':'partial');}
 if(q.includes('ciro')||q.includes('satis tutari')||q.includes('satis geliri')){if(q.includes('urun'))return out('Ürün bazında satış cirosu',list(products,x=>x.product+': '+fmt(x.revenue)),products.length+' ürün grubu.');if(q.includes('musteri'))return out('Müşteri bazında satış cirosu',list(customers,x=>x.customer+': '+fmt(x.revenue)),customers.length+' müşteri.');return out(period==='month'?'Bu ay satış cirosu':period==='year'?'Bu yıl satış cirosu':'Toplam satış cirosu',fmt(d.revenue),d.selected.length+' teslim edilmiş sipariş.');}
-if(q.includes('miktar')&&q.includes('urun')&&!q.includes('konsinye'))return out('Ürün bazında satış miktarı',list(productQty,x=>x.product+': '+x.quantity.toLocaleString('tr-TR')+' birim'),productQty.length+' ürün grubu.');
+// Product-specific quantities retain their recorded unit; unlike units are never silently added.
+if(queryProduct&&asksQuantity&&!q.includes('konsinye')){if(queryProduct.unitMismatch)return out(queryProduct.product+' satış miktarı doğrulanamadı','Aynı ürün için farklı miktar birimleri kayıtlı.','Farklı miktar birimleri ('+Object.keys(queryProduct.quantityByUnit||{}).join(', ')+') birbirine eklenmedi; önce sipariş satırlarının birimleri mutabıklaştırılmalı.','incomplete');const qty=N(queryProduct.quantity),unit=String(queryProduct.unit||'kg').toLowerCase(),wantsKg=/\b(kg|kilo|kilogram)\b/.test(q),wantsL=/\b(litre|lt)\b/.test(q);if(norm(queryProduct.product)==='zeytinyagi'&&unit==='l'&&wantsKg){const factor=N(state.oilKgPerLiter)>0?N(state.oilKgPerLiter):0.910;const kg=qty*factor;return out('Toplam zeytinyağı satış miktarı',new Intl.NumberFormat('tr-TR',{maximumFractionDigits:3}).format(kg)+' kg',new Intl.NumberFormat('tr-TR',{maximumFractionDigits:3}).format(qty)+' L × '+factor.toLocaleString('tr-TR')+' kg/L. Dönüşüm katsayısı uygulama ayarından alındı.');}if(norm(queryProduct.product)==='zeytinyagi'&&unit==='kg'&&wantsL){const factor=N(state.oilKgPerLiter)>0?N(state.oilKgPerLiter):0.910;const litres=qty/factor;return out('Toplam zeytinyağı satış miktarı',new Intl.NumberFormat('tr-TR',{maximumFractionDigits:3}).format(litres)+' L',new Intl.NumberFormat('tr-TR',{maximumFractionDigits:3}).format(qty)+' kg ÷ '+factor.toLocaleString('tr-TR')+' kg/L. Dönüşüm katsayısı uygulama ayarından alındı.');}return out(queryProduct.product+' toplam satış miktarı',new Intl.NumberFormat('tr-TR',{maximumFractionDigits:3}).format(qty)+' '+queryProduct.unit,queryProduct.orders+' teslim edilmiş sipariş satırındaki miktarların toplamı.');}if((q.includes('miktar')||asksQuantity)&&(q.includes('urun')||q.includes('satis miktari')||q.includes('satis adedi')||q.includes('sattim'))&&!q.includes('konsinye'))return out('Ürün bazında satış miktarı',list(productQty,x=>x.product+': '+new Intl.NumberFormat('tr-TR',{maximumFractionDigits:3}).format(x.quantity)+' '+(x.unitMismatch?'(birim karışık)':x.unit||'birim')),productQty.length+' ürün grubu.');
 if(q.includes('en cok sattigim urun')||q.includes('en cok satilan urun'))return out('En çok satılan ürün',productQty[0]?.product||'Kayıt yok',productQty[0]?productQty[0].quantity.toLocaleString('tr-TR')+' birim':'Ürün satışı bulunmuyor.');
 if(q.includes('en az sattigim urun'))return out('En az satılan ürün',productQty.at(-1)?.product||'Kayıt yok',productQty.at(-1)?productQty.at(-1).quantity.toLocaleString('tr-TR')+' birim':'Ürün satışı bulunmuyor.');
 if(q.includes('musteri')&&(q.includes('borc')||q.includes('odenmemis')||q.includes('alacak')))return out('Müşteri açık bakiyeleri',list(customers.filter(x=>x.receivable>0).sort((a,b)=>b.receivable-a.receivable),x=>x.customer+': '+fmt(x.receivable)),'Toplam açık müşteri alacağı: '+fmt(d.receivable));
@@ -70,6 +72,7 @@ if(q.includes('mevcut stok')&&q.includes('fifo'))return out('Mevcut stok FIFO de
 if(q.includes('tedarikci')||q.includes('tedarik'))return out('Tedarikçi ve satın alma',list(suppliers,x=>x.name+': '+fmt(x.total)+' · '+x.qty+' kg/L · '+x.count+' alım'), 'Toplam tedarik tutarı: '+fmt(d.procurementSpend));
 if(q.includes('nakliye'))return out('Tedarik nakliye giderleri',fmt(d.procurements.reduce((s,p)=>s+N(p.shipCost),0)),d.procurements.length+' tedarik kaydı.');
 if((q.includes('fifo')||q.includes('maliyet'))&&!q.includes('konsinye')&&!q.includes('fire')&&!q.includes('hediye')&&!q.includes('numune'))return out('Maliyet ve FIFO özeti',fmt(d.productCost)+' doğrulanmış satış ürün maliyeti','Maliyet bağlantısı eksik sipariş: '+d.incomplete+'\\nTedarik harcaması: '+fmt(d.procurementSpend),d.incomplete?'partial':'ok');
+if(q.includes('tahsil')&&(q.includes('oran')||q.includes('yuzde')))return out('Tahsilat oranı','%'+d.collectionRate.toFixed(1),fmt(d.collected)+' tahsil edildi / '+fmt(d.revenue)+' teslim edilmiş satış cirosu. Formül: tahsilat ÷ ciro × 100.');
 if(q.includes('tahsil')||q.includes('alacak'))return out('Tahsilat ve açık alacak',fmt(d.collected)+' tahsil edildi · '+fmt(d.receivable)+' açık alacak','Tahsilat oranı: %'+(d.revenue?d.collected/d.revenue*100:0).toFixed(1));
 if(q.includes('siparis')){if(q.includes('ortalama'))return out('Ortalama sipariş tutarı',fmt(d.selected.length?d.revenue/d.selected.length:0),d.selected.length+' teslim edilmiş sipariş.');if(q.includes('kac siparis')||q.includes('toplam kac'))return out('Sipariş sayısı',String(d.selected.length), 'Seçilen dönemde teslim edilmiş sipariş.');return out('Sipariş özeti',d.selected.length+' teslim edilmiş · '+d.pending.length+' teslim bekleyen','Seçilen dönem cirosu: '+fmt(d.revenue));}
 if(q.includes('fire')||q.includes('hediye')||q.includes('numune')){if(q.includes('hediye')&&q.includes('numune')){const subset=d.waste.filter(x=>['hediye','numune'].includes(norm(x.type)));return out('Hediye ve numune çıkış maliyeti',fmt(subset.reduce((s,x)=>s+N(x.costImpact),0)),subset.length+' kayıt; iki çıkış türünün costImpact toplamı.');}if(q.includes('brut kar'))return out('Satış dışı çıkışların maliyet etkisi',fmt(d.wasteCost),d.waste.length+' fire, hediye ve numune kaydının toplam maliyet etkisi.');const kind=q.includes('hediye')?'Hediye':q.includes('numune')?'Numune':'Fire',subset=d.waste.filter(x=>norm(x.type)===norm(kind));if(q.includes('miktar')||q.includes('ne kadar urun'))return out(kind+' çıkış miktarı',M(subset.reduce((s,x)=>s+N(x.qty),0)).toLocaleString('tr-TR')+' birim',subset.length+' kayıt.');return out(kind+' çıkış maliyeti',fmt(subset.reduce((s,x)=>s+N(x.costImpact),0)),subset.length+' kayıt; costImpact alanlarının toplamı.');}
@@ -81,5 +84,121 @@ if(q.includes('bu ay')||q.includes('bu yil')||q.includes('donem')||q.includes('h
 if(q.includes('acil')||q.includes('risk')||q.includes('oner')||q.includes('karar')){const top=d.audit.issues.slice(0,3).map(x=>x.message);if(d.incomplete)top.unshift(d.incomplete+' siparişte FIFO/ambalaj maliyeti eksik.');if(d.receivable>0)top.push('Açık müşteri alacağı '+fmt(d.receivable)+'.');return out('Yönetici değerlendirmesi',top.length?top.slice(0,5).join('\\n'):'Mevcut temel kontrollerde öncelikli risk görünmüyor.','Bu değerlendirme kayıtlı veriye dayalı kural tabanlı uyarıdır; tahmin değildir.',top.length?'partial':'ok');}
 return out('Bu analiz henüz desteklenmiyor','Hesaplama eşlemesi bulunamadı.','Sistem yanlış bir metrikle cevap vermek yerine soruyu desteklenmeyen olarak işaretledi.','unsupported');
 }
-return Object.freeze({compute,answer,audit,filterPeriod});
+
+
+// Deterministic natural-language layer: resolve common Turkish business phrasing
+// to auditable metrics. This is deliberately not a generative model.
+const localDateKey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const INTENTS=[
+ {id:'product_revenue',canonical:'Ürün bazında toplam satış cirom nedir?',phrases:['urun bazinda satis cirom','urunlere gore ciro','urun bazinda ciro','hangi urunden ne kadar ciro','urun satis gelirleri'],formula:'Ürün satırlarının gerçekleşen satış tutarları sipariş toplamına oransal olarak mutabıklaştırılır.'},
+ {id:'customer_revenue',canonical:'En yüksek ciroyu hangi müşteriden elde ettim?',phrases:['musteri bazinda ciro','musterilere gore ciro','en cok ciro yapan musteri','hangi musteriden ne kadar satis','musteri satis tutarlari'],formula:'Teslim edilmiş siparişlerin saleTotal tutarları müşteri bazında toplanır.'},
+ {id:'product_quantity',canonical:'Ürün bazında toplam satış miktarım nedir?',phrases:['urun bazinda satis miktari','urunlere gore miktar','hangi urunden kac adet sattim','urun bazinda miktar','satis adetleri urun'],formula:'Teslim edilmiş sipariş satırlarındaki miktarlar ürün bazında toplanır.'},
+ {id:'top_product',canonical:'En çok satılan ürün hangisi?',phrases:['en cok sattigim urun','en cok satilan urun','hangi urun daha cok satildi','satis lideri urun'],formula:'Ürün bazında teslim edilmiş satış miktarları azalan sıralanır.'},
+ {id:'top_customer',canonical:'Hangi müşterilerin toplam alışveriş tutarı en yüksek?',phrases:['en cok satis yaptigim musteri','en yuksek ciroyu hangi musteriden','en cok alisveris yapan musteri','musteri ciro siralamasi','en degerli musteriler'],formula:'Teslim edilmiş sipariş cirosu müşteri bazında toplanır ve sıralanır.'},
+ {id:'customer_receivables',canonical:'Hangi müşterilerin ödenmemiş borcu var?',phrases:['musteri alacaklari','acik musteri bakiyesi','odenmemis musteri borclari','kimden alacagim var','musteri bazinda kalan borc'],formula:'Teslim edilmiş sipariş toplamından kayıtlı tahsilat çıkarılır; negatif bakiye sıfırlanır.'},
+ {id:'total_receivables',canonical:'Toplam tahsil edilmemiş alacağım ne kadar?',phrases:['toplam acik alacagim','tahsil edilmemis alacak','kalan musteri alacagi','musterilerden toplam alacagim'],formula:'Teslim edilmiş siparişlerin saleTotal toplamı eksi tahsilat toplamı.'},
+ {id:'collection_total',canonical:'Toplam tahsil ettiğim tutar ne kadar?',phrases:['toplam tahsilat','ne kadar para tahsil ettim','kasaya giren satis parasi','tahsil ettigim toplam tutar'],formula:'Teslim edilmiş siparişlerde getOrderCollected toplamı.'},
+ {id:'collection_rate',canonical:'Tahsilat oranım yüzde kaç?',phrases:['tahsilat oranim','ciromun ne kadari tahsil edildi','satis tahsilat yuzdesi','tahsil edilen satis orani'],formula:'Tahsilat toplamı / teslim edilmiş satış cirosu × 100.'},
+ {id:'supplier_debt',canonical:'Tedarikçi borçlarımın toplamı ne kadar?',phrases:['tedarikci borclari','ureticiye ne kadar borcum var','tedarikcilere kalan borc','tedarikci acik bakiye'],formula:'Her tedarik kaydında doğrudan gider toplamı eksi paidAmount; sonuç sıfırın altına inmez.'},
+ {id:'supplier_spend',canonical:'Tedarikçi bazında toplam alım tutarım ne kadar?',phrases:['tedarikci bazinda toplam alim','tedarikcilere gore alis tutari','hangi tedarikciden ne kadar aldim','tedarikci harcamalari'],formula:'Mal bedeli + nakliye + diğer doğrudan giderler tedarikçi bazında toplanır.'},
+ {id:'stock_quantity',canonical:'Mevcut ürün stoklarımın miktarı nedir?',phrases:['mevcut urun stok miktari','hangi urunden ne kadar stok var','eldeki urun miktarlari','stok durumum'],formula:'Güncel ürün stok kartlarındaki miktarlar listelenir.'},
+ {id:'stock_value',canonical:'Mevcut ürün stoklarımın mali değeri nedir?',phrases:['stoklarimin toplam degeri','mevcut stok mali degeri','eldeki urunlerin parasal degeri'],formula:'Her stok kartında miktar × kayıtlı birim maliyet; FIFO parti değerlemesi değildir.'},
+ {id:'package_stock',canonical:'Ambalaj stoklarımın mevcut miktarı nedir?',phrases:['ambalaj stok miktari','hangi ambalajdan kac adet var','ambalaj adetlerim'],formula:'Ambalaj stok kartlarındaki adetler listelenir.'},
+ {id:'package_value',canonical:'Ambalaj stoklarımın toplam mali değeri nedir?',phrases:['ambalaj stok degeri','ambalajlarimin toplam maliyeti','ambalaj envanter degeri'],formula:'Ambalaj adedi × kayıtlı ambalaj birim maliyeti.'},
+ {id:'expense_total',canonical:'Sabit işletme giderlerimin toplamı ne kadar?',phrases:['isletme giderlerim','sabit gider toplamim','toplam gider kaydim','genel giderlerim ne kadar'],formula:'Seçilen dönemdeki operatingExpenses amount toplamı.'},
+ {id:'gross_profit',canonical:'Brüt kârım ne kadar?',phrases:['brut karim','brut kar tutari','satislardan kalan brut kar','brut karlilik'],formula:'Teslim edilmiş satış cirosu − FIFO ürün maliyeti − ambalaj maliyeti − sipariş nakliyesi. Tüm maliyetler eksiksiz olmalıdır.'},
+ {id:'net_profit',canonical:'Net kârım ne kadar?',phrases:['net karim','net kar tutari','tum giderlerden sonra karim','isletme net karliligi'],formula:'Ciro − satış maliyetleri − dönem işletme giderleri − dönem satış dışı çıkış maliyetleri.'},
+ {id:'order_count',canonical:'Toplam kaç sipariş aldım?',phrases:['kac siparis aldim','toplam siparis sayisi','siparis adedim'],formula:'Seçilen dönemdeki teslim edilmiş sipariş sayısı.'},
+ {id:'average_order',canonical:'Ortalama sipariş tutarı ne kadar?',phrases:['ortalama siparis tutari','siparis basina ortalama ciro','ortalama sepet tutari'],formula:'Seçilen dönem teslim edilmiş sipariş cirosu / sipariş sayısı.'},
+ {id:'consignment_revenue',canonical:'Konsinye satışlardan elde ettiğim gelir ne kadar?',phrases:['konsinye satis geliri','konsinye cirosu','bayi konsinye satislarindan gelir'],formula:'Konsinye satılan miktar × kaydedilmiş birim satış fiyatı.'},
+ {id:'consignment_remaining',canonical:'Henüz geri dönmeyen konsinye ürünler hangileri?',phrases:['geri donmeyen konsinye','konsinye kalan miktar','bayide kalan konsinye urun'],formula:'Gönderilen miktar − satılan miktar − iade edilen miktar.'},
+ {id:'consignment_quantity',canonical:'Konsinye olarak verdiğim ürünlerin toplam miktarı nedir?',phrases:['konsinye verdigim miktar','bayilere gonderdigim konsinye urun','toplam konsinye miktari'],formula:'Konsinye kayıtlarındaki sentQty toplamı.'},
+ {id:'waste_cost',canonical:'Fire kayıtlarının toplam maliyeti ne kadar?',phrases:['fire maliyetim','firelerin toplam maliyeti','fire kaynakli kayip'],formula:'Seçilen dönemde fire kayıtlarının costImpact toplamı.'},
+ {id:'gift_sample_cost',canonical:'Hediye ve numune çıkışlarının toplam maliyeti nedir?',phrases:['hediye numune maliyeti','numune ve hediye gideri','bedelsiz urun maliyeti'],formula:'Hediye ve numune kayıtlarının costImpact toplamı.'}
+];
+function resolveIntent(question){
+ const q=norm(question),tokens=q.split(/[^a-z0-9]+/).filter(Boolean);
+ // Product-level profit/pricing requires product-to-FIFO allocation; never map it to aggregate profit.
+ if(q.includes('urun')&&(q.includes('kar')||q.includes('karlilik')||q.includes('marj')||q.includes('fiyat')))return null;
+ let best=null;
+ for(const intent of INTENTS){
+  for(const phrase of intent.phrases){
+   const p=norm(phrase);
+   if(q.includes(p)){
+    const specificity=Math.min(1,p.split(' ').length/5);
+    const score=Math.min(.99,.91+specificity*.08);
+    if(!best||score>best.confidence)best={intent,matched:phrase,confidence:score,method:'phrase'};
+   }
+  }
+ }
+ // Conservative typo tolerance: only accept a near-complete multiword phrase match.
+ if(!best&&tokens.length>=3){
+  for(const intent of INTENTS){
+   for(const phrase of intent.phrases){
+    const pt=norm(phrase).split(' ');
+    if(pt.length<3)continue;
+    const matched=pt.filter(word=>tokens.some(token=>token===word||(word.length>=6&&token.length>=6&&levenshtein(word,token)<=1))).length;
+    const coverage=matched/pt.length;
+    if(coverage>=.75&&(!best||coverage>best.confidence))best={intent,matched:phrase,confidence:Math.min(.89,.72+coverage*.17),method:'fuzzy-token'};
+   }
+  }
+ }
+ return best;
+}
+function levenshtein(a,b){
+ const row=Array.from({length:b.length+1},(_,i)=>i);
+ for(let i=1;i<=a.length;i++){
+  let prev=row[0];row[0]=i;
+  for(let j=1;j<=b.length;j++){
+   const old=row[j];row[j]=Math.min(row[j]+1,row[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));prev=old;
+  }
+ }
+ return row[b.length];
+}
+function answer(question,state={},opts={}){
+ const original=String(question||'').trim();
+ const resolved=resolveIntent(original);
+ const target=resolved?resolved.intent.canonical:original;
+ const result=answerCore(target,state,opts);
+ const d=compute(state,opts);
+ const warnings=[];
+ if(d.incomplete)warnings.push(d.incomplete+' teslim edilmiş siparişte FIFO veya ambalaj maliyeti eksik.');
+ if(d.audit.counts.high)warnings.push(d.audit.counts.high+' kritik veri bütünlüğü uyarısı var.');
+ if(d.audit.counts.medium)warnings.push(d.audit.counts.medium+' inceleme uyarısı var.');
+ if(result.status==='partial'&&!warnings.length)warnings.push('Sonuç yalnızca kayıtlı alanların kapsadığı ölçüde yorumlanmalıdır.');
+ if(result.status==='incomplete')warnings.push('Gerekli veri bağlantısı doğrulanmadığı için kesin tutar üretilmedi.');
+ const metric=resolved?.intent?.id||'unresolved';
+ return {
+  ...result,
+  query:original,
+  intent:metric,
+  confidence:resolved?resolved.confidence:(result.status==='unsupported'?0:0.7),
+  resolutionMethod:resolved?resolved.method:'existing-rule',
+  matchedTerms:resolved?[resolved.matched]:[],
+  formula:resolved?resolved.intent.formula:(result.formula||'Soruya özgü mevcut hesaplama kuralı.'),
+  engineVersion:'2.0.0',
+  dataQuality:{health:d.audit.health,critical:d.audit.counts.high,warnings:d.audit.counts.medium,incompleteCostOrders:d.incomplete},
+  evidence:{orders:d.selected.length,deliveredOrders:d.allDelivered.length,procurements:d.procurements.length,stockItems:d.stock.length},
+  warnings
+ };
+}
+function explain(question,state={},opts={}){
+ const result=answer(question,state,opts);
+ return {
+  question:result.query,
+  intent:result.intent,
+  confidence:result.confidence,
+  status:result.status,
+  metric:result.title,
+  value:result.value,
+  formula:result.formula,
+  basis:result.basis,
+  period:result.period,
+  evidence:result.evidence,
+  dataQuality:result.dataQuality,
+  warnings:result.warnings
+ };
+}
+
+return Object.freeze({compute,answer,audit,filterPeriod,resolveIntent,explain,version:'2.0.0'});
 });

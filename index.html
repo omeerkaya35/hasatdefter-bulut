@@ -1972,24 +1972,34 @@
       return [];
     }
     function showProductDashboardDetail(productName) {
-      const row = HasatLogic.aggregateProductProfitability(state.orders || [], state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}).find(item => item.product === productName);
+      const row = HasatLogic.aggregateProductProfitability(
+        state.orders || [], state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}
+      ).find(item => item.product === productName);
       if (!row) return openDashboardDetail(productName, ['Bu ürün için kârlılık kaydı bulunamadı.']);
-      const orders = (state.orders || []).filter(order => order && order.delivery === 'Teslim Edildi' && (Array.isArray(order.lines) ? order.lines.some(line => line.product === productName) : order.product === productName));
-      const movements = orders.flatMap(order => order.stockMovements || []).filter(move => move.category === productName || move.product === productName || String(move.name || '').includes(productName));
-      openDashboardDetail(productName + ' · satış ve maliyet ayrıntısı', [
-        'Satılan miktar: ' + Number(row.quantity).toLocaleString('tr-TR',{maximumFractionDigits:2}),
-        'Ciro: ' + fmtTRY(row.revenue),
+      const orders = (state.orders || []).filter(order => order && order.delivery === 'Teslim Edildi' &&
+        (Array.isArray(order.lines) ? order.lines.some(line => line.product === productName) : order.product === productName));
+      const totalCost = Number(row.totalCost);
+      const complete = row.profit !== null && Number.isFinite(Number(row.profit));
+      openDashboardDetail(productName + ' · genel kârlılık parametreleri', [
+        'Satılan miktar: ' + Number(row.quantity || 0).toLocaleString('tr-TR',{maximumFractionDigits:2}),
+        'Teslim edilmiş sipariş adedi: ' + orders.length,
+        'Toplam ciro: ' + fmtTRY(row.revenue),
         'FIFO ürün maliyeti: ' + fmtTRY(row.productCost),
-        'Ambalaj gideri: ' + fmtTRY(row.packagingCost),
-        'Nakliye payı: ' + fmtTRY(row.shippingCost),
-        'Kayıtlı gider ve fire payı: ' + fmtTRY((Number(row.operatingCost)||0)+(Number(row.wasteCost)||0)),
-        'Toplam kâr: ' + (row.profit === null ? 'Eksik maliyet nedeniyle hesaplanamıyor' : fmtTRY(row.profit)),
+        'Ambalaj gideri: ' + fmtTRY(row.packageCost),
+        'Satış nakliyesi: ' + fmtTRY(row.shippingCost),
+        'İşletme gideri payı: ' + fmtTRY(row.operatingCost),
+        'Fire / hediye / numune maliyeti: ' + fmtTRY(row.wasteCost),
+        'Toplam maliyet: ' + (complete ? fmtTRY(totalCost) : 'Eksik maliyet nedeniyle kesinleştirilemiyor'),
+        'Toplam kâr: ' + (complete ? fmtTRY(row.profit) : 'Eksik maliyet nedeniyle hesaplanamıyor'),
         'Birim kâr: ' + (row.unitProfit === null ? '—' : fmtTRY(row.unitProfit)),
-        'İlgili teslim edilmiş sipariş: ' + orders.length,
-        'FIFO hareket kaydı: ' + movements.length,
-        ...orders.map(order => (order.orderDate || order.deliveryDate || order.date || 'Tarih yok') + ' · ' + (order.customer || 'Müşteri belirtilmemiş') + ' · ' + fmtTRY(order.saleTotal))
+        'Kâr / maliyet: ' + (row.profitOnCostPct === null ? '—' : '%' + Number(row.profitOnCostPct).toFixed(2)),
+        'Net kâr marjı: ' + (row.marginPct === null ? '—' : '%' + Number(row.marginPct).toFixed(2)),
+        'Ciro içindeki payı: %' + Number(row.revenueSharePct || 0).toFixed(2),
+        'Maliyet veri durumu: ' + (complete ? 'Tam' : 'Eksik maliyet / doğrulama gerekli'),
+        'Not: Bu pencere yalnızca toplulaştırılmış parametreleri gösterir; sipariş bazında kayıt listesi içermez.'
       ]);
     }
+
     document.addEventListener('click', event => {
       const detail = event.target.closest('[data-dashboard-detail]');
       if (detail) {

@@ -1283,7 +1283,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Üreticiye Ödenen (₺)</label>
-            <input id="procPaid" type="number" step="10" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+            <input id="procPaid" type="number" step="0.01" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /><p class="text-[11px] text-[#69766d] mt-1">Yalnızca ham ürün bedeline karşılık üreticiye yapılan ödeme. Nakliye ve nakliye ambalajı bu borca dahil değildir.</p>
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Vade Tarihi</label>
@@ -1988,8 +1988,7 @@
       updateCloudUI();
       if (!document.getElementById('panel-smart-analysis')?.classList.contains('hidden')) renderAnalyticsCenter();
       const supplierDebt = (state.procurements || []).reduce((a, p) => {
-        const t = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
-        return a + Math.max(0, t - (Number(p.paidAmount) || 0));
+        return a + getSupplierPayable(p);
       }, 0);
       const wasteLoss = (state.wasteLogs || []).reduce((a, w) => a + (Number(w.costImpact) || 0), 0);
       document.getElementById('kpiStockMeta').textContent = `${state.stock.length} kayıt · Üretici Borcu: ${fmtTRY(supplierDebt)}`;
@@ -2195,7 +2194,7 @@
         'Birim FIFO maliyeti: '+fmtTRY(batch.cost),
         'Kalan stok değeri: '+fmtTRY(remaining*(Number(batch.cost)||0)),
         'Tedarik toplamı: '+(procurement?fmtTRY(procurementTotal(procurement)):'Tedarik bağlantısı yok'),
-        'Tedarikçi borcu: '+(procurement?fmtTRY(Math.max(0,procurementTotal(procurement)-(Number(procurement.paidAmount)||0))):'—'),
+        'Tedarikçi borcu: '+(procurement?fmtTRY(getSupplierPayable(procurement)):'—'),
         'Parti geçmişi salt okunur gösterilir; FIFO tüketim sırası değiştirilmez.'
       ]);
     }
@@ -4145,7 +4144,8 @@
         const total = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
         // paidAmount means the amount paid directly to the raw-product supplier.
         // Logistics expenses are included in stock cost, but not in supplier debt.
-        const supplierDebt = Math.max(0, (Number(p.goodsCost) || 0) - (Number(p.paidAmount) || 0));
+        const supplierDebt = getSupplierPayable(p);
+        const hasExplicitSupplierPayment = Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount');
         const unit = p.qty > 0 ? total / p.qty : 0;
         const batch = (state.stock || []).find(item => item.id === p.stockBatchId);
         const remaining = batch ? Math.max(0, Number(batch.qty) || 0) : 0;
@@ -4171,8 +4171,9 @@
                   <div>Nakliye gideri: ${fmtTRY(p.shipCost)}</div>
                   <div>Nakliye ambalajı: ${fmtTRY(p.pkgCost)}</div>
                   <div>Toplam edinim maliyeti: <strong>${fmtTRY(total)}</strong></div>
-                  <div>Üreticiye ödenen: ${fmtTRY(p.paidAmount)}</div>
+                  <div>${hasExplicitSupplierPayment ? "Üreticiye ödenen" : "Eski kayıtta genel ödeme"}: ${fmtTRY(hasExplicitSupplierPayment ? p.supplierPaidAmount : p.paidAmount)}</div>
                   <div>Üreticiye kalan borç: <strong class="text-amberwarm-700">${fmtTRY(supplierDebt)}</strong></div>
+                  ${hasExplicitSupplierPayment ? "" : '<div class="text-amberwarm-700">Eski kayıt: ödeme dağılımı doğrulanmadığından geçmiş borç hesabı değiştirilmedi. Üreticiye yapılan ödeme ayrıca teyit edilmelidir.</div>'}
                   <div>Parti birim maliyeti (lojistik dahil): ${fmtTRY(unit)} / kg</div>
                 </div>
               </details>
@@ -4279,6 +4280,17 @@
 
     function procurementTotal(record) {
       return (Number(record.goodsCost) || 0) + (Number(record.shipCost) || 0) + (Number(record.pkgCost) || 0);
+    }
+
+    // New records track payments to the raw-product supplier separately.
+    // Legacy records keep their historical all-in payment/debt interpretation
+    // until their payment allocation is explicitly verified by the user.
+    function getSupplierPayable(record) {
+      if (!record) return 0;
+      if (Object.prototype.hasOwnProperty.call(record, 'supplierPaidAmount')) {
+        return Math.max(0, (Number(record.goodsCost) || 0) - (Number(record.supplierPaidAmount) || 0));
+      }
+      return Math.max(0, procurementTotal(record) - (Number(record.paidAmount) || 0));
     }
 
     function applyProcurementStockChange(oldRecord, newRecord) {
@@ -4396,14 +4408,19 @@
       const shipCost = Math.max(0, parseFloat(document.getElementById('procShipCost').value) || 0);
       const pkgCost = Math.max(0, parseFloat(document.getElementById('procPkgCost').value) || 0);
       const supplier = document.getElementById('procSupplier').value.trim() || 'Üretici';
-      const paidAmount = Math.max(0, parseFloat(document.getElementById('procPaid').value) || 0);
+      const supplierPaidAmount = Math.max(0, parseFloat(document.getElementById('procPaid').value) || 0);
       const dueDate = document.getElementById('procDueDate').value || '';
       const idx = editingProcId ? state.procurements.findIndex(x => x.id === editingProcId) : -1;
       const oldRecord = idx >= 0 ? state.procurements[idx] : null;
       const procurementDate = document.getElementById('procDate').value || (oldRecord && oldRecord.procurementDate) || (oldRecord ? '' : HasatLogic.toLocalDateKey(new Date()));
       const batchName = document.getElementById('procBatchName').value.trim();
       const previousState = structuredClone(state);
-      const newRecord = { ...(oldRecord || {}), id: oldRecord ? oldRecord.id : ('p_' + Date.now()), supplier, product, qty, goodsCost, shipCost, pkgCost, paidAmount, dueDate, procurementDate, batchName: batchName || (oldRecord && oldRecord.batchName) || '' };
+      const newRecord = { ...(oldRecord || {}), id: oldRecord ? oldRecord.id : ('p_' + Date.now()), supplier, product, qty, goodsCost, shipCost, pkgCost, dueDate, procurementDate, batchName: batchName || (oldRecord && oldRecord.batchName) || '' };
+      // Never reinterpret a legacy generic payment as a supplier payment.
+      // A positive amount entered while editing explicitly establishes the new basis.
+      if (!oldRecord || Object.prototype.hasOwnProperty.call(oldRecord, 'supplierPaidAmount') || supplierPaidAmount > 0) {
+        newRecord.supplierPaidAmount = supplierPaidAmount;
+      }
       if (!applyProcurementStockChange(oldRecord, newRecord)) return;
       if (oldRecord) state.procurements[idx] = newRecord;
       else {
@@ -4441,7 +4458,7 @@
         document.getElementById('procShipCost').value = String(p.shipCost || 0);
         document.getElementById('procPkgCost').value = String(p.pkgCost || 0);
         document.getElementById('procSupplier').value = p.supplier || '';
-        document.getElementById('procPaid').value = String(p.paidAmount || 0);
+        document.getElementById('procPaid').value = String(Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? p.supplierPaidAmount : 0);
         document.getElementById('procDueDate').value = p.dueDate || '';
         document.getElementById('procDate').value = p.procurementDate || '';
         document.getElementById('procBatchName').value = p.batchName || '';
@@ -4666,8 +4683,7 @@
         return a + getOrderCollected(o);
       }, 0);
       const debt = (state.procurements || []).reduce((a, p) => {
-        const t = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
-        return a + Math.max(0, t - (Number(p.paidAmount) || 0));
+        return a + getSupplierPayable(p);
       }, 0);
       const avgDisc = state.orders.length
         ? state.orders.reduce((a, o) => a + computeOrderNetProfit(o).discountPct, 0) / state.orders.length
@@ -5034,7 +5050,7 @@
       Object.entries(HasatLogic.aggregateSalesByProduct(orders)).forEach(([name,row]) => {
         productTotals[name] = { qty: Number(row.quantity) || 0, revenue: Number(row.revenue) || 0 };
       });
-      const supplierDebt=procs.reduce((a,p)=>a+Math.max(0,procurementTotal(p)-(Number(p.paidAmount)||0)),0);
+      const supplierDebt=procs.reduce((a,p)=>a+getSupplierPayable(p),0);
       const procurementSum=procs.reduce((a,p)=>a+procurementTotal(p),0);
       const packageStock=state.pkgStock||{},packageCosts=state.pkgCosts||{};
       if(verifiedQuestion==='Bu ay toplam satış cirom ne kadar?')return 'Bu ay kayıtlı satış cirosu ('+monthKey+'): '+money(totalFor(monthOrders));

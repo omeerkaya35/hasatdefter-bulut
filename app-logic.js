@@ -434,41 +434,60 @@
       const hasLegacyPackageAllocation = lineData.some(x =>
         x.qty > 0 && x.product !== 'Ceviz' && x.line.pkg && x.line.pkg !== 'Ambalajsız' &&
         !isReturnableContainer(x.line.pkg) && !x.hasPackageSnapshot);
+      const allMovements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
       const movements = getValidCostMovements(order);
       const movementCosts = {};
       const movementQuantities = {};
       const expectedStockQuantities = {};
       const lineProducts = new Set(lineData.map(item => item.product));
-      let productAttributionIncomplete = false;
+      const unresolvedProducts = new Set();
+      const movementProductByIndex = new Map();
       for (const item of lineData) {
         const stockQty = orderLineStockQty(item.line);
         expectedStockQuantities[item.product] = (expectedStockQuantities[item.product] || 0) + stockQty;
       }
-      for (const movement of movements) {
-        // Stock movement name can be a lot label (e.g. "Oil batch"); category/product
-        // is the product identity. Never assign a lot label to an unrelated product.
+      const resolveMovementProduct = movement => {
         const movementName = String(movement.name || '').trim().toLocaleLowerCase('tr-TR');
         const nameMatch = [...lineProducts].sort((a, b) => b.length - a.length).find(candidate => {
           const key = String(candidate).trim().toLocaleLowerCase('tr-TR');
           return movementName === key || movementName.startsWith(key + ' ');
         });
-        // Resolve against products actually present on this order. Historical stock
-        // movements may carry a stock-card label in product while category contains
-        // the canonical sales product. A non-matching label must not override a valid match.
         const candidates = [movement.product, movement.category, nameMatch, movement.name]
           .filter(Boolean).map(value => keyFor(value));
-        const product = candidates.find(candidate => lineProducts.has(candidate)) || '';
-        if (!product) { productAttributionIncomplete = true; continue; }
+        return candidates.find(candidate => lineProducts.has(candidate)) || '';
+      };
+      // Attribute each ledger row independently so a shortage/cost exception on
+      // one product does not suppress verified profitability for other products.
+      allMovements.forEach((movement, index) => {
+        const product = resolveMovementProduct(movement || {});
+        if (!product) {
+          for (const lineProduct of lineProducts) unresolvedProducts.add(lineProduct);
+          return;
+        }
+        movementProductByIndex.set(index, product);
+        if (!movement || movement.missingCost || movement.cost === null || movement.cost === '' ||
+            !Number.isFinite(Number(movement.cost)) || Number(movement.cost) <= 0 ||
+            !Number.isFinite(Number(movement.qty)) || Number(movement.qty) <= 0) {
+          unresolvedProducts.add(product);
+          return;
+        }
         movementCosts[product] = (movementCosts[product] || 0) + Number(movement.qty) * Number(movement.cost);
         movementQuantities[product] = (movementQuantities[product] || 0) + Number(movement.qty);
-      }
-      // Reconcile FIFO quantities per product, not merely at whole-order level.
-      // Oil sales are litres while FIFO stock movements are kilograms; orderLineStockQty
-      // applies the configured kg/L factor before comparison.
+      });
       for (const product of lineProducts) {
         const expected = expectedStockQuantities[product] || 0;
         const moved = movementQuantities[product] || 0;
-        if (expected > 0 && Math.abs(moved - expected) >= 0.001) productAttributionIncomplete = true;
+        if (expected > 0 && Math.abs(moved - expected) >= 0.001) unresolvedProducts.add(product);
+      }
+      // Historical costExceptions are advisory once the current FIFO ledger fully
+      // covers the product quantity with valid, priced movements. A real remaining
+      // shortage is already detected by the per-product quantity reconciliation.
+      for (const exception of (Array.isArray(order.costExceptions) ? order.costExceptions : [])) {
+        const product = keyFor(exception && exception.product);
+        if (lineProducts.has(product) &&
+            (movementQuantities[product] || 0) + 0.001 < (expectedStockQuantities[product] || 0)) {
+          unresolvedProducts.add(product);
+        }
       }
       const hasCompletePackageSnapshots = lineData.length > 0 && lineData.every(item => item.hasPackageSnapshot);
       const packageTotal = hasCompletePackageSnapshots
@@ -485,8 +504,7 @@
       // by today's mutable package price. Their product-level split remains flagged.
       const packageAllocationIncomplete = packageTotal > 0 && usesDisposablePackaging &&
         packagedProducts.size > 1 && hasLegacyPackageAllocation;
-      const incomplete = !hasCompleteProductCost(order) || !hasRecordedPackageCost(order) ||
-        productAttributionIncomplete || packageAllocationIncomplete;
+      const packageCostComplete = hasRecordedPackageCost(order);
       const movementCostApplied = new Set();
       for (const item of lineData) {
         const row = getRow(item.product);
@@ -502,7 +520,14 @@
           : share;
         row.packageCost += packageTotal * packageWeight;
         row.shippingCost += Math.max(0, Number(order.shippingCost) || 0) * share;
-        if (incomplete) row.incompleteOrders += 1;
+        const productUsesPackaging = item.qty > 0 && item.product !== 'Ceviz' &&
+          Boolean(item.line.pkg) && item.line.pkg !== 'Ambalajsız' &&
+          !isReturnableContainer(item.line.pkg);
+        const productPackageIncomplete = productUsesPackaging && !packageCostComplete;
+        const productAllocationIncomplete = packageAllocationIncomplete && packagedProducts.has(item.product);
+        if (unresolvedProducts.has(item.product) || productPackageIncomplete || productAllocationIncomplete) {
+          row.incompleteOrders += 1;
+        }
       }
       revenueTotal += orderRevenue;
     }

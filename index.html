@@ -1985,7 +1985,7 @@
         'FIFO ürün maliyeti: ' + fmtTRY(row.productCost),
         'Ambalaj gideri: ' + fmtTRY(row.packagingCost),
         'Nakliye payı: ' + fmtTRY(row.shippingCost),
-        'Kayıtlı gider ve fire payı: ' + fmtTRY((Number(row.operatingExpenseShare)||0)+(Number(row.wasteCostShare)||0)),
+        'Kayıtlı gider ve fire payı: ' + fmtTRY((Number(row.operatingCost)||0)+(Number(row.wasteCost)||0)),
         'Toplam kâr: ' + (row.profit === null ? 'Eksik maliyet nedeniyle hesaplanamıyor' : fmtTRY(row.profit)),
         'Birim kâr: ' + (row.unitProfit === null ? '—' : fmtTRY(row.unitProfit)),
         'İlgili teslim edilmiş sipariş: ' + orders.length,
@@ -2109,6 +2109,16 @@
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
+          onClick: (event, elements) => {
+            if (!elements.length) return;
+            const stockItem = state.stock[elements[0].index];
+            if (stockItem) openDashboardDetail(stockItem.name + ' · stok grafiği', [
+              'Mevcut miktar: ' + Number(stockItem.qty).toFixed(2) + ' kg',
+              'Birim FIFO maliyeti: ' + fmtTRY(stockItem.cost),
+              'Stok değeri: ' + fmtTRY(Number(stockItem.qty) * Number(stockItem.cost)),
+              'Grafikteki tahmini brüt katkı: ' + fmtTRY(Number(stockItem.qty) * Number(stockItem.cost) * 0.28)
+            ]);
+          },
           plugins: {
             legend: { position: 'bottom', align: 'start' },
             tooltip: { callbacks: { label: context => context.dataset.label + ': ' + fmtTRY(Number(context.raw) || 0) } }
@@ -2160,6 +2170,16 @@
           },
           options: {
             responsive: true, maintainAspectRatio: false,
+            onClick: (event, elements) => {
+              if (!elements.length) return;
+              const status = elements[0].index === 0 ? 'Ödendi' : 'Ödenmedi';
+              const matching = (state.orders || []).filter(order => (order.payment === 'Ödendi' ? 'Ödendi' : 'Ödenmedi') === status);
+              openDashboardDetail(status + ' siparişler', [
+                'Sipariş sayısı: ' + matching.length,
+                'Toplam tutar: ' + fmtTRY(matching.reduce((sum, order) => sum + (Number(order.saleTotal) || 0), 0)),
+                ...matching.map(order => (order.orderDate || order.date || 'Tarih yok') + ' · ' + (order.customer || 'Müşteri belirtilmemiş') + ' · ' + fmtTRY(order.saleTotal))
+              ]);
+            },
             plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => fmtTRY(Number(context.raw) || 0) } } },
             scales: {
               x: { grid: { display: false }, border: { display: false } },
@@ -2205,6 +2225,18 @@
         }] },
         options: {
           responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+          onClick: (event, elements) => {
+            if (!elements.length) return;
+            const selected = rows[elements[0].index];
+            if (!selected) return;
+            const dayOrders = (state.orders || []).filter(order => order && order.delivery === 'Teslim Edildi' &&
+              String(order.orderDate || order.deliveryDate || order.date || '').slice(0,10) === selected.date);
+            openDashboardDetail(selected.date + ' · ' + config.label, [
+              config.label + ': ' + (config.money ? fmtTRY(selected[config.key]) : String(selected[config.key] ?? '—')),
+              'Teslim edilmiş sipariş: ' + dayOrders.length,
+              ...dayOrders.map(order => (order.customer || 'Müşteri belirtilmemiş') + ' · ' + fmtTRY(order.saleTotal))
+            ]);
+          },
           cutout: chartType === 'doughnut' ? '58%' : undefined,
           plugins: {
             legend: { display: isPie, position: 'bottom' },

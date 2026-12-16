@@ -391,3 +391,31 @@ test('collection-rate intent returns the ratio and its underlying numerator and 
  assert.equal(result.value,'%50.0');
  assert.match(result.detail,/₺1\.000/);
 });
+
+
+test('product-specific olive oil sales quantity answers natural Turkish kg and litre questions with configured conversion',()=>{
+ const state={oilKgPerLiter:0.91,orders:[{
+  id:'oil-quantity-1',delivery:'Teslim Edildi',date:'2026-12-01',saleTotal:910,
+  lines:[{product:'Zeytinyağı',qty:10,qtyUnit:'L',unitPrice:91}]
+ }],stock:[],procurements:[]};
+ const kg=Analytics.answer('Toplam zeytinyağı satışı kaç kilo?',state);
+ assert.equal(kg.status,'ok');
+ assert.match(kg.title,/zeytinyağı satış miktarı/i);
+ assert.match(kg.value,/9,1 kg/);
+ assert.match(kg.detail,/10 L × 0,91 kg\/L/);
+ const spaced=Analytics.answer('Zeytin yağı toplam kaç kg sattım?',state);
+ assert.equal(spaced.status,'ok');
+ assert.match(spaced.value,/9,1 kg/);
+ const litres=Analytics.answer('Kaç litre zeytinyağı sattım?',state);
+ assert.equal(litres.status,'ok');
+ assert.match(litres.value,/10 L/);
+});
+test('product quantity aggregation preserves units and refuses to add unlike units',()=>{
+ const state={orders:[
+  {delivery:'Teslim Edildi',saleTotal:100,date:'2026-12-01',lines:[{product:'Zeytinyağı',qty:2,qtyUnit:'L',unitPrice:50}]},
+  {delivery:'Teslim Edildi',saleTotal:100,date:'2026-12-02',lines:[{product:'Zeytinyağı',qty:1,qtyUnit:'kg',unitPrice:100}]}
+ ],stock:[]};
+ const result=Analytics.answer('Zeytinyağı toplam satış miktarı kaç?',state);
+ assert.equal(result.status,'incomplete');
+ assert.match(result.detail,/farklı miktar birimleri/);
+});

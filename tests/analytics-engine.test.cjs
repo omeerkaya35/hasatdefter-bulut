@@ -371,3 +371,23 @@ test('analytics exposes reconciled KPI ratios without replacing missing cost val
  assert.equal(incomplete.grossProfit,null);
  assert.equal(incomplete.grossMargin,null);
 });
+
+
+test('natural-language resolver handles a one-character typo in a multiword business query',()=>{
+ const state={orders:[{id:'typo-1',customer:'A',delivery:'Teslim Edildi',saleTotal:700,payment:'Ödendi',collectedAmount:700,date:'2026-12-01'}],stock:[],procurements:[]};
+ const result=Analytics.answer('Toplam tahsil ettigim tutarr',state);
+ assert.equal(result.intent,'collection_total');
+ assert.equal(result.status,'ok');
+ assert.ok(result.confidence>=0.8);
+ assert.match(result.value,/700/);
+});
+test('collection-rate intent returns the ratio and its underlying numerator and denominator',()=>{
+ const state={orders:[
+  {id:'cr-1',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödendi',collectedAmount:1000,date:'2026-12-01'},
+  {id:'cr-2',delivery:'Teslim Edildi',saleTotal:1000,payment:'Ödenmedi',date:'2026-12-02'}
+ ],stock:[],procurements:[]};
+ const result=Analytics.answer('Tahsilat oranım yüzde kaç?',state);
+ assert.equal(result.intent,'collection_rate');
+ assert.equal(result.value,'%50.0');
+ assert.match(result.detail,/₺1\.000/);
+});

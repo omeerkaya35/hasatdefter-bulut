@@ -5172,8 +5172,7 @@
       }, 0);
       const openReceivable = Math.max(0, rev - col);
       const debt = (state.procurements || []).reduce((a, p) => {
-        const t = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
-        return a + Math.max(0, t - (Number(p.paidAmount) || 0));
+        return a + getSupplierPayable(p);
       }, 0);
 
       const alerts = [

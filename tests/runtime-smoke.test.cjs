@@ -52,6 +52,13 @@ function createHarness(seedState = {}, now = new Date()) {
   };
   const loadHandlers = [];
   const promptResponses = [];
+  const createdBlobs = [];
+  class CapturedBlob extends Blob {
+    constructor(parts, options) {
+      super(parts, options);
+      createdBlobs.push(this);
+    }
+  }
   const window = {
     lucide: null,
     addEventListener(type, callback) { if (type === 'load') loadHandlers.push(callback); }
@@ -77,7 +84,7 @@ function createHarness(seedState = {}, now = new Date()) {
     navigator: {}, location: { protocol: 'http:' },
     tailwind: {}, HasatLogic, structuredClone,
     setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1,
-    URL, Blob, Intl, Date: MockDate, Math, Number, String, Array, Object, Map, Set, JSON,
+    URL, Blob: CapturedBlob, Intl, Date: MockDate, Math, Number, String, Array, Object, Map, Set, JSON,
     parseFloat, parseInt, isNaN, Error
   };
   context.globalThis = context;
@@ -90,6 +97,7 @@ function createHarness(seedState = {}, now = new Date()) {
     getState() { return JSON.parse(storage.get('hasatdefter_bulut_v1')); },
     getStorageItem(key) { return storage.get(key) || null; },
     getStorageKeys() { return [...storage.keys()]; },
+    getCreatedBlobs() { return createdBlobs.slice(); },
     setPromptResponses(values) { promptResponses.push(...values); },
     setAnalyticsEngine(engine) { window.HasatAnalytics = engine; },
     el(id) { return document.getElementById(id); }
@@ -844,6 +852,17 @@ test('consignment return restores only the unsold source FIFO batch after record
     'the sold oldest FIFO batch must not be replenished by an unsold return');
   assert.ok(Math.abs(state.stock.find(row => row.id === 'oil-new').qty - 9.54) < 0.001,
     'the unsold newer batch must be restored to its original source batch');
+});
+
+test('JSON backup metadata matches the embedded normalized state schema version', async () => {
+  const harness = createHarness({ schemaVersion: 9, stock: [], orders: [], procurements: [], customers: [] });
+  harness.el('exportJsonBtn').handlers.click();
+  const blobs = harness.getCreatedBlobs();
+  assert.equal(blobs.length, 1);
+  const backup = JSON.parse(await blobs[0].text());
+  assert.equal(backup.format, 'HasatDefterBackup');
+  assert.equal(backup.schemaVersion, backup.state.schemaVersion);
+  assert.equal(backup.schemaVersion, 9);
 });
 
 test('order list and customer analytics filters and sort controls work independently', () => {

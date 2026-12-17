@@ -1534,7 +1534,7 @@ test('kalan stoğu bulunan tedarik partisi silinince yalnızca ilgili parti kald
 });
 
 
-test('kısmen tüketilmiş tedarik düzenlemesi aynı parti kimliğini korur ve tüketilmiş miktarı geri yazmaz', () => {
+test('kısmen tüketilmiş tedarik partisinde miktar, maliyet ve tarih değişikliği reddedilir', () => {
   const harness = createHarness({
     procurements: [{
       id: 'proc-partial-edit', product: 'Zeytinyağı', qty: 10, stockQtyAdded: 10,
@@ -1553,18 +1553,77 @@ test('kısmen tüketilmiş tedarik düzenlemesi aynı parti kimliğini korur ve 
   harness.el('procQty').value = '12';
   harness.el('procUnitGoodsCost').value = '220';
   harness.el('procQty').handlers.input({ target: harness.el('procQty') });
+  harness.el('procDate').value = '2026-12-12';
   harness.el('procForm').handlers.submit({ preventDefault() {}, target: harness.el('procForm') });
 
   const state = harness.getState();
   assert.equal(state.procurements.length, 1);
-  assert.equal(state.procurements[0].qty, 12);
-  assert.equal(state.procurements[0].stockQtyAdded, 12);
+  assert.equal(state.procurements[0].qty, 10);
+  assert.equal(state.procurements[0].goodsCost, 2000);
+  assert.equal(state.procurements[0].procurementDate, '2026-12-10');
+  assert.equal(state.procurements[0].stockQtyAdded, 10);
   assert.equal(state.procurements[0].stockBatchId, 'stock_proc-partial-edit');
   assert.equal(state.stock.length, 1);
   assert.equal(state.stock[0].id, 'stock_proc-partial-edit');
   assert.equal(state.stock[0].procurementId, 'proc-partial-edit');
-  assert.equal(state.stock[0].qty, 9); // 12 revised - 3 already consumed
-  assert.equal(state.stock[0].cost, 220);
+  assert.equal(state.stock[0].qty, 7);
+  assert.equal(state.stock[0].cost, 200);
+});
+
+test('kısmen tüketilmiş tedarik partisinde açıklama ve ödeme bilgileri stok maliyetini değiştirmeden düzenlenebilir', () => {
+  const harness = createHarness({
+    procurements: [{
+      id: 'proc-partial-metadata', product: 'Zeytinyağı', qty: 10, stockQtyAdded: 10,
+      stockBatchId: 'stock_proc-partial-metadata', goodsCost: 2000, shipCost: 70,
+      pkgCost: 0, supplier: 'Eski Üretici', procurementDate: '2026-12-10',
+      dueDate: '2026-12-20', batchCode: 'ZY-002', batchName: 'İlk isim',
+      supplierPaidAmount: 500
+    }],
+    stock: [{
+      id: 'stock_proc-partial-metadata', category: 'Zeytinyağı', qty: 7, cost: 207,
+      procurementId: 'proc-partial-metadata'
+    }]
+  });
+  harness.el('procTableBody').handlers.click({
+    target: { dataset: { editProc: 'proc-partial-metadata' } }
+  });
+  harness.el('procSupplier').value = 'Yeni Üretici Adı';
+  harness.el('procBatchName').value = 'Doğrulanmış Parti';
+  harness.el('procPaid').value = '700';
+  harness.el('procDueDate').value = '2026-12-25';
+  harness.el('procForm').handlers.submit({ preventDefault() {}, target: harness.el('procForm') });
+
+  const state = harness.getState();
+  assert.equal(state.procurements[0].supplier, 'Yeni Üretici Adı');
+  assert.equal(state.procurements[0].batchName, 'Doğrulanmış Parti');
+  assert.equal(state.procurements[0].supplierPaidAmount, 700);
+  assert.equal(state.procurements[0].dueDate, '2026-12-25');
+  assert.equal(state.procurements[0].qty, 10);
+  assert.equal(state.stock[0].qty, 7);
+  assert.equal(state.stock[0].cost, 207);
+});
+
+test('tedarik kaydı boş veya geçersiz miktar ve maliyet alanlarını varsayılanla kaydetmez', () => {
+  const cases = [
+    { qty: '', goodsCost: '100', shipCost: '0', pkgCost: '0', paid: '0' },
+    { qty: '0.49', goodsCost: '100', shipCost: '0', pkgCost: '0', paid: '0' },
+    { qty: '10', goodsCost: '', shipCost: '0', pkgCost: '0', paid: '0' },
+    { qty: '10', goodsCost: 'NaN', shipCost: '0', pkgCost: '0', paid: '0' },
+    { qty: '10', goodsCost: '100', shipCost: '-1', pkgCost: '0', paid: '0' },
+    { qty: '10', goodsCost: '100', shipCost: '0', pkgCost: '0', paid: '101' }
+  ];
+  for (const values of cases) {
+    const harness = createHarness({ procurements: [], stock: [] });
+    harness.el('procQty').value = values.qty;
+    harness.el('procGoodsCost').value = values.goodsCost;
+    harness.el('procShipCost').value = values.shipCost;
+    harness.el('procPkgCost').value = values.pkgCost;
+    harness.el('procPaid').value = values.paid;
+    harness.el('procForm').handlers.submit({ preventDefault() {}, target: harness.el('procForm') });
+    const state = harness.getState();
+    assert.equal(state.procurements.length, 0, JSON.stringify(values));
+    assert.equal(state.stock.length, 0, JSON.stringify(values));
+  }
 });
 
 test('tüketilmiş miktarın altına indirilen tedarik düzenlemesi tüm kayıtları değiştirmeden reddedilir', () => {

@@ -771,30 +771,65 @@
     return `${stem}${String(next).padStart(3, '0')}`;
   }
 
-  function scaleStockMovements(movements = [], targetQuantity = 0) {
+  function splitStockMovements(movements = [], quantity = 0, fromEnd = false) {
     const rows = Array.isArray(movements) ? movements : [];
-    const target = Number(targetQuantity);
-    if (!Number.isFinite(target) || target < 0 || !rows.length ||
+    const requested = Number(quantity);
+    if (!Number.isFinite(requested) || requested < 0 ||
         rows.some(row => !row || !String(row.stockId || '').trim() ||
           !Number.isFinite(Number(row.qty)) || Number(row.qty) <= 0)) return null;
     const total = rows.reduce((sum, row) => sum + Number(row.qty), 0);
-    if (!(total > 0) || target > total + 0.001) return null;
-    const roundedTarget = Number(target.toFixed(3));
-    if (roundedTarget === 0) return [];
-    const scaled = rows.map(row => ({
-      ...row,
-      qty: Number((Number(row.qty) * roundedTarget / total).toFixed(3))
-    }));
-    let difference = Number((roundedTarget - scaled.reduce((sum, row) => sum + row.qty, 0)).toFixed(3));
-    if (difference !== 0) {
-      let largest = 0;
-      for (let i = 1; i < scaled.length; i++) {
-        if (scaled[i].qty > scaled[largest].qty) largest = i;
+    const target = Number(requested.toFixed(3));
+    if (target > total + 0.001) return null;
+    if (target === 0) return { taken: [], remaining: rows.map(row => ({ ...row })) };
+    let left = target;
+    const takenByIndex = new Map();
+    const indices = rows.map((_, index) => index);
+    if (fromEnd) indices.reverse();
+    for (const index of indices) {
+      if (left <= 0) break;
+      const available = Number(rows[index].qty);
+      const take = Number(Math.min(available, left).toFixed(3));
+      if (take > 0) {
+        takenByIndex.set(index, take);
+        left = Number((left - take).toFixed(3));
       }
-      scaled[largest].qty = Number((scaled[largest].qty + difference).toFixed(3));
-      if (scaled[largest].qty < 0) return null;
     }
-    return scaled.filter(row => row.qty > 0);
+    if (left > 0.001) return null;
+    const taken = [];
+    const remaining = [];
+    rows.forEach((row, index) => {
+      const take = takenByIndex.get(index) || 0;
+      const rest = Number((Number(row.qty) - take).toFixed(3));
+      if (take > 0) taken.push({ ...row, qty: take });
+      if (rest > 0.001) remaining.push({ ...row, qty: rest });
+    });
+    const takenTotal = taken.reduce((sum, row) => sum + row.qty, 0);
+    if (Math.abs(takenTotal - target) > 0.001) return null;
+    return { taken, remaining };
+  }
+
+  function subtractStockMovements(movements = [], removals = []) {
+    const rows = Array.isArray(movements) ? movements : [];
+    const removed = Array.isArray(removals) ? removals : [];
+    if (rows.some(row => !row || !String(row.stockId || '').trim() ||
+          !Number.isFinite(Number(row.qty)) || Number(row.qty) <= 0) ||
+        removed.some(row => !row || !String(row.stockId || '').trim() ||
+          !Number.isFinite(Number(row.qty)) || Number(row.qty) <= 0)) return null;
+    const pending = new Map();
+    for (const row of removed) {
+      pending.set(row.stockId, Number(((pending.get(row.stockId) || 0) + Number(row.qty)).toFixed(3)));
+    }
+    const result = [];
+    for (const row of rows) {
+      let available = Number(row.qty);
+      const need = pending.get(row.stockId) || 0;
+      const take = Number(Math.min(available, need).toFixed(3));
+      available = Number((available - take).toFixed(3));
+      if (take > 0) pending.set(row.stockId, Number((need - take).toFixed(3)));
+      if (available > 0.001) result.push({ ...row, qty: available });
+    }
+    if ([...pending.values()].some(value => value > 0.001)) return null;
+    return result;
   }
 
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
@@ -871,7 +906,8 @@
     mergeHistoricalOrders,
     applyOrderHeaderSummary,
     applyFifoStockDelta,
-    scaleStockMovements,
+    splitStockMovements,
+    subtractStockMovements,
     getProcurementBatchCode
   });
 });

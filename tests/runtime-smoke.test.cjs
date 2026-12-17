@@ -794,6 +794,58 @@ test('consignment deducts package inventory, records sold quantity, and returns 
 });
 
 
+test('consignment return restores only the unsold source FIFO batch after recorded sales', () => {
+  const harness = createHarness({
+    stock: [
+      { id: 'oil-old', name: 'Older oil batch', category: 'Zeytinyağı', qty: 5, cost: 180, procurementId: 'p-old' },
+      { id: 'oil-new', name: 'Newer oil batch', category: 'Zeytinyağı', qty: 10, cost: 220, procurementId: 'p-new' }
+    ],
+    pkgStock: { '5L Teneke': 10 },
+    pkgCosts: { '5L Teneke': 120 },
+    consignments: [], orders: [], procurements: [], oilKgPerLiter: 0.910
+  });
+  harness.el('consPartner').value = 'Bayi FIFO';
+  harness.el('consProduct').value = 'Zeytinyağı';
+  harness.el('consPackage').value = '5L Teneke';
+  harness.el('consPackageCount').value = '2';
+  harness.el('consQty').value = '10';
+  harness.el('consUnitPrice').value = '400';
+  harness.el('consPayment').value = 'Ödenmedi';
+  harness.el('consPaymentTerm').value = 'Peşin';
+  harness.el('consDate').value = '2026-12-17';
+  harness.el('consForm').handlers.submit({ preventDefault() {}, target: harness.el('consForm') });
+
+  let state = harness.getState();
+  const id = state.consignments[0].id;
+  assert.equal(state.stock.find(row => row.id === 'oil-old').qty, 0);
+  assert.equal(state.stock.find(row => row.id === 'oil-new').qty, 5.9);
+  assert.equal(state.consignments[0].stockMovementsComplete, true);
+  assert.equal(state.consignments[0].stockMovements.length, 2);
+
+  harness.setPromptResponses(['6']);
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      if (selector === '[data-cons-sold]') return { dataset: { consSold: id } };
+      return null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.consignments[0].soldQty, 6);
+
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      if (selector === '[data-cons-return]') return { dataset: { consReturn: id } };
+      return null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.consignments[0].returnedQty, 4);
+  assert.equal(state.stock.find(row => row.id === 'oil-old').qty, 0,
+    'the sold oldest FIFO batch must not be replenished by an unsold return');
+  assert.ok(Math.abs(state.stock.find(row => row.id === 'oil-new').qty - 9.54) < 0.001,
+    'the unsold newer batch must be restored to its original source batch');
+});
+
 test('order list and customer analytics filters and sort controls work independently', () => {
   const harness=createHarness({
     customers:[{id:'c1',name:'A Müşterisi'},{id:'c2',name:'B Müşterisi'},{id:'c3',name:'C Müşterisi'}],

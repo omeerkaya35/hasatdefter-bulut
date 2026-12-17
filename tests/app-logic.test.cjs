@@ -547,3 +547,49 @@ test('delivered multi-product sales aggregate reconciles product rows to order r
  assert.equal(Logic.aggregateSalesByProduct(delivered.length)['Zeytinyağı'],undefined,
   'passing an order count instead of delivered order rows must not silently create chart data');
 });
+
+
+
+test('consignment movement split consumes sold stock FIFO and restores remaining lots', () => {
+  const original = [
+    { stockId: 'batch-a', procurementId: 'proc-a', category: 'Zeytinyağı', qty: 6, cost: 100 },
+    { stockId: 'batch-b', procurementId: 'proc-b', category: 'Zeytinyağı', qty: 4, cost: 120 }
+  ];
+  const afterSold = Logic.splitStockMovements(original, 6);
+  assert.deepEqual(afterSold.taken.map(row => row.stockId), ['batch-a']);
+  assert.deepEqual(afterSold.remaining.map(row => [row.stockId, row.qty]), [['batch-b', 4]]);
+  const returned = Logic.splitStockMovements(afterSold.remaining, 2, true);
+  assert.deepEqual(returned.taken.map(row => row.stockId), ['batch-b']);
+  assert.equal(returned.taken[0].cost, 120);
+  assert.equal(returned.remaining[0].qty, 2);
+  assert.equal(original[0].qty, 6, 'source movement ledger must not be mutated');
+});
+
+test('consignment movement split can reverse the newest outstanding batches first', () => {
+  const original = [
+    { stockId: 'batch-a', qty: 6, cost: 100 },
+    { stockId: 'batch-b', qty: 4, cost: 120 }
+  ];
+  const split = Logic.splitStockMovements(original, 2, true);
+  assert.deepEqual(split.taken.map(row => [row.stockId, row.qty]), [['batch-b', 2]]);
+  assert.deepEqual(split.remaining.map(row => [row.stockId, row.qty]), [['batch-a', 6], ['batch-b', 2]]);
+});
+
+test('subtracting returned movement quantities preserves unrelated source lots', () => {
+  const source = [
+    { stockId: 'batch-a', qty: 6, cost: 100 },
+    { stockId: 'batch-b', qty: 4, cost: 120 }
+  ];
+  const remaining = Logic.subtractStockMovements(source, [{ stockId: 'batch-b', qty: 3 }]);
+  assert.deepEqual(remaining.map(row => [row.stockId, row.qty]), [['batch-a', 6], ['batch-b', 1]]);
+  assert.equal(Logic.subtractStockMovements(source, [{ stockId: 'missing', qty: 1 }]), null);
+});
+
+test('consignment movement split rejects invalid or excessive quantities', () => {
+  assert.equal(Logic.splitStockMovements([], 1), null);
+  assert.equal(Logic.splitStockMovements([{ stockId: 'a', qty: 1 }], 1.001), null);
+  assert.equal(Logic.splitStockMovements([{ stockId: '', qty: 1 }], 0.5), null);
+  assert.deepEqual(Logic.splitStockMovements([{ stockId: 'a', qty: 1 }], 0), {
+    taken: [], remaining: [{ stockId: 'a', qty: 1 }]
+  });
+});

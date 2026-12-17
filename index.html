@@ -2943,7 +2943,7 @@
       const outstanding = HasatLogic.subtractStockMovements(afterSales.remaining, returned);
       if (!outstanding) return null;
       const expectedOutstanding = consignmentStockQuantity(c,
-        Math.max(0, Number(c.sentQty)||0 - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0)));
+        Math.max(0, (Number(c.sentQty)||0) - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0)));
       const actualOutstanding = outstanding.reduce((sum, movement) => sum + Number(movement.qty), 0);
       return Math.abs(actualOutstanding - expectedOutstanding) <= 0.002 ? outstanding : null;
     }
@@ -5728,7 +5728,7 @@
         if (sentQty + 0.000001 < soldAndReturned) {
           showToast('Verilen miktar, satılmış ve iade edilmiş miktarın altına düşemez.'); return;
         }
-        const oldRemainingQty = Math.max(0, Number(c.sentQty)||0 - soldAndReturned);
+        const oldRemainingQty = Math.max(0, (Number(c.sentQty)||0) - soldAndReturned);
         const newRemainingQty = Math.max(0, sentQty - soldAndReturned);
         const oldRemainingStockQty = c.product === 'Zeytinyağı'
           ? HasatLogic.oilLitresToKg(oldRemainingQty, state.oilKgPerLiter) : oldRemainingQty;

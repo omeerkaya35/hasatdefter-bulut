@@ -2530,7 +2530,7 @@
         format: 'HasatDefterBackup',
         appVersion: '4.2.1',
         exportedAt: new Date().toISOString(),
-        schemaVersion: 6,
+        schemaVersion: Number(state.schemaVersion) || 9,
         state: JSON.parse(JSON.stringify(state))
       };
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });

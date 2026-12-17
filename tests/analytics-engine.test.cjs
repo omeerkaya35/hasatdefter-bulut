@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const Logic=require('../app-logic.js');
-global.HasatLogic={getPackageCount:Logic.getPackageCount};
+global.HasatLogic={getPackageCount:Logic.getPackageCount,getStockCategory:Logic.getStockCategory};
 const Analytics=require('../analytics-engine.js');
 test('analytics totals reconcile delivered revenue, receipts and receivables',()=>{
  const state={orders:[

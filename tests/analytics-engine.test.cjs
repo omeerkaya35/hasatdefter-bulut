@@ -430,8 +430,8 @@ test('supplier debt follows the explicit supplier-payment basis and keeps legacy
  assert.equal(d.legacyUnallocatedBalance,360);
  const result=Analytics.answer('Tedarikçi borçlarımın toplamı ne kadar?',state);
  assert.match(result.value,/600,00/);
- assert.match(result.detail,/Üretici A: 600,00/);
- assert.match(result.detail,/Teyit edilmemiş eski kayıt bakiyesi: 360,00/);
+ assert.match(result.detail,/Üretici A: ₺600,00/);
+ assert.match(result.detail,/Teyit edilmemiş eski kayıt bakiyesi: ₺360,00/);
  assert.doesNotMatch(result.detail,/Üretici B: 360,00/);
 });
 test('supplier payment audit validates new and legacy payment limits separately',()=>{

@@ -2,9 +2,10 @@
 
 ## Son otomatik doğrulama
 
-- Son başarılı ana dal CI çalışmasında kaynak doğrulama tamamlandı.
-- Son raporlanan test sayısı 144 başarılı, 0 başarısızdır. Bu sayı, tedarikçi borcu mutabakatı için bu dalda eklenen iki yeni regresyon testinden önceki ana dal sonucudur.
-- HTML içindeki gömülü JavaScript sözdizimi, statik kimlikler ve PWA kabuk dosyaları doğrulanmaktadır.
+- Son ana dal dağıtımı 17 Aralık 2026 tarihinde başarılı tamamlandı; bu dağıtımda 146 regresyon testi geçti, başarısız test olmadı.
+- Tedarikçi borcu ve FIFO stok-parti mutabakatı geliştirme dalında ayrıca doğrulanıyor.
+- Geliştirme dalındaki son doğrulamada kaynak sözdizimi ve statik kontroller başarılı; 148 regresyon testi geçti, başarısız test olmadı.
+- HTML içinde 3 gömülü script, 258 tekil kimlik ve 9 uygulama kabuğu varlığı doğrulandı.
 - Test kapsamı sipariş/ödeme, FIFO stok hareketleri, ambalaj, tedarik, analiz, veri geri yükleme ve bulut senkronizasyonunu içerir.
 
 ## Tedarikçi borcu mutabakatı
@@ -15,6 +16,13 @@
 - Analiz Merkezi KPI'ı, tedarikçi bazlı soru yanıtı ve veri denetimi aynı ödeme esasını kullanır.
 - Yeni ve eski kayıtların ödeme üst sınırları ayrı ayrı denetlenir.
 
+## Tedarik kaydı ve FIFO stok partisi mutabakatı
+
+- Açık `stockBatchId` bağlantısı bulunan tedarik kayıtları, gerçek stok partisiyle eşleştirilir.
+- Eksik parti, yinelenen parti bağlantısı, tedarik kimliği uyuşmazlığı, ürün grubu uyuşmazlığı, başlangıç miktarı farkı, imkânsız kalan stok ve birim maliyet farkı denetlenir.
+- Eski kayıtlarda açık parti bağlantısı yoksa sistem tahmini eşleştirme yapmaz; böylece geçmiş kayıtlar yanlış bir partiye zorla bağlanmaz.
+- Kısmen tüketilmiş geçerli bir partinin kalan miktarı, tedarik başlangıç miktarıyla tutarlıysa hata olarak işaretlenmez.
+
 ## Tamamlanmamış canlı doğrulama
 
 - Gerçek tarayıcı oturumunda giriş, parola doğrulaması ve iki fiziksel cihaz arasındaki canlı senkronizasyon testi ayrıca yapılmalıdır.
@@ -22,5 +30,5 @@
 
 ## Veri koruma
 
-- Bu çalışma sırasında kullanıcı kayıtları veya Supabase verileri değiştirilmedi.
-- Kod değişiklikleri ayrı bir geliştirme dalında tutulur; ana dala alınmadan önce test ve dağıtım doğrulaması beklenir.
+- Bu çalışmalar sırasında kullanıcı kayıtları veya Supabase verileri değiştirilmedi.
+- Kod değişiklikleri regresyon testleri ve Firebase ön izleme dağıtımından sonra ana dala alınır.

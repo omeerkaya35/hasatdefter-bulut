@@ -2,7 +2,7 @@
 
 ## Son otomatik doğrulama
 
-- Son ana dal dağıtımı 17 Aralık 2026 tarihinde başarılı tamamlandı; dağıtım günlüğünde 157 regresyon testi geçti, başarısız test olmadı.
+- Son ana dal dağıtımı 17 Aralık 2026 tarihinde başarılı tamamlandı; dağıtım günlüğünde 158 regresyon testi geçti, başarısız test olmadı.
 - Kaynak sözdizimi, statik kimlik kontrolleri ve PWA uygulama kabuğu doğrulaması dağıtım öncesinde çalıştırıldı.
 - Son doğrulamada HTML içinde 3 gömülü script, 258 tekil kimlik ve 9 uygulama kabuğu varlığı doğrulandı.
 - Bulut eşitleme testleri sahte istemciyle oturum değişimi, revizyon çakışması, sıralı yazma, aynı tarayıcıdaki ayrı uygulama örnekleri ve gerçek zamanlı güncelleme akışlarını kapsar; fiziksel cihazlar arası canlı tarayıcı testi ayrıca gerekir.
@@ -11,6 +11,7 @@
 - Tüketilmiş tedarik partilerinde miktar, maliyet bileşenleri ve tedarik tarihi kilitlenir; stok maliyetini değiştirmeyen tedarikçi/açıklama/ödeme bilgileri düzenlenebilir.
 - Tedarik formu geçersiz veya boş zorunlu miktar/maliyet alanlarını varsayılan bir değerle kaydetmez.
 - Sipariş FIFO hareketi geri yüklenirken kaynak stok partisinin ürün grubu ve kaydedilmiş tedarik kimliği doğrulanır; hareketlerin tamamı doğrulanmadan stok güncellenmez.
+- Geri yükleme öncesinde FIFO hareket miktarları sipariş kalemlerinin stok ihtiyacıyla ürün bazında mutabık olmalıdır; eksik, fazla veya belirsiz dağılımda sipariş silme/düzenleme geri alma işlemi atomik olarak reddedilir.
 
 ## Tedarikçi borcu mutabakatı
 

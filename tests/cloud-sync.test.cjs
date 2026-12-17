@@ -254,3 +254,54 @@ test('initial signed-out session notifies the UI and publishes local-only status
   assert.ok(statuses.some(status => status.state === 'local'));
   sync.dispose();
 });
+
+
+test('separate app instances on the same browser receive each other\'s realtime changes', async () => {
+  const originalLocalStorage = global.localStorage;
+  // Simulate the old shared-per-browser localStorage identity.
+  global.localStorage = {
+    getItem: () => 'shared-browser-device-id',
+    setItem: () => {}
+  };
+  const firstClient = makeClient();
+  const secondClient = makeClient();
+  const secondApplied = [];
+  const firstSync = HasatCloud.create({
+    sdk: { createClient: () => firstClient.client },
+    getState: () => ({ tab: 'first' }),
+    applyState: () => {}
+  });
+  const secondSync = HasatCloud.create({
+    sdk: { createClient: () => secondClient.client },
+    getState: () => ({ tab: 'second' }),
+    applyState: (payload, meta) => secondApplied.push({ payload, meta })
+  });
+
+  try {
+    await Promise.all([firstSync.init(), secondSync.init()]);
+    await Promise.all([
+      firstSync.signIn('owner@example.test', 'password'),
+      secondSync.signIn('owner@example.test', 'password')
+    ]);
+    await Promise.all([firstSync.syncNow(), secondSync.syncNow()]);
+
+    const firstInstanceId = firstClient.rpcCalls[0].args.p_device_id;
+    const secondInstanceId = secondClient.rpcCalls[0].args.p_device_id;
+    assert.notEqual(firstInstanceId, secondInstanceId);
+
+    secondClient.emitRealtime({
+      payload: { stock: [{ id: 'peer-update', qty: 7 }] },
+      revision: 6,
+      updated_by_device: firstInstanceId,
+      updated_at: '2026-12-17T12:00:00Z'
+    });
+    const realtimeApplied = secondApplied.filter(item => item.meta && item.meta.source === 'realtime');
+    assert.equal(realtimeApplied.length, 1);
+    assert.equal(realtimeApplied[0].payload.stock[0].id, 'peer-update');
+  } finally {
+    firstSync.dispose();
+    secondSync.dispose();
+    if (originalLocalStorage === undefined) delete global.localStorage;
+    else global.localStorage = originalLocalStorage;
+  }
+});

@@ -2,10 +2,10 @@
 
 ## Son otomatik doğrulama
 
-- Son ana dal dağıtımı 17 Aralık 2026 tarihinde başarılı tamamlandı; bu dağıtımda 146 regresyon testi geçti, başarısız test olmadı.
-- Tedarikçi borcu ve FIFO stok-parti mutabakatı geliştirme dalında ayrıca doğrulanıyor.
-- Geliştirme dalındaki son doğrulamada kaynak sözdizimi ve statik kontroller başarılı; 148 regresyon testi geçti, başarısız test olmadı.
-- HTML içinde 3 gömülü script, 258 tekil kimlik ve 9 uygulama kabuğu varlığı doğrulandı.
+- Son ana dal dağıtımı 17 Aralık 2026 tarihinde başarılı tamamlandı; dağıtım günlüğünde 148 regresyon testi geçti, başarısız test olmadı.
+- Kaynak sözdizimi, statik kimlik kontrolleri ve PWA uygulama kabuğu doğrulaması dağıtım öncesinde çalıştırıldı.
+- Son doğrulamada HTML içinde 3 gömülü script, 258 tekil kimlik ve 9 uygulama kabuğu varlığı doğrulandı.
+- Bulut eşitleme testleri sahte istemciyle oturum değişimi, revizyon çakışması, sıralı yazma ve gerçek zamanlı güncelleme akışlarını kapsar; fiziksel cihazlar arası canlı tarayıcı testi ayrıca gerekir.
 - Test kapsamı sipariş/ödeme, FIFO stok hareketleri, ambalaj, tedarik, analiz, veri geri yükleme ve bulut senkronizasyonunu içerir.
 
 ## Tedarikçi borcu mutabakatı

@@ -419,3 +419,27 @@ test('product quantity aggregation preserves units and refuses to add unlike uni
  assert.equal(result.status,'incomplete');
  assert.match(result.detail,/farklı miktar birimleri/i);
 });
+
+test('supplier debt follows the explicit supplier-payment basis and keeps legacy balances separate',()=>{
+ const state={orders:[],stock:[],procurements:[
+  {id:'new-1',supplier:'Üretici A',goodsCost:1000,shipCost:100,pkgCost:20,supplierPaidAmount:400},
+  {id:'old-1',supplier:'Üretici B',goodsCost:500,shipCost:50,pkgCost:10,paidAmount:200}
+ ]};
+ const d=Analytics.compute(state);
+ assert.equal(d.supplierDebt,600);
+ assert.equal(d.legacyUnallocatedBalance,360);
+ const result=Analytics.answer('Tedarikçi borçlarımın toplamı ne kadar?',state);
+ assert.match(result.value,/600,00/);
+ assert.match(result.detail,/Üretici A: ₺600,00/);
+ assert.match(result.detail,/Teyit edilmemiş eski kayıt bakiyesi: ₺360,00/);
+ assert.doesNotMatch(result.detail,/Üretici B: 360,00/);
+});
+test('supplier payment audit validates new and legacy payment limits separately',()=>{
+ const d=Analytics.compute({orders:[],stock:[],procurements:[
+  {id:'new-over',supplier:'Yeni',goodsCost:100,shipCost:80,pkgCost:20,supplierPaidAmount:101},
+  {id:'legacy-over',supplier:'Eski',goodsCost:100,shipCost:80,pkgCost:20,paidAmount:201}
+ ]});
+ const messages=d.audit.issues.map(x=>x.message);
+ assert.ok(messages.some(x=>x.includes('Üretici ödemesi ham ürün bedelini aşıyor')));
+ assert.ok(messages.some(x=>x.includes('Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor')));
+});

@@ -2898,8 +2898,14 @@
       )) return false;
       for (const movement of rows) {
         const batch = state.stock.find(item => item.id === movement.stockId);
-        if (batch && movement.procurementId && batch.procurementId &&
-            batch.procurementId !== movement.procurementId) return false;
+        if (!batch) continue;
+        const batchCategory = String(batch.category || '').trim();
+        const movementProduct = String(movement.product || movement.category || '').trim();
+        if (!batchCategory || !movementProduct || batchCategory !== movementProduct) return false;
+        // A movement with a recorded procurement identity must still point to
+        // that exact source batch owner. Missing/changed ownership is not inferred.
+        if (movement.procurementId &&
+            String(batch.procurementId || '') !== String(movement.procurementId)) return false;
       }
       for (const movement of rows) {
         let batch = state.stock.find(item => item.id === movement.stockId);

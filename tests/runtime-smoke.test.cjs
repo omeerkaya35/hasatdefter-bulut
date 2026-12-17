@@ -194,9 +194,9 @@ test('sipariş düzenlemede kısmi tahsilat korunur ve güncellenebilir', () => 
     }],
     procurements: [], customers: []
   });
-  harness.el('orderTableBody').handlers.click({
-    target: { dataset: { editOrder: 'partial-order' } }
-  });
+  const editTarget = { dataset: { editOrder: 'partial-order' } };
+  editTarget.closest = () => editTarget;
+  harness.el('orderTableBody').handlers.click({ target: editTarget });
   assert.equal(harness.el('orderPayment').value, 'Kısmen Ödendi');
   assert.equal(harness.el('orderCollectedAmount').value, '600.00');
   harness.el('orderCollectedAmount').value = '850';

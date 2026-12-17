@@ -124,9 +124,9 @@ test('yetersiz stokta FIFO hareketi hiçbir partiyi değiştirmez', () => {
   assert.deepEqual(stock, before);
 });
 
-test('kısmi ödeme geçmişi yeni iki durumlu ödeme sistemine çevrilir', () => {
+test('kısmi ödeme geçmişi üç durumlu ödeme sisteminde korunur', () => {
   assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 1000), 'Ödendi');
-  assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 350), 'Ödenmedi');
+  assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 350), 'Kısmen Ödendi');
   assert.equal(Logic.normalizePayment('Ödenmedi', 1000, 1000), 'Ödenmedi');
 });
 

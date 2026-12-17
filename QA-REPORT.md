@@ -2,11 +2,12 @@
 
 ## Son otomatik doğrulama
 
-- Son ana dal dağıtımı 17 Aralık 2026 tarihinde başarılı tamamlandı; dağıtım günlüğünde 158 regresyon testi geçti, başarısız test olmadı.
+- Son ana dal dağıtımı 17 Aralık 2026 tarihinde başarılı tamamlandı; dağıtım günlüğünde 159 regresyon testi geçti, başarısız test olmadı.
 - Kaynak sözdizimi, statik kimlik kontrolleri ve PWA uygulama kabuğu doğrulaması dağıtım öncesinde çalıştırıldı.
 - Son doğrulamada HTML içinde 3 gömülü script, 258 tekil kimlik ve 9 uygulama kabuğu varlığı doğrulandı.
 - Bulut eşitleme testleri sahte istemciyle oturum değişimi, revizyon çakışması, sıralı yazma, aynı tarayıcıdaki ayrı uygulama örnekleri ve gerçek zamanlı güncelleme akışlarını kapsar; fiziksel cihazlar arası canlı tarayıcı testi ayrıca gerekir.
 - Test kapsamı sipariş/ödeme, FIFO stok hareketleri, ambalaj, tedarik, analiz, veri geri yükleme ve bulut senkronizasyonunu içerir.
+- JSON yedeğinin üst düzey `schemaVersion` alanı, gömülü normalize edilmiş durumun şema sürümüyle aynı olacak şekilde dışa aktarılır ve regresyon testinde doğrulanır.
 - Konsinye çıkışları kaynak FIFO parti hareketlerini saklar; satılmış miktar ayrıldıktan sonra kalan stok, yalnızca doğrulanmış kaynak partilerine iade edilir.
 - Tüketilmiş tedarik partilerinde miktar, maliyet bileşenleri ve tedarik tarihi kilitlenir; stok maliyetini değiştirmeyen tedarikçi/açıklama/ödeme bilgileri düzenlenebilir.
 - Tedarik formu geçersiz veya boş zorunlu miktar/maliyet alanlarını varsayılan bir değerle kaydetmez.
@@ -34,7 +35,7 @@
 - `save_hasat_state` RPC'si SECURITY INVOKER olarak çalışır, yalnızca `authenticated` rolüne EXECUTE izni vardır, `anon` rolüne açık değildir ve kullanıcı kimliğini `auth.uid()` üzerinden alır. Revizyon kilidi ve çakışma kontrolü korunur.
 - `public.hasat_state_history` için de kullanıcıya ait satırlara SELECT/INSERT politikaları vardır.
 - Eski `public.hasat_state` tablosunda RLS açık ve politika yoktur; ancak tablo izinlerinde SELECT/INSERT/UPDATE/DELETE yalnızca `postgres` rolündedir. `anon` ve `authenticated` rollerine tablo erişim izni verilmemiştir. Bu nedenle mevcut bulgu eski tabloya ait bilgilendirme niteliğindedir; mevcut uygulamanın kullandığı `hasat_user_state` tablosunun erişim kuralı değildir. Eski tabloya bu denetimde müdahale edilmedi.
-- Supabase Auth içindeki sızdırılmış parola koruması hâlâ kapalıdır. Bu ayar bu çalışma sırasında değiştirilmedi; Supabase Dashboard üzerinden ayrıca etkinleştirilmelidir. Özellik Pro ve üzeri planlarda sunulur.
+- Supabase Auth içindeki sızdırılmış parola koruması hâlâ kapalıdır. Bu ayar bu çalışma sırasında değiştirilmedi; Supabase Dashboard üzerinden ayrıca etkinleştirilmelidir. Özellik Pro ve üzeri planlarda sunulur; bu projenin plan bilgisi denetim aracının çıktısında yer almadığından uygunluk ayrıca kontrol edilmelidir.
 
 ## Tamamlanmamış canlı doğrulama
 

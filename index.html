@@ -3588,7 +3588,8 @@
       const note = (document.getElementById('orderNote').value || '').trim().slice(0, 100);
       // Every newly saved or edited order is treated as delivered; stock is deducted atomically.
       const delivery = 'Teslim Edildi';
-      const payment = document.getElementById('orderPayment').value;
+      const selectedPayment = document.getElementById('orderPayment').value;
+      const payment = ['Ödenmedi', 'Kısmen Ödendi', 'Ödendi'].includes(selectedPayment) ? selectedPayment : 'Ödenmedi';
       const partialCollectedInput = Number(document.getElementById('orderCollectedAmount').value);
       if (!['Ödenmedi', 'Kısmen Ödendi', 'Ödendi'].includes(payment)) {
         showToast('Geçerli bir ödeme durumu seçin.');

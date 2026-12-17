@@ -2923,6 +2923,20 @@
       return true;
     }
 
+    function restoreConsignmentStock(c, stockQty) {
+      const quantity = Number(stockQty) || 0;
+      if (quantity <= 0.000001) return true;
+      if (c && c.stockMovementsComplete === true) {
+        const allocations = HasatLogic.scaleStockMovements(c.stockMovements, quantity);
+        return Array.isArray(allocations) && allocations.length > 0 &&
+          restoreOrderStockMovements(allocations);
+      }
+      // Historical consignments predate batch-level movement snapshots. Preserve
+      // their existing recovery path, but never label it as exact batch provenance.
+      if (c && Object.prototype.hasOwnProperty.call(c, 'stockMovements')) return false;
+      return applyFifoStockDelta(c.product, quantity, 1);
+    }
+
     function applyOrderStockDelta(order, sign) {
       if (!order || (sign !== 1 && sign !== -1)) return false;
       // Make repeated delivery/edit/delete callbacks idempotent.
@@ -5532,7 +5546,8 @@
       const previousState = structuredClone(state);
       if (packageLabel && (Number(state.pkgStock?.[packageLabel]) || 0) < packageCount) { showToast(packageLabel + ' ambalaj stoğu yetersiz.'); return; }
       const stockQty = product === 'Zeytinyağı' ? HasatLogic.oilLitresToKg(sentQty, state.oilKgPerLiter) : sentQty;
-      if (!applyFifoStockDelta(product, stockQty, -1)) {
+      const stockMovements = [];
+      if (!applyFifoStockDelta(product, stockQty, -1, stockMovements)) {
         showToast('Konsinye çıkışı yapılamadı; yeterli stok bulunmuyor.');
         return;
       }
@@ -5541,6 +5556,7 @@
       state.consignments.unshift({
         id: 'cn_' + Date.now(), partner, product, package: packageLabel,
         packageCount, sentQty, stockQty, qtyUnit: product === 'Zeytinyağı' ? 'L' : 'kg',
+        stockMovements, stockMovementsComplete: true,
         unitPrice, total, payment, paymentTerm, dueDate, date, soldQty: 0, returnedQty: 0, returnedPackageCount: 0, packageStockDeducted: true,
         createdAt: new Date().toISOString()
       });
@@ -5606,8 +5622,8 @@
         const previousState = structuredClone(state);
         const stockQty = c.product === 'Zeytinyağı'
           ? HasatLogic.oilLitresToKg(remaining, state.oilKgPerLiter) : remaining;
-        if (remaining > 0.000001 && !applyFifoStockDelta(c.product, stockQty, 1)) {
-          state = previousState; showToast('Konsinye stoğa iade edilemedi; kayıt silinmedi.'); return;
+        if (remaining > 0.000001 && !restoreConsignmentStock(c, stockQty)) {
+          state = previousState; showToast('Konsinye stoğu kaynak FIFO partilerine güvenle iade edilemedi; kayıt silinmedi.'); return;
         }
         if (c.packageStockDeducted === true && c.package) {
           const capacity = CONS_PACKAGE_CAPACITY[c.package] || 0;
@@ -5681,12 +5697,48 @@
           : Number(c.sentQty)||0);
         const newStockQty = c.product === 'Zeytinyağı'
           ? HasatLogic.oilLitresToKg(sentQty, state.oilKgPerLiter) : sentQty;
-        const delta = Number((newStockQty - oldStockQty).toFixed(3));
-        if (delta > 0 && !applyFifoStockDelta(c.product, delta, -1)) {
-          showToast('Miktar artırılamadı; yeterli stok bulunmuyor.'); return;
+        const soldAndReturned = Number((Math.max(0, Number(c.soldQty)||0) + Math.max(0, Number(c.returnedQty)||0)).toFixed(3));
+        if (sentQty + 0.000001 < soldAndReturned) {
+          showToast('Verilen miktar, satılmış ve iade edilmiş miktarın altına düşemez.'); return;
         }
-        if (delta < 0 && !applyFifoStockDelta(c.product, Math.abs(delta), 1)) {
-          state = previousState; showToast('Stok düzeltmesi yapılamadı.'); return;
+        const oldRemainingQty = Math.max(0, Number(c.sentQty)||0 - soldAndReturned);
+        const newRemainingQty = Math.max(0, sentQty - soldAndReturned);
+        const oldRemainingStockQty = c.product === 'Zeytinyağı'
+          ? HasatLogic.oilLitresToKg(oldRemainingQty, state.oilKgPerLiter) : oldRemainingQty;
+        const newRemainingStockQty = c.product === 'Zeytinyağı'
+          ? HasatLogic.oilLitresToKg(newRemainingQty, state.oilKgPerLiter) : newRemainingQty;
+        const delta = Number((newRemainingStockQty - oldRemainingStockQty).toFixed(3));
+        if (c.stockMovementsComplete === true) {
+          const ledgerTotal = (Array.isArray(c.stockMovements) ? c.stockMovements : [])
+            .reduce((sum, movement) => sum + Math.max(0, Number(movement && movement.qty)||0), 0);
+          if (Math.abs(ledgerTotal - oldStockQty) > 0.002) {
+            showToast('Konsinye FIFO hareketleri verilen miktarla uyuşmuyor. Veri güvenliği için düzeltme durduruldu.'); return;
+          }
+          if (delta > 0) {
+            const addedMovements = [];
+            if (!applyFifoStockDelta(c.product, delta, -1, addedMovements)) {
+              showToast('Miktar artırılamadı; yeterli stok bulunmuyor.'); return;
+            }
+            c.stockMovements = [...c.stockMovements, ...addedMovements];
+          } else if (delta < 0) {
+            const restoreQty = Number(Math.abs(delta).toFixed(3));
+            const restoreMovements = HasatLogic.scaleStockMovements(c.stockMovements, restoreQty);
+            const retainedMovements = HasatLogic.scaleStockMovements(c.stockMovements, Number((oldStockQty - restoreQty).toFixed(3)));
+            if (!restoreMovements || !restoreMovements.length || !retainedMovements ||
+                !restoreOrderStockMovements(restoreMovements)) {
+              state = previousState; showToast('FIFO parti dağılımı güvenle düzeltilemedi; işlem geri alındı.'); return;
+            }
+            c.stockMovements = retainedMovements;
+          }
+        } else {
+          // Legacy rows have no reliable source-batch ledger. Adjust only the
+          // still-outstanding quantity; do not fabricate historical batch links.
+          if (delta > 0 && !applyFifoStockDelta(c.product, delta, -1)) {
+            showToast('Miktar artırılamadı; yeterli stok bulunmuyor.'); return;
+          }
+          if (delta < 0 && !applyFifoStockDelta(c.product, Math.abs(delta), 1)) {
+            state = previousState; showToast('Stok düzeltmesi yapılamadı.'); return;
+          }
         }
         const oldPackage = String(c.package || '');
         const oldCount = Math.max(0, Number(c.packageCount) || 0);
@@ -5733,7 +5785,7 @@
       const capacity = CONS_PACKAGE_CAPACITY[c.package] || 0;
       const usedPackages = capacity ? Math.ceil(((Number(c.soldQty)||0) + (Number(c.returnedQty)||0)) / capacity) : 0;
       const returnPackages = Math.max(0, Math.min(Math.max(0, (Number(c.packageCount)||0) - usedPackages - (Number(c.returnedPackageCount)||0)), capacity ? Math.ceil(remaining / capacity) : 0));
-      if (!applyFifoStockDelta(c.product, stockQty, 1)) { showToast('İade stok kaydı oluşturulamadı.'); return; }
+      if (!restoreConsignmentStock(c, stockQty)) { showToast('İade stoğu kaynak FIFO partilerine güvenle aktarılamadı.'); return; }
       if (c.package && returnPackages > 0) {
         state.pkgStock[c.package] = (Number(state.pkgStock[c.package]) || 0) + returnPackages;
         c.returnedPackageCount = (Number(c.returnedPackageCount)||0) + returnPackages;

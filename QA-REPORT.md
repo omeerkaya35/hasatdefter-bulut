@@ -28,6 +28,14 @@
 - Eski kayıtlarda açık parti bağlantısı yoksa sistem tahmini eşleştirme yapmaz; böylece geçmiş kayıtlar yanlış bir partiye zorla bağlanmaz.
 - Kısmen tüketilmiş geçerli bir partinin kalan miktarı, tedarik başlangıç miktarıyla tutarlıysa hata olarak işaretlenmez.
 
+## Supabase Auth ve RLS güvenlik incelemesi
+
+- Aktif senkronizasyon tablosu `public.hasat_user_state` için RLS açıktır. `authenticated` rolünün SELECT, INSERT ve UPDATE politikaları yalnızca `auth.uid() = user_id` koşuluyla kendi kaydına erişir; UPDATE politikası aynı sahiplik koşulunu `WITH CHECK` ile de uygular.
+- `save_hasat_state` RPC'si SECURITY INVOKER olarak çalışır, yalnızca `authenticated` rolüne EXECUTE izni vardır, `anon` rolüne açık değildir ve kullanıcı kimliğini `auth.uid()` üzerinden alır. Revizyon kilidi ve çakışma kontrolü korunur.
+- `public.hasat_state_history` için de kullanıcıya ait satırlara SELECT/INSERT politikaları vardır.
+- Eski `public.hasat_state` tablosunda RLS açık ve politika yoktur; ancak tablo izinlerinde SELECT/INSERT/UPDATE/DELETE yalnızca `postgres` rolündedir. `anon` ve `authenticated` rollerine tablo erişim izni verilmemiştir. Bu nedenle mevcut bulgu eski tabloya ait bilgilendirme niteliğindedir; mevcut uygulamanın kullandığı `hasat_user_state` tablosunun erişim kuralı değildir. Eski tabloya bu denetimde müdahale edilmedi.
+- Supabase Auth içindeki sızdırılmış parola koruması hâlâ kapalıdır. Bu ayar bu çalışma sırasında değiştirilmedi; Supabase Dashboard üzerinden ayrıca etkinleştirilmelidir. Özellik Pro ve üzeri planlarda sunulur.
+
 ## Tamamlanmamış canlı doğrulama
 
 - Gerçek tarayıcı oturumunda giriş, parola doğrulaması ve iki fiziksel cihaz arasındaki canlı senkronizasyon testi ayrıca yapılmalıdır.

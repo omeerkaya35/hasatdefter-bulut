@@ -4568,12 +4568,12 @@
       const supplierPaidAmount = supplierPaidRaw ? Number(supplierPaidRaw) : 0;
       if (!qtyRaw || !Number.isFinite(qty) || qty < 0.5) {
         showToast('Tedarik miktarı en az 0,5 kg olmalı ve geçerli bir sayı olarak girilmelidir.');
-        document.getElementById('procQty').focus();
+        document.getElementById('procQty').focus?.();
         return;
       }
       if (!goodsCostRaw || !Number.isFinite(goodsCost) || goodsCost < 0) {
         showToast('Ham ürün bedeli sıfır veya pozitif, geçerli bir tutar olmalıdır.');
-        document.getElementById('procGoodsCost').focus();
+        document.getElementById('procGoodsCost').focus?.();
         return;
       }
       if (!Number.isFinite(shipCost) || shipCost < 0 ||

@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const Logic=require('../app-logic.js');
-global.HasatLogic={getPackageCount:Logic.getPackageCount};
+global.HasatLogic={getPackageCount:Logic.getPackageCount,getStockCategory:Logic.getStockCategory};
 const Analytics=require('../analytics-engine.js');
 test('analytics totals reconcile delivered revenue, receipts and receivables',()=>{
  const state={orders:[
@@ -442,4 +442,29 @@ test('supplier payment audit validates new and legacy payment limits separately'
  const messages=d.audit.issues.map(x=>x.message);
  assert.ok(messages.some(x=>x.includes('Üretici ödemesi ham ürün bedelini aşıyor')));
  assert.ok(messages.some(x=>x.includes('Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor')));
+});
+
+test('procurement and FIFO stock batch references reconcile when a batch has been partly consumed',()=>{
+ const d=Analytics.compute({orders:[],procurements:[
+  {id:'p-1',product:'Zeytinyağı',qty:10,goodsCost:900,shipCost:100,pkgCost:0,stockBatchId:'stock_p-1',stockQtyAdded:10}
+ ],stock:[
+  {id:'stock_p-1',procurementId:'p-1',category:'Zeytinyağı',qty:6,cost:100}
+ ]});
+ const messages=d.audit.issues.map(x=>x.message);
+ assert.equal(messages.some(x=>/FIFO stok partisi|tedarik kaydı ile FIFO/i.test(x)),false);
+});
+test('audit detects broken procurement-to-stock links, quantity drift, category drift and cost drift',()=>{
+ const d=Analytics.compute({orders:[],procurements:[
+  {id:'missing',product:'Zeytinyağı',qty:5,goodsCost:450,shipCost:50,pkgCost:0,stockBatchId:'absent',stockQtyAdded:5},
+  {id:'wrong',product:'Zeytinyağı',qty:10,goodsCost:900,shipCost:100,pkgCost:0,stockBatchId:'stock_wrong',stockQtyAdded:9}
+ ],stock:[
+  {id:'stock_wrong',procurementId:'different-id',category:'Ceviz',qty:11,cost:120}
+ ]});
+ const messages=d.audit.issues.map(x=>x.message).join(' ');
+ assert.match(messages,/Tedarik kaydına bağlı FIFO stok partisi bulunamadı/);
+ assert.match(messages,/kimliği uyuşmuyor/);
+ assert.match(messages,/ürün grubu uyuşmuyor/);
+ assert.match(messages,/başlangıç miktarı uyuşmuyor/);
+ assert.match(messages,/kalan miktarı başlangıç miktarını aşıyor/);
+ assert.match(messages,/birim maliyeti tedarik kaydıyla uyuşmuyor/);
 });

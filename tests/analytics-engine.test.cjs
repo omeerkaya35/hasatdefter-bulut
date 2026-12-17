@@ -441,5 +441,5 @@ test('supplier payment audit validates new and legacy payment limits separately'
  ]});
  const messages=d.audit.issues.map(x=>x.message);
  assert.ok(messages.some(x=>x.includes('Üretici ödemesi ham ürün bedelini aşıyor')));
- assert.ok(messages.some(x=>x.includes('Eski kayıt ödemesi toplam tedarik tutarını aşıyor')));
+ assert.ok(messages.some(x=>x.includes('Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor')));
 });

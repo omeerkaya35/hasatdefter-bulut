@@ -779,7 +779,7 @@
           !Number.isFinite(Number(row.qty)) || Number(row.qty) <= 0)) return null;
     const total = rows.reduce((sum, row) => sum + Number(row.qty), 0);
     const target = Number(requested.toFixed(3));
-    if (target > total + 0.001) return null;
+    if (target > total + 0.000001) return null;
     if (target === 0) return { taken: [], remaining: rows.map(row => ({ ...row })) };
     let left = target;
     const takenByIndex = new Map();

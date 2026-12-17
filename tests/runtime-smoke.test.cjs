@@ -1521,6 +1521,31 @@ test('sipariş FIFO iadesi kaynak partinin ürün veya tedarik kimliği bozulmu�
   assert.equal(state.pkgStock['5L Teneke'], 59);
 });
 
+test('sipariş FIFO iadesi kaynak parti doğru olsa bile hareket miktarı kalem stoğuyla uyuşmuyorsa reddedilir', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-batch-short', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 5.46, cost: 200, procurementId: 'proc-oil' }],
+    pkgStock: { '5L Teneke': 59 },
+    orders: [{
+      id: 'order-qty-mismatch', customer: 'Test', product: 'Zeytinyağı', qty: 5, qtyUnit: 'L',
+      lines: [{ product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', pkgCount: 1 }],
+      saleTotal: 2000, delivery: 'Teslim Edildi', stockDeducted: true,
+      stockMovements: [{
+        stockId: 'oil-batch-short', category: 'Zeytinyağı', product: 'Zeytinyağı',
+        qty: 4.54, cost: 200, procurementId: 'proc-oil'
+      }],
+      pkgCost: 145
+    }]
+  });
+  harness.el('orderTableBody').handlers.click({
+    target: { closest: () => ({ dataset: { delOrder: 'order-qty-mismatch' } }) }
+  });
+  const state = harness.getState();
+  assert.equal(state.orders.length, 1);
+  assert.equal(state.orders[0].stockDeducted, true);
+  assert.equal(state.stock[0].qty, 5.46);
+  assert.equal(state.pkgStock['5L Teneke'], 59);
+});
+
 test('tüketilmiş tedarik partisi silinemez; stok ve tedarik kaydı korunur', () => {
   const harness = createHarness({
     procurements: [{

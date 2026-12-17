@@ -771,6 +771,32 @@
     return `${stem}${String(next).padStart(3, '0')}`;
   }
 
+  function scaleStockMovements(movements = [], targetQuantity = 0) {
+    const rows = Array.isArray(movements) ? movements : [];
+    const target = Number(targetQuantity);
+    if (!Number.isFinite(target) || target < 0 || !rows.length ||
+        rows.some(row => !row || !String(row.stockId || '').trim() ||
+          !Number.isFinite(Number(row.qty)) || Number(row.qty) <= 0)) return null;
+    const total = rows.reduce((sum, row) => sum + Number(row.qty), 0);
+    if (!(total > 0) || target > total + 0.001) return null;
+    const roundedTarget = Number(target.toFixed(3));
+    if (roundedTarget === 0) return [];
+    const scaled = rows.map(row => ({
+      ...row,
+      qty: Number((Number(row.qty) * roundedTarget / total).toFixed(3))
+    }));
+    let difference = Number((roundedTarget - scaled.reduce((sum, row) => sum + row.qty, 0)).toFixed(3));
+    if (difference !== 0) {
+      let largest = 0;
+      for (let i = 1; i < scaled.length; i++) {
+        if (scaled[i].qty > scaled[largest].qty) largest = i;
+      }
+      scaled[largest].qty = Number((scaled[largest].qty + difference).toFixed(3));
+      if (scaled[largest].qty < 0) return null;
+    }
+    return scaled.filter(row => row.qty > 0);
+  }
+
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
     let remaining = Math.max(0, Number(quantity) || 0);
     // FIFO is chronological, never dependent on array insertion/display order.
@@ -845,6 +871,7 @@
     mergeHistoricalOrders,
     applyOrderHeaderSummary,
     applyFifoStockDelta,
+    scaleStockMovements,
     getProcurementBatchCode
   });
 });

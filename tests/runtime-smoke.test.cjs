@@ -144,6 +144,70 @@ test('app boot, order create/delivery/payment and oil kg-litre stock movement wo
   assert.equal(state.orders[0].collectedAmount, 2000);
 });
 
+
+
+test('siparişe kısmi ödeme girilir; tahsilat ve kalan alacak doğru hesaplanır', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 10, cost: 200 }],
+    pkgStock: { '5L Teneke': 10 }, pkgCosts: { '5L Teneke': 145 },
+    orders: [], procurements: [], customers: []
+  });
+  harness.el('orderCustomer').value = 'Kısmi Ödeme Müşterisi';
+  harness.el('orderPayment').value = 'Kısmen Ödendi';
+  harness.el('orderCollectedAmount').value = '750';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+
+  let state = harness.getState();
+  assert.equal(state.orders.length, 1);
+  assert.equal(state.orders[0].saleTotal, 2000);
+  assert.equal(state.orders[0].payment, 'Kısmen Ödendi');
+  assert.equal(state.orders[0].collectedAmount, 750);
+  assert.equal(HasatLogic.getOrderCollected(state.orders[0]), 750);
+  assert.equal(state.orders[0].saleTotal - HasatLogic.getOrderCollected(state.orders[0]), 1250);
+
+  harness.el('orderTableBody').handlers.change({
+    target: { value: '1200', dataset: { orderCollected: state.orders[0].id } }
+  });
+  state = harness.getState();
+  assert.equal(state.orders[0].payment, 'Kısmen Ödendi');
+  assert.equal(state.orders[0].collectedAmount, 1200);
+
+  harness.el('orderTableBody').handlers.change({
+    target: { value: 'Ödendi', dataset: { orderPayment: state.orders[0].id } }
+  });
+  state = harness.getState();
+  assert.equal(state.orders[0].payment, 'Ödendi');
+  assert.equal(state.orders[0].collectedAmount, 2000);
+});
+
+test('sipariş düzenlemede kısmi tahsilat korunur ve güncellenebilir', () => {
+  const harness = createHarness({
+    stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 10, cost: 200 }],
+    pkgStock: { '5L Teneke': 10 }, pkgCosts: { '5L Teneke': 145 },
+    orders: [{
+      id: 'partial-order', customer: 'Kısmi Müşteri', product: 'Zeytinyağı',
+      qty: 5, qtyUnit: 'L', pkg: '5L Teneke', saleTotal: 2000,
+      payment: 'Kısmen Ödendi', collectedAmount: 600, delivery: 'Teslim Edildi',
+      stockDeducted: true,
+      lines: [{ product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', pkgCount: 1, unitPrice: 400 }],
+      stockMovements: [{ stockId: 'oil-batch', product: 'Zeytinyağı', category: 'Zeytinyağı', qty: 4.55, cost: 200 }]
+    }],
+    procurements: [], customers: []
+  });
+  harness.el('orderTableBody').handlers.click({
+    target: { dataset: { editOrder: 'partial-order' } }
+  });
+  assert.equal(harness.el('orderPayment').value, 'Kısmen Ödendi');
+  assert.equal(harness.el('orderCollectedAmount').value, '600.00');
+  harness.el('orderCollectedAmount').value = '850';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+
+  const state = harness.getState();
+  assert.equal(state.orders[0].payment, 'Kısmen Ödendi');
+  assert.equal(state.orders[0].collectedAmount, 850);
+  assert.equal(HasatLogic.getOrderCollected(state.orders[0]), 850);
+});
+
 test('procurement unit cost x quantity synchronizes and editing changes one stock batch, not a second', () => {
   const harness = createHarness({ stock: [], procurements: [], orders: [] });
   harness.el('procProduct').value = 'Zeytinyağı';
@@ -188,13 +252,14 @@ test('legacy data migration creates a recovery copy and preserves the oil sale a
     }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 8);
+  assert.equal(state.schemaVersion, 9);
   assert.equal(state.orders[0].qty, 10);
   assert.equal(state.orders[0].qtyUnit, 'L');
   assert.equal(state.orders[0].saleTotal, 4000);
-  assert.equal(state.orders[0].payment, 'Ödenmedi');
-  assert.equal(state.orders[0].legacyPartialCollectedAmount, 1000);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v8'));
+  assert.equal(state.orders[0].payment, 'Kısmen Ödendi');
+  assert.equal(state.orders[0].collectedAmount, 1000);
+  assert.equal(state.orders[0].legacyPartialCollectedAmount, undefined);
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v9'));
   assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), JSON.stringify(state));
 });
 
@@ -213,7 +278,7 @@ test('schema 8 migration tracks the existing 80L returnable drum as an asset at 
     }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 8);
+  assert.equal(state.schemaVersion, 9);
   assert.equal(state.returnableContainerAssets.length, 1);
   assert.equal(state.returnableContainerAssets[0].package, '80L İade Bidon');
   assert.equal(state.returnableContainerAssets[0].capacityL, 80);
@@ -942,15 +1007,16 @@ test('schema seven migration groups historical customer orders and preserves a r
     ]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 8);
+  assert.equal(state.schemaVersion, 9);
   assert.equal(state.orders.length, 1);
   assert.equal(state.orders[0].saleTotal, 3880);
-  assert.equal(state.orders[0].payment, 'Ödenmedi');
-  assert.equal(state.orders[0].legacyPartialCollectedAmount, 2280);
+  assert.equal(state.orders[0].payment, 'Kısmen Ödendi');
+  assert.equal(state.orders[0].collectedAmount, 2280);
+  assert.equal(state.orders[0].legacyPartialCollectedAmount, undefined);
   assert.equal(state.orders[0].lines.length, 2);
   assert.equal(state.orders[0].stockMovements.length, 2);
   assert.equal(state.orders[0].mergedOrderRecords.length, 2);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v8'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v9'));
 });
 
 
@@ -1155,11 +1221,11 @@ test('üç günlük aynı müşteri siparişleri tek kayıtta birleşir ve tahsi
   assert.equal(state.orders[0].saleTotal, 300);
   assert.equal(state.orders[0].mergeWindowStart, '2026-12-10');
   assert.equal(state.orders[0].mergeWindowEnd, '2026-12-13');
-  assert.equal(state.orders[0].payment, 'Ödenmedi');
+  assert.equal(state.orders[0].payment, 'Kısmen Ödendi');
+  assert.equal(state.orders[0].collectedAmount, 40);
   assert.equal(state.orders[0].delivery, 'Teslim Edildi');
   assert.equal(state.orders[0].stockDeducted, true);
-  assert.equal(state.orders[0].legacyPartialCollectedAmount, 40);
-  assert.equal(state.orders[0].legacyPartialCollectedAmount, 40);
+  assert.equal(state.orders[0].legacyPartialCollectedAmount, undefined);
 });
 
 test('yeni siparişler otomatik teslim edilir ve üç günlük aralıkta teslim edilmiş siparişle birleşir', () => {

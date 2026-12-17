@@ -2901,7 +2901,15 @@
         if (!batch) continue;
         const batchCategory = String(batch.category || '').trim();
         const movementProduct = String(movement.product || movement.category || '').trim();
-        if (!batchCategory || !movementProduct || batchCategory !== movementProduct) return false;
+        const categoryMatches = batchCategory && movementProduct && (
+          batchCategory === movementProduct ||
+          HasatLogic.stockMatches([batch], movementProduct).length > 0 ||
+          HasatLogic.stockMatches([{
+            category: movementProduct,
+            name: movement.batchName || movement.name || movementProduct
+          }], batchCategory).length > 0
+        );
+        if (!categoryMatches) return false;
         // A movement with a recorded procurement identity must still point to
         // that exact source batch owner. Missing/changed ownership is not inferred.
         if (movement.procurementId &&
@@ -3008,6 +3016,43 @@
           const pkg = calcOrderPkgCost(product, line.qty, line.pkg);
           if (pkg.packageKey && pkg.count > 0 && !HasatLogic.isReturnableContainer(pkg.packageKey)) {
             packageNeeds.set(pkg.packageKey, (packageNeeds.get(pkg.packageKey) || 0) + pkg.count);
+          }
+        }
+
+        if (sign > 0 && Array.isArray(order.stockMovements) && order.stockMovements.length) {
+          const restoredByProduct = new Map();
+          for (const movement of order.stockMovements) {
+            const movementQty = Number(movement && movement.qty);
+            if (!Number.isFinite(movementQty) || movementQty <= 0) {
+              showToast('Sipariş FIFO hareket miktarı geçersiz. Stok güvenliği için geri alma durduruldu.');
+              rollback();
+              return false;
+            }
+            const batch = state.stock.find(item => item.id === movement.stockId);
+            const source = batch || {
+              category: movement.category || movement.product,
+              name: movement.batchName || movement.name || movement.category || movement.product
+            };
+            const explicitProduct = String(movement.product || '').trim();
+            const candidates = [...stockNeeds.keys()].filter(product => {
+              if (explicitProduct && explicitProduct !== product) return false;
+              return HasatLogic.stockMatches([source], product).length > 0;
+            });
+            if (candidates.length !== 1) {
+              showToast('Sipariş FIFO hareketi ürün kalemleriyle kesin eşleşmiyor. Stok güvenliği için geri alma durduruldu.');
+              rollback();
+              return false;
+            }
+            const product = candidates[0];
+            restoredByProduct.set(product, (restoredByProduct.get(product) || 0) + movementQty);
+          }
+          const quantityMatches = [...stockNeeds.entries()].every(([product, required]) =>
+            Math.abs((restoredByProduct.get(product) || 0) - required) <= 0.001) &&
+            [...restoredByProduct.keys()].every(product => stockNeeds.has(product));
+          if (!quantityMatches) {
+            showToast('Sipariş FIFO hareket miktarları sipariş kalemleriyle uyuşmuyor. Stok güvenliği için geri alma durduruldu.');
+            rollback();
+            return false;
           }
         }
 

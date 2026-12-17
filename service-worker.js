@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'hasatdefter-';
-const CACHE_NAME = `${CACHE_PREFIX}app-v14`;
+const CACHE_NAME = `${CACHE_PREFIX}app-v15`;
 const APP_SHELL = [
   './',
   './index.html',

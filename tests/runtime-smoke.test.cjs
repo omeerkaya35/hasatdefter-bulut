@@ -1491,6 +1491,36 @@ test('silinen teslim edilmiş siparişin FIFO ve ambalaj stoğu yalnızca bir ke
   assert.equal(state.pkgStock['5L Teneke'], 60);
 });
 
+test('sipariş FIFO iadesi kaynak partinin ürün veya tedarik kimliği bozulmuşsa tüm hareketi atomik olarak reddeder', () => {
+  const harness = createHarness({
+    stock: [
+      { id: 'oil-batch-a', name: 'Yağ partisi A', category: 'Zeytinyağı', qty: 5, cost: 200, procurementId: 'proc-a' },
+      { id: 'oil-batch-b', name: 'Parti kimliği bozulmuş', category: 'Ceviz', qty: 7, cost: 150, procurementId: 'proc-b' }
+    ],
+    pkgStock: { '5L Teneke': 59 },
+    orders: [{
+      id: 'order-invalid-restore', customer: 'Test', product: 'Zeytinyağı', qty: 5, qtyUnit: 'L',
+      lines: [{ product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', pkgCount: 1 }],
+      saleTotal: 2000, delivery: 'Teslim Edildi', stockDeducted: true,
+      stockMovements: [
+        { stockId: 'oil-batch-a', category: 'Zeytinyağı', product: 'Zeytinyağı', qty: 2, cost: 200, procurementId: 'proc-a' },
+        { stockId: 'oil-batch-b', category: 'Zeytinyağı', product: 'Zeytinyağı', qty: 2.55, cost: 200, procurementId: 'proc-b' }
+      ],
+      pkgCost: 145
+    }]
+  });
+  harness.el('orderTableBody').handlers.click({
+    target: { closest: () => ({ dataset: { delOrder: 'order-invalid-restore' } }) }
+  });
+  const state = harness.getState();
+  assert.equal(state.orders.length, 1, 'the source order must remain when provenance cannot be verified');
+  assert.equal(state.orders[0].stockDeducted, true);
+  assert.equal(state.stock.find(row => row.id === 'oil-batch-a').qty, 5,
+    'a valid earlier movement must not be partially restored before a later mismatch is found');
+  assert.equal(state.stock.find(row => row.id === 'oil-batch-b').qty, 7);
+  assert.equal(state.pkgStock['5L Teneke'], 59);
+});
+
 test('tüketilmiş tedarik partisi silinemez; stok ve tedarik kaydı korunur', () => {
   const harness = createHarness({
     procurements: [{

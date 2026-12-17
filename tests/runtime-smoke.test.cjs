@@ -450,7 +450,7 @@ test('geçerli eski şema yedeği normalleştirilir ve mevcut verinin kurtarma k
   harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
   const state = harness.getState();
   assert.equal(state.stock[0].id, 'restored-stock');
-  assert.equal(state.schemaVersion, 8);
+  assert.equal(state.schemaVersion, 9);
   const key = harness.getStorageKeys().find(item => item.startsWith('hasatdefter_bulut_v1_before_import_'));
   assert.ok(key);
   assert.equal(JSON.parse(harness.getStorageItem(key)).stock[0].id, 'old-stock');
@@ -1049,7 +1049,7 @@ test('schema seven migration separates A3 stock, restores Premium quantity and r
     wasteLogs: [{ id: 'waste-oil', product: 'Zeytinyağı', qty: 1, costImpact: 161.89 }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 8);
+  assert.equal(state.schemaVersion, 9);
   assert.equal(state.stock.find(x => x.id === 'premium-batch').category, 'Kuru İncir Duble Premium');
   assert.equal(state.stock.find(x => x.id === 'premium-batch').qty, 10);
   assert.equal(state.stockAuditIssues[0].product, 'Kuru İncir A3');
@@ -1064,7 +1064,7 @@ test('schema seven migration separates A3 stock, restores Premium quantity and r
   assert.equal(state.orders[0].product, 'Çok kalemli sipariş');
   assert.equal(state.orders[0].qtyUnit, 'karma');
   assert.equal(state.wasteLogs[0].qtyUnit, 'kg');
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v8'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v9'));
 });
 
 

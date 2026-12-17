@@ -547,3 +547,25 @@ test('delivered multi-product sales aggregate reconciles product rows to order r
  assert.equal(Logic.aggregateSalesByProduct(delivered.length)['Zeytinyağı'],undefined,
   'passing an order count instead of delivered order rows must not silently create chart data');
 });
+
+
+test('consignment stock return allocation preserves original FIFO batch identities and costs', () => {
+  const original = [
+    { stockId: 'batch-a', procurementId: 'proc-a', category: 'Zeytinyağı', qty: 6, cost: 100 },
+    { stockId: 'batch-b', procurementId: 'proc-b', category: 'Zeytinyağı', qty: 4, cost: 120 }
+  ];
+  const returned = Logic.scaleStockMovements(original, 2.5);
+  assert.deepEqual(returned.map(row => row.stockId), ['batch-a', 'batch-b']);
+  assert.deepEqual(returned.map(row => row.cost), [100, 120]);
+  assert.equal(returned.reduce((sum, row) => sum + row.qty, 0), 2.5);
+  assert.ok(Math.abs(returned[0].qty - 1.5) < 0.001);
+  assert.ok(Math.abs(returned[1].qty - 1) < 0.001);
+  assert.equal(original[0].qty, 6, 'source movement ledger must not be mutated');
+});
+
+test('consignment stock movement scaling rejects invalid or excessive returns', () => {
+  assert.equal(Logic.scaleStockMovements([], 1), null);
+  assert.equal(Logic.scaleStockMovements([{ stockId: 'a', qty: 1 }], 1.001), null);
+  assert.equal(Logic.scaleStockMovements([{ stockId: '', qty: 1 }], 0.5), null);
+  assert.deepEqual(Logic.scaleStockMovements([{ stockId: 'a', qty: 1 }], 0), []);
+});

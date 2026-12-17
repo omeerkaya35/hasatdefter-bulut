@@ -10,8 +10,7 @@
     key: 'sb_publishable_CNwuwOfxz62Is6PAl0YMUA_tsOq9vYq',
     table: 'hasat_user_state',
     rpc: 'save_hasat_state',
-    authStorageKey: 'hasatdefter-auth-v1',
-    deviceStorageKey: 'hasatdefter-device-v1'
+    authStorageKey: 'hasatdefter-auth-v1'
   });
 
   function create(options) {
@@ -47,21 +46,17 @@
     // Every account transition invalidates pending reads, writes and realtime callbacks.
     let sessionEpoch = 0;
 
-    const deviceId = getOrCreateDeviceId();
+    const deviceId = createInstanceId();
 
-    function getOrCreateDeviceId() {
+    function createInstanceId() {
+      // A shared localStorage ID makes separate tabs look like the same writer.
+      // Use a unique ID per running app instance so each tab receives peer updates.
       try {
-        let id = localStorage.getItem(CONFIG.deviceStorageKey);
-        if (!id) {
-          id = (typeof crypto !== 'undefined' && crypto.randomUUID)
-            ? crypto.randomUUID()
-            : `device-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-          localStorage.setItem(CONFIG.deviceStorageKey, id);
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return crypto.randomUUID();
         }
-        return id;
-      } catch (_) {
-        return `device-${Date.now()}`;
-      }
+      } catch (_) {}
+      return `instance-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
     }
 
     function publishStatus(state, message) {

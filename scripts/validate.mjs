@@ -22,6 +22,13 @@ assert.match(html, /<script src="\.\/app-logic\.js"><\/script>/, 'app-logic.js m
 assert.match(html, /<script src="\.\/analytics-engine\.js"><\/script>/, 'Analytics engine must load before app code');
 assert.match(html, /id="orderForm"/, 'Order form must exist');
 assert.match(html, /id="procForm"/, 'Procurement form must exist');
+assert.match(html, /id="orderPartialPaymentWrap"/, 'Partial payment amount input must be present');
+assert.match(html, /option value="Kısmen Ödendi"/, 'Partial payment status must be available');
+assert.match(html, /data-order-collected=/, 'Order list must support inline collected amount updates');
+assert.match(html, /function syncOrderPaymentForm\(\)/, 'Order form must synchronize partial payment amount visibility');
+assert.match(html, /merged\.schemaVersion = 9/, 'Schema 9 partial payment migration must be present');
+assert.match(logic, /if \(order && order\.payment === 'Kısmen Ödendi'\)/, 'Collected total must honor partial payment amount');
+
 assert.match(html, /function getSupplierPayable\(record\)/, 'Supplier debt must use a single explicit payment-basis helper');
 assert.match(html, /function getLegacyUnallocatedBalance\(record\)/, 'Legacy payment allocations must remain separately visible');
 assert.match(html, /supplierPaidAmount/, 'New procurement records must store supplier-only payments');

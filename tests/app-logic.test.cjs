@@ -138,7 +138,11 @@ test('ISO hafta hesabı yıl geçişlerini doğru ele alır', () => {
   assert.equal(Logic.addISOWeeks('2026-W51', 1), '2026-W52');
 });
 
-test('eski kısmi tahsilat tutarı geçmiş raporlarda korunur', () => {
+test('kısmi ödeme tutarı tahsilata eklenir ve durum doğru normalize edilir', () => {
+  assert.equal(Logic.getOrderCollected({ payment: 'Kısmen Ödendi', saleTotal: 1000, collectedAmount: 350 }), 350);
+  assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 350), 'Kısmen Ödendi');
+  assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 1000), 'Ödendi');
+  assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 0), 'Ödenmedi');
   assert.equal(Logic.getOrderCollected({ payment: 'Ödenmedi', saleTotal: 1000, legacyPartialCollectedAmount: 350 }), 350);
   assert.equal(Logic.getOrderCollected({ payment: 'Ödendi', saleTotal: 1000, legacyPartialCollectedAmount: 350 }), 1000);
   assert.equal(Logic.getOrderCollected({ payment: 'Ödenmedi', saleTotal: 1000 }), 0);
@@ -168,9 +172,10 @@ test('aynı müşterinin üç günlük siparişleri ödeme durumları farklı ol
   const grouped = Logic.mergeHistoricalOrders(orders, 3);
   assert.equal(grouped.length, 1);
   assert.equal(grouped[0].saleTotal, 3880);
-  assert.equal(grouped[0].payment, 'Ödenmedi');
+  assert.equal(grouped[0].payment, 'Kısmen Ödendi');
+  assert.equal(grouped[0].collectedAmount, 2280);
   assert.equal(Logic.getOrderCollected(grouped[0]), 2280);
-  assert.equal(grouped[0].legacyPartialCollectedAmount, 2280);
+  assert.equal(grouped[0].legacyPartialCollectedAmount, undefined);
   assert.equal(grouped[0].lines.length, 2);
   assert.equal(grouped[0].stockMovements.length, 2);
   assert.equal(grouped[0].pkgCost, 42);

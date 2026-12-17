@@ -4509,7 +4509,21 @@
         }
         const addedQty = Math.max(0, Number(oldRecord.stockQtyAdded) || Number(oldRecord.qty) || 0);
         const remainingQty = Math.max(0, Number(batch.qty) || 0);
+        if (remainingQty > addedQty + 0.001) {
+          showToast('Stok partisi kalan miktarı başlangıç miktarını aşıyor. Önce stok mutabakatı yapılmalı; tedarik düzenlemesi durduruldu.');
+          return false;
+        }
         const alreadyConsumed = Math.max(0, addedQty - remainingQty);
+        const materialBasisChanged =
+          Number(oldRecord.qty) !== Number(newRecord.qty) ||
+          Number(oldRecord.goodsCost) !== Number(newRecord.goodsCost) ||
+          Number(oldRecord.shipCost || 0) !== Number(newRecord.shipCost || 0) ||
+          Number(oldRecord.pkgCost || 0) !== Number(newRecord.pkgCost || 0) ||
+          String(oldRecord.procurementDate || '') !== String(newRecord.procurementDate || '');
+        if (alreadyConsumed > 0.000001 && materialBasisChanged) {
+          showToast('Bu tedarik partisinden satış veya çıkış yapılmış. Geçmiş FIFO maliyetlerini değiştirmemek için miktar, maliyet bileşenleri ve tedarik tarihi kilitlendi; yalnızca açıklama ve ödeme bilgileri düzenlenebilir.');
+          return false;
+        }
         const revisedQty = Math.max(0, Number(newRecord.qty) || 0);
         if (revisedQty + 0.000001 < alreadyConsumed) {
           showToast(`Bu partiden ${alreadyConsumed.toFixed(2)} kg/litre tüketilmiş. Yeni miktar bunun altına indirilemez.`);
@@ -4541,12 +4555,33 @@
     document.getElementById('procForm').addEventListener('submit', e => {
       e.preventDefault();
       const product = document.getElementById('procProduct').value;
-      const qty = Math.max(0.5, parseFloat(document.getElementById('procQty').value) || 0);
-      const goodsCost = Math.max(0, parseFloat(document.getElementById('procGoodsCost').value) || 0);
-      const shipCost = Math.max(0, parseFloat(document.getElementById('procShipCost').value) || 0);
-      const pkgCost = Math.max(0, parseFloat(document.getElementById('procPkgCost').value) || 0);
+      const qtyRaw = String(document.getElementById('procQty').value || '').trim();
+      const goodsCostRaw = String(document.getElementById('procGoodsCost').value || '').trim();
+      const shipCostRaw = String(document.getElementById('procShipCost').value || '').trim();
+      const pkgCostRaw = String(document.getElementById('procPkgCost').value || '').trim();
+      const supplierPaidRaw = String(document.getElementById('procPaid').value || '').trim();
+      const qty = Number(qtyRaw);
+      const goodsCost = Number(goodsCostRaw);
+      const shipCost = shipCostRaw ? Number(shipCostRaw) : 0;
+      const pkgCost = pkgCostRaw ? Number(pkgCostRaw) : 0;
       const supplier = document.getElementById('procSupplier').value.trim() || 'Üretici';
-      const supplierPaidAmount = Math.max(0, parseFloat(document.getElementById('procPaid').value) || 0);
+      const supplierPaidAmount = supplierPaidRaw ? Number(supplierPaidRaw) : 0;
+      if (!qtyRaw || !Number.isFinite(qty) || qty < 0.5) {
+        showToast('Tedarik miktarı en az 0,5 kg olmalı ve geçerli bir sayı olarak girilmelidir.');
+        document.getElementById('procQty').focus?.();
+        return;
+      }
+      if (!goodsCostRaw || !Number.isFinite(goodsCost) || goodsCost < 0) {
+        showToast('Ham ürün bedeli sıfır veya pozitif, geçerli bir tutar olmalıdır.');
+        document.getElementById('procGoodsCost').focus?.();
+        return;
+      }
+      if (!Number.isFinite(shipCost) || shipCost < 0 ||
+          !Number.isFinite(pkgCost) || pkgCost < 0 ||
+          !Number.isFinite(supplierPaidAmount) || supplierPaidAmount < 0) {
+        showToast('Nakliye, ambalaj ve üretici ödemesi sıfır veya pozitif, geçerli tutarlar olmalıdır.');
+        return;
+      }
       if (supplierPaidAmount > goodsCost + 0.005) {
         showToast('Üreticiye yapılan ödeme ham ürün bedelini aşamaz. Nakliye ve ambalaj giderleri ayrı izlenir.');
         return;

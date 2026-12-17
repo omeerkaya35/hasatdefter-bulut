@@ -1584,12 +1584,24 @@
           if (lines[0].pkgCount !== undefined) o.pkgCount = lines[0].pkgCount;
         }
         const total = Math.max(0, Number(o.saleTotal) || 0);
-        // Preserve the historical partial amount for audit, while exposing only paid/unpaid.
-        if (o.payment === 'Kısmen Ödendi') {
-          o.legacyPartialCollectedAmount = Math.max(0, Number(o.collectedAmount) || 0);
+        // Schema 9: make historical partial receipts first-class payment data.
+        // Old versions stored these amounts in legacyPartialCollectedAmount while
+        // displaying the order as unpaid. Move them without changing the collected total.
+        const rawCollected = Math.max(0, Number(o.collectedAmount) || 0);
+        const legacyCollected = Math.max(0, Number(o.legacyPartialCollectedAmount) || 0);
+        if (o.payment === 'Ödendi') {
+          o.payment = 'Ödendi';
+          o.collectedAmount = total;
+        } else {
+          const partialCandidate = Math.min(total,
+            o.payment === 'Kısmen Ödendi' ? (rawCollected || legacyCollected) : (legacyCollected || rawCollected));
+          o.payment = HasatLogic.normalizePayment(
+            partialCandidate > 0 ? 'Kısmen Ödendi' : 'Ödenmedi', total, partialCandidate
+          );
+          o.collectedAmount = o.payment === 'Ödendi' ? total :
+            (o.payment === 'Kısmen Ödendi' ? Number(partialCandidate.toFixed(2)) : 0);
         }
-        o.payment = HasatLogic.normalizePayment(o.payment, total, o.collectedAmount);
-        o.collectedAmount = o.payment === 'Ödendi' ? total : 0;
+        delete o.legacyPartialCollectedAmount;
         if (!['Teslim Edildi', 'Teslim Edilmedi'].includes(o.delivery)) {
           o.delivery = o.delivery === 'Kısmen Teslim' && Number(o.deliveredQty) >= Number(o.qty) ? 'Teslim Edildi' : 'Teslim Edilmedi';
         }
@@ -1777,7 +1789,7 @@
         merged.returnableContainerAssets = reconstructedAssets;
         returnableContainerMigration = true;
       }
-      merged.schemaVersion = 8;
+      merged.schemaVersion = 9;
       merged.returnableContainerMigration = returnableContainerMigration;
       return merged;
     }
@@ -1787,17 +1799,17 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return normalizeState(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
-        // One-time recoverable snapshot before the first schema migration.
-        if (parsed && Number(parsed.schemaVersion || 0) < 8) {
+        // Keep a raw snapshot before the schema 9 partial-payment migration.
+        if (parsed && Number(parsed.schemaVersion || 0) < 9) {
           try {
-            const backupKey = `${STORAGE_KEY}_migration_v8`;
+            const backupKey = `${STORAGE_KEY}_migration_v9`;
             if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, raw);
           } catch (backupError) {
             console.warn('Geçiş yedeği oluşturulamadı; mevcut kayıt yine de yükleniyor.', backupError);
           }
         }
         const normalized = normalizeState(parsed);
-        if (Number(parsed && parsed.schemaVersion) < 8) {
+        if (Number(parsed && parsed.schemaVersion) < 9) {
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); }
           catch (migrationSaveError) { console.warn('Geçiş verisi kaydedilemedi; ham geçiş yedeği korunuyor.', migrationSaveError); }
         }

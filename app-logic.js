@@ -196,16 +196,21 @@
   function getOrderCollected(order) {
     const total = Math.max(0, Number(order && order.saleTotal) || 0);
     if (order && order.payment === 'Ödendi') return total;
-    // Keep previously recorded partial receipts in historical reports while the
-    // operational status remains the requested binary unpaid/paid value.
+    if (order && order.payment === 'Kısmen Ödendi') {
+      return Math.min(total, Math.max(0, Number(order.collectedAmount) || 0));
+    }
+    // Backward compatibility for older records that stored partial receipts
+    // in a separate legacy field while their visible status was unpaid.
     return Math.min(total, Math.max(0, Number(order && order.legacyPartialCollectedAmount) || 0));
   }
 
   function normalizePayment(payment, saleTotal, collectedAmount) {
     const total = Math.max(0, Number(saleTotal) || 0);
     if (payment === 'Ödendi') return 'Ödendi';
+    const collected = Math.min(total, Math.max(0, Number(collectedAmount) || 0));
     if (payment === 'Kısmen Ödendi') {
-      return total > 0 && Math.max(0, Number(collectedAmount) || 0) >= total ? 'Ödendi' : 'Ödenmedi';
+      if (total > 0 && collected + 0.005 >= total) return 'Ödendi';
+      return collected > 0 ? 'Kısmen Ödendi' : 'Ödenmedi';
     }
     return 'Ödenmedi';
   }
@@ -712,10 +717,9 @@
       target.shippingCost = (Number(target.shippingCost) || 0) + (Number(order.shippingCost) || 0);
       target.pkgCount = (Number(target.pkgCount) || 0) + (Number(order.pkgCount) || 0);
       target.stockMovements = [...(Array.isArray(target.stockMovements) ? target.stockMovements : []), ...(Array.isArray(order.stockMovements) ? order.stockMovements : [])].map(m => ({ ...m }));
-      target.payment = collected + 0.005 >= total ? 'Ödendi' : 'Ödenmedi';
-      target.collectedAmount = target.payment === 'Ödendi' ? target.saleTotal : 0;
-      if (target.payment === 'Ödenmedi' && collected > 0) target.legacyPartialCollectedAmount = Number(collected.toFixed(2));
-      else delete target.legacyPartialCollectedAmount;
+      target.payment = collected + 0.005 >= total ? 'Ödendi' : (collected > 0 ? 'Kısmen Ödendi' : 'Ödenmedi');
+      target.collectedAmount = target.payment === 'Ödendi' ? target.saleTotal : Number(collected.toFixed(2));
+      delete target.legacyPartialCollectedAmount;
       target.note = [target.note, order.note].filter(Boolean).join(' | ').slice(0, 500);
       target.deliveryDate = [target.deliveryDate, order.deliveryDate].filter(Boolean).sort().slice(-1)[0] || '';
       if (entry.day < group.startDay) target.orderDate = dayOf(order);

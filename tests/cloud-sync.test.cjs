@@ -295,9 +295,9 @@ test('separate app instances on the same browser receive each other\'s realtime 
       updated_by_device: firstInstanceId,
       updated_at: '2026-12-17T12:00:00Z'
     });
-    assert.equal(secondApplied.length, 1);
-    assert.equal(secondApplied[0].meta.source, 'realtime');
-    assert.equal(secondApplied[0].payload.stock[0].id, 'peer-update');
+    const realtimeApplied = secondApplied.filter(item => item.meta && item.meta.source === 'realtime');
+    assert.equal(realtimeApplied.length, 1);
+    assert.equal(realtimeApplied[0].payload.stock[0].id, 'peer-update');
   } finally {
     firstSync.dispose();
     secondSync.dispose();

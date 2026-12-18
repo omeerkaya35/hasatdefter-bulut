@@ -2,12 +2,16 @@
 
 ## Son otomatik doğrulama
 
-- Son ana dal dağıtımı 17 Aralık 2026 tarihinde başarılı tamamlandı; dağıtım günlüğünde 159 regresyon testi geçti, başarısız test olmadı.
+- Son ana dal dağıtımı 18 Aralık 2026 tarihinde başarılı tamamlandı; dağıtım günlüğünde 164 regresyon testi geçti, başarısız test olmadı.
 - Kaynak sözdizimi, statik kimlik kontrolleri ve PWA uygulama kabuğu doğrulaması dağıtım öncesinde çalıştırıldı.
 - Son doğrulamada HTML içinde 3 gömülü script, 258 tekil kimlik ve 9 uygulama kabuğu varlığı doğrulandı.
 - Bulut eşitleme testleri sahte istemciyle oturum değişimi, revizyon çakışması, sıralı yazma, aynı tarayıcıdaki ayrı uygulama örnekleri ve gerçek zamanlı güncelleme akışlarını kapsar; fiziksel cihazlar arası canlı tarayıcı testi ayrıca gerekir.
 - Test kapsamı sipariş/ödeme, FIFO stok hareketleri, ambalaj, tedarik, analiz, veri geri yükleme ve bulut senkronizasyonunu içerir.
 - JSON yedeğinin üst düzey `schemaVersion` alanı, gömülü normalize edilmiş durumun şema sürümüyle aynı olacak şekilde dışa aktarılır ve regresyon testinde doğrulanır.
+- Uygulamanın desteklediği şema sürümünden daha yeni yerel, yedek veya bulut verisi geriye dönük normalize edilmez; yerel yazma kilitlenir ve mevcut ham veri korunur.
+- İç içe yedek şema sürümü ile üst düzey yedek metaverisi uyuşmazsa geri yükleme reddedilir.
+- Bulut yüklemesinde veya gerçek zamanlı güncellemede veri uygulanmadan revizyon ilerletilmez; uyumsuz payload sonrasında eski yerel verinin buluta yazılması engellenir.
+- Kurtarma kilidi yalnızca geçerli JSON yedeği veya uyumlu bulut verisi başarıyla uygulandığında kaldırılır.
 - Konsinye çıkışları kaynak FIFO parti hareketlerini saklar; satılmış miktar ayrıldıktan sonra kalan stok, yalnızca doğrulanmış kaynak partilerine iade edilir.
 - Tüketilmiş tedarik partilerinde miktar, maliyet bileşenleri ve tedarik tarihi kilitlenir; stok maliyetini değiştirmeyen tedarikçi/açıklama/ödeme bilgileri düzenlenebilir.
 - Tedarik formu geçersiz veya boş zorunlu miktar/maliyet alanlarını varsayılan bir değerle kaydetmez.

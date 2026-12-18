@@ -26,6 +26,8 @@ assert.match(html, /id="orderPartialPaymentWrap"/, 'Partial payment amount input
 assert.match(html, /option value="Kısmen Ödendi"/, 'Partial payment status must be available');
 assert.match(html, /data-order-collected=/, 'Order list must support inline collected amount updates');
 assert.match(html, /function syncOrderPaymentForm\(\)/, 'Order form must synchronize partial payment amount visibility');
+assert.match(html, /Yerel güvenlik kopyası oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud state must not replace local data if the local safety backup fails');
+assert.match(html, /Bulut geçiş yedeği oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud schema migration must fail closed if its backup cannot be created');
 assert.match(html, /merged\.schemaVersion = 9/, 'Schema 9 partial payment migration must be present');
 assert.match(logic, /if \(order && order\.payment === 'Kısmen Ödendi'\)/, 'Collected total must honor partial payment amount');
 

@@ -99,6 +99,61 @@ test('cloud sync loads the signed-in owner state, strips old connection values, 
 });
 
 
+test('cloud sync does not initialize or advance revision when initial payload application rejects a future schema', async () => {
+  const fake = makeClient();
+  fake.setCloudRow({
+    payload: { schemaVersion: 10, stock: [{ id: 'future' }] },
+    revision: 12,
+    updated_at: '2026-12-18T00:00:00Z'
+  });
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => ({ schemaVersion: 9, stock: [{ id: 'local' }] }),
+    applyState: payload => {
+      if (Number(payload.schemaVersion) > 9) throw new Error('Unsupported future schema');
+    },
+    onStatus: status => statuses.push(status)
+  });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  assert.equal(sync.getRevision(), 0);
+  await assert.rejects(() => sync.syncNow(), /Bulutta henüz ana kayıt yok/);
+  assert.equal(fake.rpcCalls.length, 0);
+  assert.ok(statuses.some(status => status.state === 'error'));
+  sync.dispose();
+});
+
+test('cloud realtime payload rejected by applyState does not advance revision or permit stale writes', async () => {
+  const fake = makeClient();
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => ({ schemaVersion: 9, stock: [{ id: 'local' }] }),
+    applyState: (payload, meta) => {
+      if (meta.source === 'realtime' && Number(payload.schemaVersion) > 9) {
+        throw new Error('Unsupported future schema');
+      }
+    },
+    onStatus: status => statuses.push(status)
+  });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  assert.equal(sync.getRevision(), 4);
+
+  fake.emitRealtime({
+    payload: { schemaVersion: 10, stock: [{ id: 'future' }] },
+    revision: 5,
+    updated_by_device: 'another-device',
+    updated_at: '2026-12-18T00:01:00Z'
+  });
+  assert.equal(sync.getRevision(), 4);
+  await assert.rejects(() => sync.syncNow(), /Bulutta henüz ana kayıt yok/);
+  assert.equal(fake.rpcCalls.length, 0);
+  assert.ok(statuses.some(status => status.state === 'error'));
+  sync.dispose();
+});
+
 test('cloud sync refuses to overwrite when the server reports a revision conflict', async () => {
   const fake = makeClient();
   fake.client.rpc = async (_name, _args) => ({

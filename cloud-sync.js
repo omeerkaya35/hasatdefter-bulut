@@ -95,10 +95,11 @@
       if (error) throw error;
 
       if (data && data.payload && typeof data.payload === 'object') {
-        revision = Number(data.revision) || 0;
-        cloudInitialized = true;
-        applyState(data.payload, { source: 'cloud', revision, updatedAt: data.updated_at });
+        const incomingRevision = Number(data.revision) || 0;
+        applyState(data.payload, { source: 'cloud', revision: incomingRevision, updatedAt: data.updated_at });
         if (!isCurrentSession(epoch, userId)) return false;
+        revision = incomingRevision;
+        cloudInitialized = true;
         publishStatus('connected', 'Bulut verileri yüklendi.');
       } else {
         revision = 0;
@@ -131,9 +132,16 @@
           }
           applyingRemote = true;
           try {
-            revision = incomingRevision;
-            applyState(row.payload, { source: 'realtime', revision, updatedAt: row.updated_at });
-            if (isCurrentSession(epoch, userId)) publishStatus('connected', 'Diğer cihazdaki değişiklikler alındı.');
+            applyState(row.payload, { source: 'realtime', revision: incomingRevision, updatedAt: row.updated_at });
+            if (isCurrentSession(epoch, userId)) {
+              revision = incomingRevision;
+              publishStatus('connected', 'Diğer cihazdaki değişiklikler alındı.');
+            }
+          } catch (error) {
+            if (isCurrentSession(epoch, userId)) {
+              cloudInitialized = false;
+              publishStatus('error', error.message || 'Yeni bulut verisi bu uygulama sürümüyle uyumlu değil; yerel kayıt korunuyor.');
+            }
           } finally {
             applyingRemote = false;
           }

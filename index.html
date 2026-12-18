@@ -1537,6 +1537,10 @@
 
     function normalizeState(parsed) {
       const source = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      const sourceSchemaVersion = Number(source.schemaVersion) || 0;
+      if (sourceSchemaVersion > 9) {
+        throw new Error(`Bu yedek ${sourceSchemaVersion}. veri şemasını kullanıyor; bu uygulama yalnızca 9. şemayı destekliyor. Veri geriye dönük dönüştürülmedi.`);
+      }
       const base = structuredClone(DEFAULT_STATE);
       const merged = { ...base, ...source };
       for (const key of ['calc', 'pkgCosts', 'pkgStock', 'listPrices']) {
@@ -1552,7 +1556,6 @@
       merged.oilKgPerLiter = Number.isFinite(factor) && factor >= 0.5 && factor <= 1.0 ? factor : 0.910;
       merged.minStockThreshold = Math.max(0, Number(merged.minStockThreshold) || 0);
       merged.pkgAlertThreshold = Math.max(0, Number(merged.pkgAlertThreshold) || 0);
-      const sourceSchemaVersion = Number(source.schemaVersion) || 0;
       // Version 4 standardizes oil quantities as litres in orders, while inventory remains kg.
       merged.orders = merged.orders.map(order => {
         const o = { ...order };
@@ -1826,6 +1829,10 @@
     }
 
     function saveState() {
+      if (window.__hasatStateRecoveryNeeded) {
+        showToast('Kayıt güvenlik kilidinde. Önce bozuk veriyi kurtarma kopyasından veya geçerli JSON yedeğinden geri yükleyin; mevcut kayıt üzerine yazılmadı.');
+        return false;
+      }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         if (window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
@@ -2688,14 +2695,30 @@
           }
           const candidate = isWrappedBackup ? parsed.state : parsed;
           if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) throw new Error('Yedek biçimi geçersiz');
+          if (isWrappedBackup && parsed.schemaVersion !== undefined &&
+              candidate.schemaVersion !== undefined &&
+              Number(parsed.schemaVersion) !== Number(candidate.schemaVersion)) {
+            throw new Error('Yedek şema bilgileri birbiriyle uyuşmuyor');
+          }
+          if (Number(candidate.schemaVersion) > 9 ||
+              (isWrappedBackup && Number(parsed.schemaVersion) > 9)) {
+            throw new Error('Yedek daha yeni bir uygulama veri şeması kullanıyor; bu sürümde güvenli biçimde geri yüklenemez');
+          }
           const collectionKeys = ['stock', 'orders', 'procurements', 'customers', 'consignments'];
           const hasRecognizedCollection = collectionKeys.some(key => Array.isArray(candidate[key]));
           const hasMalformedCollection = collectionKeys.some(key => Object.prototype.hasOwnProperty.call(candidate, key) && !Array.isArray(candidate[key]));
           if (!hasRecognizedCollection || hasMalformedCollection) throw new Error('Yedek içeriği eksik veya bozuk');
           const previousState = structuredClone(state);
+          const previousRecoveryLock = !!window.__hasatStateRecoveryNeeded;
+          const normalizedCandidate = normalizeState(candidate);
           localStorage.setItem(`${STORAGE_KEY}_before_import_${Date.now()}`, JSON.stringify(state));
-          state = normalizeState(candidate);
-          if (!saveState()) { state = previousState; return; }
+          state = normalizedCandidate;
+          window.__hasatStateRecoveryNeeded = false;
+          if (!saveState()) {
+            state = previousState;
+            window.__hasatStateRecoveryNeeded = previousRecoveryLock;
+            return;
+          }
           renderAll();
           renderPackagingCosts();
           renderCustomerSelect();
@@ -6003,7 +6026,19 @@
                 }
               }
             }
-            state = normalizeState(payload || {});
+            let normalizedCloudState;
+            try {
+              normalizedCloudState = normalizeState(payload || {});
+            } catch (error) {
+              if (meta && (meta.source === 'cloud' || meta.source === 'realtime')) {
+                window.__hasatStateRecoveryNeeded = true;
+                updateCloudUI({ state: 'error', message: error.message || 'Bulut verisi bu uygulama sürümüyle uyumlu değil; mevcut kayıt korunuyor.' });
+                showToast('Bulut verisi daha yeni veya geçersiz bir şema kullanıyor. Bu cihazdan yazma güvenlik nedeniyle durduruldu.');
+              }
+              throw error;
+            }
+            state = normalizedCloudState;
+            if (meta && (meta.source === 'cloud' || meta.source === 'realtime')) window.__hasatStateRecoveryNeeded = false;
             const needsConsignmentPackagingSave = state.consignmentPackagingMigration === true;
             const needsHistoricalOrderGroupingSave = state.historicalOrderGroupingMigration === true;
             const needsInventoryClassificationSave = state.inventoryClassificationMigration === true;

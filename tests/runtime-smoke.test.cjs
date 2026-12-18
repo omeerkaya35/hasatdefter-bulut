@@ -854,6 +854,49 @@ test('consignment return restores only the unsold source FIFO batch after record
     'the unsold newer batch must be restored to its original source batch');
 });
 
+test('future-schema local payload is preserved and all writes remain locked', () => {
+  const futureState = {
+    schemaVersion: 10,
+    stock: [{ id: 'future-stock', category: 'Zeytinyağı', qty: 12, cost: 200 }],
+    orders: [], procurements: [], customers: [],
+    futureFeatureData: { important: true }
+  };
+  const harness = createHarness(futureState);
+  const original = JSON.stringify(futureState);
+  assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), original);
+
+  harness.el('taskInput').value = 'Bu kayıt kaydedilmemeli';
+  harness.el('taskForm').handlers.submit({ preventDefault() {}, target: harness.el('taskForm') });
+
+  assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), original);
+  assert.equal(harness.getState().schemaVersion, 10);
+});
+
+test('future-schema wrapped backup is rejected without replacing current data', () => {
+  const existing = { schemaVersion: 9, stock: [{ id: 'current', category: 'Zeytinyağı', qty: 3, cost: 200 }], orders: [], procurements: [], customers: [] };
+  const harness = createHarness(existing);
+  const futureBackup = {
+    format: 'HasatDefterBackup', schemaVersion: 10,
+    state: { schemaVersion: 10, stock: [], orders: [], procurements: [], customers: [], futureFeatureData: { retained: true } }
+  };
+  harness.el('importJsonInput').files = [{ content: JSON.stringify(futureBackup) }];
+  harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
+  assert.equal(harness.getState().stock[0].id, 'current');
+  assert.equal(harness.getStorageKeys().some(key => key.startsWith('hasatdefter_bulut_v1_before_import_')), false);
+});
+
+test('wrapped backup with conflicting schema metadata is rejected before state replacement', () => {
+  const existing = { schemaVersion: 9, stock: [{ id: 'current', category: 'Zeytinyağı', qty: 3, cost: 200 }], orders: [], procurements: [], customers: [] };
+  const harness = createHarness(existing);
+  const inconsistentBackup = {
+    format: 'HasatDefterBackup', schemaVersion: 8,
+    state: { schemaVersion: 9, stock: [], orders: [], procurements: [], customers: [] }
+  };
+  harness.el('importJsonInput').files = [{ content: JSON.stringify(inconsistentBackup) }];
+  harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
+  assert.equal(harness.getState().stock[0].id, 'current');
+});
+
 test('JSON backup metadata matches the embedded normalized state schema version', async () => {
   const harness = createHarness({ schemaVersion: 9, stock: [], orders: [], procurements: [], customers: [] });
   harness.el('exportJsonBtn').handlers.click();

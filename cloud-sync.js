@@ -96,10 +96,17 @@
 
       if (data && data.payload && typeof data.payload === 'object') {
         const incomingRevision = Number(data.revision) || 0;
-        applyState(data.payload, { source: 'cloud', revision: incomingRevision, updatedAt: data.updated_at });
+        // Allow a successful migration callback to schedule its normalized state
+        // for upload, but roll this back if applying the payload fails.
+        cloudInitialized = true;
+        try {
+          applyState(data.payload, { source: 'cloud', revision: incomingRevision, updatedAt: data.updated_at });
+        } catch (error) {
+          cloudInitialized = false;
+          throw error;
+        }
         if (!isCurrentSession(epoch, userId)) return false;
         revision = incomingRevision;
-        cloudInitialized = true;
         publishStatus('connected', 'Bulut verileri yüklendi.');
       } else {
         revision = 0;

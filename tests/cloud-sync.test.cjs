@@ -377,3 +377,71 @@ test('separate app instances on the same browser receive each other\'s realtime 
     else global.localStorage = originalLocalStorage;
   }
 });
+
+
+test('local edits made while the initial cloud read is pending are preserved', async () => {
+  const fake = makeClient();
+  let releaseLoad;
+  fake.setLoadHandler(() => new Promise(resolve => { releaseLoad = resolve; }));
+  let state = { stock: [{ id: 'local-before-cloud', qty: 77 }] };
+  const applied = [];
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => state,
+    applyState: payload => { state = payload; applied.push(payload); },
+    onStatus: status => statuses.push(status)
+  });
+
+  await sync.init();
+  const signingIn = sync.signIn('owner@example.test', 'not-a-real-password');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(typeof releaseLoad, 'function');
+
+  state = { stock: [{ id: 'local-unsaved', qty: 88 }] };
+  sync.scheduleSave();
+  releaseLoad({
+    data: { payload: { stock: [{ id: 'remote-cloud', qty: 12 }], orders: [] }, revision: 10, updated_at: '2026-12-19T00:00:00Z' },
+    error: null
+  });
+  await signingIn;
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.equal(state.stock[0].id, 'local-unsaved');
+  assert.equal(applied.length, 0, 'the pending cloud snapshot must not replace local edits');
+  assert.equal(sync.getRevision(), 0);
+  assert.equal(fake.rpcCalls.length, 0, 'a conflicting local state must not be uploaded automatically');
+  assert.ok(statuses.some(status => status.state === 'conflict'));
+  sync.dispose();
+});
+
+test('remote realtime updates cannot overwrite local edits awaiting cloud save', async () => {
+  const fake = makeClient();
+  let state = { stock: [{ id: 'initial', qty: 1 }] };
+  const applied = [];
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => state,
+    applyState: payload => { state = payload; applied.push(payload); },
+    onStatus: status => statuses.push(status)
+  });
+
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  assert.equal(state.stock[0].id, 's1');
+  state = { stock: [{ id: 'local-unsaved', qty: 77 }] };
+  sync.scheduleSave();
+  fake.emitRealtime({
+    payload: { stock: [{ id: 'remote-newer', qty: 8 }], orders: [] },
+    revision: 5,
+    updated_by_device: 'another-device',
+    updated_at: '2026-12-19T00:02:00Z'
+  });
+
+  assert.equal(state.stock[0].id, 'local-unsaved');
+  assert.equal(applied.length, 1, 'only the initial cloud snapshot should have been applied');
+  assert.equal(sync.getRevision(), 4, 'the remote revision must not advance over unsaved local edits');
+  assert.ok(statuses.some(status => status.state === 'conflict'));
+  sync.dispose();
+});

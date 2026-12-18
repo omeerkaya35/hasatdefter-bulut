@@ -99,6 +99,23 @@ test('cloud sync loads the signed-in owner state, strips old connection values, 
 });
 
 
+test('successful cloud migration callback can schedule normalized state after apply', async () => {
+  const fake = makeClient();
+  let sync;
+  sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => ({ schemaVersion: 9, migrated: true }),
+    applyState: () => sync.scheduleSave()
+  });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  await new Promise(resolve => setTimeout(resolve, 950));
+  assert.equal(fake.rpcCalls.length, 1);
+  assert.equal(fake.rpcCalls[0].args.p_expected_revision, 4);
+  assert.equal(fake.rpcCalls[0].args.p_payload.migrated, true);
+  sync.dispose();
+});
+
 test('cloud sync does not initialize or advance revision when initial payload application rejects a future schema', async () => {
   const fake = makeClient();
   fake.setCloudRow({

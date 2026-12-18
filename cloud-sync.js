@@ -43,6 +43,9 @@
     let handledUserId = null;
     let sessionInitialized = false;
     let cloudInitialized = false;
+    // Local edits remain protected until the matching cloud revision accepts them.
+    let localDirty = false;
+    let localChangeVersion = 0;
     // Every account transition invalidates pending reads, writes and realtime callbacks.
     let sessionEpoch = 0;
 
@@ -94,6 +97,14 @@
       if (!isCurrentSession(epoch, userId)) return false;
       if (error) throw error;
 
+      // A local edit made while the cloud read was pending must not be replaced
+      // by the snapshot that just arrived. Keep the cloud read-only until the
+      // user resolves the conflict; never silently discard the local state.
+      if (localDirty) {
+        publishStatus('conflict', 'Bu cihazda kaydedilmemiş değişiklik var. Bulut verisi yüklenmedi; yerel kayıt korundu.');
+        return false;
+      }
+
       if (data && data.payload && typeof data.payload === 'object') {
         const incomingRevision = Number(data.revision) || 0;
         // Allow a successful migration callback to schedule its normalized state
@@ -137,6 +148,12 @@
             revision = incomingRevision;
             return;
           }
+          // A peer update must not overwrite edits that have not yet been
+          // accepted by the revision-checked save RPC.
+          if (localDirty) {
+            publishStatus('conflict', 'Başka cihazda yeni kayıt var. Bu cihazdaki kaydedilmemiş değişiklikler korundu; eşitleme durduruldu.');
+            return;
+          }
           applyingRemote = true;
           try {
             applyState(row.payload, { source: 'realtime', revision: incomingRevision, updatedAt: row.updated_at });
@@ -169,6 +186,7 @@
       if (!isCurrentSession(epoch, userId)) return { skipped: true, stale: true };
       if (!cloudInitialized) throw new Error('Bulutta henüz ana kayıt yok. Eski cihaz verisi otomatik veya elle üzerine yazılamaz; önce doğru bulut yedeği belirlenmelidir.');
       if (applyingRemote) return { skipped: true };
+      const savingVersion = localChangeVersion;
       const expectedRevision = revision;
       publishStatus('syncing', 'Değişiklikler buluta aktarılıyor…');
       const payload = cleanPayload(getState());
@@ -193,7 +211,9 @@
       const saved = Array.isArray(data) ? data[0] : data;
       if (saved && saved.revision !== undefined) revision = Number(saved.revision) || revision;
       cloudInitialized = true;
-      publishStatus('connected', 'Tüm değişiklikler buluta kaydedildi.');
+      if (localChangeVersion === savingVersion) localDirty = false;
+      publishStatus(localDirty ? 'syncing' : 'connected',
+        localDirty ? 'Yeni yerel değişiklikler sıraya alındı.' : 'Tüm değişiklikler buluta kaydedildi.');
       return saved;
     }
 
@@ -231,7 +251,10 @@
     }
 
     function scheduleSave() {
-      if (!user || !cloudInitialized || applyingRemote || disposed) return;
+      if (applyingRemote || disposed) return;
+      localDirty = true;
+      localChangeVersion += 1;
+      if (!user || !cloudInitialized) return;
       clearPendingSave();
       const epoch = sessionEpoch;
       const userId = user.id;
@@ -258,6 +281,12 @@
       const epoch = sessionEpoch;
       clearPendingSave();
       stopRealtime();
+      // Discard dirty bookkeeping only when leaving an authenticated account.
+      // Unsaved edits made while signed out must survive the first cloud login.
+      if (currentUserId && currentUserId !== nextUserId) {
+        localDirty = false;
+        localChangeVersion = 0;
+      }
       user = nextUser;
       handledUserId = nextUserId;
       revision = 0;

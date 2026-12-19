@@ -1466,6 +1466,8 @@
     </form>
   </div>
 
+  <div id="pendingSaveBar" class="fixed inset-x-0 bottom-0 z-[85] hidden px-3 pb-3" aria-live="polite"><div class="mx-auto max-w-5xl rounded-2xl border border-[#cbd7cc] bg-white/95 backdrop-blur-xl shadow-[0_16px_55px_rgba(25,46,31,.22)] p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3"><div class="flex items-start gap-3 min-w-0 flex-1"><span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#edf3ec] text-[#365b40]"><i data-lucide="file-pen-line" class="h-4 w-4"></i></span><div class="min-w-0"><p class="text-sm font-bold text-[#263b2b]">Onay bekleyen değişiklik</p><p id="pendingSaveSummary" class="text-xs text-[#66736a] mt-0.5">Değişiklikler henüz kaydedilmedi. Eski kayıt korunuyor.</p></div></div><div class="flex items-center gap-2"><button id="discardPendingSaveBtn" type="button" class="flex-1 sm:flex-none rounded-xl border border-[#d9e1d9] px-3.5 py-2.5 text-xs font-semibold text-[#58665b] hover:bg-[#f6f8f5]">Vazgeç</button><button id="reviewPendingSaveBtn" type="button" class="flex-1 sm:flex-none rounded-xl bg-[#264a31] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#1e3d28]">Gözden geçir</button></div></div></div>
+  <div id="pendingSaveReviewModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-[#14221a]/55 backdrop-blur-sm p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="pendingSaveReviewTitle"><div class="w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-[1.6rem] border border-white/70 bg-[#fbfcfa] shadow-[0_24px_90px_rgba(10,25,16,.34)] flex flex-col"><div class="px-5 sm:px-6 pt-5 pb-4 border-b border-[#e5ebe4] bg-white"><div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#edf3ec] text-[#365b40]"><i data-lucide="clipboard-check" class="h-5 w-5"></i></span><div class="min-w-0 flex-1"><p class="text-[10px] font-bold uppercase tracking-[.18em] text-[#66806b]">İşlem kontrolü</p><h2 id="pendingSaveReviewTitle" class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-[#203327]">Kaydetmeden önce gözden geçir</h2><p id="pendingSaveActionLabel" class="mt-1 text-xs font-semibold text-[#657268]">Değişiklikleri kaydet</p></div><button id="closePendingSaveReviewBtn" type="button" class="rounded-xl p-2 text-[#657268] hover:bg-[#f0f4ef]" aria-label="Pencereyi kapat"><i data-lucide="x" class="h-4 w-4"></i></button></div><p class="mt-4 rounded-xl border border-[#dbe5d9] bg-[#f2f6f1] px-3.5 py-3 text-xs leading-5 text-[#425848]">Onaylamadan önce eski ve yeni değerleri kontrol et. <strong>Onayla ve kaydet</strong> düğmesine basılana kadar hiçbir değişiklik bu cihaza veya buluta yazılmaz.</p></div><div id="pendingSaveDiff" class="min-h-0 flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-2"></div><div class="border-t border-[#e5ebe4] bg-white px-5 sm:px-6 py-4 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2"><button id="discardReviewedChangesBtn" type="button" class="rounded-xl px-4 py-3 text-xs font-semibold text-[#69756b] hover:bg-[#f4f6f3]">Değişiklikleri iptal et</button><div class="flex items-center gap-2"><button id="backToPendingEditBtn" type="button" class="flex-1 sm:flex-none rounded-xl border border-[#d9e1d9] px-4 py-3 text-xs font-semibold text-[#526253] hover:bg-[#f6f8f5]">Düzenlemeye dön</button><button id="confirmPendingSaveBtn" type="button" class="flex-1 sm:flex-none rounded-xl bg-[#264a31] px-5 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#1e3d28]">Onayla ve kaydet</button></div></div></div></div>
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-olive-800 text-white text-sm font-medium shadow-lg"></div>
 
   <script>
@@ -1828,23 +1830,33 @@
       }
     }
 
+    let committedStateSnapshot = null;
+    let pendingWriteOriginal = null;
+    let pendingWriteSnapshot = null;
+    let pendingWriteAction = 'Değişiklikleri kaydet';
+    let pendingWriteDeferredToast = '';
+    let isCommittingPendingWrite = false;
+
     function saveState() {
       if (window.__hasatStateRecoveryNeeded) {
         showToast('Kayıt güvenlik kilidinde. Önce bozuk veriyi kurtarma kopyasından veya geçerli JSON yedeğinden geri yükleyin; mevcut kayıt üzerine yazılmadı.');
         return false;
       }
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        if (window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
-        return true;
-      } catch (err) {
-        console.error('HasatDefter kayıt hatası:', err);
-        showToast('Kayıt yapılamadı. Tarayıcı depolama alanını kontrol edin ve JSON yedeği alın.');
-        return false;
-      }
+        if (isCommittingPendingWrite || window.__hasatSystemStateUpdate) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          committedStateSnapshot = structuredClone(state);
+          if (window.hasatCloudSync) { window.hasatCloudSync.releaseLocalProtection?.(); window.hasatCloudSync.scheduleSave(); }
+          if (isCommittingPendingWrite) { const message = pendingWriteDeferredToast || (pendingWriteAction + ' onaylandı ve kaydedildi.'); clearPendingWriteState(); showToast(message); }
+          return true;
+        }
+        if (!pendingWriteOriginal) { pendingWriteOriginal = structuredClone(committedStateSnapshot || state); pendingWriteAction = inferPendingWriteAction(); window.hasatCloudSync?.protectLocalChanges?.(); }
+        pendingWriteSnapshot = structuredClone(state); renderPendingWriteUi(); return true;
+      } catch (err) { console.error('HasatDefter kayıt hatası:', err); showToast('Değişiklik taslağı hazırlanamadı. Mevcut kayıt korunuyor.'); return false; }
     }
 
     let state = loadState();
+    committedStateSnapshot = structuredClone(state);
     let profitChart = null;
     let costDonutChart = null;
     let paymentChart = null;
@@ -1910,6 +1922,7 @@
     }
 
     function showToast(msg) {
+      if (pendingWriteOriginal && !isCommittingPendingWrite) { pendingWriteDeferredToast = String(msg || ''); return; }
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.remove('hidden');
@@ -1917,6 +1930,19 @@
       showToast._t = setTimeout(() => el.classList.add('hidden'), 2600);
     }
 
+    const PENDING_COLLECTIONS=[{key:'orders',label:'Sipariş',name:x=>x.customer||x.product||x.id||'Sipariş'},{key:'procurements',label:'Tedarik',name:x=>(x.batchCode?x.batchCode+' · ':'')+(x.product||'Alım')+' · '+(x.supplier||'Tedarikçi')},{key:'stock',label:'Stok partisi',name:x=>x.batchCode||x.name||x.id||'Stok'},{key:'customers',label:'Müşteri',name:x=>x.name||x.id||'Müşteri'},{key:'consignments',label:'Bayi / konsinye',name:x=>(x.partner||x.location||'Bayi')+' · '+(x.product||'Ürün')},{key:'wasteLogs',label:'Satış dışı çıkış',name:x=>(x.type||'Çıkış')+' · '+(x.product||x.personName||'Ürün')},{key:'operatingExpenses',label:'İşletme gideri',name:x=>x.name||x.id||'Gider'},{key:'packagingPurchases',label:'Ambalaj alımı',name:x=>x.name||x.id||'Ambalaj'},{key:'packageStockAdjustments',label:'Ambalaj stok hareketi',name:x=>x.name||x.package||x.id||'Ambalaj'},{key:'reminders',label:'Hatırlatma',name:x=>x.product||x.groupName||x.id||'Hatırlatma'},{key:'tasks',label:'Görev',name:x=>x.text||x.id||'Görev'},{key:'returnableContainerAssets',label:'İade edilebilir kap',name:x=>x.name||x.id||'Kap'}];
+    const PENDING_FIELD_LABELS={customer:'Müşteri',supplier:'Tedarikçi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Tedarikçi avansı',supplierAdvanceNote:'Avans açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',name:'Ad',amount:'Tutar',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu'};
+    const PENDING_MONEY_FIELDS=/cost|price|amount|total|advance|paid|debt|revenue|profit|balance/i;
+    function pendingValueText(key,value){if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Evet':'Hayır';if(Array.isArray(value))return 'detay listesi değişti';if(value&&typeof value==='object')return 'detay değişti';if(typeof value==='number'&&PENDING_MONEY_FIELDS.test(key))return fmtTRY(value);if(typeof value==='number')return value.toLocaleString('tr-TR',{maximumFractionDigits:3});return String(value).length>90?String(value).slice(0,87)+'…':String(value);}
+    function pendingDiffLines(){if(!pendingWriteOriginal||!pendingWriteSnapshot)return [];const before=pendingWriteOriginal,after=pendingWriteSnapshot,rows=[];for(const cfg of PENDING_COLLECTIONS){const oldRows=Array.isArray(before[cfg.key])?before[cfg.key]:[],newRows=Array.isArray(after[cfg.key])?after[cfg.key]:[],keyOf=(item,index)=>String(item&&item.id||'#'+index),oldMap=new Map(oldRows.map((x,i)=>[keyOf(x,i),x])),newMap=new Map(newRows.map((x,i)=>[keyOf(x,i),x]));for(const [id,oldItem] of oldMap){if(!newMap.has(id)){rows.push({kind:'removed',text:cfg.label+' silindi · '+cfg.name(oldItem)});continue;}const next=newMap.get(id),fields=[...new Set([...Object.keys(oldItem||{}),...Object.keys(next||{})])].filter(key=>key!=='id'&&JSON.stringify(oldItem?.[key])!==JSON.stringify(next?.[key]));if(!fields.length)continue;const details=fields.slice(0,5).map(key=>{const label=PENDING_FIELD_LABELS[key]||key,oldVal=oldItem?.[key],newVal=next?.[key];if(Array.isArray(oldVal)||Array.isArray(newVal))return label+': içerik değişti';return label+': '+pendingValueText(key,oldVal)+' → '+pendingValueText(key,newVal);});rows.push({kind:'updated',text:cfg.label+' güncellendi · '+cfg.name(next)+' · '+details.join(' · ')});}for(const [id,newItem] of newMap)if(!oldMap.has(id))rows.push({kind:'added',text:'Yeni '+cfg.label.toLocaleLowerCase('tr-TR')+' · '+cfg.name(newItem)});}const mapKeys=['pkgStock','pkgCosts','listPrices','calc'];for(const key of mapKeys){const oldMap=before[key]&&typeof before[key]==='object'?before[key]:{},newMap=after[key]&&typeof after[key]==='object'?after[key]:{};for(const name of new Set([...Object.keys(oldMap),...Object.keys(newMap)])){if(JSON.stringify(oldMap[name])===JSON.stringify(newMap[name]))continue;rows.push({kind:'updated',text:(PENDING_FIELD_LABELS[key]||key)+' · '+name+': '+pendingValueText(name,oldMap[name])+' → '+pendingValueText(name,newMap[name])});}}const handled=new Set([...PENDING_COLLECTIONS.map(x=>x.key),...mapKeys]);for(const key of new Set([...Object.keys(before),...Object.keys(after)])){if(handled.has(key)||key==='schemaVersion'||key==='cloudLabel')continue;const oldVal=before[key],newVal=after[key];if(JSON.stringify(oldVal)===JSON.stringify(newVal))continue;if((oldVal&&typeof oldVal==='object')||(newVal&&typeof newVal==='object'))continue;rows.push({kind:'updated',text:(PENDING_FIELD_LABELS[key]||key)+': '+pendingValueText(key,oldVal)+' → '+pendingValueText(key,newVal)});}return rows;}
+    function inferPendingWriteAction(){const active=document.activeElement,form=active?.form||(active?.closest?active.closest('form'):null);if(form){const id=form.id;if(id==='orderForm')return editingOrderId?'Siparişi güncelle':'Siparişi kaydet';if(id==='procForm')return editingProcId?'Tedarik kaydını güncelle':'Alımı kaydet';if(id==='wasteForm')return 'Çıkış kaydını kaydet';if(id==='consForm')return 'Bayi / konsinye kaydını kaydet';if(id==='costPackageForm')return 'Ambalaj alımını kaydet';if(id==='operatingExpenseForm')return 'Gideri kaydet';if(id==='customerForm')return 'Müşteriyi kaydet';if(id==='reminderForm')return 'Hatırlatmayı kaydet';if(id==='taskForm')return 'Görevi kaydet';if(id==='pkgAddForm')return 'Ambalaj kalemini kaydet';if(id==='groupForm')return 'Müşteri grubunu kaydet';}const button=active?.closest?active.closest('[data-del-proc],[data-edit-proc],[data-del-order],[data-delete-order],[data-del-waste],[data-edit-waste]'):null;if(button?.dataset.delProc)return 'Tedarik kaydını sil';if(button?.dataset.editProc)return 'Tedarik kaydını güncelle';if(button?.dataset.delOrder||button?.dataset.deleteOrder)return 'Siparişi sil';if(button?.dataset.delWaste)return 'Çıkış kaydını sil';if(button?.dataset.editWaste)return 'Çıkış kaydını düzenle';return 'Değişiklikleri kaydet';}
+    function renderPendingWriteUi(){const bar=document.getElementById('pendingSaveBar'),summary=document.getElementById('pendingSaveSummary');if(!bar||!pendingWriteOriginal){bar?.classList.add('hidden');return;}pendingWriteSnapshot=structuredClone(state);const count=pendingDiffLines().length;if(summary)summary.textContent=pendingWriteAction+' · '+count+' değişiklik kalemi. Henüz kaydedilmedi; eski kayıt korunuyor.';bar.classList.remove('hidden');}
+    function clearPendingWriteState(){pendingWriteOriginal=null;pendingWriteSnapshot=null;pendingWriteAction='Değişiklikleri kaydet';pendingWriteDeferredToast='';document.getElementById('pendingSaveBar')?.classList.add('hidden');const modal=document.getElementById('pendingSaveReviewModal');modal?.classList.add('hidden');modal?.classList.remove('flex');}
+    function openPendingWriteReview(){if(!pendingWriteOriginal)return;pendingWriteSnapshot=structuredClone(state);const modal=document.getElementById('pendingSaveReviewModal'),host=document.getElementById('pendingSaveDiff'),lines=pendingDiffLines();document.getElementById('pendingSaveActionLabel').textContent=pendingWriteAction+' · '+lines.length+' değişiklik kalemi';host.innerHTML=lines.length?lines.map(row=>'<div class="flex items-start gap-2 rounded-xl border border-[#e6ece5] bg-white px-3.5 py-3"><span class="mt-0.5 rounded-full px-2 py-1 text-[9px] font-bold '+(row.kind==='removed'?'bg-[#fbefed] text-[#a34b42]':row.kind==='added'?'bg-[#edf4ed] text-[#3e7148]':'bg-[#f3f3ed] text-[#68715c]')+'">'+(row.kind==='removed'?'SİLİNDİ':row.kind==='added'?'YENİ':'GÜNCEL')+'</span><p class="min-w-0 text-xs leading-5 text-[#3b4a3d]">'+escapeHtml(row.text)+'</p></div>').join(''):'<p class="rounded-xl border border-[#e6ece5] bg-white p-4 text-xs text-[#657268]">Kayda değer fark bulunamadı. Yine de onay vermeden önce ilgili ekranı kontrol et.</p>';modal.classList.remove('hidden');modal.classList.add('flex');}
+    function closePendingWriteReview(){const modal=document.getElementById('pendingSaveReviewModal');modal?.classList.add('hidden');modal?.classList.remove('flex');}
+    function discardPendingWrite(){if(!pendingWriteOriginal)return;state=structuredClone(pendingWriteOriginal);committedStateSnapshot=structuredClone(state);window.hasatCloudSync?.releaseLocalProtection?.();clearPendingWriteState();renderAfterCloudLoad();showToast('Değişiklik iptal edildi. Önceki kayıt aynen korundu.');}
+    function confirmPendingWrite(){if(!pendingWriteOriginal)return;state=structuredClone(pendingWriteSnapshot||state);isCommittingPendingWrite=true;const saved=saveState();isCommittingPendingWrite=false;if(!saved){state=structuredClone(pendingWriteOriginal);clearPendingWriteState();window.hasatCloudSync?.releaseLocalProtection?.();renderAfterCloudLoad();}}
+    document.getElementById('reviewPendingSaveBtn')?.addEventListener('click',openPendingWriteReview);document.getElementById('discardPendingSaveBtn')?.addEventListener('click',discardPendingWrite);document.getElementById('closePendingSaveReviewBtn')?.addEventListener('click',closePendingWriteReview);document.getElementById('backToPendingEditBtn')?.addEventListener('click',closePendingWriteReview);document.getElementById('discardReviewedChangesBtn')?.addEventListener('click',discardPendingWrite);document.getElementById('confirmPendingSaveBtn')?.addEventListener('click',confirmPendingWrite);document.addEventListener('keydown',event=>{if(event.key==='Escape')closePendingWriteReview();});
     function computeCalc() {
       const c = state.calc;
       const direct = (Number(c.raw) || 0) + (Number(c.pack) || 0) + (Number(c.label) || 0) + (Number(c.shipping) || 0);
@@ -4282,7 +4308,7 @@
         state.weekReceiptPrinted = false;
         changed = true;
       }
-      if (changed) saveState();
+      if (changed) { window.__hasatSystemStateUpdate=true; try { saveState(); } finally { window.__hasatSystemStateUpdate=false; } }
       return changed;
     }
 
@@ -6044,6 +6070,7 @@
               throw error;
             }
             state = normalizedCloudState;
+            committedStateSnapshot = structuredClone(state);
             if (meta && (meta.source === 'cloud' || meta.source === 'realtime')) window.__hasatStateRecoveryNeeded = false;
             const needsConsignmentPackagingSave = state.consignmentPackagingMigration === true;
             const needsHistoricalOrderGroupingSave = state.historicalOrderGroupingMigration === true;

@@ -43,13 +43,14 @@ A(state.wasteLogs).forEach(w=>{
  const untrackedQty=typeof L.getWasteStockQty==='function'
   ? L.getWasteStockQty(w,state.oilKgPerLiter)
   : Math.max(0,N(w&&w.stockQty));
- if(untrackedQty>0.000001){const name=product(w&&w.product);if(name)inventoryLedgerUnknownProducts.add(name);}
+ if(untrackedQty>0.000001){const name=product(w&&w.product);if(name)inventoryLedgerUnknownProducts.add(name);issues.push(['medium','Satış dışı çıkışın FIFO stok hareketi kaydı eksik: '+(w&&w.personName||w&&w.type||w&&w.id||'Çıkış')+' · '+fmtAudit(untrackedQty)+' kg']);}
 });
 A(state.consignments).forEach(c=>{
  const rows=A(c&&c.stockMovements),returned=A(c&&c.returnedStockMovements);
  const remaining= Math.max(0,N(c&&c.sentQty)-N(c&&c.returnedQty));
  if(!rows.length){
-  if(remaining>0.000001){const name=product(c&&c.product);if(name)inventoryLedgerUnknownProducts.add(name);}
+  const sentQty=Math.max(0,N(c&&c.sentQty));
+  if(sentQty>0.000001){const name=product(c&&c.product);if(name)inventoryLedgerUnknownProducts.add(name);issues.push(['medium','Konsinye çıkışının FIFO stok hareketi kaydı eksik: '+(c&&c.partner||c&&c.id||'Bayi')+' · '+fmtAudit(sentQty)+' '+(c&&c.qtyUnit||'birim')]);}
   return;
  }
  const net=new Map();

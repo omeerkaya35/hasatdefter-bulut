@@ -1854,14 +1854,19 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         committedStateSnapshot = structuredClone(state);
-        if (window.hasatCloudSync) { window.hasatCloudSync.releaseLocalProtection?.(); window.hasatCloudSync.scheduleSave(); }
-        return true;
       } catch (err) {
-        console.error('HasatDefter kayıt hatası:', err);
+        console.error('HasatDefter yerel kayıt hatası:', err);
         if (previousCommitted) { state = structuredClone(previousCommitted); committedStateSnapshot = structuredClone(previousCommitted); }
-        showToast('Kayıt başarısız. Önceki kayıt korundu; bağlantıyı veya depolama alanını kontrol edip yeniden deneyin.');
+        showToast('Kayıt başarısız. Önceki kayıt korundu; depolama alanını kontrol edip yeniden deneyin.');
         return false;
       }
+      try {
+        if (window.hasatCloudSync) { window.hasatCloudSync.releaseLocalProtection?.(); window.hasatCloudSync.scheduleSave(); }
+      } catch (syncError) {
+        console.error('HasatDefter bulut eşitleme kuyruğu hatası:', syncError);
+        showToast('Kayıt bu cihaza alındı; bulut eşitlemesi yeniden denenecek.');
+      }
+      return true;
     }
 
     let state = loadState();
@@ -4796,7 +4801,7 @@
       if (!id) return;
       const target = (state.procurements || []).find(p => p.id === id);
       if (!target) return;
-      if (getSupplierAdvanceUsed(target) > 0.005) { showToast('Bu tedarikçinin avansından sonraki alımlarda mahsup yapılmış. Önce mahsup edilen alımları düzeltin; kaynak avans kaydı silinemez.'); return; }
+      if (getSupplierAdvanceUsed(target) > 0.005 || getSupplierAdvance(target) > 0.005) { showToast('Bu tedarik kaydında kullanılmamış veya sonraki alımlara mahsup edilmiş avans bulunuyor. Finansal alacak kaybolmaması için kaynak kayıt silinemez.'); return; }
       const previousState = structuredClone(state);
       if (!applyProcurementStockChange(target, null)) return;
       state.procurements = (state.procurements || []).filter(p => p.id !== id);

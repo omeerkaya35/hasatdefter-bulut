@@ -61,6 +61,7 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
   }
   const window = {
     lucide: null,
+    __hasatTestMode: true,
     __hasatAutoConfirmSaves: options.autoConfirmSaves !== false,
     addEventListener(type, callback) { if (type === 'load') loadHandlers.push(callback); }
   };
@@ -1851,7 +1852,7 @@ test('user changes remain a draft until reviewed and explicitly confirmed',()=>{
  },new Date('2026-12-19T12:00:00Z'),{autoConfirmSaves:false});
  const field=harness.el('alertProductMin');
  field.value='9';
- field.handlers.input({target:field});
+ field.handlers.change({target:field});
 
  assert.equal(harness.getState().minStockThreshold,4,'localStorage must retain the committed value before approval');
  assert.match(harness.el('pendingSaveSummary').textContent,/1 değişiklik kalemi/);
@@ -1867,7 +1868,7 @@ test('discarding a reviewed draft restores the last committed value',()=>{
  },new Date('2026-12-19T12:00:00Z'),{autoConfirmSaves:false});
  const field=harness.el('alertProductMin');
  field.value='12';
- field.handlers.input({target:field});
+ field.handlers.change({target:field});
  assert.equal(harness.getState().minStockThreshold,4);
  harness.el('reviewPendingSaveBtn').handlers.click();
  harness.el('discardReviewedChangesBtn').handlers.click();

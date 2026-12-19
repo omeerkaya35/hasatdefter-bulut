@@ -535,3 +535,22 @@ test('unconfirmed procurement overpayment remains an audit finding',()=>{
  }]});
  assert.match(d.audit.issues.map(x=>x.message).join(' '),/Kayıtlı fazla ödeme ile teyitli tedarikçi avansı uyuşmuyor/);
 });
+
+
+test('confirmed Mehmet Kaya overpayment remains separate from procurement cost and supplier debt',()=>{
+ const state={orders:[],stock:[],procurements:[{
+  id:'p_1797211435143',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:530,
+  goodsCost:74200,shipCost:3800,pkgCost:7800,paidAmount:87000,
+  supplierPaidAmount:74200,supplierAdvanceAmount:1200,
+  supplierAdvanceRecipient:'Mehmet Kaya',
+  supplierAdvanceNote:'Kullanıcının bilgisi ve açık iradesiyle yapılan 1.200,00 TL bilinçli fazla ödeme.',
+  supplierAdvanceConfirmed:true
+ }]};
+ const d=Analytics.compute(state);
+ assert.equal(d.procurementSpend,85800);
+ assert.equal(d.supplierDebt,0);
+ assert.equal(d.supplierAdvanceTotal,1200);
+ assert.equal(d.legacyUnallocatedBalance,0);
+ assert.equal(state.procurements[0].paidAmount,87000,'historic total cash payment must remain unchanged');
+ assert.equal(state.procurements[0].goodsCost+state.procurements[0].shipCost+state.procurements[0].pkgCost+state.procurements[0].supplierAdvanceAmount,87000);
+});

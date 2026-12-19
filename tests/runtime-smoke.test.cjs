@@ -12,7 +12,7 @@ const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
   .map((match) => match[1]).filter((source) => source.trim());
 
-function createHarness(seedState = {}, now = new Date()) {
+function createHarness(seedState = {}, now = new Date(), options = {}) {
   const elements = new Map();
   const storage = new Map();
   storage.set('hasatdefter_bulut_v1', JSON.stringify({ schemaVersion: 4, ...seedState }));
@@ -61,6 +61,7 @@ function createHarness(seedState = {}, now = new Date()) {
   }
   const window = {
     lucide: null,
+    __hasatAutoConfirmSaves: options.autoConfirmSaves !== false,
     addEventListener(type, callback) { if (type === 'load') loadHandlers.push(callback); }
   };
   const localStorage = {
@@ -1841,4 +1842,34 @@ test('analysis catalog falls through to the verified analytics engine for suppor
   assert.match(answer, /Zeytinyağı/);
   assert.doesNotMatch(answer, /hesaplama yöntemi henüz çapraz doğrulanmadı/i);
   assert.match(answer, /Durum: Doğrulanmış/);
+});
+
+
+test('user changes remain a draft until reviewed and explicitly confirmed',()=>{
+ const harness=createHarness({
+  stock:[],orders:[],procurements:[],customers:[],minStockThreshold:4
+ },new Date('2026-12-19T12:00:00Z'),{autoConfirmSaves:false});
+ const field=harness.el('alertProductMin');
+ field.value='9';
+ field.handlers.input({target:field});
+
+ assert.equal(harness.getState().minStockThreshold,4,'localStorage must retain the committed value before approval');
+ assert.match(harness.el('pendingSaveSummary').textContent,/1 değişiklik kalemi/);
+ harness.el('reviewPendingSaveBtn').handlers.click();
+ assert.match(harness.el('pendingSaveDiff').innerHTML,/4 → 9/);
+ assert.equal(harness.getState().minStockThreshold,4,'opening the review dialog must not commit a value');
+ harness.el('confirmPendingSaveBtn').handlers.click();
+ assert.equal(harness.getState().minStockThreshold,9,'the explicit final approval must commit the draft');
+});
+test('discarding a reviewed draft restores the last committed value',()=>{
+ const harness=createHarness({
+  stock:[],orders:[],procurements:[],customers:[],minStockThreshold:4
+ },new Date('2026-12-19T12:00:00Z'),{autoConfirmSaves:false});
+ const field=harness.el('alertProductMin');
+ field.value='12';
+ field.handlers.input({target:field});
+ assert.equal(harness.getState().minStockThreshold,4);
+ harness.el('reviewPendingSaveBtn').handlers.click();
+ harness.el('discardReviewedChangesBtn').handlers.click();
+ assert.equal(harness.getState().minStockThreshold,4,'cancel must preserve the prior committed value');
 });

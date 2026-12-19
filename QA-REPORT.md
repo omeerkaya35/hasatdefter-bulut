@@ -51,3 +51,14 @@
 
 - Bu çalışmalar sırasında kullanıcı kayıtları veya Supabase verileri değiştirilmedi.
 - Kod değişiklikleri regresyon testleri ve Firebase ön izleme dağıtımından sonra ana dala alınır.
+
+
+## 2026-12-19 — User-approved record commits and supplier advance accounting
+
+- Manual data changes are staged in memory and shown in a review dialog with before/after values; local storage and cloud writes occur only after the final approval action.
+- Pending review state is protected from incoming realtime snapshots; cancellation restores the last committed application state.
+- System-generated weekly rollover is separated from user-confirmed record changes and joins an already pending draft instead of committing it.
+- Procurement records support a separately identified, explained and user-confirmed supplier advance. It is reported separately from procurement expense and supplier payable debt.
+- Supplier advance totals appear in analytics and AI source exports.
+- Regression coverage verifies confirmed overpayments and unconfirmed overpayment findings.
+- Physical browser testing across separate Android/Windows sessions remains a required release check.

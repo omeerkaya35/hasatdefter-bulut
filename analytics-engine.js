@@ -10,6 +10,64 @@ function filterPeriod(rows,p){if(!p||p==='all')return A(rows);const end=new Date
 function fmtAudit(v){return new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2}).format(N(v));}
 function audit(state,d){const issues=[],ids=new Set();A(state.orders).forEach((o,i)=>{const id=String(o.id||'');if(id&&ids.has(id))issues.push(['high','Aynı sipariş kimliği birden fazla kez kullanılmış: '+id]);if(id)ids.add(id);if(!date(o))issues.push(['medium','Tarihi eksik sipariş: '+(o.customer||id||i)]);if(N(o.saleTotal)<0)issues.push(['high','Negatif satış tutarı: '+(o.customer||id||i)]);if(paid(o)>N(o.saleTotal)+.01)issues.push(['high','Tahsilat tutarı sipariş toplamını aşıyor: '+(o.customer||id||i)]);if(delivered(o)){const ms=A(o.stockMovements),valid=ms.filter(m=>m&&!m.missingCost&&N(m.qty)>0&&N(m.cost)>0);if(o.stockDeducted!==true)issues.push(['high','Teslim edilmiş siparişte stok düşümü işaretli değil: '+(o.customer||id||i)]);if(!ms.length||valid.length!==ms.length||A(o.costExceptions).length)issues.push(['medium','FIFO maliyet bağlantısı eksik: '+(o.customer||id||i)]);if(typeof L.hasRecordedPackageCost==='function'&&!L.hasRecordedPackageCost(o))issues.push(['medium','Ambalaj maliyeti doğrulanamıyor: '+(o.customer||id||i)]);const lr=lines(o).reduce((s,l)=>s+N(l.qty)*N(l.unitPrice),0);if(lines(o).length>1&&lr>0&&Math.abs(lr-N(o.saleTotal))>1)issues.push(['medium','Sipariş toplamı ile ürün satırları cirosu farklı: '+(o.customer||id||i)]);}});
 const stockById=new Map(),linkedBatchIds=new Set();d.stock.forEach(x=>{if(x.qty<0)issues.push(['high','Negatif stok: '+x.name]);if(N(x.cost)<0)issues.push(['high','Negatif birim maliyet: '+x.name]);const id=String(x.id||'').trim();if(id){if(stockById.has(id))issues.push(['high','Aynı FIFO stok parti kimliği birden fazla kez kullanılmış: '+id]);else stockById.set(id,x);}});A(state.procurements).forEach((p,i)=>{const batchId=String(p.stockBatchId||'').trim();if(!batchId)return;const label=p.batchCode||p.product||p.id||i;if(linkedBatchIds.has(batchId))issues.push(['high','Birden fazla tedarik kaydı aynı FIFO stok partisine bağlı: '+batchId]);linkedBatchIds.add(batchId);const batch=stockById.get(batchId);if(!batch){issues.push(['high','Tedarik kaydına bağlı FIFO stok partisi bulunamadı: '+label]);return;}if(batch.procurementId&&String(batch.procurementId)!==String(p.id||''))issues.push(['high','Tedarik kaydı ile FIFO stok partisinin kimliği uyuşmuyor: '+label]);else if(!batch.procurementId)issues.push(['medium','FIFO stok partisinde tedarik kaydı bağlantısı eksik: '+label]);const expectedCategory=typeof L.getStockCategory==='function'?L.getStockCategory(p.product):'';if(expectedCategory&&String(batch.category||'')!==expectedCategory)issues.push(['high','Tedarik kaydı ile FIFO stok partisinin ürün grubu uyuşmuyor: '+label]);const addedQty=p.stockQtyAdded===null||p.stockQtyAdded===undefined?N(p.qty):N(p.stockQtyAdded);if(addedQty<=0||Math.abs(addedQty-N(p.qty))>0.001)issues.push(['high','Tedarik miktarı ile FIFO başlangıç miktarı uyuşmuyor: '+label]);if(N(batch.qty)>addedQty+0.001)issues.push(['high','FIFO stok partisinin kalan miktarı başlangıç miktarını aşıyor: '+label]);const total=N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost);if(addedQty>0&&Number.isFinite(Number(batch.cost))&&Math.abs(N(batch.cost)-total/addedQty)>0.00011)issues.push(['medium','FIFO stok partisi birim maliyeti tedarik kaydıyla uyuşmuyor: '+label]);});Object.entries(state.pkgStock||{}).forEach(([name,qty])=>{if(N(qty)<0)issues.push(['high','Negatif ambalaj stoğu: '+name]);});A(state.consignments).forEach(c=>{const sent=N(c.sentQty),sold=N(c.soldQty),returned=N(c.returnedQty);if(sold<0||returned<0||sent<0||sold+returned>sent+0.000001)issues.push(['high','Konsinye miktarları verilen miktarla uyuşmuyor: '+(c.partner||c.id||'Bayi')]);});
+
+const movementByBatch=new Map(),inventoryLedgerUnknownProducts=new Set();
+const addBatchMovements=(rows,productHint)=>{
+ const hint=product(productHint||'');
+ A(rows).forEach(m=>{
+  const stockId=String(m&&m.stockId||'').trim(),qty=Number(m&&m.qty);
+  if(!stockId||!Number.isFinite(qty)||qty<0.000001){
+   if(hint)inventoryLedgerUnknownProducts.add(hint);
+   return;
+  }
+  movementByBatch.set(stockId,(movementByBatch.get(stockId)||0)+qty);
+ });
+};
+A(state.orders).forEach(o=>{
+ const rows=A(o&&o.stockMovements);
+ if(o&&o.stockDeducted===true&&rows.length){
+  addBatchMovements(rows,lines(o).map(l=>l.product||o.product).filter(Boolean)[0]||o.product);
+ }else if(delivered(o)){
+  lines(o).forEach(l=>{const name=product(l.product||o.product);if(name)inventoryLedgerUnknownProducts.add(name);});
+ }
+ if(o&&A(o.costExceptions).length){
+  lines(o).forEach(l=>{const name=product(l.product||o.product);if(name)inventoryLedgerUnknownProducts.add(name);});
+ }
+});
+A(state.wasteLogs).forEach(w=>{
+ const rows=A(w&&w.stockMovements);
+ if(rows.length){addBatchMovements(rows,w.product);return;}
+ const untrackedQty=typeof L.getWasteStockQty==='function'
+  ? L.getWasteStockQty(w,state.oilKgPerLiter)
+  : Math.max(0,N(w&&w.stockQty));
+ if(untrackedQty>0.000001){const name=product(w&&w.product);if(name)inventoryLedgerUnknownProducts.add(name);}
+});
+A(state.consignments).forEach(c=>{
+ const rows=A(c&&c.stockMovements),returned=A(c&&c.returnedStockMovements);
+ const remaining= Math.max(0,N(c&&c.sentQty)-N(c&&c.returnedQty));
+ if(!rows.length){
+  if(remaining>0.000001){const name=product(c&&c.product);if(name)inventoryLedgerUnknownProducts.add(name);}
+  return;
+ }
+ const net=new Map();
+ rows.forEach(m=>{const id=String(m&&m.stockId||'').trim(),qty=Number(m&&m.qty);if(!id||!Number.isFinite(qty)||qty<=0){const name=product(c&&c.product);if(name)inventoryLedgerUnknownProducts.add(name);return;}net.set(id,(net.get(id)||0)+qty);});
+ returned.forEach(m=>{const id=String(m&&m.stockId||'').trim(),qty=Number(m&&m.qty);if(!id||!Number.isFinite(qty)||qty<=0){const name=product(c&&c.product);if(name)inventoryLedgerUnknownProducts.add(name);return;}net.set(id,(net.get(id)||0)-qty);});
+ for(const [id,qty] of net){if(qty<-.001){const name=product(c&&c.product);if(name)inventoryLedgerUnknownProducts.add(name);}else if(qty>0.000001)movementByBatch.set(id,(movementByBatch.get(id)||0)+qty);}
+});
+A(state.procurements).forEach((p,i)=>{
+ const batchId=String(p&&p.stockBatchId||'').trim();
+ if(!batchId||!stockById.has(batchId))return;
+ const name=product(p.product||'');
+ if(name&&inventoryLedgerUnknownProducts.has(name))return;
+ const batch=stockById.get(batchId);
+ const addedQty=p.stockQtyAdded===null||p.stockQtyAdded===undefined?N(p.qty):N(p.stockQtyAdded);
+ const expectedRemaining=addedQty-(movementByBatch.get(batchId)||0);
+ const difference=N(batch.qty)-expectedRemaining;
+ if(Math.abs(difference)>0.01){
+  const label=p.batchCode||p.batchName||p.product||p.id||i;
+  issues.push(['medium','FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor: '+label+' · fark '+fmtAudit(Math.abs(difference))]);
+ }
+});
 d.procurements.forEach((p,i)=>{if(N(p.qty)<=0)issues.push(['high','Geçersiz tedarik miktarı: '+(p.product||i)]);if(N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost)<0)issues.push(['high','Negatif tedarik tutarı: '+(p.product||i)]);});
 const procurementIds=new Set();A(state.procurements).forEach((p,i)=>{const id=String(p.id||'');if(id&&procurementIds.has(id))issues.push(['high','Aynı tedarik kaydı kimliği birden fazla kez kullanılmış: '+id]);if(id)procurementIds.add(id);const total=N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost),hasNewPayment=Object.prototype.hasOwnProperty.call(p,'supplierPaidAmount'),payment=hasNewPayment?N(p.supplierPaidAmount):N(p.paidAmount),limit=hasNewPayment?N(p.goodsCost):total;if(payment<0)issues.push(['high','Negatif tedarik ödeme tutarı: '+(p.supplier||id||i)]);if(payment>limit+0.01)issues.push(['high',hasNewPayment?'Üretici ödemesi ham ürün bedelini aşıyor: '+(p.supplier||id||i):'Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor: '+(p.supplier||id||i)]);});
 A(state.orders).forEach(o=>{if(o.pkgCost!==null&&o.pkgCost!==undefined&&N(o.pkgCost)<0)issues.push(['high','Negatif sipariş ambalaj maliyeti: '+(o.customer||o.id||'Sipariş')]);const ls=lines(o);if(ls.length&&ls.every(l=>l.unitPrice!==null&&l.unitPrice!==undefined&&l.unitPrice!==''&&Number.isFinite(Number(l.unitPrice)))){const lr=ls.reduce((s,l)=>s+N(l.qty)*N(l.unitPrice),0);if(Math.abs(lr-N(o.saleTotal))>1)issues.push(['medium','Sipariş toplamı ile ürün satırları cirosu farklı: '+(o.customer||o.id||'Sipariş')]);}});

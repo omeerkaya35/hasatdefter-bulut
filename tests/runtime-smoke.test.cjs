@@ -1912,3 +1912,56 @@ test('invalid partial receipt above the order total is rejected without changing
  assert.equal(after.orders.length,0,'invalid partial payment must not create an order');
  assert.equal(after.stock[0].qty,before.stock[0].qty,'invalid partial payment must not alter FIFO stock');
 });
+
+
+test('confirmed legacy supplier overpayment is accepted as advance and offset exactly once',()=>{
+ const harness=createHarness({
+  stock:[],orders:[],customers:[],
+  procurements:[{
+   id:'legacy-mehmet-overpayment',
+   supplier:'Mehmet Kaya',
+   product:'Zeytinyağı',
+   qty:530,
+   goodsCost:74200,
+   shipCost:3800,
+   pkgCost:7800,
+   paidAmount:87000,
+   supplierAdvanceAmount:1200,
+   supplierAdvanceRecipient:'Mehmet Kaya',
+   supplierAdvanceConfirmed:true,
+   supplierAdvanceNote:'Bilinçli fazla ödeme; sonraki alımdan mahsup edilecek.',
+   procurementDate:'2026-12-14'
+  }]
+ },new Date('2026-12-19T12:00:00Z'));
+
+ harness.el('procProduct').value='Zeytinyağı';
+ harness.el('procQty').value='50';
+ harness.el('procGoodsCost').value='10000';
+ harness.el('procShipCost').value='350';
+ harness.el('procPkgCost').value='150';
+ harness.el('procSupplier').value='Mehmet Kaya';
+ harness.el('procPaid').value='0';
+ harness.el('procAdvance').value='0';
+ harness.el('procAdvanceNote').value='';
+ harness.el('procForm').handlers.submit({preventDefault(){},target:harness.el('procForm')});
+
+ const state=harness.getState();
+ const source=state.procurements.find(p=>p.id==='legacy-mehmet-overpayment');
+ const next=state.procurements.find(p=>p.id!=='legacy-mehmet-overpayment');
+ assert.ok(next,'the next procurement must be recorded');
+ assert.equal(source.supplierAdvanceAmount,1200,'the historical advance amount must remain unchanged');
+ assert.equal(next.supplierAdvanceAppliedAmount,1200);
+ assert.equal(next.supplierAdvanceApplications.length,1);
+ assert.equal(next.supplierAdvanceApplications[0].sourceProcurementId,source.id);
+ assert.equal(next.supplierPaidAmount,0);
+ assert.equal(10000-next.supplierPaidAmount-next.supplierAdvanceAppliedAmount,8800,'remaining goods payable must be correct');
+ assert.equal(state.stock.find(x=>x.procurementId===next.id).cost,210,'advance must not reduce FIFO stock cost');
+
+ const Analytics=require('../analytics-engine.js');
+ const report=Analytics.compute(state,{period:'all'});
+ const audit=Analytics.audit(state,report);
+ assert.equal(report.supplierAdvanceTotal,0,'the source advance must be fully consumed');
+ assert.equal(report.supplierAdvanceAppliedTotal,1200);
+ assert.equal(report.supplierDebt,8800);
+ assert.equal(audit.counts.high,0,'a confirmed overpayment matching the advance must not be flagged as an invalid supplier overpayment: '+audit.issues.filter(x=>x.severity==='high').map(x=>x.message).join(' | '));
+});

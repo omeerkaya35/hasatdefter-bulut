@@ -4,7 +4,7 @@ const N=v=>Number.isFinite(Number(v))?Number(v):0,A=v=>Array.isArray(v)?v:[],M=v
 const norm=s=>String(s||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').trim();
 const date=o=>{const explicit=String(o&&(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10))||'').slice(0,10);if(explicit)return explicit;const match=String(o&&o.id||'').match(/^w_(\d{13})$/);if(!match)return '';const created=new Date(Number(match[1]));return Number.isNaN(created.getTime())?'':created.getFullYear()+'-'+String(created.getMonth()+1).padStart(2,'0')+'-'+String(created.getDate()).padStart(2,'0');};
 const lines=o=>A(o&&o.lines).length?o.lines:[o||{}], delivered=o=>o&&o.delivery==='Teslim Edildi';
-const paid=o=>typeof L.getOrderCollected==='function'?L.getOrderCollected(o):(o&&o.payment==='Ödendi'?N(o.saleTotal):Math.min(N(o&&o.saleTotal),N(o&&o.legacyPartialCollectedAmount)));const supplierKey=s=>String(s||'').trim().replace(/\\s+/g,' ').toLocaleLowerCase('tr-TR');
+const paid=o=>typeof L.getOrderCollected==='function'?L.getOrderCollected(o):(o&&o.payment==='Ödendi'?N(o.saleTotal):Math.min(N(o&&o.saleTotal),N(o&&o.legacyPartialCollectedAmount)));const supplierKey=s=>String(s||'').trim().replace(/ +/g,' ').toLocaleLowerCase('tr-TR');
 const appliedAdvance=p=>M(A(p&&p.supplierAdvanceApplications).reduce((sum,app)=>sum+Math.max(0,N(app&&app.amount)),0));
 const advanceUseMap=rows=>{const map=new Map();A(rows).forEach(target=>A(target&&target.supplierAdvanceApplications).forEach(app=>{const id=String(app&&app.sourceProcurementId||'').trim();if(id)map.set(id,M((map.get(id)||0)+Math.max(0,N(app&&app.amount))));}));return map;};
 

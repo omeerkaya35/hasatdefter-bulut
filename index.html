@@ -1295,7 +1295,7 @@
           <div><label class="block text-xs font-medium text-[#4b5249] mb-1">Avans Açıklaması</label><input id="procAdvanceNote" type="text" maxlength="180" placeholder="Örn. Gelecek alıma mahsup edilecek" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></div>
           <div><label class="block text-xs font-medium text-[#4b5249] mb-1">Vade Tarihi</label><input id="procDueDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></div>
           <div class="flex items-end sm:col-span-2 lg:col-span-3">
-            <button type="submit" class="w-full py-2 px-4 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Tedarik Kaydet (FIFO)</button>
+            <button type="submit" class="w-full py-2 px-4 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Alımı kaydet</button>
           </div>
         </form>
 
@@ -4308,7 +4308,10 @@
         state.weekReceiptPrinted = false;
         changed = true;
       }
-      if (changed) { window.__hasatSystemStateUpdate=true; try { saveState(); } finally { window.__hasatSystemStateUpdate=false; } }
+      if (changed) {
+        if (pendingWriteOriginal) saveState();
+        else { window.__hasatSystemStateUpdate=true; try { saveState(); } finally { window.__hasatSystemStateUpdate=false; } }
+      }
       return changed;
     }
 
@@ -5509,6 +5512,7 @@
         supplierAdvanceAmount: getSupplierAdvance(p),
         supplierAdvanceRecipient: p.supplierAdvanceRecipient || '',
         supplierAdvanceNote: p.supplierAdvanceNote || '',
+        supplierAdvanceConfirmed: p.supplierAdvanceConfirmed === true,
         legacyUnallocatedBalance: getLegacyUnallocatedBalance(p),
         paymentBasis: Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? 'raw-product-only' : 'legacy-all-in-unverified',
         dueDate: p.dueDate || ''

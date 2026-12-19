@@ -1846,31 +1846,58 @@ test('analysis catalog falls through to the verified analytics engine for suppor
 });
 
 
-test('user changes remain a draft until reviewed and explicitly confirmed',()=>{
- const harness=createHarness({
-  stock:[],orders:[],procurements:[],customers:[],minStockThreshold:4
- },new Date('2026-12-19T12:00:00Z'),{autoConfirmSaves:false});
- const field=harness.el('alertProductMin');
- field.value='9';
- field.handlers.change({target:field});
-
- assert.equal(harness.getState().minStockThreshold,4,'localStorage must retain the committed value before approval');
- assert.match(harness.el('pendingSaveSummary').textContent,/1 değişiklik kalemi/);
- harness.el('reviewPendingSaveBtn').handlers.click();
- assert.match(harness.el('pendingSaveDiff').innerHTML,/4 → 9/);
- assert.equal(harness.getState().minStockThreshold,4,'opening the review dialog must not commit a value');
- harness.el('confirmPendingSaveBtn').handlers.click();
- assert.equal(harness.getState().minStockThreshold,9,'the explicit final approval must commit the draft');
+test('a single save action writes immediately; no review or discard phase is required',()=>{
+ const harness=createHarness({stock:[],orders:[],procurements:[],customers:[],minStockThreshold:4},new Date('2026-12-19T12:00:00Z'),{autoConfirmSaves:false});
+ const field=harness.el('alertProductMin'); field.value='9'; field.handlers.change({target:field});
+ assert.equal(harness.getState().minStockThreshold,9,'one explicit save action must persist to the primary local state');
+ assert.equal(harness.el('toast').textContent.includes('kaydedildi'),false,'saving must not leave the user waiting for a second approval step');
 });
-test('discarding a reviewed draft restores the last committed value',()=>{
+
+test('supplier advance is automatically offset against the next same-supplier procurement without changing FIFO cost',()=>{
  const harness=createHarness({
-  stock:[],orders:[],procurements:[],customers:[],minStockThreshold:4
- },new Date('2026-12-19T12:00:00Z'),{autoConfirmSaves:false});
- const field=harness.el('alertProductMin');
- field.value='12';
- field.handlers.change({target:field});
- assert.equal(harness.getState().minStockThreshold,4);
- harness.el('reviewPendingSaveBtn').handlers.click();
- harness.el('discardReviewedChangesBtn').handlers.click();
- assert.equal(harness.getState().minStockThreshold,4,'cancel must preserve the prior committed value');
+  stock:[],orders:[],customers:[],
+  procurements:[
+   {id:'advance-mehmet',supplier:'Mehmet Kaya',supplierAdvanceRecipient:'Mehmet Kaya',supplierAdvanceAmount:5000,supplierAdvanceConfirmed:true,supplierAdvanceNote:'Bilinçli fazla ödeme',product:'Zeytinyağı',qty:10,goodsCost:2000,shipCost:0,pkgCost:0,supplierPaidAmount:2000,procurementDate:'2026-12-01'},
+   {id:'advance-other',supplier:'Başka Tedarikçi',supplierAdvanceRecipient:'Başka Tedarikçi',supplierAdvanceAmount:9000,supplierAdvanceConfirmed:true,supplierAdvanceNote:'Başka tedarikçi avansı',product:'Zeytinyağı',qty:10,goodsCost:2000,shipCost:0,pkgCost:0,supplierPaidAmount:2000,procurementDate:'2026-12-02'}
+  ]
+ });
+ harness.el('procProduct').value='Zeytinyağı'; harness.el('procQty').value='10';
+ harness.el('procUnitGoodsCost').value='1200'; harness.el('procGoodsCost').value='12000';
+ harness.el('procShipCost').value='70'; harness.el('procPkgCost').value='0';
+ harness.el('procSupplier').value='Mehmet   Kaya'; harness.el('procPaid').value='0';
+ harness.el('procAdvance').value='0'; harness.el('procAdvanceNote').value='';
+ harness.el('procForm').handlers.submit({preventDefault(){},target:harness.el('procForm')});
+ let state=harness.getState();
+ assert.equal(state.procurements.length,3);
+ const next=state.procurements.find(p=>p.supplier==='Mehmet   Kaya');
+ assert.ok(next,'new procurement must be created for the selected supplier');
+ assert.equal(next.supplierAdvanceAppliedAmount,5000);
+ assert.equal(next.supplierAdvanceApplications.length,1);
+ assert.equal(next.supplierAdvanceApplications[0].sourceProcurementId,'advance-mehmet');
+ assert.equal(next.supplierPaidAmount,0);
+ assert.equal(state.stock.find(x=>x.procurementId===next.id).cost,1207,'stock cost must include goods and freight only, not subtract the advance');
+ assert.equal(state.procurements.find(p=>p.id==='advance-other').supplierAdvanceAmount,9000,'other supplier advance must remain untouched');
+ // The remaining balance from the source is zero; a second procurement cannot reuse it.
+ harness.el('procQty').value='10'; harness.el('procGoodsCost').value='2000'; harness.el('procUnitGoodsCost').value='200';
+ harness.el('procSupplier').value='Mehmet Kaya'; harness.el('procPaid').value='0';
+ harness.el('procForm').handlers.submit({preventDefault(){},target:harness.el('procForm')});
+ state=harness.getState();
+ const later=state.procurements.find(p=>p.id!==next.id&&p.supplier==='Mehmet Kaya');
+ assert.ok(later); assert.equal(later.supplierAdvanceAppliedAmount,0,'the source advance must not be applied twice');
+ assert.equal(state.procurements.find(p=>p.id==='advance-mehmet').supplierAdvanceAmount,5000,'source historical amount is immutable');
+ // Deleting a source with an outstanding application is blocked.
+ harness.el('procTableBody').handlers.click({target:{dataset:{delProc:'advance-mehmet'}}});
+ assert.ok(harness.getState().procurements.some(p=>p.id==='advance-mehmet'),'a consumed advance source cannot be deleted');
+});
+
+test('invalid partial receipt above the order total is rejected without changing stock or orders',()=>{
+ const harness=createHarness({stock:[{id:'oil-batch',name:'Yağ partisi',category:'Zeytinyağı',qty:10,cost:200}],pkgStock:{'5L Teneke':10},pkgCosts:{'5L Teneke':145},orders:[],procurements:[],customers:[]});
+ harness.el('orderCustomer').value='Geçersiz Kısmi Tahsilat';
+ harness.el('orderPayment').value='Kısmen Ödendi';
+ harness.el('orderCollectedAmount').value='999999';
+ const before=harness.getState();
+ harness.el('orderForm').handlers.submit({preventDefault(){}});
+ const after=harness.getState();
+ assert.equal(after.orders.length,0,'invalid partial payment must not create an order');
+ assert.equal(after.stock[0].qty,before.stock[0].qty,'invalid partial payment must not alter FIFO stock');
 });

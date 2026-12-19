@@ -1965,3 +1965,34 @@ test('confirmed legacy supplier overpayment is accepted as advance and offset ex
  assert.equal(report.supplierDebt,8800);
  assert.equal(audit.counts.high,0,'a confirmed overpayment matching the advance must not be flagged as an invalid supplier overpayment: '+audit.issues.filter(x=>x.severity==='high').map(x=>x.message).join(' | '));
 });
+
+
+test('the current Mehmet Kaya live-record shape keeps its 1,200 TL advance available and audit-clean',()=>{
+ const state={
+  stock:[],orders:[],customers:[],operatingExpenses:[],wasteLogs:[],consignments:[],
+  procurements:[{
+   id:'p_1797211435143',
+   supplier:'Mehmet Kaya',
+   product:'Zeytinyağı',
+   qty:530,
+   goodsCost:74200,
+   shipCost:3800,
+   pkgCost:7800,
+   paidAmount:87000,
+   supplierPaidAmount:74200,
+   supplierAdvanceAmount:1200,
+   supplierAdvanceRecipient:'Mehmet Kaya',
+   supplierAdvanceConfirmed:true,
+   supplierAdvanceNote:'Kullanıcı tarafından bilinçli yapılan fazla ödeme; ayrı avans/alacak bakiyesi olarak takip edilecek.',
+   procurementDate:'2026-12-14'
+  }]
+ };
+ const Analytics=require('../analytics-engine.js');
+ const report=Analytics.compute(state,{period:'all'});
+ const audit=Analytics.audit(state,report);
+ assert.equal(report.supplierAdvanceTotal,1200);
+ assert.equal(report.supplierAdvanceAppliedTotal,0);
+ assert.equal(report.supplierDebt,0);
+ assert.equal(audit.counts.high,0,'the current supplier overpayment must reconcile to the confirmed advance: '+audit.issues.filter(x=>x.severity==='high').map(x=>x.message).join(' | '));
+ assert.equal(audit.counts.medium,0,'the confirmed live source record must not create medium-severity audit findings: '+audit.issues.filter(x=>x.severity==='medium').map(x=>x.message).join(' | '));
+});

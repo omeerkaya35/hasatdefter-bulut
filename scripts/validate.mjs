@@ -91,12 +91,24 @@ assert.match(read('.github/workflows/firebase-hosting.yml'), /node --test tests\
 
 console.log(`HasatDefter validation passed: ${inlineScripts.length} inline script(s), ${ids.length} unique IDs, ${shellAssets.length} app-shell assets.`);
 
-assert.doesNotMatch(html, /pendingSaveBar|pendingSaveReviewModal|pendingWriteOriginal|pendingWriteSnapshot|pendingWriteAction|confirmPendingSaveBtn|discardPendingWrite/, 'Staged draft, review and discard workflow must be removed');
-assert.match(html, /function saveState\(\)/, 'Save must persist directly to the primary local state');
-assert.match(html, /localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(state\)\)/, 'Direct save must persist state locally');
-assert.match(html, /scheduleSave\(\)/, 'Direct save must schedule cloud synchronization');
-assert.doesNotMatch(html, /__hasatTestMode === true && window\.__hasatAutoConfirmSaves === true/, 'Production persistence must not depend on a draft confirmation bypass');
-assert.match(html, /id="procAdvance"/, 'Procurement must have a separate next-purchase supplier advance field');
+assert.match(html, /id="pendingSaveReviewModal"/, 'All record changes must wait for a final review and confirmation');
+assert.match(html, /Onayla ve kaydet/, 'Review dialog must expose an explicit final confirmation');
+assert.match(html, /pendingWriteOriginal/, 'The last committed state must be retained for rollback');
+assert.match(html, /protectLocalChanges/, 'Cloud refreshes must not overwrite a pending local review');
+assert.match(html, /id="procAdvance"/, 'Procurement must have a separate supplier advance field');
+assert.match(html, /supplierAdvanceAmount/, 'Supplier advances must be represented independently of payable debt');
+assert.match(analytics, /supplierAdvanceTotal/, 'Analytics must total supplier advances separately');
+
+assert.match(html, /__hasatTestMode === true && window\.__hasatAutoConfirmSaves === true/, 'Auto-confirm must be isolated to the explicit test harness and unavailable in production');
+assert.match(html, /key:'weeklyClosings'/, 'Weekly closing records must be included in the final review diff');
+assert.match(html, /key:'customerGroups'/, 'Customer group changes must be included in the final review diff');
+assert.match(html, /key:'stockAuditIssues'/, 'Stock audit record changes must be included in the final review diff');
+assert.match(html, /function pendingNestedArrayText/, 'Nested order lines and stock movements must be shown in the review diff');
+assert.match(html, /pendingWriteAction.includes\('güncelle'\)\?'Güncelle'/, 'Update confirmations must use the explicit Güncelle action');
+assert.match(html, /return 'Kaydet';/, 'Unclassified business data changes must still require an explicit Kaydet confirmation');
+for (const formId of ['orderForm','procForm','wasteForm','consForm','costPackageForm','operatingExpenseForm','customerForm','reminderForm','taskForm','pkgAddForm','groupForm']) {
+  assert.match(html, new RegExp("id==='" + formId + "'"), formId + ' must map to a final confirmation action');
+}
 assert.match(html, /supplierAdvanceApplications/, 'Every consumed advance must retain a source application ledger');
 assert.match(html, /supplierAdvanceAppliedAmount/, 'Procurement must retain the applied advance total');
 assert.match(html, /function buildSupplierAdvanceApplications/, 'Supplier advances must be applied by supplier and source balance');

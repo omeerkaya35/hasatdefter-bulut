@@ -71,6 +71,7 @@ A(state.procurements).forEach((p,i)=>{
   issues.push(['medium','FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor: '+label+' · fark '+fmtAudit(Math.abs(difference))]);
  }
 });
+inventoryLedgerUnknownProducts.forEach(name=>issues.push(['medium','FIFO stok hareketleri eksik: '+name+' ürününde en az bir eski kayıt parti bazında izlenemiyor; stok miktarı tam olarak doğrulanamadı.']));
 d.procurements.forEach((p,i)=>{if(N(p.qty)<=0)issues.push(['high','Geçersiz tedarik miktarı: '+(p.product||i)]);if(N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost)<0)issues.push(['high','Negatif tedarik tutarı: '+(p.product||i)]);});
 const procurementIds=new Set(),procurementById=new Map(A(state.procurements).map(p=>[String(p&&p.id||''),p])),advanceUse=new Map();
 A(state.procurements).forEach((p,i)=>{

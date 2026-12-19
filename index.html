@@ -5373,13 +5373,25 @@
       host.innerHTML=groups.map((g,i)=>'<details class="rounded-xl border border-[#e5eae3] bg-white overflow-hidden"><summary class="cursor-pointer list-none flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-[#f8faf7]"><span class="font-semibold text-sm">'+escapeHtml(g.name)+'</span><span class="flex items-center gap-2"><span class="text-xs text-[#849087]">'+g.questions.length+' analiz</span><span class="text-[#849087]">⌄</span></span></summary><div class="px-3 pb-3 grid grid-cols-1 md:grid-cols-2 gap-2">'+g.questions.map(q=>'<button type="button" data-analysis-question="'+escapeHtml(q)+'" class="text-left text-sm px-3 py-3 rounded-lg border border-[#edf0eb] hover:border-[#b9cbb9] hover:bg-[#f5f8f4]">'+escapeHtml(q)+'<span class="block text-[11px] text-[#8a948c] mt-1">Analizi çalıştır →</span></button>').join('')+'</div></details>').join('')||'<p class="text-sm text-[#69766d] py-3">Aramanızla eşleşen analiz bulunamadı.</p>';
     }
     function analyticsMoney(v){return fmtTRY(v);}
-    function showAnalyticsAnswer(question){
-      const box=document.getElementById('analysisAnswer');if(!box)return;
+    function showAnalyticsAnswer(question, anchorButton){
+      document.querySelectorAll('[data-analysis-answer-inline]').forEach(node=>node.remove());
+      document.querySelectorAll('#analysisQuestionGroups [data-analysis-question][aria-expanded="true"]').forEach(node=>node.setAttribute('aria-expanded','false'));
+      const globalAnswer=document.getElementById('analysisAnswer');
+      const inlineAnchor=!!anchorButton&&typeof anchorButton.insertAdjacentElement==='function';
+      const box=inlineAnchor?document.createElement('div'):globalAnswer;
+      if(!box)return;
+      if(inlineAnchor){
+        globalAnswer?.classList.add('hidden');
+        box.dataset.analysisAnswerInline='true';
+        box.className='col-span-full rounded-xl border border-[#dce5dc] bg-[#f7f9f6] p-4 text-sm leading-6 text-[#334638] whitespace-pre-wrap';
+        anchorButton.insertAdjacentElement('afterend',box);
+        anchorButton.setAttribute('aria-expanded','true');
+      }
       let catalogText='';
       try{catalogText=answerCatalogQuestion(question)||'';}catch(e){console.error('Catalog route failed',e);}
       const unverified='Bu analiz sorusunun hesaplama yöntemi henüz çapraz doğrulanmadı.';
       if(catalogText&&!catalogText.toLocaleLowerCase('tr').includes(unverified.toLocaleLowerCase('tr'))){
-        box.classList.remove('hidden');box.textContent=catalogText;box.scrollIntoView({behavior:'smooth',block:'nearest'});return;
+        box.classList.remove('hidden');box.textContent=catalogText;return;
       }
       // The catalog's unverified sentinel means "not handled here", not "unsupported".
       // Let the cross-checked analytics engine answer its explicitly supported questions.
@@ -5389,7 +5401,7 @@
       box.classList.remove('hidden');
       const quality=result.dataQuality||{},warnings=Array.isArray(result.warnings)?result.warnings:[];
       box.textContent=(result.title||question)+'\\n'+(result.value||'—')+'\\n\\n'+(result.detail||catalogText||'')+'\\n\\nHesaplama: '+(result.formula||'Kayıtlı analiz kuralı')+'\\nSoru eşleşmesi: %'+Math.round((Number(result.confidence)||0)*100)+' · Veri kalitesi: '+(quality.health==='good'?'Temel kontroller temiz':quality.health==='attention'?'İnceleme gerekli':quality.health==='risk'?'Kritik tutarsızlık':'Kontrol edilmedi')+'\\nKapsam: '+(result.basis||'Uygulama kayıtları')+' · Dönem: '+(result.period||'all')+' · Durum: '+(statusLabel[result.status]||'Bilgi')+(warnings.length?'\\n\\nKontrol notları:\\n• '+warnings.join('\\n• '):'');
-      box.scrollIntoView({behavior:'smooth',block:'nearest'});
+      
     }
 
     document.addEventListener('click',event=>{
@@ -5507,9 +5519,9 @@
       const pf=document.getElementById('costPackageForm');if(pf&&!pf.dataset.bound){pf.dataset.bound='1';pf.addEventListener('submit',e=>{e.preventDefault();const name=pkg.value,date=document.getElementById('costPackageDate').value,qty=Number(document.getElementById('costPackageQty').value),unitPrice=Number(document.getElementById('costPackageUnitPrice').value);if(!name||!date||qty<=0||unitPrice<=0)return showToast('Ambalaj bilgilerini kontrol edin.');const prev=structuredClone(state),oldQty=Number(state.pkgStock[name])||0,oldCost=Number(state.pkgCosts[name])||0;state.packagingPurchases=state.packagingPurchases||[];state.packagingPurchases.push({id:'pkg_'+Date.now(),name,date,qty,unitPrice,total:qty*unitPrice});state.pkgStock[name]=oldQty+qty;state.pkgCosts[name]=Number(((oldQty*oldCost+qty*unitPrice)/(oldQty+qty)).toFixed(4));if(!saveState()){state=prev;return;}pf.reset();document.getElementById('costPackageDate').value=today;renderAll();renderCostManagement();showToast('Ambalaj alımı kaydedildi.');});}
       const ef=document.getElementById('operatingExpenseForm');if(ef&&!ef.dataset.bound){ef.dataset.bound='1';ef.addEventListener('submit',e=>{e.preventDefault();const date=document.getElementById('operatingExpenseDate').value,name=document.getElementById('operatingExpenseName').value.trim(),amount=Number(document.getElementById('operatingExpenseAmount').value),note=document.getElementById('operatingExpenseNote').value.trim();if(!date||!name||amount<=0)return showToast('Gider bilgilerini kontrol edin.');const prev=structuredClone(state);state.operatingExpenses=state.operatingExpenses||[];state.operatingExpenses.push({id:'expense_'+Date.now(),date,name,amount,note});if(!saveState()){state=prev;return;}ef.reset();document.getElementById('operatingExpenseDate').value=today;renderAll();renderCostManagement();showToast('Gider kaydedildi.');});}
     }
-    document.getElementById('analysisQuestionGroups').addEventListener('click',e=>{const b=e.target.closest('[data-analysis-question]');if(b)showAnalyticsAnswer(b.dataset.analysisQuestion);});
+    document.getElementById('analysisQuestionGroups').addEventListener('click',e=>{const b=e.target.closest('[data-analysis-question]');if(b)showAnalyticsAnswer(b.dataset.analysisQuestion,b);});
     document.getElementById('analyticsAskForm').addEventListener('submit',e=>{e.preventDefault();const q=document.getElementById('analyticsAskInput').value.trim();if(q)showAnalyticsAnswer(q);});
-    document.getElementById('analysisPeriod').addEventListener('change',()=>{renderAnalyticsCenter();const box=document.getElementById('analysisAnswer');if(box)box.classList.add('hidden');});
+    document.getElementById('analysisPeriod').addEventListener('change',()=>{renderAnalyticsCenter();const box=document.getElementById('analysisAnswer');if(box)box.classList.add('hidden');document.querySelectorAll('[data-analysis-answer-inline]').forEach(node=>node.remove());});
 
     document.getElementById('analysisQuestionSearch').addEventListener('input',renderAnalysisQuestions);
     function answerAdvisorQuestion(q) {

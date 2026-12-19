@@ -505,3 +505,33 @@ test('audit does not infer stock movement when a legacy waste record lacks a bat
  });
  assert.doesNotMatch(d.audit.issues.map(x=>x.message).join(' '),/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
 });
+
+
+test('confirmed supplier advance is tracked separately from supplier debt and procurement cost',()=>{
+ const state={orders:[],stock:[],procurements:[{
+  id:'p-overpaid',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:530,
+  goodsCost:74200,shipCost:3800,pkgCost:7800,paidAmount:87000,
+  supplierPaidAmount:74200,supplierAdvanceAmount:1200,
+  supplierAdvanceRecipient:'Mehmet Kaya',
+  supplierAdvanceNote:'Kullanıcı tarafından bilinçli fazla ödeme olarak teyit edildi.',
+  supplierAdvanceConfirmed:true
+ }]};
+ const d=Analytics.compute(state);
+ const messages=d.audit.issues.map(x=>x.message).join(' ');
+ assert.equal(d.supplierDebt,0);
+ assert.equal(d.supplierAdvanceTotal,1200);
+ assert.doesNotMatch(messages,/Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor/);
+ assert.doesNotMatch(messages,/Kayıtlı fazla ödeme ile teyitli tedarikçi avansı uyuşmuyor/);
+ const answer=Analytics.answer('Tedarikçi avanslarımın toplamı ne kadar?',state);
+ assert.equal(answer.status,'ok');
+ assert.match(answer.value,/1\.200/);
+ assert.match(answer.detail,/Mehmet Kaya/);
+});
+test('unconfirmed procurement overpayment remains an audit finding',()=>{
+ const d=Analytics.compute({orders:[],stock:[],procurements:[{
+  id:'p-unconfirmed',supplier:'Tedarikçi A',product:'Zeytinyağı',qty:10,
+  goodsCost:1000,shipCost:100,pkgCost:0,paidAmount:1200,
+  supplierPaidAmount:0
+ }]});
+ assert.match(d.audit.issues.map(x=>x.message).join(' '),/Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor/);
+});

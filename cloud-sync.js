@@ -10,7 +10,8 @@
     key: 'sb_publishable_CNwuwOfxz62Is6PAl0YMUA_tsOq9vYq',
     table: 'hasat_user_state',
     rpc: 'save_hasat_state',
-    authStorageKey: 'hasatdefter-auth-v1'
+    authStorageKey: 'hasatdefter-auth-v1',
+    localDirtyMarkerKey: 'hasatdefter_bulut_v1_cloud_dirty'
   });
 
   function create(options) {
@@ -33,6 +34,20 @@
     const applyState = typeof opts.applyState === 'function' ? opts.applyState : () => {};
     const onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : () => {};
     const onUser = typeof opts.onUser === 'function' ? opts.onUser : () => {};
+    let dirtyStorage = opts.storage || null;
+    if (!dirtyStorage) {
+      try { if (typeof localStorage !== 'undefined') dirtyStorage = localStorage; } catch (_) {}
+    }
+    const dirtyMarkerKey = String(opts.dirtyMarkerKey || CONFIG.localDirtyMarkerKey);
+    function readDirtyMarker() {
+      try { return !!dirtyStorage && dirtyStorage.getItem(dirtyMarkerKey) === '1'; } catch (_) { return false; }
+    }
+    function writeDirtyMarker() {
+      try { if (dirtyStorage) dirtyStorage.setItem(dirtyMarkerKey, '1'); } catch (_) {}
+    }
+    function clearDirtyMarker() {
+      try { if (dirtyStorage) dirtyStorage.removeItem(dirtyMarkerKey); } catch (_) {}
+    }
     let user = null;
     let revision = 0;
     let channel = null;
@@ -43,8 +58,8 @@
     let handledUserId = null;
     let sessionInitialized = false;
     let cloudInitialized = false;
-    // Local edits remain protected until the matching cloud revision accepts them.
-    let localDirty = false;
+    // Local edits remain protected across reloads until the matching cloud revision accepts them.
+    let localDirty = readDirtyMarker();
     let localChangeVersion = 0;
     // Every account transition invalidates pending reads, writes and realtime callbacks.
     let sessionEpoch = 0;
@@ -211,7 +226,10 @@
       const saved = Array.isArray(data) ? data[0] : data;
       if (saved && saved.revision !== undefined) revision = Number(saved.revision) || revision;
       cloudInitialized = true;
-      if (localChangeVersion === savingVersion) localDirty = false;
+      if (localChangeVersion === savingVersion) {
+        localDirty = false;
+        clearDirtyMarker();
+      }
       publishStatus(localDirty ? 'syncing' : 'connected',
         localDirty ? 'Yeni yerel değişiklikler sıraya alındı.' : 'Tüm değişiklikler buluta kaydedildi.');
       return saved;
@@ -254,6 +272,7 @@
       if (applyingRemote || disposed) return;
       localDirty = true;
       localChangeVersion += 1;
+      writeDirtyMarker();
       if (!user || !cloudInitialized) return;
       clearPendingSave();
       const epoch = sessionEpoch;
@@ -281,12 +300,8 @@
       const epoch = sessionEpoch;
       clearPendingSave();
       stopRealtime();
-      // Discard dirty bookkeeping only when leaving an authenticated account.
-      // Unsaved edits made while signed out must survive the first cloud login.
-      if (currentUserId && currentUserId !== nextUserId) {
-        localDirty = false;
-        localChangeVersion = 0;
-      }
+      // Never discard a pending local-edit marker on sign-out or account switch.
+      // The next session must resolve it instead of overwriting the local snapshot.
       user = nextUser;
       handledUserId = nextUserId;
       revision = 0;

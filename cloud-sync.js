@@ -60,6 +60,7 @@
     let cloudInitialized = false;
     // Local edits remain protected across reloads until the matching cloud revision accepts them.
     let localDirty = readDirtyMarker();
+    let localProtection = false;
     let localChangeVersion = 0;
     // Every account transition invalidates pending reads, writes and realtime callbacks.
     let sessionEpoch = 0;
@@ -115,8 +116,8 @@
       // A local edit made while the cloud read was pending must not be replaced
       // by the snapshot that just arrived. Keep the cloud read-only until the
       // user resolves the conflict; never silently discard the local state.
-      if (localDirty) {
-        publishStatus('conflict', 'Bu cihazda kaydedilmemiş değişiklik var. Bulut verisi yüklenmedi; yerel kayıt korundu.');
+      if (localDirty || localProtection) {
+        publishStatus('conflict', 'Bu cihazda onay bekleyen veya buluta kaydedilmemiş değişiklik var. Bulut verisi yüklenmedi; yerel kayıt korundu.');
         return false;
       }
 
@@ -165,8 +166,8 @@
           }
           // A peer update must not overwrite edits that have not yet been
           // accepted by the revision-checked save RPC.
-          if (localDirty) {
-            publishStatus('conflict', 'Başka cihazda yeni kayıt var. Bu cihazdaki kaydedilmemiş değişiklikler korundu; eşitleme durduruldu.');
+          if (localDirty || localProtection) {
+            publishStatus('conflict', 'Başka cihazda yeni kayıt var. Bu cihazdaki onay bekleyen/kaydedilmemiş değişiklikler korundu; eşitleme durduruldu.');
             return;
           }
           applyingRemote = true;
@@ -268,6 +269,15 @@
       saveTimer = null;
     }
 
+    function protectLocalChanges() {
+      if (disposed || applyingRemote) return;
+      localProtection = true;
+    }
+
+    function releaseLocalProtection() {
+      localProtection = false;
+    }
+
     function scheduleSave() {
       if (applyingRemote || disposed) return;
       localDirty = true;
@@ -367,6 +377,7 @@
 
     function dispose() {
       disposed = true;
+      localProtection = false;
       sessionEpoch += 1;
       user = null;
       cloudInitialized = false;
@@ -383,6 +394,8 @@
       scheduleSave,
       syncNow,
       dispose,
+      protectLocalChanges,
+      releaseLocalProtection,
       isSignedIn: () => !!user,
       getUser: () => user,
       getRevision: () => revision

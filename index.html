@@ -1291,10 +1291,9 @@
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Üreticiye Ödenen (₺)</label>
             <input id="procPaid" type="number" step="0.01" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /><p class="text-[11px] text-[#69766d] mt-1">Yalnızca ham ürün bedeline karşılık üreticiye yapılan ödeme. Nakliye ve nakliye ambalajı bu borca dahil değildir.</p>
           </div>
-          <div>
-            <label class="block text-xs font-medium text-[#4b5249] mb-1">Vade Tarihi</label>
-            <input id="procDueDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-          </div>
+          <div><label class="block text-xs font-medium text-[#4b5249] mb-1">Tedarikçi Avansı / Fazla Ödeme (₺)</label><input id="procAdvance" type="number" step="0.01" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /><p class="text-[11px] text-[#69766d] mt-1">Alım toplamını aşan ve sonraki alımlara mahsup edilecek bilinçli ödeme.</p></div>
+          <div><label class="block text-xs font-medium text-[#4b5249] mb-1">Avans Açıklaması</label><input id="procAdvanceNote" type="text" maxlength="180" placeholder="Örn. Gelecek alıma mahsup edilecek" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></div>
+          <div><label class="block text-xs font-medium text-[#4b5249] mb-1">Vade Tarihi</label><input id="procDueDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></div>
           <div class="flex items-end sm:col-span-2 lg:col-span-3">
             <button type="submit" class="w-full py-2 px-4 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Tedarik Kaydet (FIFO)</button>
           </div>
@@ -2043,7 +2042,8 @@
       }, 0);
       const wasteLoss = (state.wasteLogs || []).reduce((a, w) => a + (Number(w.costImpact) || 0), 0);
       const legacyProcurementBalance = (state.procurements || []).reduce((sum, p) => sum + getLegacyUnallocatedBalance(p), 0);
-      document.getElementById('kpiStockMeta').textContent = `${state.stock.length} kayıt · Teyitli üretici borcu: ${fmtTRY(supplierDebt)} · Eski kayıt bakiyesi (teyit gerekli): ${fmtTRY(legacyProcurementBalance)}`;
+      const supplierAdvanceTotal = (state.procurements || []).reduce((sum, p) => sum + getSupplierAdvance(p), 0);
+      document.getElementById('kpiStockMeta').textContent = `${state.stock.length} kayıt · Üretici borcu: ${fmtTRY(supplierDebt)} · Tedarikçi avansı: ${fmtTRY(supplierAdvanceTotal)} · Eski kayıt bakiyesi: ${fmtTRY(legacyProcurementBalance)}`;
       const actualMetrics = HasatLogic.calculateSalesFinancials(
         state.orders || [], state.operatingExpenses || [], state.wasteLogs || []
       );
@@ -4382,6 +4382,7 @@
         // paidAmount means the amount paid directly to the raw-product supplier.
         // Logistics expenses are included in stock cost, but not in supplier debt.
         const supplierDebt = getSupplierPayable(p);
+        const supplierAdvance = getSupplierAdvance(p);
         const hasExplicitSupplierPayment = Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount');
         const unit = p.qty > 0 ? total / p.qty : 0;
         const batch = (state.stock || []).find(item => item.id === p.stockBatchId);
@@ -4408,8 +4409,10 @@
                   <div>Nakliye gideri: ${fmtTRY(p.shipCost)}</div>
                   <div>Nakliye ambalajı: ${fmtTRY(p.pkgCost)}</div>
                   <div>Toplam edinim maliyeti: <strong>${fmtTRY(total)}</strong></div>
-                  <div>${hasExplicitSupplierPayment ? "Üreticiye ödenen" : "Eski kayıtta genel ödeme"}: ${fmtTRY(hasExplicitSupplierPayment ? p.supplierPaidAmount : p.paidAmount)}</div>
-                  <div>${hasExplicitSupplierPayment ? 'Üreticiye kalan borç' : 'Eski kayıt bakiyesi (üretici borcu olarak doğrulanmadı)'}: <strong class="text-amberwarm-700">${fmtTRY(hasExplicitSupplierPayment ? supplierDebt : getLegacyUnallocatedBalance(p))}</strong></div>
+                  <div>${hasExplicitSupplierPayment ? "Ham ürün için üreticiye ayrılan ödeme" : "Eski kayıtta genel ödeme"}: ${fmtTRY(hasExplicitSupplierPayment ? p.supplierPaidAmount : p.paidAmount)}</div>
+                  ${p.paidAmount!==null&&p.paidAmount!==undefined&&Number(p.paidAmount)>0?'<div>Toplam kayıtlı ödeme: <strong>'+fmtTRY(p.paidAmount)+'</strong></div>':''}
+                  <div>${hasExplicitSupplierPayment ? 'Üreticiye kalan ham ürün borcu' : 'Eski kayıt bakiyesi (üretici borcu olarak doğrulanmadı)'}: <strong class="text-amberwarm-700">${fmtTRY(hasExplicitSupplierPayment ? supplierDebt : getLegacyUnallocatedBalance(p))}</strong></div>
+                  ${supplierAdvance>0?'<div class="rounded-lg border border-[#d8e6d9] bg-[#f0f6f0] p-2 text-[#315d3a]"><div class="font-bold">Teyitli tedarikçi avansı / fazla ödeme: '+fmtTRY(supplierAdvance)+'</div><div>Alıcı: '+escapeHtml(p.supplierAdvanceRecipient||p.supplier||'Tedarikçi')+'</div><div class="text-xs mt-1">'+escapeHtml(p.supplierAdvanceNote||'Kullanıcı tarafından bilinçli fazla ödeme olarak teyit edildi.')+'</div></div>':''}
                   ${hasExplicitSupplierPayment ? "" : '<div class="text-amberwarm-700">Önceki ödeme alanı ham ürün ve lojistik giderlerini birlikte kapsayabiliyordu. Bu tutar üretici borcuna dahil edilmedi; ödeme dağılımı teyit edilmelidir.</div>'}
                   <div>Parti birim maliyeti (lojistik dahil): ${fmtTRY(unit)} / kg</div>
                 </div>
@@ -4420,7 +4423,7 @@
             <td class="py-3 px-3 text-right">${fmtTRY(p.shipCost)}</td>
             <td class="py-3 px-3 text-right">${fmtTRY(p.pkgCost)}</td>
             <td class="py-3 px-3 text-right font-semibold">${fmtTRY(total)}</td>
-            <td class="py-3 px-3 text-right ${supplierDebt > 0 ? 'text-amberwarm-700 font-semibold' : 'text-olive-800'}">${fmtTRY(hasExplicitSupplierPayment ? supplierDebt : getLegacyUnallocatedBalance(p))}${hasExplicitSupplierPayment ? '' : ' · teyit gerekli'}</td>
+            <td class="py-3 px-3 text-right ${supplierDebt > 0 ? 'text-amberwarm-700 font-semibold' : 'text-olive-800'}"><div>${fmtTRY(hasExplicitSupplierPayment ? supplierDebt : getLegacyUnallocatedBalance(p))}${hasExplicitSupplierPayment ? '' : ' · teyit gerekli'}</div>${supplierAdvance>0?'<div class="mt-1 inline-flex rounded-full bg-[#edf5ed] px-2 py-1 text-[10px] font-bold text-[#356341]">Avans +'+fmtTRY(supplierAdvance)+'</div>':''}</td>
             <td class="py-3 px-3">${escapeHtml(p.dueDate || '-')}</td>
             <td class="py-3 px-3 text-right font-semibold text-olive-800">${fmtTRY(unit)} / kg</td>
             <td class="py-3 pl-3 text-right">
@@ -4530,6 +4533,7 @@
       if (!record || Object.prototype.hasOwnProperty.call(record, 'supplierPaidAmount')) return 0;
       return Math.max(0, procurementTotal(record) - (Number(record.paidAmount) || 0));
     }
+    function getSupplierAdvance(record) { return Math.max(0, Number(record && record.supplierAdvanceAmount) || 0); }
 
     function applyProcurementStockChange(oldRecord, newRecord) {
       // Each new purchase has its own FIFO stock row. Sales consume the oldest rows first.
@@ -4660,12 +4664,15 @@
       const shipCostRaw = String(document.getElementById('procShipCost').value || '').trim();
       const pkgCostRaw = String(document.getElementById('procPkgCost').value || '').trim();
       const supplierPaidRaw = String(document.getElementById('procPaid').value || '').trim();
+      const supplierAdvanceRaw = String(document.getElementById('procAdvance').value || '').trim();
+      const supplierAdvanceNote = String(document.getElementById('procAdvanceNote').value || '').trim();
       const qty = Number(qtyRaw);
       const goodsCost = Number(goodsCostRaw);
       const shipCost = shipCostRaw ? Number(shipCostRaw) : 0;
       const pkgCost = pkgCostRaw ? Number(pkgCostRaw) : 0;
       const supplier = document.getElementById('procSupplier').value.trim() || 'Üretici';
       const supplierPaidAmount = supplierPaidRaw ? Number(supplierPaidRaw) : 0;
+      const supplierAdvanceAmount = supplierAdvanceRaw ? Number(supplierAdvanceRaw) : 0;
       if (!qtyRaw || !Number.isFinite(qty) || qty < 0.5) {
         showToast('Tedarik miktarı en az 0,5 kg olmalı ve geçerli bir sayı olarak girilmelidir.');
         document.getElementById('procQty').focus?.();
@@ -4678,10 +4685,11 @@
       }
       if (!Number.isFinite(shipCost) || shipCost < 0 ||
           !Number.isFinite(pkgCost) || pkgCost < 0 ||
-          !Number.isFinite(supplierPaidAmount) || supplierPaidAmount < 0) {
-        showToast('Nakliye, ambalaj ve üretici ödemesi sıfır veya pozitif, geçerli tutarlar olmalıdır.');
-        return;
+          !Number.isFinite(supplierPaidAmount) || supplierPaidAmount < 0 ||
+          !Number.isFinite(supplierAdvanceAmount) || supplierAdvanceAmount < 0) {
+        showToast('Nakliye, ambalaj, üretici ödemesi ve avans alanları sıfır veya pozitif, geçerli tutarlar olmalıdır.'); return;
       }
+      if (supplierAdvanceAmount > 0 && !supplierAdvanceNote) { showToast('Fazla ödeme / avans kaydı için açıklama girilmelidir.'); document.getElementById('procAdvanceNote').focus?.(); return; }
       if (supplierPaidAmount > goodsCost + 0.005) {
         showToast('Üreticiye yapılan ödeme ham ürün bedelini aşamaz. Nakliye ve ambalaj giderleri ayrı izlenir.');
         return;
@@ -4695,9 +4703,11 @@
       const newRecord = { ...(oldRecord || {}), id: oldRecord ? oldRecord.id : ('p_' + Date.now()), supplier, product, qty, goodsCost, shipCost, pkgCost, dueDate, procurementDate, batchName: batchName || (oldRecord && oldRecord.batchName) || '' };
       // Never reinterpret a legacy generic payment as a supplier payment.
       // A positive amount entered while editing explicitly establishes the new basis.
-      if (!oldRecord || Object.prototype.hasOwnProperty.call(oldRecord, 'supplierPaidAmount') || supplierPaidAmount > 0) {
-        newRecord.supplierPaidAmount = supplierPaidAmount;
-      }
+      if (!oldRecord || Object.prototype.hasOwnProperty.call(oldRecord, 'supplierPaidAmount') || supplierPaidAmount > 0) newRecord.supplierPaidAmount = supplierPaidAmount;
+      newRecord.supplierAdvanceAmount = Number(supplierAdvanceAmount.toFixed(2));
+      newRecord.supplierAdvanceRecipient = supplierAdvanceAmount > 0 ? supplier : '';
+      newRecord.supplierAdvanceNote = supplierAdvanceAmount > 0 ? supplierAdvanceNote : '';
+      newRecord.supplierAdvanceConfirmed = supplierAdvanceAmount > 0;
       if (!applyProcurementStockChange(oldRecord, newRecord)) return;
       if (oldRecord) state.procurements[idx] = newRecord;
       else {
@@ -4716,6 +4726,8 @@
       document.getElementById('procQty').value = '1';
       document.getElementById('procUnitGoodsCost').value = '300';
       document.getElementById('procGoodsCost').value = '300.00';
+      document.getElementById('procAdvance').value = '0';
+      document.getElementById('procAdvanceNote').value = '';
       renderAll();
       renderProcurements();
       renderOrders();
@@ -4736,6 +4748,8 @@
         document.getElementById('procPkgCost').value = String(p.pkgCost || 0);
         document.getElementById('procSupplier').value = p.supplier || '';
         document.getElementById('procPaid').value = String(Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? p.supplierPaidAmount : 0);
+        document.getElementById('procAdvance').value = String(Number(p.supplierAdvanceAmount)||0);
+        document.getElementById('procAdvanceNote').value = p.supplierAdvanceNote || '';
         document.getElementById('procDueDate').value = p.dueDate || '';
         document.getElementById('procDate').value = p.procurementDate || '';
         document.getElementById('procBatchName').value = p.batchName || '';
@@ -5492,6 +5506,9 @@
         goodsCost: Number(p.goodsCost) || 0, shipCost: Number(p.shipCost) || 0,
         pkgCost: Number(p.pkgCost) || 0, paidAmount: Number(p.paidAmount) || 0,
         supplierPaidAmount: Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? Number(p.supplierPaidAmount) || 0 : null,
+        supplierAdvanceAmount: getSupplierAdvance(p),
+        supplierAdvanceRecipient: p.supplierAdvanceRecipient || '',
+        supplierAdvanceNote: p.supplierAdvanceNote || '',
         legacyUnallocatedBalance: getLegacyUnallocatedBalance(p),
         paymentBasis: Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? 'raw-product-only' : 'legacy-all-in-unverified',
         dueDate: p.dueDate || ''

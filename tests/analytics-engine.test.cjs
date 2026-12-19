@@ -533,5 +533,5 @@ test('unconfirmed procurement overpayment remains an audit finding',()=>{
   goodsCost:1000,shipCost:100,pkgCost:0,paidAmount:1200,
   supplierPaidAmount:0
  }]});
- assert.match(d.audit.issues.map(x=>x.message).join(' '),/Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor/);
+ assert.match(d.audit.issues.map(x=>x.message).join(' '),/Kayıtlı fazla ödeme ile teyitli tedarikçi avansı uyuşmuyor/);
 });

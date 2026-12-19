@@ -6015,14 +6015,20 @@
           getState: () => state,
           applyState: (payload, meta) => {
             if (meta && meta.source === 'cloud') {
-              try { localStorage.setItem(`${STORAGE_KEY}_before_cloud_${Date.now()}`, JSON.stringify(state)); } catch (_) {}
+              try {
+                localStorage.setItem(`${STORAGE_KEY}_before_cloud_${Date.now()}`, JSON.stringify(state));
+              } catch (backupError) {
+                console.error('Bulut verisi yüklenmeden önce yerel güvenlik kopyası oluşturulamadı.', backupError);
+                showToast('Yerel güvenlik kopyası oluşturulamadı. Bulut verisi yüklenmedi; mevcut cihaz kaydı korundu.');
+                throw new Error('Yerel güvenlik kopyası oluşturulamadı; bulut verisi yüklenmedi.');
+              }
               if (Number(payload && payload.schemaVersion || 0) < 8) {
                 try {
                   localStorage.setItem(`${STORAGE_KEY}_cloud_payload_before_v8_${Date.now()}`, JSON.stringify(payload || {}));
                 } catch (backupError) {
                   console.error('Bulut verisi için geçiş yedeği oluşturulamadı; güvenli geçiş iptal edildi.', backupError);
                   showToast('Bulut geçiş yedeği oluşturulamadı. Veri güvenliği için eşitleme durduruldu.');
-                  return;
+                  throw new Error('Bulut geçiş yedeği oluşturulamadı; bulut verisi yüklenmedi.');
                 }
               }
             }

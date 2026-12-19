@@ -30,7 +30,7 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
       },
       contains(name) { return this.values.has(name); }
     },
-    addEventListener(type, callback) { this.handlers[type] = callback; },
+    addEventListener(type, callback) { const existing = this.handlers[type]; this.handlers[type] = existing ? (event) => { existing(event); callback(event); } : callback; },
     setAttribute(name, value) { this.attributes[name] = String(value); },
     getAttribute(name) { return this.attributes[name] || null; },
     reset() { this.value = ''; },
@@ -1878,8 +1878,9 @@ test('supplier advance is automatically offset against the next same-supplier pr
  assert.equal(state.stock.find(x=>x.procurementId===next.id).cost,1207,'stock cost must include goods and freight only, not subtract the advance');
  assert.equal(state.procurements.find(p=>p.id==='advance-other').supplierAdvanceAmount,9000,'other supplier advance must remain untouched');
  // The remaining balance from the source is zero; a second procurement cannot reuse it.
- harness.el('procQty').value='10'; harness.el('procGoodsCost').value='2000'; harness.el('procUnitGoodsCost').value='200';
- harness.el('procSupplier').value='Mehmet Kaya'; harness.el('procPaid').value='0';
+ harness.el('procProduct').value='Zeytinyağı'; harness.el('procQty').value='10'; harness.el('procUnitGoodsCost').value='200'; harness.el('procGoodsCost').value='2000';
+ harness.el('procShipCost').value='0'; harness.el('procPkgCost').value='0'; harness.el('procSupplier').value='Mehmet Kaya'; harness.el('procPaid').value='0';
+ harness.el('procAdvance').value='0'; harness.el('procAdvanceNote').value='';
  harness.el('procForm').handlers.submit({preventDefault(){},target:harness.el('procForm')});
  state=harness.getState();
  const later=state.procurements.find(p=>p.id!==next.id&&p.id!=='advance-mehmet'&&p.supplier==='Mehmet Kaya');
@@ -1895,6 +1896,7 @@ test('invalid partial receipt above the order total is rejected without changing
  harness.el('orderCustomer').value='Geçersiz Kısmi Tahsilat';
  harness.el('orderPayment').value='Kısmen Ödendi';
  harness.el('orderCollectedAmount').value='999999';
+ harness.el('orderCollectedAmount').focus=()=>{};
  const before=harness.getState();
  harness.el('orderForm').handlers.submit({preventDefault(){}});
  const after=harness.getState();

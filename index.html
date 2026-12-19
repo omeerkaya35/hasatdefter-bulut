@@ -557,7 +557,37 @@
     #orderForm button[type='submit']:hover, #procForm button[type='submit']:hover, #wasteForm button[type='submit']:hover, #consForm button[type='submit']:hover, #costPackageForm button[type='submit']:hover, #operatingExpenseForm button[type='submit']:hover, #customerForm button[type='submit']:hover, #reminderForm button[type='submit']:hover, #taskForm button[type='submit']:hover, #pkgAddForm button[type='submit']:hover, #groupForm button[type='submit']:hover { filter:brightness(1.06); transform:translateY(-1px); box-shadow:0 13px 24px -13px rgba(35,75,56,.72); }
     #procAdvancePreview { border:1px solid #d8e5d7; border-radius:16px; background:linear-gradient(120deg,#f0f6ef 0%,#fbfdf9 100%); padding:14px 16px; box-shadow:inset 0 1px 0 rgba(255,255,255,.9); }
     @media (prefers-reduced-motion: reduce) { #orderForm *, #procForm *, #wasteForm *, #consForm * { transition:none!important; } }
-  </style>
+  
+    /* Tablet navigation: keep every primary section reachable on touch screens. */
+    @media (min-width:641px) and (max-width:1099px) {
+      header { overflow:visible; }
+      header > div:nth-child(2) {
+        display:block !important; visibility:visible !important; opacity:1 !important;
+        position:relative !important; inset:auto !important;
+        width:100% !important; max-width:none !important;
+        height:auto !important; max-height:none !important;
+        padding:0 16px 12px !important; overflow:visible !important;
+        border:0 !important; box-shadow:none !important;
+        background:transparent !important;
+      }
+      header > div:nth-child(2)::before { content:none !important; display:none !important; }
+      header nav[role="tablist"] {
+        display:flex !important; flex-direction:row !important; flex-wrap:nowrap !important;
+        align-items:center !important; width:max-content !important; min-width:100% !important;
+        gap:5px !important; overflow:visible !important;
+        padding:5px !important; border:1px solid #e0e7dc !important;
+        border-radius:14px !important; background:rgba(234,239,229,.92) !important;
+      }
+      header .tab-btn {
+        display:inline-flex !important; flex:0 0 auto !important;
+        align-items:center !important; justify-content:center !important;
+        width:auto !important; min-width:max-content !important;
+        min-height:44px !important; padding:0 14px !important;
+        white-space:nowrap !important; font-size:13px !important;
+      }
+      header > div:nth-child(2) { overflow-x:auto !important; overflow-y:hidden !important; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
+    }
+</style>
 </head>
 <body class="min-h-screen flex flex-col">
   <!-- Top Bar -->

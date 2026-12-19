@@ -90,3 +90,11 @@ assert.match(read('.github/workflows/firebase-hosting.yml'), /node scripts\/vali
 assert.match(read('.github/workflows/firebase-hosting.yml'), /node --test tests\/\*\.test\.cjs/);
 
 console.log(`HasatDefter validation passed: ${inlineScripts.length} inline script(s), ${ids.length} unique IDs, ${shellAssets.length} app-shell assets.`);
+
+assert.match(html, /id="pendingSaveReviewModal"/, 'All record changes must wait for a final review and confirmation');
+assert.match(html, /Onayla ve kaydet/, 'Review dialog must expose an explicit final confirmation');
+assert.match(html, /pendingWriteOriginal/, 'The last committed state must be retained for rollback');
+assert.match(html, /protectLocalChanges/, 'Cloud refreshes must not overwrite a pending local review');
+assert.match(html, /id="procAdvance"/, 'Procurement must have a separate supplier advance field');
+assert.match(html, /supplierAdvanceAmount/, 'Supplier advances must be represented independently of payable debt');
+assert.match(analytics, /supplierAdvanceTotal/, 'Analytics must total supplier advances separately');

@@ -468,3 +468,40 @@ test('audit detects broken procurement-to-stock links, quantity drift, category 
  assert.match(messages,/kalan miktarı başlangıç miktarını aşıyor/);
  assert.match(messages,/birim maliyeti tedarik kaydıyla uyuşmuyor/);
 });
+
+
+test('audit reconciles remaining FIFO batch stock with order, waste and net consignment movements',()=>{
+ const balanced=Analytics.compute({
+  orders:[{id:'o1',delivery:'Teslim Edildi',saleTotal:100,date:'2026-12-01',stockDeducted:true,
+   lines:[{product:'Zeytinyağı',qty:20,qtyUnit:'L'}],
+   stockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:18.2,cost:10}],pkgCost:0}],
+  wasteLogs:[{product:'Zeytinyağı',stockQty:1,stockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:1,cost:10}]}],
+  consignments:[{product:'Zeytinyağı',sentQty:10,returnedQty:5,
+   stockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:9.1,cost:10}],
+   returnedStockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:4.55,cost:10}]}],
+  procurements:[{id:'p1',product:'Zeytinyağı',qty:100,stockQtyAdded:100,stockBatchId:'b1',goodsCost:1000}],
+  stock:[{id:'b1',category:'Zeytinyağı',name:'Oil lot',qty:75.75,cost:10,procurementId:'p1'}]
+ });
+ assert.doesNotMatch(balanced.audit.issues.map(x=>x.message).join(' '),/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
+});
+test('audit flags an unexplained FIFO remaining-stock variance without mutating stock',()=>{
+ const state={
+  orders:[{id:'o1',delivery:'Teslim Edildi',saleTotal:100,date:'2026-12-01',stockDeducted:true,
+   lines:[{product:'Zeytinyağı',qty:10,qtyUnit:'L'}],
+   stockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:9.1,cost:10}],pkgCost:0}],
+  procurements:[{id:'p1',product:'Zeytinyağı',qty:100,stockQtyAdded:100,stockBatchId:'b1',goodsCost:1000}],
+  stock:[{id:'b1',category:'Zeytinyağı',name:'Oil lot',qty:80,cost:10,procurementId:'p1'}]
+ };
+ const before=state.stock[0].qty;
+ const d=Analytics.compute(state);
+ assert.match(d.audit.issues.map(x=>x.message).join(' '),/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
+ assert.equal(state.stock[0].qty,before,'audit must be read-only');
+});
+test('audit does not infer stock movement when a legacy waste record lacks a batch ledger',()=>{
+ const d=Analytics.compute({
+  wasteLogs:[{product:'Zeytinyağı',qty:1,qtyUnit:'kg',stockQty:1,stockMovements:[]}],
+  procurements:[{id:'p1',product:'Zeytinyağı',qty:100,stockQtyAdded:100,stockBatchId:'b1',goodsCost:1000}],
+  stock:[{id:'b1',category:'Zeytinyağı',name:'Oil lot',qty:98,cost:10,procurementId:'p1'}]
+ });
+ assert.doesNotMatch(d.audit.issues.map(x=>x.message).join(' '),/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
+});

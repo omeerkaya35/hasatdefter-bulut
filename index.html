@@ -4523,7 +4523,7 @@
     }
 
     // Supplier advances reduce a later payable only; they never reduce FIFO stock cost.
-    function supplierNameKey(value) { return String(value || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('tr-TR'); }
+    function supplierNameKey(value) { return String(value || '').trim().replace(/ +/g, ' ').toLocaleLowerCase('tr-TR'); }
     function getSupplierAdvanceApplied(record) { return (Array.isArray(record && record.supplierAdvanceApplications) ? record.supplierAdvanceApplications : []).reduce((sum, app) => sum + Math.max(0, Number(app && app.amount) || 0), 0); }
     function getSupplierAdvanceUsed(record) {
       const sourceId = String(record && record.id || ''); if (!sourceId) return 0;

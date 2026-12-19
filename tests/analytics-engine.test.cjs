@@ -554,3 +554,27 @@ test('confirmed Mehmet Kaya overpayment remains separate from procurement cost a
  assert.equal(state.procurements[0].paidAmount,87000,'historic total cash payment must remain unchanged');
  assert.equal(state.procurements[0].goodsCost+state.procurements[0].shipCost+state.procurements[0].pkgCost+state.procurements[0].supplierAdvanceAmount,87000);
 });
+
+test('supplier advance offsets the next supplier payable but does not reduce procurement spend or add a stock-cost discount',()=>{
+ const state={orders:[],stock:[],procurements:[
+  {id:'advance-source',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:10,goodsCost:10000,shipCost:100,pkgCost:50,supplierPaidAmount:10000,supplierAdvanceAmount:5000,supplierAdvanceRecipient:'Mehmet Kaya',supplierAdvanceConfirmed:true},
+  {id:'next-procurement',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:10,goodsCost:12000,shipCost:70,pkgCost:0,supplierPaidAmount:2000,supplierAdvanceAppliedAmount:5000,supplierAdvanceApplications:[{sourceProcurementId:'advance-source',amount:5000,supplier:'Mehmet Kaya'}]}
+ ]};
+ const d=Analytics.compute(state); const messages=d.audit.issues.map(x=>x.message).join(' ');
+ assert.equal(d.procurementSpend,22220,'advance must not reduce raw or logistics acquisition cost');
+ assert.equal(d.supplierDebt,5000,'new supplier debt must be reduced by cash paid and advance applied');
+ assert.equal(d.supplierAdvanceTotal,0,'source credit must be reduced by the applied amount');
+ assert.equal(d.supplierAdvanceAppliedTotal,5000);
+ assert.doesNotMatch(messages,/avans.+kaynağı bulunamadı|ham ürün bedelini aşıyor|kaynak bakiyesinden fazla kullanılmış/i);
+});
+
+test('audit detects advance overuse and cross-supplier application',()=>{
+ const d=Analytics.compute({orders:[],stock:[],procurements:[
+  {id:'single-source',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:1000,supplierAdvanceAmount:1000,supplierAdvanceRecipient:'Mehmet Kaya',supplierAdvanceConfirmed:true},
+  {id:'first-use',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:0,supplierAdvanceAppliedAmount:800,supplierAdvanceApplications:[{sourceProcurementId:'single-source',amount:800}]},
+  {id:'wrong-use',supplier:'Başka Tedarikçi',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:0,supplierAdvanceAppliedAmount:500,supplierAdvanceApplications:[{sourceProcurementId:'single-source',amount:500}]}
+ ]});
+ const messages=d.audit.issues.map(x=>x.message).join(' ');
+ assert.match(messages,/farklı tedarikçiye mahsup edilmiş/);
+ assert.match(messages,/kaynak bakiyesinden fazla kullanılmış/);
+});

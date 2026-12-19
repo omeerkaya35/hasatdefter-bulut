@@ -1846,13 +1846,22 @@ test('analysis catalog falls through to the verified analytics engine for suppor
 });
 
 
-test('a single save action writes immediately; no review or discard phase is required',()=>{
- const harness=createHarness({stock:[],orders:[],procurements:[],customers:[],minStockThreshold:4},new Date('2026-12-19T12:00:00Z'),{autoConfirmSaves:false});
- const field=harness.el('alertProductMin'); field.value='9'; field.handlers.change({target:field});
- assert.equal(harness.getState().minStockThreshold,9,'one explicit save action must persist to the primary local state');
- assert.equal(harness.el('toast').textContent.includes('kaydedildi'),false,'saving must not leave the user waiting for a second approval step');
-});
+test('user changes remain a draft until reviewed and explicitly confirmed',()=>{
+ const harness=createHarness({
+  stock:[],orders:[],procurements:[],customers:[],minStockThreshold:4
+ },new Date('2026-12-19T12:00:00Z'),{autoConfirmSaves:false});
+ const field=harness.el('alertProductMin');
+ field.value='9';
+ field.handlers.change({target:field});
 
+ assert.equal(harness.getState().minStockThreshold,4,'localStorage must retain the committed value before approval');
+ assert.match(harness.el('pendingSaveSummary').textContent,/1 değişiklik kalemi/);
+ harness.el('reviewPendingSaveBtn').handlers.click();
+ assert.match(harness.el('pendingSaveDiff').innerHTML,/4 → 9/);
+ assert.equal(harness.getState().minStockThreshold,4,'opening the review dialog must not commit a value');
+ harness.el('confirmPendingSaveBtn').handlers.click();
+ assert.equal(harness.getState().minStockThreshold,9,'the explicit final approval must commit the draft');
+});
 test('supplier advance is automatically offset against the next same-supplier procurement without changing FIFO cost',()=>{
  const harness=createHarness({
   stock:[],orders:[],customers:[],

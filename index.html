@@ -4730,7 +4730,7 @@
       const oldApplications = oldRecord && Array.isArray(oldRecord.supplierAdvanceApplications) ? structuredClone(oldRecord.supplierAdvanceApplications) : [];
       const alreadyAppliedToThisPurchase = oldApplications.reduce((sum, app) => sum + Math.max(0, Number(app && app.amount) || 0), 0);
       const advanceAlreadyUsedFromThisSource = oldRecord ? getSupplierAdvanceUsed(oldRecord) : 0;
-      if (oldRecord && advanceAlreadyUsedFromThisSource > 0.005 && supplierNameKey(oldRecord.supplierAdvanceRecipient || oldRecord.supplier) !== supplierNameKey(supplier)) { showToast('Bu tedarikçinin avansından sonraki alımlarda mahsup yapılmış. Avans kaynağının tedarikçisi değiştirilemez.'); return; }
+      if (oldRecord && (getSupplierAdvance(oldRecord) > 0.005 || advanceAlreadyUsedFromThisSource > 0.005) && supplierNameKey(oldRecord.supplierAdvanceRecipient || oldRecord.supplier) !== supplierNameKey(supplier)) { showToast('Bu tedarikçinin avansından sonraki alımlarda mahsup yapılmış. Avans kaynağının tedarikçisi değiştirilemez.'); return; }
       if (oldRecord && supplierAdvanceAmount + 0.005 < advanceAlreadyUsedFromThisSource) { showToast('Bu avansın bir kısmı sonraki alımlarda kullanılmış. Avans tutarı kullanılan toplamın altına indirilemez.'); return; }
       if (supplierPaidAmount + alreadyAppliedToThisPurchase > goodsCost + 0.005) { showToast('Üreticiye nakit ödeme ile mahsup edilen eski avansın toplamı ham ürün bedelini aşamaz.'); return; }
       const advanceApplications = oldRecord ? oldApplications : buildSupplierAdvanceApplications(supplier, Math.max(0, goodsCost - supplierPaidAmount));

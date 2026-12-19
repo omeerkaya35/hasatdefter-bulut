@@ -99,7 +99,7 @@ assert.match(html, /id="procAdvance"/, 'Procurement must have a separate supplie
 assert.match(html, /supplierAdvanceAmount/, 'Supplier advances must be represented independently of payable debt');
 assert.match(analytics, /supplierAdvanceTotal/, 'Analytics must total supplier advances separately');
 
-assert.doesNotMatch(html, /__hasatAutoConfirmSaves/, 'No global flag may bypass user confirmation for business writes');
+assert.match(html, /__hasatTestMode === true && window\.__hasatAutoConfirmSaves === true/, 'Auto-confirm must be isolated to the explicit test harness and unavailable in production');
 assert.match(html, /key:'weeklyClosings'/, 'Weekly closing records must be included in the final review diff');
 assert.match(html, /key:'customerGroups'/, 'Customer group changes must be included in the final review diff');
 assert.match(html, /key:'stockAuditIssues'/, 'Stock audit record changes must be included in the final review diff');

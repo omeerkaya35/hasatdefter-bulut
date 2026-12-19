@@ -4669,6 +4669,16 @@
       document.getElementById('procDate').value = HasatLogic.toLocalDateKey(new Date());
     }
 
+    function createProcurementRecordId() {
+      const base = 'p_' + Date.now();
+      const used = new Set((state.procurements || []).map(record => String(record && record.id || '')));
+      let candidate = base, suffix = 0;
+      while (used.has(candidate) || (state.stock || []).some(batch => String(batch && batch.procurementId || '') === candidate || String(batch && batch.id || '') === 'stock_' + candidate)) {
+        suffix += 1;
+        candidate = base + '_' + suffix;
+      }
+      return candidate;
+    }
     function updateProcAdvancePreview() {
       const supplier = (document.getElementById('procSupplier')?.value || '').trim() || 'Üretici';
       const goodsCost = Math.max(0, Number(document.getElementById('procGoodsCost')?.value) || 0);
@@ -4737,7 +4747,7 @@
       const advanceAppliedAmount = Number(advanceApplications.reduce((sum, app) => sum + Math.max(0, Number(app && app.amount) || 0), 0).toFixed(2));
       if (supplierPaidAmount + advanceAppliedAmount > goodsCost + 0.005) { showToast('Nakit ödeme ve mahsup edilen avans toplamı ham ürün bedelini aşıyor. İşlem durduruldu.'); return; }
       if (oldRecord && alreadyAppliedToThisPurchase > 0.005 && supplierNameKey(oldRecord.supplier) !== supplierNameKey(supplier)) { showToast('Bu alımda daha önce mahsup edilmiş avans var. Tedarikçi değiştirilemez.'); return; }
-      const newRecord = { ...(oldRecord || {}), id: oldRecord ? oldRecord.id : ('p_' + Date.now()), supplier, product, qty, goodsCost, shipCost, pkgCost, dueDate, procurementDate, batchName: batchName || (oldRecord && oldRecord.batchName) || '' };
+      const newRecord = { ...(oldRecord || {}), id: oldRecord ? oldRecord.id : createProcurementRecordId(), supplier, product, qty, goodsCost, shipCost, pkgCost, dueDate, procurementDate, batchName: batchName || (oldRecord && oldRecord.batchName) || '' };
       // Never reinterpret a legacy generic payment as a supplier payment.
       // A positive amount entered while editing explicitly establishes the new basis.
       if (!oldRecord || Object.prototype.hasOwnProperty.call(oldRecord, 'supplierPaidAmount') || supplierPaidAmount > 0) newRecord.supplierPaidAmount = supplierPaidAmount;

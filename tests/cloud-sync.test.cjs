@@ -518,3 +518,55 @@ test('successful revision-checked cloud save clears the persistent local-dirty m
   assert.equal(values.has('hasatdefter_bulut_v1_cloud_dirty'), false);
   sync.dispose();
 });
+
+
+test('pending user review protects local state from realtime snapshots without starting a cloud write', async () => {
+  const fake = makeClient();
+  let state = { stock: [{ id: 'cloud', qty: 12 }] };
+  const applied = [];
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => state,
+    applyState: payload => { applied.push(payload); state = payload; },
+    onStatus: status => statuses.push(status)
+  });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'password');
+  sync.protectLocalChanges();
+  state = { stock: [{ id: 'pending-review', qty: 99 }] };
+  fake.emitRealtime({
+    payload: { stock: [{ id: 'remote-newer', qty: 18 }] },
+    revision: 5,
+    updated_by_device: 'another-device',
+    updated_at: '2026-12-19T00:10:00Z'
+  });
+  assert.equal(state.stock[0].id, 'pending-review');
+  assert.equal(applied.length, 1, 'realtime must not replace a pending local draft');
+  assert.equal(fake.rpcCalls.length, 0, 'review protection must not trigger a write');
+  assert.ok(statuses.some(status => status.state === 'conflict'));
+  sync.releaseLocalProtection();
+  sync.dispose();
+});
+
+test('releasing local review protection allows the next valid remote snapshot', async () => {
+  const fake = makeClient();
+  let state = { stock: [{ id: 'cloud', qty: 12 }] };
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    getState: () => state,
+    applyState: payload => { state = payload; }
+  });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'password');
+  sync.protectLocalChanges();
+  sync.releaseLocalProtection();
+  fake.emitRealtime({
+    payload: { stock: [{ id: 'remote-approved', qty: 20 }] },
+    revision: 5,
+    updated_by_device: 'another-device',
+    updated_at: '2026-12-19T00:11:00Z'
+  });
+  assert.equal(state.stock[0].id, 'remote-approved');
+  sync.dispose();
+});

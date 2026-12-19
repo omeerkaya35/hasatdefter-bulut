@@ -5033,6 +5033,8 @@
       const supplierDebt = procurements.reduce((sum, p) => {
         return sum + getSupplierPayable(p);
       }, 0);
+      const supplierAdvanceTotal = procurements.reduce((sum, p) => sum + getSupplierAdvance(p), 0);
+      const legacyUnallocatedBalance = procurements.reduce((sum, p) => sum + getLegacyUnallocatedBalance(p), 0);
       const wasteCost = wasteLogs.reduce((sum, w) => sum + (Number(w.costImpact)||0), 0);
       const operatingExpenses = Array.isArray(state.operatingExpenses) ? state.operatingExpenses : [];
       const salesFinancials = HasatLogic.calculateSalesFinancials(orders, operatingExpenses, wasteLogs);
@@ -5084,6 +5086,7 @@
       };
       const kpis = { totalRevenue: revenue, totalCollected: collected, openReceivables: receivable, orderCount: orders.length,
         paidOrderCount: paidOrders, deliveredOrderCount: deliveredOrders, procurementTotal, supplierDebt,
+        supplierAdvanceTotal, legacyUnallocatedBalance,
         currentStockValue: stockValue, packagingStockValue: packageValue, wasteGiftSampleCost: wasteCost,
         productRevenueTotal, productRevenueVariance,
         deliveredRevenue: salesFinancials.revenue, salesCost: salesFinancials.salesCost,
@@ -5160,7 +5163,7 @@
         missingCostStock,
         riskFlags: { lowStock, lowPackages, missingCostPackaging, missingCostStock,
           stockAuditIssues: state.stockAuditIssues || [],
-          unpaidOrderCount: orders.length-paidOrders, openSupplierDebt: supplierDebt, legacyUnallocatedBalance }
+          unpaidOrderCount: orders.length-paidOrders, openSupplierDebt: supplierDebt, supplierAdvanceTotal, legacyUnallocatedBalance }
       };
     }
 

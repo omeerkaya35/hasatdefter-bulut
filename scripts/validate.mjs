@@ -104,7 +104,7 @@ assert.match(html, /key:'weeklyClosings'/, 'Weekly closing records must be inclu
 assert.match(html, /key:'customerGroups'/, 'Customer group changes must be included in the final review diff');
 assert.match(html, /key:'stockAuditIssues'/, 'Stock audit record changes must be included in the final review diff');
 assert.match(html, /function pendingNestedArrayText/, 'Nested order lines and stock movements must be shown in the review diff');
-assert.match(html, /pendingWriteAction.includes\('güncelle'\)\?'Güncelle'/, 'Update confirmations must use the explicit Güncelle action');
+assert.match(html, /pendingWriteAction.toLocaleLowerCase\('tr-TR'\).includes\('güncelle'\)\?'Güncelle'/, 'Update confirmations must use the explicit Güncelle action');
 assert.match(html, /return 'Kaydet';/, 'Unclassified business data changes must still require an explicit Kaydet confirmation');
 for (const formId of ['orderForm','procForm','wasteForm','consForm','costPackageForm','operatingExpenseForm','customerForm','reminderForm','taskForm','pkgAddForm','groupForm']) {
   assert.match(html, new RegExp("id==='" + formId + "'"), formId + ' must map to a final confirmation action');

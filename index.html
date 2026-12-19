@@ -1843,6 +1843,13 @@
         return false;
       }
       try {
+        // Explicitly test-only: the production app never sets __hasatTestMode.
+        if (window.__hasatTestMode === true && window.__hasatAutoConfirmSaves === true) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          committedStateSnapshot = structuredClone(state);
+          if (window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
+          return true;
+        }
         if (isCommittingPendingWrite || window.__hasatSystemStateUpdate) {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           committedStateSnapshot = structuredClone(state);

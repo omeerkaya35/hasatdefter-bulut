@@ -1882,7 +1882,7 @@ test('supplier advance is automatically offset against the next same-supplier pr
  harness.el('procSupplier').value='Mehmet Kaya'; harness.el('procPaid').value='0';
  harness.el('procForm').handlers.submit({preventDefault(){},target:harness.el('procForm')});
  state=harness.getState();
- const later=state.procurements.find(p=>p.id!==next.id&&p.supplier==='Mehmet Kaya');
+ const later=state.procurements.find(p=>p.id!==next.id&&p.id!=='advance-mehmet'&&p.supplier==='Mehmet Kaya');
  assert.ok(later); assert.equal(later.supplierAdvanceAppliedAmount,0,'the source advance must not be applied twice');
  assert.equal(state.procurements.find(p=>p.id==='advance-mehmet').supplierAdvanceAmount,5000,'source historical amount is immutable');
  // Deleting a source with an outstanding application is blocked.

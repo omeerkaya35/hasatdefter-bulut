@@ -445,3 +445,76 @@ test('remote realtime updates cannot overwrite local edits awaiting cloud save',
   assert.ok(statuses.some(status => status.state === 'conflict'));
   sync.dispose();
 });
+
+
+test('unsaved local changes remain protected across sign-out and application reload', async () => {
+  const fake = makeClient();
+  const values = new Map();
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: key => values.delete(key)
+  };
+  let state = { stock: [{ id: 'cloud-start', qty: 12 }] };
+  const firstStatuses = [];
+  const first = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    storage,
+    getState: () => state,
+    applyState: payload => { state = payload; },
+    onStatus: status => firstStatuses.push(status)
+  });
+  await first.init();
+  await first.signIn('owner@example.test', 'not-a-real-password');
+
+  state = { stock: [{ id: 'unsaved-local', qty: 88 }] };
+  first.scheduleSave();
+  assert.equal(values.get('hasatdefter_bulut_v1_cloud_dirty'), '1');
+  await first.signOut();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(values.get('hasatdefter_bulut_v1_cloud_dirty'), '1');
+  first.dispose();
+
+  const secondFake = makeClient();
+  const applied = [];
+  const statuses = [];
+  const second = HasatCloud.create({
+    sdk: { createClient: () => secondFake.client },
+    storage,
+    getState: () => state,
+    applyState: payload => { applied.push(payload); state = payload; },
+    onStatus: status => statuses.push(status)
+  });
+  await second.init();
+  await second.signIn('owner@example.test', 'not-a-real-password');
+
+  assert.equal(state.stock[0].id, 'unsaved-local');
+  assert.equal(applied.length, 0, 'cloud snapshot must not replace the persisted local edit');
+  assert.equal(secondFake.rpcCalls.length, 0, 'conflicted local data must not be auto-uploaded');
+  assert.equal(values.get('hasatdefter_bulut_v1_cloud_dirty'), '1');
+  assert.ok(statuses.some(status => status.state === 'conflict'));
+  second.dispose();
+});
+
+test('successful revision-checked cloud save clears the persistent local-dirty marker', async () => {
+  const fake = makeClient();
+  const values = new Map();
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: key => values.delete(key)
+  };
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    storage,
+    getState: () => ({ stock: [{ id: 'local-saved' }] }),
+    applyState: () => {}
+  });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  sync.scheduleSave();
+  assert.equal(values.get('hasatdefter_bulut_v1_cloud_dirty'), '1');
+  await sync.syncNow();
+  assert.equal(values.has('hasatdefter_bulut_v1_cloud_dirty'), false);
+  sync.dispose();
+});

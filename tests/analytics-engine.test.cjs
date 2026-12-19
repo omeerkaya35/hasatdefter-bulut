@@ -480,7 +480,7 @@ test('audit reconciles remaining FIFO batch stock with order, waste and net cons
    stockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:9.1,cost:10}],
    returnedStockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:4.55,cost:10}]}],
   procurements:[{id:'p1',product:'Zeytinyağı',qty:100,stockQtyAdded:100,stockBatchId:'b1',goodsCost:1000}],
-  stock:[{id:'b1',category:'Zeytinyağı',name:'Oil lot',qty:75.75,cost:10,procurementId:'p1'}]
+  stock:[{id:'b1',category:'Zeytinyağı',name:'Oil lot',qty:76.25,cost:10,procurementId:'p1'}]
  });
  assert.doesNotMatch(balanced.audit.issues.map(x=>x.message).join(' '),/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
 });

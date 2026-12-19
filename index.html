@@ -5375,9 +5375,12 @@
     function analyticsMoney(v){return fmtTRY(v);}
     function showAnalyticsAnswer(question, anchorButton){
       document.querySelectorAll('[data-analysis-answer-inline]').forEach(node=>node.remove());
-      const box=anchorButton?document.createElement('div'):document.getElementById('analysisAnswer');
+      document.querySelectorAll('#analysisQuestionGroups [data-analysis-question][aria-expanded="true"]').forEach(node=>node.setAttribute('aria-expanded','false'));
+      const globalAnswer=document.getElementById('analysisAnswer');
+      const box=anchorButton?document.createElement('div'):globalAnswer;
       if(!box)return;
       if(anchorButton){
+        globalAnswer?.classList.add('hidden');
         box.dataset.analysisAnswerInline='true';
         box.className='col-span-full rounded-xl border border-[#dce5dc] bg-[#f7f9f6] p-4 text-sm leading-6 text-[#334638] whitespace-pre-wrap';
         anchorButton.insertAdjacentElement('afterend',box);

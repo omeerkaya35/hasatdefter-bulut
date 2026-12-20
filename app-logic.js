@@ -750,25 +750,29 @@
       });
   }
 
-  function getProcurementBatchCode(procurements = [], product, date = toLocalDateKey(new Date())) {
-    const prefixes = {
-      'Zeytinyağı': 'ZY',
-      'Kuru İncir Duble Premium': 'INC-DP',
-      'Kuru İncir A3': 'INC-A3',
-      'Ceviz': 'CEV'
+  function getProcurementBatchCode(procurements = [], product) {
+    const familyPrefix = value => {
+      const name = String(value || '').trim();
+      if (name === 'Zeytinyağı') return 'ZY';
+      if (name === 'Kuru İncir Duble Premium' || name === 'Kuru İncir A3') return 'İNC';
+      if (name === 'Ceviz') return 'CVZ';
+      return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^A-Za-z0-9]+/g, '').toUpperCase().slice(0, 8) || 'URUN';
     };
-    const prefix = prefixes[String(product || '')] || String(product || 'URUN')
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '').toUpperCase().slice(0, 8) || 'URUN';
-    const year = String(date || toLocalDateKey(new Date())).slice(0, 4);
-    const stem = `${prefix}-${year}-`;
-    const used = (Array.isArray(procurements) ? procurements : [])
-      .filter(item => item && item.product === product && String(item.batchCode || '').startsWith(stem))
-      .map(item => Number(String(item.batchCode).slice(stem.length)) || 0);
-    const legacyCount = (Array.isArray(procurements) ? procurements : [])
-      .filter(item => item && item.product === product && !item.batchCode &&
-        String(item.procurementDate || item.date || '').slice(0, 4) === year).length;
-    const next = Math.max(0, ...used) + legacyCount + 1;
-    return `${stem}${String(next).padStart(3, '0')}`;
+    const prefix = familyPrefix(product);
+    const familyRecords = (Array.isArray(procurements) ? procurements : [])
+      .filter(item => item && familyPrefix(item.product) === prefix);
+    const isCurrentCode = code => {
+      const value = String(code || '');
+      return value.startsWith(prefix) && /^\d+$/.test(value.slice(prefix.length));
+    };
+    const maxExisting = familyRecords.reduce((max, item) => {
+      const code = String(item.batchCode || '');
+      return isCurrentCode(code) ? Math.max(max, Number(code.slice(prefix.length)) || 0) : max;
+    }, 0);
+    const oldCodeCount = familyRecords.filter(item => !isCurrentCode(item.batchCode)).length;
+    const next = Math.max(maxExisting, oldCodeCount) + 1;
+    return prefix + String(next).padStart(2, '0');
   }
 
   function splitStockMovements(movements = [], quantity = 0, fromEnd = false) {

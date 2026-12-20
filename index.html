@@ -4448,7 +4448,7 @@
         const remaining = batch ? Math.max(0, Number(batch.qty) || 0) : 0;
         const added = Math.max(0, Number(p.stockQtyAdded) || Number(p.qty) || 0);
         const consumed = Math.max(0, added - remaining);
-        const batchCode = p.batchCode || ('LEGACY-' + String(p.id || '').slice(-8));
+        const batchCode = p.batchCode || ('TDR-' + String(p.id || '').slice(-8));
         return `
           <tr>
             <td class="py-3 pr-4 font-medium">

@@ -1348,7 +1348,7 @@
           <table class="w-full text-sm text-left">
             <thead>
               <tr class="border-b border-[#e7e5de] text-xs uppercase text-[#60675e]">
-                <th class="py-2.5 pr-4">Üretici / Ürün</th>
+                <th class="py-2.5 pr-4">Tedarik Partisi</th>
                 <th class="py-2.5 px-3 text-right">Miktar (kg)</th>
                 <th class="py-2.5 px-3 text-right">Ham Ürün</th>
                 <th class="py-2.5 px-3 text-right">Nakliye</th>
@@ -1585,8 +1585,8 @@
     function normalizeState(parsed) {
       const source = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
       const sourceSchemaVersion = Number(source.schemaVersion) || 0;
-      if (sourceSchemaVersion > 9) {
-        throw new Error(`Bu yedek ${sourceSchemaVersion}. veri şemasını kullanıyor; bu uygulama yalnızca 9. şemayı destekliyor. Veri geriye dönük dönüştürülmedi.`);
+      if (sourceSchemaVersion > 10) {
+        throw new Error(`Bu yedek ${sourceSchemaVersion}. veri şemasını kullanıyor; bu uygulama yalnızca 10. şemayı destekliyor. Veri geriye dönük dönüştürülmedi.`);
       }
       const base = structuredClone(DEFAULT_STATE);
       const merged = { ...base, ...source };
@@ -1841,6 +1841,53 @@
       }
       merged.schemaVersion = 9;
       merged.returnableContainerMigration = returnableContainerMigration;
+
+      // Schema 10: assign permanent, compact product-family procurement codes.
+      // Both fig grades share one sequence; linked stock rows and order movements
+      // receive the same code without changing stock quantities or financial data.
+      let procurementBatchCodeMigration = false;
+      if (sourceSchemaVersion < 10) {
+        const procurementPrefix = product => {
+          if (product === 'Zeytinyağı') return 'ZY';
+          if (product === 'Kuru İncir Duble Premium' || product === 'Kuru İncir A3') return 'İNC';
+          if (product === 'Ceviz') return 'CVZ';
+          return String(product || 'URUN').normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '')
+            .toUpperCase().slice(0, 8) || 'URUN';
+        };
+        const counters = Object.create(null);
+        const orderedProcurements = [...merged.procurements].sort((a, b) => {
+          const aDate = String(a.procurementDate || a.date || '0000-00-00');
+          const bDate = String(b.procurementDate || b.date || '0000-00-00');
+          return aDate.localeCompare(bDate) || String(a.id || '').localeCompare(String(b.id || ''), 'en');
+        });
+        const batchCodeByStockId = new Map();
+        for (const record of orderedProcurements) {
+          const prefix = procurementPrefix(record.product);
+          counters[prefix] = (counters[prefix] || 0) + 1;
+          const code = prefix + String(counters[prefix]).padStart(2, '0');
+          record.batchCode = code;
+          const batch = merged.stock.find(item =>
+            (record.stockBatchId && item.id === record.stockBatchId) ||
+            (record.id && item.procurementId === record.id)
+          );
+          if (batch) {
+            batch.batchCode = code;
+            batch.batchName = record.batchName || batch.batchName || record.supplier || 'Üretici';
+            batch.name = code + ' · ' + batch.batchName;
+            batchCodeByStockId.set(batch.id, code);
+          }
+        }
+        for (const order of merged.orders) {
+          for (const movement of (Array.isArray(order.stockMovements) ? order.stockMovements : [])) {
+            const code = batchCodeByStockId.get(movement.stockId);
+            if (code) movement.batchCode = code;
+          }
+        }
+        procurementBatchCodeMigration = orderedProcurements.length > 0;
+      }
+      merged.schemaVersion = 10;
+      merged.procurementBatchCodeMigration = procurementBatchCodeMigration;
       return merged;
     }
 
@@ -1849,17 +1896,17 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return normalizeState(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
-        // Keep a raw snapshot before the schema 9 partial-payment migration.
-        if (parsed && Number(parsed.schemaVersion || 0) < 9) {
+        // Keep a raw snapshot before the schema 10 procurement-code migration.
+        if (parsed && Number(parsed.schemaVersion || 0) < 10) {
           try {
-            const backupKey = `${STORAGE_KEY}_migration_v9`;
+            const backupKey = `${STORAGE_KEY}_migration_v10`;
             if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, raw);
           } catch (backupError) {
             console.warn('Geçiş yedeği oluşturulamadı; mevcut kayıt yine de yükleniyor.', backupError);
           }
         }
         const normalized = normalizeState(parsed);
-        if (Number(parsed && parsed.schemaVersion) < 9) {
+        if (Number(parsed && parsed.schemaVersion) < 10) {
           try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); }
           catch (migrationSaveError) { console.warn('Geçiş verisi kaydedilemedi; ham geçiş yedeği korunuyor.', migrationSaveError); }
         }
@@ -4448,12 +4495,17 @@
         const remaining = batch ? Math.max(0, Number(batch.qty) || 0) : 0;
         const added = Math.max(0, Number(p.stockQtyAdded) || Number(p.qty) || 0);
         const consumed = Math.max(0, added - remaining);
-        const batchCode = p.batchCode || ('TDR-' + String(p.id || '').slice(-8));
+        const batchCode = p.batchCode || '—';
+        const procurementType = p.product === 'Zeytinyağı' ? 'Zeytinyağı' :
+          p.product === 'Kuru İncir Duble Premium' ? 'Kuru incir · Duble Premium' :
+          p.product === 'Kuru İncir A3' ? 'Kuru incir · A3' :
+          p.product === 'Ceviz' ? 'Ceviz' : (p.product || 'Belirtilmemiş');
         return `
           <tr>
             <td class="py-3 pr-4 font-medium">
-              <div>${escapeHtml(batchCode)} · ${escapeHtml(p.product)}</div>
-              <div class="text-xs font-normal text-[#69766d]">${escapeHtml(p.batchName || p.supplier || 'Üretici')} · ${escapeHtml(p.procurementDate || '-')}</div>
+              <div class="font-semibold tracking-wide">${escapeHtml(batchCode)}</div>
+              <div class="mt-1 text-xs font-semibold text-[#536b58]">Tedarik cinsi: ${escapeHtml(procurementType)}</div>
+              <div class="mt-1 text-xs font-normal text-[#69766d]">${escapeHtml(p.batchName || p.supplier || 'Üretici')} · ${escapeHtml(p.procurementDate || '-')}</div>
               <details class="mt-1 text-xs font-normal">
                 <summary class="cursor-pointer text-olive-700">Parti kayıtlarını görüntüle</summary>
                 <div class="mt-2 rounded-lg bg-[#f8f7f4] border border-[#e7e5de] p-2 space-y-1">
@@ -6189,9 +6241,9 @@
                 showToast('Yerel güvenlik kopyası oluşturulamadı. Bulut verisi yüklenmedi; mevcut cihaz kaydı korundu.');
                 throw new Error('Yerel güvenlik kopyası oluşturulamadı; bulut verisi yüklenmedi.');
               }
-              if (Number(payload && payload.schemaVersion || 0) < 8) {
+              if (Number(payload && payload.schemaVersion || 0) < 10) {
                 try {
-                  localStorage.setItem(`${STORAGE_KEY}_cloud_payload_before_v8_${Date.now()}`, JSON.stringify(payload || {}));
+                  localStorage.setItem(`${STORAGE_KEY}_cloud_payload_before_v10_${Date.now()}`, JSON.stringify(payload || {}));
                 } catch (backupError) {
                   console.error('Bulut verisi için geçiş yedeği oluşturulamadı; güvenli geçiş iptal edildi.', backupError);
                   showToast('Bulut geçiş yedeği oluşturulamadı. Veri güvenliği için eşitleme durduruldu.');
@@ -6217,16 +6269,18 @@
             const needsHistoricalOrderGroupingSave = state.historicalOrderGroupingMigration === true;
             const needsInventoryClassificationSave = state.inventoryClassificationMigration === true;
             const needsReturnableContainerSave = state.returnableContainerMigration === true;
+            const needsProcurementBatchCodeSave = state.procurementBatchCodeMigration === true;
             delete state.consignmentPackagingMigration;
             delete state.historicalOrderGroupingMigration;
             delete state.inventoryClassificationMigration;
             delete state.returnableContainerMigration;
+            delete state.procurementBatchCodeMigration;
             delete state.cloudLabel;
             delete state.supabaseUrl;
             delete state.lastCloudSync;
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { console.error('Bulut verisi yerel kopyaya yazılamadı:', error); }
             renderAfterCloudLoad();
-            if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave || needsInventoryClassificationSave || needsReturnableContainerSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
+            if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave || needsInventoryClassificationSave || needsReturnableContainerSave || needsProcurementBatchCodeSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
             if (meta && meta.source === 'cloud') showToast('Bulut kayıtları bu cihaza yüklendi.');
           },
           onStatus: status => updateCloudUI(status),

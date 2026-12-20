@@ -251,6 +251,40 @@ test('procurement unit cost x quantity synchronizes and editing changes one stoc
 });
 
 
+test('tedarik kodları ürün ailesine göre kalıcı olarak dönüştürülür ve stok hareketleri eşleştirilir', () => {
+  const harness = createHarness({
+    schemaVersion: 9,
+    procurements: [
+      { id: 'proc-fig-premium', product: 'Kuru İncir Duble Premium', qty: 2, procurementDate: '2026-12-02', stockBatchId: 'stock-fig-premium', batchCode: 'INC-DP-2026-001' },
+      { id: 'proc-oil', product: 'Zeytinyağı', qty: 5, procurementDate: '2026-12-01', stockBatchId: 'stock-oil', batchCode: 'ZY-2026-001' },
+      { id: 'proc-fig-a3', product: 'Kuru İncir A3', qty: 3, procurementDate: '2026-12-03', stockBatchId: 'stock-fig-a3', batchCode: 'INC-A3-2026-001' },
+      { id: 'proc-walnut', product: 'Ceviz', qty: 4, procurementDate: '2026-12-04', stockBatchId: 'stock-walnut', batchCode: 'CEV-2026-001' }
+    ],
+    stock: [
+      { id: 'stock-oil', procurementId: 'proc-oil', category: 'Zeytinyağı', qty: 5, cost: 200 },
+      { id: 'stock-fig-premium', procurementId: 'proc-fig-premium', category: 'Kuru İncir Duble Premium', qty: 2, cost: 500 },
+      { id: 'stock-fig-a3', procurementId: 'proc-fig-a3', category: 'Kuru İncir A3', qty: 3, cost: 300 },
+      { id: 'stock-walnut', procurementId: 'proc-walnut', category: 'Ceviz', qty: 4, cost: 250 }
+    ],
+    orders: [{ id: 'order-old', stockMovements: [
+      { stockId: 'stock-oil', batchCode: 'ZY-2026-001', qty: 1, cost: 200 },
+      { stockId: 'stock-fig-a3', batchCode: 'INC-A3-2026-001', qty: 1, cost: 300 }
+    ] }]
+  });
+  const state = harness.getState();
+  assert.equal(state.schemaVersion, 10);
+  assert.deepEqual(
+    state.procurements.map(item => [item.product, item.batchCode]),
+    [['Kuru İncir Duble Premium', 'İNC01'], ['Zeytinyağı', 'ZY01'],
+      ['Kuru İncir A3', 'İNC02'], ['Ceviz', 'CVZ01']]
+  );
+  assert.equal(state.stock.find(item => item.id === 'stock-oil').batchCode, 'ZY01');
+  assert.equal(state.stock.find(item => item.id === 'stock-fig-a3').batchCode, 'İNC02');
+  assert.equal(state.orders[0].stockMovements[0].batchCode, 'ZY01');
+  assert.equal(state.orders[0].stockMovements[1].batchCode, 'İNC02');
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v10'));
+});
+
 test('legacy data migration creates a recovery copy and preserves the oil sale amount', () => {
   const harness = createHarness({
     schemaVersion: 3,
@@ -262,14 +296,14 @@ test('legacy data migration creates a recovery copy and preserves the oil sale a
     }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 9);
+  assert.equal(state.schemaVersion, 10);
   assert.equal(state.orders[0].qty, 10);
   assert.equal(state.orders[0].qtyUnit, 'L');
   assert.equal(state.orders[0].saleTotal, 4000);
   assert.equal(state.orders[0].payment, 'Kısmen Ödendi');
   assert.equal(state.orders[0].collectedAmount, 1000);
   assert.equal(state.orders[0].legacyPartialCollectedAmount, undefined);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v9'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v10'));
   assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), JSON.stringify(state));
 });
 
@@ -288,7 +322,7 @@ test('schema 8 migration tracks the existing 80L returnable drum as an asset at 
     }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 9);
+  assert.equal(state.schemaVersion, 10);
   assert.equal(state.returnableContainerAssets.length, 1);
   assert.equal(state.returnableContainerAssets[0].package, '80L İade Bidon');
   assert.equal(state.returnableContainerAssets[0].capacityL, 80);
@@ -460,7 +494,7 @@ test('geçerli eski şema yedeği normalleştirilir ve mevcut verinin kurtarma k
   harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
   const state = harness.getState();
   assert.equal(state.stock[0].id, 'restored-stock');
-  assert.equal(state.schemaVersion, 9);
+  assert.equal(state.schemaVersion, 10);
   const key = harness.getStorageKeys().find(item => item.startsWith('hasatdefter_bulut_v1_before_import_'));
   assert.ok(key);
   assert.equal(JSON.parse(harness.getStorageItem(key)).stock[0].id, 'old-stock');
@@ -858,7 +892,7 @@ test('consignment return restores only the unsold source FIFO batch after record
 
 test('future-schema local payload is preserved and all writes remain locked', () => {
   const futureState = {
-    schemaVersion: 10,
+    schemaVersion: 11,
     stock: [{ id: 'future-stock', category: 'Zeytinyağı', qty: 12, cost: 200 }],
     orders: [], procurements: [], customers: [],
     futureFeatureData: { important: true }
@@ -871,15 +905,15 @@ test('future-schema local payload is preserved and all writes remain locked', ()
   harness.el('taskForm').handlers.submit({ preventDefault() {}, target: harness.el('taskForm') });
 
   assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), original);
-  assert.equal(harness.getState().schemaVersion, 10);
+  assert.equal(harness.getState().schemaVersion, 11);
 });
 
 test('future-schema wrapped backup is rejected without replacing current data', () => {
   const existing = { schemaVersion: 9, stock: [{ id: 'current', category: 'Zeytinyağı', qty: 3, cost: 200 }], orders: [], procurements: [], customers: [] };
   const harness = createHarness(existing);
   const futureBackup = {
-    format: 'HasatDefterBackup', schemaVersion: 10,
-    state: { schemaVersion: 10, stock: [], orders: [], procurements: [], customers: [], futureFeatureData: { retained: true } }
+    format: 'HasatDefterBackup', schemaVersion: 11,
+    state: { schemaVersion: 11, stock: [], orders: [], procurements: [], customers: [], futureFeatureData: { retained: true } }
   };
   harness.el('importJsonInput').files = [{ content: JSON.stringify(futureBackup) }];
   harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
@@ -907,7 +941,7 @@ test('JSON backup metadata matches the embedded normalized state schema version'
   const backup = JSON.parse(await blobs[0].text());
   assert.equal(backup.format, 'HasatDefterBackup');
   assert.equal(backup.schemaVersion, backup.state.schemaVersion);
-  assert.equal(backup.schemaVersion, 9);
+  assert.equal(backup.schemaVersion, 10);
 });
 
 test('order list and customer analytics filters and sort controls work independently', () => {
@@ -1123,7 +1157,7 @@ test('schema seven migration groups historical customer orders and preserves a r
     ]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 9);
+  assert.equal(state.schemaVersion, 10);
   assert.equal(state.orders.length, 1);
   assert.equal(state.orders[0].saleTotal, 3880);
   assert.equal(state.orders[0].payment, 'Kısmen Ödendi');
@@ -1132,7 +1166,7 @@ test('schema seven migration groups historical customer orders and preserves a r
   assert.equal(state.orders[0].lines.length, 2);
   assert.equal(state.orders[0].stockMovements.length, 2);
   assert.equal(state.orders[0].mergedOrderRecords.length, 2);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v9'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v10'));
 });
 
 
@@ -1165,7 +1199,7 @@ test('schema seven migration separates A3 stock, restores Premium quantity and r
     wasteLogs: [{ id: 'waste-oil', product: 'Zeytinyağı', qty: 1, costImpact: 161.89 }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 9);
+  assert.equal(state.schemaVersion, 10);
   assert.equal(state.stock.find(x => x.id === 'premium-batch').category, 'Kuru İncir Duble Premium');
   assert.equal(state.stock.find(x => x.id === 'premium-batch').qty, 10);
   assert.equal(state.stockAuditIssues[0].product, 'Kuru İncir A3');
@@ -1180,7 +1214,7 @@ test('schema seven migration separates A3 stock, restores Premium quantity and r
   assert.equal(state.orders[0].product, 'Çok kalemli sipariş');
   assert.equal(state.orders[0].qtyUnit, 'karma');
   assert.equal(state.wasteLogs[0].qtyUnit, 'kg');
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v9'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v10'));
 });
 
 

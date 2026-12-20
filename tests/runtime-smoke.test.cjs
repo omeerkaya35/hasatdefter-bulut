@@ -285,6 +285,31 @@ test('tedarik kodları ürün ailesine göre kalıcı olarak dönüştürülür 
   assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v10'));
 });
 
+test('schema 10 migration repairs procurement links from a unique FIFO batch owner without changing quantities', () => {
+  const harness = createHarness({
+    schemaVersion: 10,
+    procurements: [
+      { id: 'proc-oil-1', product: 'Zeytinyağı', qty: 10, goodsCost: 2000 },
+      { id: 'proc-oil-2', product: 'Zeytinyağı', qty: 12, goodsCost: 2400 }
+    ],
+    stock: [
+      { id: 'stock-oil-1', procurementId: 'proc-oil-1', category: 'Zeytinyağı', qty: 4, cost: 200 },
+      { id: 'stock-oil-2', procurementId: 'proc-oil-2', category: 'Zeytinyağı', qty: 12, cost: 200 }
+    ],
+    orders: []
+  });
+  const state = harness.getState();
+  assert.equal(state.procurements[0].stockBatchId, 'stock-oil-1');
+  assert.equal(state.procurements[0].stockQtyAdded, 10);
+  assert.equal(state.procurements[1].stockBatchId, 'stock-oil-2');
+  assert.equal(state.procurements[1].stockQtyAdded, 12);
+  assert.equal(state.stock[0].qty, 4);
+  assert.equal(state.stock[1].qty, 12);
+  assert.equal(state.procurementStockLinkMigration, true);
+  const stored = JSON.parse(harness.getStorageItem('hasatdefter_bulut_v1'));
+  assert.equal(stored.procurements[0].stockBatchId, 'stock-oil-1');
+});
+
 test('legacy data migration creates a recovery copy and preserves the oil sale amount', () => {
   const harness = createHarness({
     schemaVersion: 3,

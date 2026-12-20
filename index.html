@@ -1684,10 +1684,36 @@
       merged.schemaVersion = 6;
       merged.consignmentPackagingMigration = consignmentPackagingMigration;
       merged.historicalOrderGroupingMigration = historicalOrderGroupingMigration;
-      // Restore exact product identity on FIFO batches from their source procurement.
+      // Repair historical procurement-to-FIFO links only when the relationship is unique.
+      // A source procurementId is authoritative; contradictory links are left untouched.
+      let procurementStockLinkMigration = false;
       for (const record of merged.procurements) {
-        const batch = merged.stock.find(item => item.id === record.stockBatchId || item.procurementId === record.id);
-        if (batch && record.product) batch.category = record.product;
+        if (!record || !record.id) continue;
+        const ownerMatches = merged.stock.filter(item =>
+          item && String(item.procurementId || '') === String(record.id));
+        const explicitMatch = record.stockBatchId
+          ? merged.stock.find(item => item && String(item.id) === String(record.stockBatchId))
+          : null;
+        const conflict = ownerMatches.length > 1 ||
+          (ownerMatches.length === 1 && explicitMatch && ownerMatches[0].id !== explicitMatch.id) ||
+          (ownerMatches.length === 0 && explicitMatch && explicitMatch.procurementId &&
+            String(explicitMatch.procurementId) !== String(record.id));
+        if (conflict) continue;
+        const batch = ownerMatches[0] || explicitMatch;
+        if (!batch) continue;
+        if (!record.stockBatchId) {
+          record.stockBatchId = batch.id;
+          procurementStockLinkMigration = true;
+        }
+        if (record.stockQtyAdded === undefined || record.stockQtyAdded === null || record.stockQtyAdded === '') {
+          record.stockQtyAdded = Math.max(0, Number(record.qty) || 0);
+          procurementStockLinkMigration = true;
+        }
+        if (!batch.procurementId) {
+          batch.procurementId = record.id;
+          procurementStockLinkMigration = true;
+        }
+        if (record.product && batch.category !== record.product) batch.category = record.product;
       }
       // A legacy stock aggregate can be linked to a purchase batch only when the
       // relationship is unambiguous (one purchase and one stock row in that group).
@@ -1888,6 +1914,7 @@
       }
       merged.schemaVersion = 10;
       merged.procurementBatchCodeMigration = procurementBatchCodeMigration;
+      merged.procurementStockLinkMigration = procurementStockLinkMigration;
       return merged;
     }
 
@@ -1906,9 +1933,14 @@
           }
         }
         const normalized = normalizeState(parsed);
-        if (Number(parsed && parsed.schemaVersion) < 10) {
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized)); }
-          catch (migrationSaveError) { console.warn('Geçiş verisi kaydedilemedi; ham geçiş yedeği korunuyor.', migrationSaveError); }
+        if (Number(parsed && parsed.schemaVersion) < 10 || normalized.procurementStockLinkMigration === true) {
+          try {
+            const backupKey = `${STORAGE_KEY}_migration_v10`;
+            if (!localStorage.getItem(backupKey)) localStorage.setItem(backupKey, raw);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+          } catch (migrationSaveError) {
+            console.warn('Geçiş verisi kaydedilemedi; ham geçiş yedeği korunuyor.', migrationSaveError);
+          }
         }
         return normalized;
       } catch (err) {
@@ -4479,6 +4511,30 @@
     });
 
 
+    function findProcurementStockBatch(record) {
+      if (!record || !record.id) return null;
+      const ownerMatches = (state.stock || []).filter(item =>
+        item && String(item.procurementId || '') === String(record.id));
+      const explicitMatch = record.stockBatchId
+        ? (state.stock || []).find(item => item && String(item.id) === String(record.stockBatchId))
+        : null;
+      if (ownerMatches.length > 1 ||
+          (ownerMatches.length === 1 && explicitMatch && ownerMatches[0].id !== explicitMatch.id) ||
+          (ownerMatches.length === 0 && explicitMatch && explicitMatch.procurementId &&
+            String(explicitMatch.procurementId) !== String(record.id))) return null;
+      return ownerMatches[0] || explicitMatch || null;
+    }
+
+    function getBatchMovementQuantity(records, batchId, field = 'stockMovements') {
+      if (!batchId) return 0;
+      return (Array.isArray(records) ? records : []).reduce((total, record) => {
+        const movements = Array.isArray(record && record[field]) ? record[field] : [];
+        return total + movements.reduce((sum, movement) =>
+          String(movement && movement.stockId || '') === String(batchId)
+            ? sum + Math.max(0, Number(movement && movement.qty) || 0) : sum, 0);
+      }, 0);
+    }
+
     function renderProcurements() {
       const tbody = document.getElementById('procTableBody');
       if (!tbody) return;
@@ -4491,10 +4547,19 @@
         const supplierAdvance = getSupplierAdvance(p);
         const hasExplicitSupplierPayment = Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount');
         const unit = p.qty > 0 ? total / p.qty : 0;
-        const batch = (state.stock || []).find(item => item.id === p.stockBatchId);
+        const batch = findProcurementStockBatch(p);
         const remaining = batch ? Math.max(0, Number(batch.qty) || 0) : 0;
         const added = Math.max(0, Number(p.stockQtyAdded) || Number(p.qty) || 0);
         const consumed = Math.max(0, added - remaining);
+        const orderOutflow = batch ? getBatchMovementQuantity(state.orders, batch.id) : 0;
+        const wasteOutflow = batch ? getBatchMovementQuantity(state.wasteLogs, batch.id) : 0;
+        const consignmentOutflow = batch ? Math.max(0,
+          getBatchMovementQuantity(state.consignments, batch.id) -
+          getBatchMovementQuantity(state.consignments, batch.id, 'returnedStockMovements')) : 0;
+        const recordedOutflow = orderOutflow + wasteOutflow + consignmentOutflow;
+        const reconciliationGap = Number((consumed - recordedOutflow).toFixed(3));
+        const qtyText = value => Number(value || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const reconciliationClass = Math.abs(reconciliationGap) <= 0.005 ? 'text-olive-800' : 'text-amberwarm-700 font-semibold';
         const batchCode = p.batchCode || '—';
         const procurementType = p.product === 'Zeytinyağı' ? 'Zeytinyağı' :
           p.product === 'Kuru İncir Duble Premium' ? 'Kuru incir · Duble Premium' :
@@ -4516,6 +4581,13 @@
                   <div>Başlangıç miktarı: ${Number(added).toLocaleString('tr-TR', {maximumFractionDigits:3})} kg</div>
                   <div>Tüketilen miktar: ${Number(consumed).toLocaleString('tr-TR', {maximumFractionDigits:3})} kg</div>
                   <div>Kalan parti stoğu: <strong>${Number(remaining).toLocaleString('tr-TR', {maximumFractionDigits:3})} kg</strong></div>
+                  <div class="mt-2 border-t border-[#e7e5de] pt-2 font-semibold">Stok çıkış mutabakatı</div>
+                  <div>Siparişlerden çıkan: ${qtyText(orderOutflow)} kg</div>
+                  <div>Fire / hediye / numune: ${qtyText(wasteOutflow)} kg</div>
+                  <div>Konsinye çıkışları (net): ${qtyText(consignmentOutflow)} kg</div>
+                  <div>Kayıtlı toplam çıkış: <strong>${qtyText(recordedOutflow)} kg</strong></div>
+                  <div class="${reconciliationClass}">Mutabakat farkı: ${qtyText(reconciliationGap)} kg</div>
+                  ${batch ? '' : '<div class="text-amberwarm-700 font-semibold">Stok partisi bağlantısı bulunamadı; kayıt otomatik eşleştirilmedi.</div>'}
                   <div>Ham ürün bedeli: <strong>${fmtTRY(p.goodsCost)}</strong></div>
                   <div>Nakliye gideri: ${fmtTRY(p.shipCost)}</div>
                   <div>Nakliye ambalajı: ${fmtTRY(p.pkgCost)}</div>
@@ -4690,7 +4762,7 @@
       }
 
       if (oldRecord && !newRecord) {
-        const batch = oldRecord.stockBatchId ? state.stock.find(item => item.id === oldRecord.stockBatchId) : null;
+        const batch = findProcurementStockBatch(oldRecord);
         if (!batch || (batch.procurementId && batch.procurementId !== oldRecord.id)) {
           showToast('Bu tedarik kaydının stok partisi kimliği doğrulanamadı. Stok güvenliği için silme engellendi; mevcut kayıt korundu.');
           return false;
@@ -4707,7 +4779,7 @@
       }
 
       if (oldRecord && newRecord) {
-        const batch = oldRecord.stockBatchId ? state.stock.find(item => item.id === oldRecord.stockBatchId) : null;
+        const batch = findProcurementStockBatch(oldRecord);
         const stockFieldsChanged =
           oldRecord.product !== newRecord.product ||
           Number(oldRecord.qty) !== Number(newRecord.qty) ||
@@ -5827,13 +5899,12 @@
             <p class="font-semibold">${escapeHtml(c.partner)} · ${escapeHtml(c.product)}</p>
             <p class="text-xs text-[#60675e]">${escapeHtml(c.package || 'Ambalajsız')} · ${Number(c.packageCount)||0} adet · Verilen: ${Number(c.sentQty)||0} ${qtyUnit} · Birim: ${fmtTRY(Number(c.unitPrice)||0)} / ${qtyUnit} · Toplam: ${fmtTRY(Number(c.total)||0)}</p>
             <p class="text-xs text-[#60675e]">Teslim: ${escapeHtml(c.date || '-')} · ${escapeHtml(c.paymentTerm || 'Peşin')} · ${c.paymentTerm === 'Vadeli' ? 'Vade: ' + escapeHtml(c.dueDate || 'Tarih yok') + ' · ' : ''}Ödeme: <strong>${escapeHtml(c.payment || 'Ödenmedi')}</strong> · Satılan: <strong>${Number(c.soldQty)||0} ${qtyUnit}</strong> · İade: ${Number(c.returnedQty)||0} ${qtyUnit} · Kalan: <strong>${remaining} ${qtyUnit}</strong></p>
+            ${c.historicalRecovered === true ? '<p class="mt-1 text-[11px] text-[#536b58]">Geçmiş işlem kaydı, stok miktarı değiştirilmeden geri yüklendi.</p>' : ''}
           </div>
           <div class="flex items-center gap-2 text-xs">
-            <button type="button" data-cons-paid="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Ödeme Alındı</button>
-            <button type="button" data-cons-sold="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Satış Miktarını Gir</button>
-            <button type="button" data-cons-edit="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Düzelt</button>
-            <button type="button" data-cons-return="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Kalanı İade Al</button>
-            <button type="button" data-cons-delete="${escapeHtml(c.id)}" class="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50">Sil ve Stoğa İade Et</button>
+            ${c.historicalRecovered === true
+              ? '<span class="rounded-lg bg-[#eef3ed] px-2.5 py-1 font-semibold text-[#426149]">Geçmişten kurtarıldı · Tamamlandı</span>'
+              : '<button type="button" data-cons-paid="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Ödeme Alındı</button><button type="button" data-cons-sold="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Satış Miktarını Gir</button><button type="button" data-cons-edit="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Düzelt</button><button type="button" data-cons-return="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Kalanı İade Al</button><button type="button" data-cons-delete="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50">Sil ve Stoğa İade Et</button>'}
           </div>
         </li>`;
       }).join('');
@@ -6270,17 +6341,19 @@
             const needsInventoryClassificationSave = state.inventoryClassificationMigration === true;
             const needsReturnableContainerSave = state.returnableContainerMigration === true;
             const needsProcurementBatchCodeSave = state.procurementBatchCodeMigration === true;
+            const needsProcurementStockLinkSave = state.procurementStockLinkMigration === true;
             delete state.consignmentPackagingMigration;
             delete state.historicalOrderGroupingMigration;
             delete state.inventoryClassificationMigration;
             delete state.returnableContainerMigration;
             delete state.procurementBatchCodeMigration;
+            delete state.procurementStockLinkMigration;
             delete state.cloudLabel;
             delete state.supabaseUrl;
             delete state.lastCloudSync;
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { console.error('Bulut verisi yerel kopyaya yazılamadı:', error); }
             renderAfterCloudLoad();
-            if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave || needsInventoryClassificationSave || needsReturnableContainerSave || needsProcurementBatchCodeSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
+            if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave || needsInventoryClassificationSave || needsReturnableContainerSave || needsProcurementBatchCodeSave || needsProcurementStockLinkSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
             if (meta && meta.source === 'cloud') showToast('Bulut kayıtları bu cihaza yüklendi.');
           },
           onStatus: status => updateCloudUI(status),

@@ -771,7 +771,7 @@
       return isCurrentCode(code) ? Math.max(max, Number(code.slice(prefix.length)) || 0) : max;
     }, 0);
     const oldCodeCount = familyRecords.filter(item => !isCurrentCode(item.batchCode)).length;
-    const next = Math.max(maxExisting, oldCodeCount) + 1;
+    const next = maxExisting + oldCodeCount + 1;
     return prefix + String(next).padStart(2, '0');
   }
 

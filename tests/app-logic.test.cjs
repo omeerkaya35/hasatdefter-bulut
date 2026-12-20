@@ -103,20 +103,23 @@ test('tarihi bulunmayan eski stok yeni tarihli tedarikten önce tüketilir', () 
   assert.deepEqual(movements.map(x => [x.stockId, x.qty]), [['legacy', 2], ['new', 1]]);
 });
 
-test('tedarik parti numarası ürün ve yıl bazında ardışık ve benzersiz üretilir', () => {
+test('tedarik parti numarası ürün ailesine göre ardışık üretilir; incir çeşitleri ortak dizi kullanır', () => {
   const records = [
-    { product: 'Zeytinyağı', batchCode: 'ZY-2026-001' },
-    { product: 'Zeytinyağı', batchCode: 'ZY-2026-003' },
-    { product: 'Kuru İncir A3', batchCode: 'INC-A3-2026-001' }
+    { product: 'Zeytinyağı', batchCode: 'ZY01' },
+    { product: 'Zeytinyağı', batchCode: 'ZY03' },
+    { product: 'Kuru İncir A3', batchCode: 'İNC01' },
+    { product: 'Kuru İncir Duble Premium', batchCode: 'İNC02' },
+    { product: 'Ceviz', batchCode: 'CVZ01' }
   ];
-  assert.equal(Logic.getProcurementBatchCode(records, 'Zeytinyağı', '2026-12-16'), 'ZY-2026-004');
-  assert.equal(Logic.getProcurementBatchCode(records, 'Zeytinyağı', '2027-01-02'), 'ZY-2027-001');
-  assert.equal(Logic.getProcurementBatchCode(records, 'Kuru İncir A3', '2026-12-16'), 'INC-A3-2026-002');
+  assert.equal(Logic.getProcurementBatchCode(records, 'Zeytinyağı'), 'ZY04');
+  assert.equal(Logic.getProcurementBatchCode(records, 'Kuru İncir A3'), 'İNC03');
+  assert.equal(Logic.getProcurementBatchCode(records, 'Kuru İncir Duble Premium'), 'İNC03');
+  assert.equal(Logic.getProcurementBatchCode(records, 'Ceviz'), 'CVZ02');
   assert.equal(Logic.getProcurementBatchCode([
+    { product: 'Zeytinyağı', batchCode: 'ZY01' },
     { product: 'Zeytinyağı', procurementDate: '2026-12-01' }
-  ], 'Zeytinyağı', '2026-12-16'), 'ZY-2026-002');
+  ], 'Zeytinyağı'), 'ZY03');
 });
-
 test('yetersiz stokta FIFO hareketi hiçbir partiyi değiştirmez', () => {
   const stock = [{ id: 'b1', name: 'Parti', category: 'Ceviz', qty: 2, cost: 100 }];
   const before = structuredClone(stock);

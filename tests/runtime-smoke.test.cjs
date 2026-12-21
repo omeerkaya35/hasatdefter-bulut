@@ -1621,6 +1621,108 @@ test('consignment sold quantity can be entered and deleting returns only unsold 
   assert.equal(state.pkgStock['5L Teneke'],9);
 });
 
+test('new catalog product consignment uses sale conversion and unit-aware packaging on return', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_powder', name: 'Meyve Tozu', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'g',
+      purchaseToStockFactor: 1000, saleToStockFactor: 1000,
+      quantityStep: 0.5, price: 100, bulkPrice: 0, bulkPriceThreshold: 0,
+      batchPrefix: 'TOZ', active: true,
+      packages: [{
+        id: 'pack-750g', name: '750 g Kilitli Poşet',
+        capacity: 750, unit: 'g', cost: 5, active: true,
+        isPackaging: true, returnable: false
+      }]
+    }],
+    stock: [{
+      id: 'powder-consignment-batch', productId: 'prd_powder',
+      name: 'Meyve Tozu partisi', category: 'Meyve Tozu',
+      qty: 8400, unit: 'g', cost: 0.08
+    }],
+    pkgStock: { '750 g Kilitli Poşet': 10 },
+    pkgCosts: { '750 g Kilitli Poşet': 5 },
+    consignments: [], orders: [], procurements: []
+  });
+  harness.el('consPartner').value = 'Bayi Toz';
+  harness.el('consProduct').value = 'Meyve Tozu';
+  harness.el('consPackage').value = '750 g Kilitli Poşet';
+  harness.el('consPackageCount').value = '2';
+  harness.el('consQty').value = '1.5';
+  harness.el('consUnitPrice').value = '100';
+  harness.el('consPayment').value = 'Ödenmedi';
+  harness.el('consPaymentTerm').value = 'Peşin';
+  harness.el('consDate').value = '2026-12-20';
+  harness.el('consForm').handlers.submit({ preventDefault() {}, target: harness.el('consForm') });
+
+  let state = harness.getState();
+  assert.equal(state.consignments.length, 1);
+  const id = state.consignments[0].id;
+  assert.equal(state.consignments[0].productId, 'prd_powder');
+  assert.equal(state.consignments[0].saleToStockFactorSnapshot, 1000);
+  assert.equal(state.consignments[0].stockQty, 1500);
+  assert.equal(state.stock[0].qty, 6900);
+  assert.equal(state.pkgStock['750 g Kilitli Poşet'], 8);
+
+  harness.setPromptResponses(['0.5']);
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      return selector === '[data-cons-sold]' ? { dataset: { consSold: id } } : null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.consignments[0].soldQty, 0.5);
+
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      return selector === '[data-cons-return]' ? { dataset: { consReturn: id } } : null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.consignments[0].returnedQty, 1);
+  assert.equal(state.stock[0].qty, 7900);
+  assert.equal(state.pkgStock['750 g Kilitli Poşet'], 9);
+  assert.equal(state.consignments[0].returnedPackageCount, 1);
+});
+
+test('consignment refuses a reusable package until the physical asset ledger supports consignment returns', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_crate', name: 'Meyve Kasası', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1,
+      quantityStep: 1, price: 50, bulkPrice: 0, bulkPriceThreshold: 0,
+      batchPrefix: 'KASA', active: true,
+      packages: [{
+        id: 'crate-10', name: 'Geri Dönüşlü Kasa',
+        capacity: 10, unit: 'kg', cost: 0, active: true,
+        isPackaging: true, returnable: true
+      }]
+    }],
+    stock: [{
+      id: 'crate-batch', productId: 'prd_crate',
+      name: 'Meyve Kasası partisi', category: 'Meyve Kasası',
+      qty: 20, unit: 'kg', cost: 10
+    }],
+    pkgStock: { 'Geri Dönüşlü Kasa': 4 },
+    consignments: [], orders: [], procurements: []
+  });
+  harness.el('consPartner').value = 'Bayi Kasa';
+  harness.el('consProduct').value = 'Meyve Kasası';
+  harness.el('consPackage').value = 'Geri Dönüşlü Kasa';
+  harness.el('consPackageCount').value = '1';
+  harness.el('consQty').value = '10';
+  harness.el('consUnitPrice').value = '50';
+  harness.el('consPayment').value = 'Ödenmedi';
+  harness.el('consPaymentTerm').value = 'Peşin';
+  harness.el('consDate').value = '2026-12-20';
+  harness.el('consForm').handlers.submit({ preventDefault() {}, target: harness.el('consForm') });
+  const state = harness.getState();
+  assert.equal(state.consignments.length, 0);
+  assert.equal(state.stock[0].qty, 20);
+  assert.equal(state.pkgStock['Geri Dönüşlü Kasa'], 4);
+});
+
 test('dealer consignment stores credit terms and due date', () => {
   const harness=createHarness({
     stock:[{id:'oil-credit',name:'Oil batch',category:'Zeytinyağı',qty:20,cost:200}],

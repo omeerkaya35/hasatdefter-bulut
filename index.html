@@ -2073,6 +2073,7 @@
     let paymentChart = null;
     let dailyAnalyticsChart = null;
     let editingProcId = null;
+    let editingProductId = null;
     let editingOrderId = null;
 
     let cloudSyncStatus = { state: 'local', message: 'Bu cihazda kayıt; bulut hesabına giriş yapılmadı.' };
@@ -2126,6 +2127,7 @@
 
     function renderAfterCloudLoad() {
       renderAll();
+      renderProductCatalog();
       renderCustomerSelect();
       syncListPriceInputs();
       renderProcurements();
@@ -2144,6 +2146,141 @@
     function fmtTRY(val) {
       const n = Number.isFinite(val) ? val : 0;
       return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+    }
+
+    function productCatalogEntry(value, options) {
+      return HasatProductCatalog.findProduct(state.productCatalog || [], value, options);
+    }
+
+    function resetProductForm() {
+      const form = document.getElementById('productForm');
+      if (form) form.reset();
+      editingProductId = null;
+      document.getElementById('productId').value = '';
+      document.getElementById('productFamily').value = 'general';
+      document.getElementById('productBatchPrefix').value = 'PRD';
+      document.getElementById('productPurchaseUnit').value = 'kg';
+      document.getElementById('productSaleUnit').value = 'kg';
+      document.getElementById('productStockUnit').value = 'kg';
+      document.getElementById('productQuantityStep').value = '1';
+      document.getElementById('productPurchaseFactor').value = '1';
+      document.getElementById('productSaleFactor').value = '1';
+      document.getElementById('productPrice').value = '0';
+      document.getElementById('productBulkPrice').value = '0';
+      const submit = form?.querySelector('button[type="submit"]');
+      if (submit) submit.textContent = 'Ürünü Kaydet';
+    }
+
+    function renderProductCatalog() {
+      const rows = document.getElementById('productCatalogRows');
+      const count = document.getElementById('productCatalogCount');
+      if (!rows) return;
+      const catalog = HasatProductCatalog.validateCatalog(state.productCatalog || []);
+      const active = catalog.filter(p => p.active);
+      if (count) count.textContent = active.length + ' aktif · ' + (catalog.length - active.length) + ' arşiv';
+      const sorted = [...catalog].sort((a,b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'tr'));
+      rows.innerHTML = sorted.map(p => {
+        const unitText = 'Alış ' + p.purchaseUnit + ' → Stok ' + p.stockUnit + ' · Satış ' + p.saleUnit;
+        const action = p.active
+          ? '<button type="button" data-product-edit="' + escapeHtml(p.id) + '" class="px-2.5 py-1.5 rounded-lg border text-xs">Düzenle</button><button type="button" data-product-archive="' + escapeHtml(p.id) + '" class="px-2.5 py-1.5 rounded-lg border border-red-200 text-red-700 text-xs">Arşivle</button>'
+          : '<button type="button" data-product-restore="' + escapeHtml(p.id) + '" class="px-2.5 py-1.5 rounded-lg border text-xs text-olive-800">Yeniden etkinleştir</button>';
+        return '<tr><td class="py-3 pr-3"><div class="font-semibold">' + escapeHtml(p.name) + '</div><div class="text-[10px] text-[#778278]">' + escapeHtml(p.id) + (p.aliases.length ? ' · Eski ad: ' + escapeHtml(p.aliases.join(', ')) : '') + '</div></td><td class="py-3 px-2 text-xs"><div>' + escapeHtml(unitText) + '</div><div class="text-[10px] text-[#778278]">Alış × ' + p.purchaseToStockFactor + ' · Satış × ' + p.saleToStockFactor + ' · Adım ' + p.quantityStep + '</div></td><td class="py-3 px-2 text-right whitespace-nowrap">' + fmtTRY(p.price) + '</td><td class="py-3 px-2"><span class="rounded-full px-2 py-1 text-[10px] ' + (p.active ? 'bg-[#edf4ed] text-[#3e7148]' : 'bg-[#f2f2ef] text-[#788078]') + '">' + (p.active ? 'Aktif' : 'Arşiv') + '</span></td><td class="py-3 pl-2 text-right"><div class="flex justify-end flex-wrap gap-1">' + action + '</div></td></tr>';
+      }).join('') || '<tr><td colspan="5" class="py-4 text-xs text-[#60675e]">Henüz ürün tanımı yok.</td></tr>';
+    }
+
+    function editProductDefinition(product) {
+      if (!product) return;
+      editingProductId = product.id;
+      document.getElementById('productId').value = product.id;
+      document.getElementById('productName').value = product.name;
+      document.getElementById('productFamily').value = product.family;
+      document.getElementById('productBatchPrefix').value = product.batchPrefix;
+      document.getElementById('productPurchaseUnit').value = product.purchaseUnit;
+      document.getElementById('productSaleUnit').value = product.saleUnit;
+      document.getElementById('productStockUnit').value = product.stockUnit;
+      document.getElementById('productQuantityStep').value = product.quantityStep;
+      document.getElementById('productPurchaseFactor').value = product.purchaseToStockFactor;
+      document.getElementById('productSaleFactor').value = product.saleToStockFactor;
+      document.getElementById('productPrice').value = product.price;
+      document.getElementById('productBulkPrice').value = product.bulkPrice;
+      const submit = document.querySelector('#productForm button[type="submit"]');
+      if (submit) submit.textContent = 'Ürün Tanımını Güncelle';
+      document.getElementById('productName').focus();
+    }
+
+    const productForm = document.getElementById('productForm');
+    if (productForm && !productForm.dataset.bound) {
+      productForm.dataset.bound = '1';
+      productForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const id = document.getElementById('productId').value.trim();
+        const previous = structuredClone(state);
+        const fields = {
+          name: document.getElementById('productName').value.trim(),
+          family: document.getElementById('productFamily').value.trim() || 'general',
+          batchPrefix: document.getElementById('productBatchPrefix').value.trim(),
+          purchaseUnit: document.getElementById('productPurchaseUnit').value,
+          saleUnit: document.getElementById('productSaleUnit').value,
+          stockUnit: document.getElementById('productStockUnit').value,
+          quantityStep: Number(document.getElementById('productQuantityStep').value),
+          purchaseToStockFactor: Number(document.getElementById('productPurchaseFactor').value),
+          saleToStockFactor: Number(document.getElementById('productSaleFactor').value),
+          price: Number(document.getElementById('productPrice').value),
+          bulkPrice: Number(document.getElementById('productBulkPrice').value)
+        };
+        try {
+          state.productCatalog = id
+            ? HasatProductCatalog.updateProduct(state.productCatalog || [], id, fields)
+            : HasatProductCatalog.createProduct(state.productCatalog || [], fields);
+          const product = productCatalogEntry(id || fields.name);
+          if (product) state.listPrices[product.name] = product.price;
+          if (product && product.id === 'prd_oil') state.oilKgPerLiter = product.saleToStockFactor;
+          if (!saveState()) { state = previous; return; }
+          resetProductForm();
+          renderProductCatalog();
+          renderAll();
+          showToast(id ? 'Ürün tanımı güncellendi; ürün kimliği korundu.' : 'Yeni ürün tanımı oluşturuldu.');
+        } catch (error) {
+          state = previous;
+          showToast(error.message || 'Ürün tanımı kaydedilemedi.');
+        }
+      });
+    }
+
+    document.getElementById('resetProductForm')?.addEventListener('click', resetProductForm);
+    const productCatalogRows = document.getElementById('productCatalogRows');
+    if (productCatalogRows && !productCatalogRows.dataset.bound) {
+      productCatalogRows.dataset.bound = '1';
+      productCatalogRows.addEventListener('click', event => {
+        const edit = event.target.closest('[data-product-edit]');
+        const archive = event.target.closest('[data-product-archive]');
+        const restore = event.target.closest('[data-product-restore]');
+        if (edit) {
+          editProductDefinition(productCatalogEntry(edit.dataset.productEdit));
+          return;
+        }
+        if (archive) {
+          const product = productCatalogEntry(archive.dataset.productArchive);
+          if (!product || !confirm(product.name + ' arşivlenecek. Geçmiş kayıtlar korunacak; yeni işlemlerde seçilemeyecek. Devam edilsin mi?')) return;
+          const previous = structuredClone(state);
+          state.productCatalog = HasatProductCatalog.archiveProduct(state.productCatalog, product.id);
+          if (!saveState()) { state = previous; return; }
+          renderProductCatalog();
+          showToast('Ürün arşivlendi; geçmiş kayıtları korunuyor.');
+          return;
+        }
+        if (restore) {
+          const product = productCatalogEntry(restore.dataset.productRestore, { includeArchived: true });
+          if (!product) return;
+          const previous = structuredClone(state);
+          try {
+            state.productCatalog = HasatProductCatalog.updateProduct(state.productCatalog, product.id, { active: true, archivedAt: null });
+            if (!saveState()) { state = previous; return; }
+            renderProductCatalog();
+            showToast('Ürün yeniden etkinleştirildi.');
+          } catch (error) { state = previous; showToast(error.message || 'Ürün etkinleştirilemedi.'); }
+        }
+      });
     }
 
     function showToast(msg) {
@@ -6407,6 +6544,7 @@
     window.addEventListener('load', () => {
       if (window.lucide) window.lucide.createIcons();
       renderAll();
+      renderProductCatalog();
       renderCustomerSelect();
       syncListPriceInputs();
       renderProcurements();

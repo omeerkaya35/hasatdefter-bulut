@@ -3505,9 +3505,12 @@
     }
 
     function consignmentStockQuantity(c, quantity) {
-      return c && c.product === 'Zeytinyağı'
-        ? HasatLogic.oilLitresToKg(quantity, state.oilKgPerLiter)
-        : Number(quantity) || 0;
+      const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
+      const qty = Math.max(0, Number(quantity) || 0);
+      if (!product) return c && c.product === 'Zeytinyağı' ? HasatLogic.oilLitresToKg(qty, state.oilKgPerLiter) : qty;
+      const factor = Number(c && c.saleToStockFactorSnapshot) ||
+        (product.id === 'prd_oil' && !c?.productId ? Number(state.oilKgPerLiter) : Number(product.saleToStockFactor)) || 1;
+      return Number((qty * factor).toFixed(6));
     }
 
     function getConsignmentOutstandingMovements(c) {
@@ -3542,7 +3545,7 @@
       // Historical consignments predate batch-level movement snapshots. Preserve
       // their existing recovery path, but never fabricate historical batch links.
       if (c && Object.prototype.hasOwnProperty.call(c, 'stockMovements')) return false;
-      return applyFifoStockDelta(c.product, quantity, 1);
+      return applyFifoStockDelta(c.productId || c.product, quantity, 1);
     }
 
     function applyOrderStockDelta(order, sign) {
@@ -5028,47 +5031,46 @@
     };
     function syncWasteForm() {
       const type = document.getElementById('wasteType');
-      const product = document.getElementById('wasteProduct');
+      const productSelect = document.getElementById('wasteProduct');
       const pkg = document.getElementById('wastePackage');
       const count = document.getElementById('wastePackageCount');
       const qty = document.getElementById('wasteQty');
       const unit = document.getElementById('wasteQtyUnit');
-      if (!product || !pkg || !count || !qty) return;
+      if (!productSelect || !pkg || !count || !qty) return;
       const isGift = type && type.value === 'Hediye';
-      const isEmptyBottle = isGift && product.value === 'Boş 750 ml Cam Şişe';
-      const isWalnut = product.value === 'Ceviz';
+      const isEmptyBottle = isGift && productSelect.value === 'Boş 750 ml Cam Şişe';
+      if (isGift && !productSelect.value) productSelect.value = 'Zeytinyağı';
+      if (!isGift && productSelect.value === 'Boş 750 ml Cam Şişe') productSelect.value = 'Zeytinyağı';
+      const value = productSelect.value;
+      const definition = productCatalogEntry(value, { includeArchived: true });
       const previous = pkg.value;
-      product.disabled = false;
-      if (isGift && !product.value) product.value = 'Zeytinyağı';
-      if (!isGift && product.value === 'Boş 750 ml Cam Şişe') product.value = 'Zeytinyağı';
+      const isWalnut = definition ? definition.id === 'prd_walnut' : value === 'Ceviz';
       const options = isEmptyBottle ? ['750 ml Cam Şişe'] :
-        (product.value === 'Zeytinyağı'
-          ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız']
-          : (product.value.startsWith('Kuru İncir')
-            ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap']
-            : (isWalnut ? ['Poşet','Ambalajsız'] : ['Ambalajsız'])));
-      pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
-      pkg.value = isGift && product.value === 'Zeytinyağı' ? '750 ml Cam Şişe' : (options.includes(previous) ? previous : options[0]);
-      pkg.disabled = false;
+        (isWalnut ? ['Poşet', 'Ambalajsız'] : (productPackageNames(value).length ? productPackageNames(value) : ['Ambalajsız']));
+      pkg.innerHTML = options.map(name => '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + '</option>').join('');
+      pkg.value = isGift && definition && definition.id === 'prd_oil' && options.includes('750 ml Cam Şişe')
+        ? '750 ml Cam Şişe' : (options.includes(previous) ? previous : options[0]);
       if (isEmptyBottle) pkg.value = '750 ml Cam Şişe';
       const unpackaged = pkg.value === 'Ambalajsız';
       const walnutBag = isWalnut && pkg.value === 'Poşet';
-      count.disabled = unpackaged || walnutBag;
+      count.disabled = unpackaged || walnutBag || isEmptyBottle;
       qty.readOnly = !unpackaged && !walnutBag;
-      qty.step = isEmptyBottle ? '1' : (product.value === 'Zeytinyağı' ? '0.01' : '0.5');
-      qty.min = isEmptyBottle ? '1' : (product.value === 'Zeytinyağı' ? '0.01' : '0.5');
+      const saleUnit = isEmptyBottle ? 'adet' : (definition ? definition.saleUnit : productSaleUnit(value));
+      const step = isEmptyBottle ? 1 : productQuantityStep(value);
+      qty.step = String(step);
+      qty.min = String(step);
       unit.textContent = isEmptyBottle ? 'Boş şişe adedi' :
-        (isWalnut ? 'Toplam kg · poşet adedi otomatik hesaplanır' : (product.value === 'Zeytinyağı' ? 'Toplam litre' : 'Toplam kg'));
+        (isWalnut && walnutBag ? 'Toplam ' + saleUnit + ' · poşet adedi otomatik hesaplanır' : 'Toplam ' + saleUnit);
       if (walnutBag) {
         const walnutQty = Math.max(0, Number(qty.value) || 0);
         count.value = walnutQty > 0 ? String(HasatLogic.getWalnutBagCount(walnutQty)) : '0';
       } else if (!unpackaged) {
-        const capacity = isEmptyBottle ? 1 : (WASTE_PACKAGE_CAPACITY[pkg.value] || 0);
+        const capacity = isEmptyBottle ? 1 : productPackageCapacity(value, pkg.value) || WASTE_PACKAGE_CAPACITY[pkg.value] || 0;
         const packageCount = Math.max(1, Number(count.value) || 1);
-        qty.value = Number((packageCount * capacity).toFixed(2)).toString();
+        qty.value = Number((packageCount * capacity).toFixed(3)).toString();
       } else {
         count.value = '0';
-        if (!(Number(qty.value) > 0)) qty.value = product.value === 'Zeytinyağı' ? '1' : '0.5';
+        if (!(Number(qty.value) > 0)) qty.value = String(step);
       }
     }
     function renderWasteAndCrm() {

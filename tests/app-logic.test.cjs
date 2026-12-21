@@ -217,6 +217,17 @@ test('satış toplamları katalog kimliğiyle eski ve yeni ürün adlarını tek
   assert.equal(rows.prd_oil.revenue, 1050);
 });
 
+test('renamed product waste edits recover stock from the recorded sale conversion snapshot', () => {
+  assert.equal(Logic.getWasteStockQty({
+    productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 4,
+    qtyUnit: 'L', saleToStockFactorSnapshot: 0.905
+  }), 3.62);
+  assert.equal(Logic.getWasteStockQty({
+    productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 4,
+    qtyUnit: 'L', saleToStockFactorSnapshot: 0.905, stockQty: 3.5
+  }), 3.5, 'an explicit stock-quantity ledger remains authoritative');
+});
+
 test('ürün cirosunda gerçekleşen birim fiyat kullanılır, indirim ikinci kez düşülmez', () => {
   const rows = Logic.aggregateSalesByProduct([{
     saleTotal: 800,

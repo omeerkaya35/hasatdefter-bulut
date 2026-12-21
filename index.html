@@ -4041,48 +4041,40 @@
       if (!wrap) return;
       let sum = 0;
       wrap.innerHTML = draftOrderLines.map((line, idx) => {
-        const isOil = line.product === 'Zeytinyağı';
-        const pkgChoices = PKG_OPTIONS[line.product] || [];
-        const pkgOpts = pkgChoices.map(p => `<option value="${escapeHtml(p)}" ${line.pkg === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('');
-        const pkgControl = line.product === 'Ceviz'
+        const definition = productCatalogEntry(line.productId || line.product, { includeArchived: true });
+        if (definition) line.productId = definition.id;
+        const saleUnit = definition ? definition.saleUnit : (line.qtyUnit || productSaleUnit(line.product));
+        line.qtyUnit = line.qtyUnit || saleUnit;
+        const step = productQuantityStep(line.product);
+        const pkgChoices = productPackageNames(line.product);
+        const pkgOpts = pkgChoices.map(name => '<option value="' + escapeHtml(name) + '"' + (line.pkg === name ? ' selected' : '') + '>' + escapeHtml(name) + '</option>').join('');
+        const noPackage = !pkgChoices.length || (definition && definition.id === 'prd_walnut');
+        const pkgControl = noPackage
           ? '<div class="px-2.5 py-2 text-xs text-[#60675e] rounded-lg border border-dashed border-[#dcd9cf] bg-[#f8f7f4]">Ambalaj uygulanmaz</div>'
-          : `<select data-line-idx="${idx}" data-line-field="pkg" aria-label="Ambalaj" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white">${pkgOpts}</select>`;
+          : '<select data-line-idx="' + idx + '" data-line-field="pkg" aria-label="Ambalaj" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white">' + pkgOpts + '</select>';
         const listUnit = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, line.qty);
         if (!(Number(line.listUnitPriceSnapshot) > 0)) line.listUnitPriceSnapshot = listUnit;
         if (!(Number(line.unitPrice) >= 0) || line.unitPrice === null) line.unitPrice = listUnit;
         const lineTotal = (Number(line.qty) || 0) * (Number(line.unitPrice) || 0);
         sum += lineTotal;
-        return `
-          <div class="grid grid-cols-1 sm:grid-cols-6 gap-2 p-2.5 rounded-lg bg-[#f8f7f4] border border-[#e7e5de] items-end">
-            <div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Ürün</label>
-              <select data-line-idx="${idx}" data-line-field="product" aria-label="Ürün" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white">
-                <option value="Zeytinyağı" ${line.product === 'Zeytinyağı' ? 'selected' : ''}>Zeytinyağı</option>
-                <option value="Kuru İncir Duble Premium" ${line.product === 'Kuru İncir Duble Premium' ? 'selected' : ''}>Kuru İncir Duble Premium</option>
-                <option value="Kuru İncir A3" ${line.product === 'Kuru İncir A3' ? 'selected' : ''}>Kuru İncir A3</option>
-                <option value="Ceviz" ${line.product === 'Ceviz' ? 'selected' : ''}>Ceviz</option>
-              </select>
-            </div>
-            <div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Miktar (${isOil ? 'Litre' : 'kg'})</label>
-              <input type="number" step="${line.product.startsWith('Kuru İncir') ? '0.5' : '1'}" min="${line.product.startsWith('Kuru İncir') ? '0.5' : '1'}" data-line-idx="${idx}" data-line-field="qty" data-line-unit="${isOil ? 'L' : 'kg'}" value="${line.qty}" aria-label="Miktar ${isOil ? 'litre' : 'kilogram'}" title="${isOil ? 'Satış miktarı litre; stoktan kg karşılığı düşülür.' : 'Satış miktarı kilogram.'}" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" />
-            </div>
-            <div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Ambalaj</label>${pkgControl}</div>
-            <div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Birim fiyat (₺/${isOil ? 'L' : 'kg'})</label>
-              <input type="number" step="0.01" min="0" data-line-idx="${idx}" data-line-field="unitPrice" value="${line.unitPrice}" aria-label="Birim satış fiyatı" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" />
-            </div>
-            <div><label class="block text-[10px] font-medium text-[#60675e] mb-1">İndirim (%)</label>
-              <input type="number" step="0.1" min="0" max="99" data-line-idx="${idx}" data-line-field="discountPct" value="${Number(line.discountPct || 0).toFixed(1)}" aria-label="İndirim yüzdesi" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" />
-            </div>
-            <div class="flex flex-col justify-end text-xs"><span class="block text-[10px] font-medium text-[#60675e] mb-1">Satır toplamı</span>
-              <div class="flex items-center justify-between gap-2"><span class="font-semibold" data-line-total="${idx}">${fmtTRY(lineTotal)}</span>
-              ${draftOrderLines.length > 1 ? `<button type="button" data-remove-order-line="${idx}" class="text-[11px] text-red-700 hover:underline">Kaldır</button>` : ''}</div>
-            </div>
-          </div>
-        `;
+        return '<div class="grid grid-cols-1 sm:grid-cols-6 gap-2 p-2.5 rounded-lg bg-[#f8f7f4] border border-[#e7e5de] items-end">' +
+          '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Ürün</label>' +
+          '<select data-line-idx="' + idx + '" data-line-field="product" aria-label="Ürün" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white">' + productOptionsMarkup(line.product, true) + '</select></div>' +
+          '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Miktar (' + escapeHtml(saleUnit) + ')</label>' +
+          '<input type="number" step="' + step + '" min="' + step + '" data-line-idx="' + idx + '" data-line-field="qty" data-line-unit="' + escapeHtml(saleUnit) + '" value="' + line.qty + '" aria-label="Miktar ' + escapeHtml(saleUnit) + '" title="' + escapeHtml(saleUnit) + ' miktarı stok birimine ürün dönüşüm katsayısıyla çevrilir." class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
+          '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Ambalaj</label>' + pkgControl + '</div>' +
+          '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Birim fiyat (₺/' + escapeHtml(saleUnit) + ')</label>' +
+          '<input type="number" step="0.01" min="0" data-line-idx="' + idx + '" data-line-field="unitPrice" value="' + line.unitPrice + '" aria-label="Birim satış fiyatı" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
+          '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">İndirim (%)</label>' +
+          '<input type="number" step="0.1" min="0" max="99" data-line-idx="' + idx + '" data-line-field="discountPct" value="' + Number(line.discountPct || 0).toFixed(1) + '" aria-label="İndirim yüzdesi" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
+          '<div class="flex flex-col justify-end text-xs"><span class="block text-[10px] font-medium text-[#60675e] mb-1">Satır toplamı</span>' +
+          '<div class="flex items-center justify-between gap-2"><span class="font-semibold" data-line-total="' + idx + '">' + fmtTRY(lineTotal) + '</span>' +
+          (draftOrderLines.length > 1 ? '<button type="button" data-remove-order-line="' + idx + '" class="text-[11px] text-red-700 hover:underline">Kaldır</button>' : '') +
+          '</div></div></div>';
       }).join('');
       const totEl = document.getElementById('orderLinesTotal');
       if (totEl) totEl.textContent = fmtTRY(sum);
     }
-
     function updateDraftOrderTotals() {
       let sum = 0;
       draftOrderLines.forEach((line, idx) => {
@@ -4096,11 +4088,12 @@
     }
 
     document.getElementById('addOrderLineBtn').addEventListener('click', () => {
-      const product = 'Zeytinyağı';
-      const pkg = '5L Teneke';
-      const qty = 5;
-      const listUnitPriceSnapshot = getOrderListUnitPrice(product, pkg, qty);
-      draftOrderLines.push({ product, qty, qtyUnit: 'L', pkg, unitPrice: listUnitPriceSnapshot, listUnitPriceSnapshot, discountPct: 0 });
+      const product = activeProductDefinitions().find(item => item.id === 'prd_oil') || activeProductDefinitions()[0];
+      if (!product) { showToast('Önce ürün kataloğunda aktif bir ürün tanımlayın.'); return; }
+      const pkg = productPackageNames(product.name)[0] || '';
+      const qty = Math.max(product.quantityStep, product.id === 'prd_oil' ? 5 : product.quantityStep);
+      const listUnitPriceSnapshot = getOrderListUnitPrice(product.name, pkg, qty);
+      draftOrderLines.push({ product: product.name, productId: product.id, qty, qtyUnit: product.saleUnit, pkg, unitPrice: listUnitPriceSnapshot, listUnitPriceSnapshot, discountPct: 0 });
       renderDraftOrderLines();
     });
     document.getElementById('orderLinesContainer').addEventListener('click', e => {
@@ -4121,7 +4114,9 @@
         const rawQty = parseFloat(e.target.value);
         line.qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 0;
         line.pkgCostSnapshot = calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg;
-        line.qtyUnit = line.product === 'Zeytinyağı' ? 'L' : 'kg';
+        line.qtyUnit = productSaleUnit(line.product);
+        const definition = productCatalogEntry(line.product, { includeArchived: true });
+        if (definition) line.productId = definition.id;
         line.listUnitPriceSnapshot = getOrderListUnitPrice(line.product, line.pkg, line.qty);
         line.unitPrice = Number((line.listUnitPriceSnapshot * (1 - (Number(line.discountPct) || 0) / 100)).toFixed(2));
         const priceInput = document.querySelector(`[data-line-idx="${idx}"][data-line-field="unitPrice"]`);
@@ -4152,15 +4147,18 @@
       const line = draftOrderLines[idx];
       if (field === 'qty') {
         const parsed = Math.max(0, parseFloat(e.target.value) || 0);
-        line.qty = parsed > 0 ? Number((Math.round(parsed / (line.product.startsWith('Kuru İncir') ? 0.5 : 1)) * (line.product.startsWith('Kuru İncir') ? 0.5 : 1)).toFixed(2)) : 0;
+        const step = productQuantityStep(line.product);
+        line.qty = parsed > 0 ? Number((Math.round(parsed / step) * step).toFixed(3)) : 0;
         e.target.value = String(line.qty);
         line.pkgCostSnapshot = calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg;
       } else if (field === 'product') {
         line.product = e.target.value;
-        line.qty = line.product === 'Zeytinyağı' ? 5 : 1;
-        line.qtyUnit = line.product === 'Zeytinyağı' ? 'L' : 'kg';
+        const definition = productCatalogEntry(line.product, { includeArchived: true });
+        line.productId = definition ? definition.id : null;
+        line.qtyUnit = definition ? definition.saleUnit : productSaleUnit(line.product);
+        line.qty = definition && definition.id === 'prd_oil' ? 5 : (definition ? definition.quantityStep : 1);
         line.discountPct = 0;
-        line.pkg = line.product === 'Ceviz' ? '' : (line.product === 'Zeytinyağı' ? '5L Teneke' : ((PKG_OPTIONS[line.product] || ['Standart'])[0]));
+        line.pkg = productPackageNames(line.product)[0] || '';
         line.listUnitPriceSnapshot = getOrderListUnitPrice(line.product, line.pkg, line.qty);
         line.unitPrice = line.listUnitPriceSnapshot || 0;
         line.pkgCostSnapshot = calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg;

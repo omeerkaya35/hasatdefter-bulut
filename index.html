@@ -6450,6 +6450,57 @@
       '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5, 'Ambalajsız': 0,
       '500g Sızdırmaz Kap': 0.5, '1 kg Sızdırmaz Kap': 1, '2 kg Sızdırmaz Kap': 2
     };
+
+    function consignmentPackageDefinition(c) {
+      const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
+      if (!product || !c || !c.package) return null;
+      return (product.packages || []).find(item => item && item.name === String(c.package)) || null;
+    }
+
+    function consignmentPackageCapacity(c) {
+      const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
+      const packageDefinition = consignmentPackageDefinition(c);
+      if (packageDefinition && Number(packageDefinition.capacity) > 0) {
+        const unit = String(c.saleUnitSnapshot || c.qtyUnit || (product && product.saleUnit) || packageDefinition.unit || '');
+        return HasatProductCatalog.convertQuantityUnit(
+          Number(packageDefinition.capacity), packageDefinition.unit || unit, unit
+        );
+      }
+      return Number(CONS_PACKAGE_CAPACITY[c && c.package] || 0);
+    }
+
+    function consignmentPackageIsReturnable(c) {
+      const packageDefinition = consignmentPackageDefinition(c);
+      return !!(packageDefinition && packageDefinition.returnable) ||
+        HasatLogic.isReturnableContainer(c && c.package);
+    }
+
+    function consignmentPackageStockCount(c) {
+      if (!c || c.packageStockDeducted !== true || !c.package ||
+          c.package === 'Ambalajsız' || consignmentPackageIsReturnable(c)) return 0;
+      const packageDefinition = consignmentPackageDefinition(c);
+      if (packageDefinition && packageDefinition.isPackaging === false) return 0;
+      return Math.max(0, Number(c.packageCount) || 0);
+    }
+
+    function consignmentUnusedPackageCount(c) {
+      const stockCount = consignmentPackageStockCount(c);
+      if (stockCount <= 0) return 0;
+      const capacity = consignmentPackageCapacity(c);
+      if (!(capacity > 0)) return 0; // Do not guess how many unknown historical packages were consumed.
+      const usedPackages = Math.ceil(
+        ((Number(c.soldQty) || 0) + (Number(c.returnedQty) || 0)) / capacity - 0.0000001
+      );
+      const previouslyReturned = Math.max(0, Number(c.returnedPackageCount) || 0);
+      const remainingQty = Math.max(0,
+        (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0));
+      const packagesNeededForRemaining = remainingQty > 0
+        ? Math.ceil(remainingQty / capacity - 0.0000001) : 0;
+      return Math.max(0, Math.min(
+        stockCount - usedPackages - previouslyReturned,
+        packagesNeededForRemaining
+      ));
+    }
     function updateConsignmentTotals() {
       const product = document.getElementById('consProduct').value;
       const pkg = document.getElementById('consPackage');

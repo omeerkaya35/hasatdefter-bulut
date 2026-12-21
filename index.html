@@ -3573,12 +3573,24 @@
       return true;
     }
 
+    function consignmentSaleUnit(c) {
+      const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
+      return String(c && c.saleUnitSnapshot || (product && product.saleUnit) ||
+        (c && c.qtyUnit) || (c && c.product === 'Zeytinyağı' ? 'L' : 'kg'));
+    }
+
     function consignmentStockQuantity(c, quantity) {
       const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
       const qty = Math.max(0, Number(quantity) || 0);
-      if (!product) return c && c.product === 'Zeytinyağı' ? HasatLogic.oilLitresToKg(qty, state.oilKgPerLiter) : qty;
-      const factor = Number(c && c.saleToStockFactorSnapshot) ||
-        (product.id === 'prd_oil' && !c?.productId ? Number(state.oilKgPerLiter) : Number(product.saleToStockFactor)) || 1;
+      if (!product) return c && (c.productId === 'prd_oil' || c.product === 'Zeytinyağı')
+        ? (c.qtyUnit === 'kg' ? Number(qty.toFixed(3)) : HasatLogic.oilLitresToKg(qty, state.oilKgPerLiter))
+        : qty;
+      const snapshot = Number(c && c.saleToStockFactorSnapshot);
+      const factor = Number.isFinite(snapshot) && snapshot > 0
+        ? snapshot
+        : (product.id === 'prd_oil' && !c?.productId
+          ? Number(state.oilKgPerLiter) || Number(product.saleToStockFactor) || 1
+          : Number(product.saleToStockFactor) || 1);
       return Number((qty * factor).toFixed(6));
     }
 
@@ -6713,7 +6725,7 @@
       if (soldId) {
         const c = (state.consignments || []).find(x => x.id === soldId);
         if (!c) return;
-        const unit = c.product === 'Zeytinyağı' ? 'L' : 'kg';
+        const unit = consignmentSaleUnit(c);
         const soldInput = prompt('Bu konsinye çıkışından bugüne kadar toplam kaç ' + unit + ' satıldı?', String(Number(c.soldQty)||0));
         if (soldInput === null) return;
         const soldQty = Number(soldInput);
@@ -6732,20 +6744,16 @@
         const c = (state.consignments || []).find(x => x.id === deleteId);
         if (!c) return;
         const remaining = Math.max(0, (Number(c.sentQty)||0) - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0));
-        const unit = c.product === 'Zeytinyağı' ? 'L' : 'kg';
+        const unit = consignmentSaleUnit(c);
         if (!confirm('Bu konsinye kaydı silinecek. Satılmış ' + (Number(c.soldQty)||0) + ' ' + unit + ' stoğa dönmez. Satılmamış kalan ' + remaining + ' ' + unit + ' ve kullanılmamış ambalajlar stoğa iade edilecek. Devam edilsin mi?')) return;
         const previousState = structuredClone(state);
-        const stockQty = c.product === 'Zeytinyağı'
-          ? HasatLogic.oilLitresToKg(remaining, state.oilKgPerLiter) : remaining;
+        const stockQty = consignmentStockQuantity(c, remaining);
         if (remaining > 0.000001 && !restoreConsignmentStock(c, stockQty)) {
           state = previousState; showToast('Konsinye stoğu kaynak FIFO partilerine güvenle iade edilemedi; kayıt silinmedi.'); return;
         }
-        if (c.packageStockDeducted === true && c.package) {
-          const capacity = CONS_PACKAGE_CAPACITY[c.package] || 0;
-          const usedPackages = capacity ? Math.ceil(((Number(c.soldQty)||0) + (Number(c.returnedQty)||0)) / capacity) : 0;
-          const returnedPackages = Math.max(0, Math.min(Number(c.packageCount)||0, Number(c.returnedPackageCount)||0));
-          const unusedPackages = Math.max(0, (Number(c.packageCount)||0) - usedPackages - returnedPackages);
-          state.pkgStock[c.package] = (Number(state.pkgStock[c.package])||0) + unusedPackages;
+        const unusedPackages = consignmentUnusedPackageCount(c);
+        if (unusedPackages > 0) {
+          state.pkgStock[c.package] = (Number(state.pkgStock[c.package]) || 0) + unusedPackages;
         }
         state.consignments = (state.consignments || []).filter(x => x.id !== deleteId);
         if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
@@ -6895,12 +6903,8 @@
       if (!c) return;
       const remaining = Math.max(0, (Number(c.sentQty)||0) - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0));
       if (remaining <= 0) { showToast('İade alınacak kalan ürün yok.'); return; }
-      const stockQty = c.product === 'Zeytinyağı'
-        ? HasatLogic.oilLitresToKg(remaining, state.oilKgPerLiter)
-        : remaining;
-      const capacity = CONS_PACKAGE_CAPACITY[c.package] || 0;
-      const usedPackages = capacity ? Math.ceil(((Number(c.soldQty)||0) + (Number(c.returnedQty)||0)) / capacity) : 0;
-      const returnPackages = Math.max(0, Math.min(Math.max(0, (Number(c.packageCount)||0) - usedPackages - (Number(c.returnedPackageCount)||0)), capacity ? Math.ceil(remaining / capacity) : 0));
+      const stockQty = consignmentStockQuantity(c, remaining);
+      const returnPackages = consignmentUnusedPackageCount(c);
       if (c.stockMovementsComplete === true) {
         const outstandingMovements = getConsignmentOutstandingMovements(c);
         const outstandingTotal = Array.isArray(outstandingMovements)

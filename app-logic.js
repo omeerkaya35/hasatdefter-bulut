@@ -216,11 +216,19 @@
   }
 
   function stockMatches(stock, product) {
-    const category = getStockCategory(product);
-    const normalized = String(product || '').trim().toLocaleLowerCase('tr-TR');
+    const descriptor = product && typeof product === 'object' ? product : null;
+    const productId = String(descriptor && (descriptor.id || descriptor.productId) || '').trim();
+    const names = [descriptor && descriptor.name, ...(Array.isArray(descriptor && descriptor.aliases) ? descriptor.aliases : []),
+      ...(Array.isArray(descriptor && descriptor.legacyNames) ? descriptor.legacyNames : []), descriptor ? '' : product]
+      .map(value => String(value || '').trim().toLocaleLowerCase('tr-TR')).filter(Boolean);
+    const normalized = names[0] || String(product || '').trim().toLocaleLowerCase('tr-TR');
     return (Array.isArray(stock) ? stock : []).filter(item => {
       const itemCategory = String(item.category || '').trim().toLocaleLowerCase('tr-TR');
       const itemName = String(item.name || '').trim().toLocaleLowerCase('tr-TR');
+      // Stable product identity takes precedence over labels, which may change over time.
+      if (productId && item.productId) return String(item.productId) === productId;
+      if (names.some(name => name === itemCategory || itemName === name || itemName.startsWith(name + ' '))) return true;
+      if (productId && item.productId && String(item.productId) !== productId) return false;
       if (normalized === 'kuru incir duble premium') {
         // Legacy generic/Duble batches are accepted as Premium only; A3 is excluded.
         return itemCategory === normalized || itemCategory === 'kuru incir' ||

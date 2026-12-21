@@ -6508,7 +6508,9 @@
       const qty = document.getElementById('consQty');
       const price = document.getElementById('consUnitPrice');
       const options = productPackageNames(product);
-      const unpackaged = !options.length || pkg.value === 'Ambalajsız';
+      const selectedPackage = productPackageDefinition(product, pkg.value);
+      const unpackaged = !options.length || pkg.value === 'Ambalajsız' ||
+        (selectedPackage && selectedPackage.isPackaging === false);
       if (options.length && !unpackaged) {
         const capacity = productPackageCapacity(product, pkg.value);
         const amount = Number(count.value) * capacity;
@@ -6528,12 +6530,15 @@
       pkg.innerHTML = options.map(name => '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + '</option>').join('');
       if (options.includes(previousPackage)) pkg.value = previousPackage;
       const saleUnit = definition ? definition.saleUnit : productSaleUnit(product);
+      const selectedPackage = definition ? productPackageDefinition(definition.id, pkg.value) : null;
+      const unpackaged = !options.length || pkg.value === 'Ambalajsız' ||
+        (selectedPackage && selectedPackage.isPackaging === false);
       const step = definition ? Number(definition.quantityStep) || 1 : 1;
       pkg.disabled = !options.length;
-      count.disabled = !options.length || pkg.value === 'Ambalajsız';
+      count.disabled = unpackaged;
       qty.step = String(step);
       qty.min = String(step);
-      if (!options.length || pkg.value === 'Ambalajsız') {
+      if (unpackaged) {
         count.value = '0';
         qty.readOnly = false;
         qty.placeholder = 'Miktar (' + saleUnit + ')';
@@ -6636,24 +6641,38 @@
       }
       const definition = productCatalogEntry(product);
       if (!definition) { showToast('Konsinye için aktif ürün seçilmelidir.'); return; }
+      const selectedPackage = productPackageDefinition(definition.id, packageLabel);
+      const packageIsPackaging = packageLabel && packageLabel !== 'Ambalajsız' &&
+        !(selectedPackage && selectedPackage.isPackaging === false);
+      const packageIsReturnable = !!(selectedPackage && selectedPackage.returnable) ||
+        HasatLogic.isReturnableContainer(packageLabel);
+      if (packageIsReturnable) {
+        showToast('İade edilebilir ambalajlı konsinye henüz fiziksel varlık takibine bağlı değil. Bu ambalaj türünü sipariş teslimatında kullanın.');
+        return;
+      }
+      const packageStockRequired = packageIsPackaging ? packageCount : 0;
+      if (packageStockRequired > 0 && (Number(state.pkgStock?.[packageLabel]) || 0) < packageStockRequired) {
+        showToast(packageLabel + ' ambalaj stoğu yetersiz.'); return;
+      }
       const saleFactor = Number(definition.id === 'prd_oil' ? state.oilKgPerLiter : definition.saleToStockFactor) || 1;
       const conversionContext = { product, productId: definition.id, saleToStockFactorSnapshot: saleFactor };
       const previousState = structuredClone(state);
-      if (packageLabel && packageLabel !== 'Ambalajsız' && (Number(state.pkgStock?.[packageLabel]) || 0) < packageCount) { showToast(packageLabel + ' ambalaj stoğu yetersiz.'); return; }
       const stockQty = consignmentStockQuantity(conversionContext, sentQty);
       const stockMovements = [];
       if (!applyFifoStockDelta(definition.id, stockQty, -1, stockMovements)) {
         showToast('Konsinye çıkışı yapılamadı; yeterli stok bulunmuyor.');
         return;
       }
-      if (packageLabel) state.pkgStock[packageLabel] = (Number(state.pkgStock[packageLabel]) || 0) - packageCount;
+      if (packageStockRequired > 0) {
+        state.pkgStock[packageLabel] = Math.max(0, (Number(state.pkgStock[packageLabel]) || 0) - packageStockRequired);
+      }
       state.consignments = state.consignments || [];
       state.consignments.unshift({
         id: 'cn_' + Date.now(), partner, product, productId: definition.id, package: packageLabel,
-        packageCount, sentQty, stockQty, qtyUnit: definition.saleUnit,
+        packageCount: packageStockRequired, sentQty, stockQty, qtyUnit: definition.saleUnit,
         saleUnitSnapshot: definition.saleUnit, saleToStockFactorSnapshot: saleFactor, stockUnitSnapshot: definition.stockUnit,
         stockMovements, stockMovementsComplete: true, returnedStockMovements: [],
-        unitPrice, total, payment, paymentTerm, dueDate, date, soldQty: 0, returnedQty: 0, returnedPackageCount: 0, packageStockDeducted: true,
+        unitPrice, total, payment, paymentTerm, dueDate, date, soldQty: 0, returnedQty: 0, returnedPackageCount: 0, packageStockDeducted: packageStockRequired > 0,
         createdAt: new Date().toISOString()
       });
       if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }

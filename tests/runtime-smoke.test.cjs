@@ -389,6 +389,96 @@ test('schema 8 migration tracks the existing 80L returnable drum as an asset at 
   assert.equal(state.returnableContainerAssets[0].acquisitionCost, null);
 });
 
+test('returnable asset register creates product and package identity from the catalog', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_crate', name: 'Meyve Kasası', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 1,
+      price: 50, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'KASA',
+      active: true,
+      packages: [{
+        id: 'returnable-crate-10', name: 'Geri Dönüşlü Kasa',
+        capacity: 10, unit: 'kg', cost: 0, active: true,
+        isPackaging: true, returnable: true
+      }]
+    }],
+    returnableContainerAssets: [], orders: [], procurements: []
+  });
+  harness.setPromptResponses(['1', '2']);
+  harness.el('addReturnableContainerBtn').handlers.click();
+  const state = harness.getState();
+  assert.equal(state.returnableContainerAssets.length, 2);
+  assert.ok(state.returnableContainerAssets.every(asset =>
+    asset.productId === 'prd_crate' &&
+    asset.packageId === 'returnable-crate-10' &&
+    asset.package === 'Geri Dönüşlü Kasa' &&
+    asset.status === 'available'
+  ));
+});
+
+test('same-named reusable package assets are not assigned across different products', () => {
+  const sharedPackageName = '10L Geri Dönüşlü Kasa';
+  const catalog = [
+    {
+      id: 'prd_crate_a', name: 'Elma Kasası', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 1,
+      price: 50, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'ELMA', active: true,
+      packages: [{
+        id: 'apple-crate-10', name: sharedPackageName,
+        capacity: 10, unit: 'kg', cost: 0, active: true,
+        isPackaging: true, returnable: true
+      }]
+    },
+    {
+      id: 'prd_crate_b', name: 'Armut Kasası', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 1,
+      price: 50, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'ARMUT', active: true,
+      packages: [{
+        id: 'pear-crate-10', name: sharedPackageName,
+        capacity: 10, unit: 'kg', cost: 0, active: true,
+        isPackaging: true, returnable: true
+      }]
+    }
+  ];
+  const harness = createHarness({
+    productCatalog: catalog,
+    stock: [{
+      id: 'apple-crate-batch', productId: 'prd_crate_a',
+      name: 'Elma Kasası partisi', category: 'Elma Kasası',
+      qty: 20, cost: 10
+    }],
+    pkgStock: { [sharedPackageName]: 3 },
+    returnableContainerAssets: [{
+      id: 'pear-only-asset', productId: 'prd_crate_b', packageId: 'pear-crate-10',
+      product: 'Armut Kasası', package: sharedPackageName,
+      capacity: 10, capacityUnit: 'kg', status: 'available',
+      currentCustomer: null, currentOrderId: null, movements: []
+    }],
+    orders: [], procurements: []
+  });
+  harness.el('orderLinesContainer').handlers.change({
+    target: { value: 'Elma Kasası', dataset: { lineIdx: '0', lineField: 'product' } }
+  });
+  harness.el('orderLinesContainer').handlers.change({
+    target: { value: sharedPackageName, dataset: { lineIdx: '0', lineField: 'pkg' } }
+  });
+  harness.el('orderLinesContainer').handlers.input({
+    target: { value: '10', dataset: { lineIdx: '0', lineField: 'qty' } }
+  });
+  harness.el('orderCustomer').value = 'Bayi Elma';
+  harness.el('orderDelivery').value = 'Teslim Edildi';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+  const state = harness.getState();
+  assert.equal(state.orders.length, 0, 'wrong-product assets must not satisfy a reusable package requirement');
+  assert.equal(state.stock[0].qty, 20, 'stock reduction must roll back atomically');
+  assert.equal(state.pkgStock[sharedPackageName], 3);
+  assert.equal(state.returnableContainerAssets[0].status, 'available');
+  assert.equal(state.returnableContainerAssets[0].currentOrderId, null);
+});
+
 test('new catalog returnable package uses the asset ledger only and restores FIFO on order deletion', () => {
   const harness = createHarness({
     productCatalog: [{

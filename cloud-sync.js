@@ -367,10 +367,38 @@
       if (error) throw error;
     }
 
-    async function syncNow() {
+    async function syncNow(options) {
       if (saveTimer) {
         clearTimeout(saveTimer);
         saveTimer = null;
+      }
+      const settings = options || {};
+      if (localProtection) {
+        throw new Error('Onay bekleyen bir kayıt var. Önce kayıt inceleme penceresinden onaylayın veya iptal edin.');
+      }
+      if (!user) throw new Error('Önce HasatDefter hesabıyla giriş yapın.');
+
+      // A previous failed/offline save deliberately protects the local snapshot.
+      // The regular sign-in path will not overwrite it with cloud data. A user
+      // initiated recovery sync may now fetch the latest cloud revision and
+      // upload that protected local snapshot using the revision-checked RPC.
+      if (!cloudInitialized && localDirty && settings.allowPendingLocal === true) {
+        const epoch = sessionEpoch;
+        const userId = user.id;
+        publishStatus('loading', 'Buluttaki son sürüm kontrol ediliyor; cihazdaki kayıt korunuyor…');
+        const { data, error } = await client
+          .from(CONFIG.table)
+          .select('payload,revision,updated_at')
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (!isCurrentSession(epoch, userId)) return { skipped: true, stale: true };
+        if (error) throw error;
+        if (!data || !data.payload || typeof data.payload !== 'object') {
+          throw new Error('Bulutta karşılaştırılacak ana kayıt bulunamadı. Yerel veriyi korudum; otomatik üzerine yazma yapılmadı.');
+        }
+        revision = Number(data.revision) || 0;
+        cloudInitialized = true;
+        publishStatus('syncing', `Bulutun ${revision}. sürümü doğrulandı. Bu cihazdaki bekleyen kayıtlar yeni sürüm olarak aktarılıyor…`);
       }
       return saveNow();
     }
@@ -398,7 +426,14 @@
       releaseLocalProtection,
       isSignedIn: () => !!user,
       getUser: () => user,
-      getRevision: () => revision
+      getRevision: () => revision,
+      getSyncState: () => ({
+        localDirty,
+        localProtection,
+        cloudInitialized,
+        revision,
+        requiresManualRecovery: !!user && localDirty && !cloudInitialized
+      })
     };
   }
 

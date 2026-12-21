@@ -2773,15 +2773,20 @@
       if((event.key==='Enter'||event.key===' ')&&event.target.matches('[data-stock-batch]')){event.preventDefault();event.target.click();}
     });
     function showProductDashboardDetail(productName) {
-      const row = HasatLogic.aggregateProductProfitability(
-        state.orders || [], state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}
-      ).find(item => item.product === productName);
+      const rows = HasatLogic.aggregateProductProfitability(
+        state.orders || [], state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}, state.productCatalog || []
+      );
+      const row = rows.find(item => item.productId === productName || item.product === productName);
       if (!row) return openDashboardDetail(productName, ['Bu ürün için kârlılık kaydı bulunamadı.']);
       const orders = (state.orders || []).filter(order => order && order.delivery === 'Teslim Edildi' &&
-        (Array.isArray(order.lines) ? order.lines.some(line => line.product === productName) : order.product === productName));
+        (Array.isArray(order.lines) ? order.lines : [order]).some(line => {
+          const product = productCatalogEntry(line.productId || line.product, { includeArchived: true });
+          return row.productId ? (line.productId === row.productId || product?.id === row.productId) :
+            String(line.product || order.product || '') === row.product;
+        }));
       const totalCost = Number(row.totalCost);
       const complete = row.profit !== null && Number.isFinite(Number(row.profit));
-      openDashboardDetail(productName + ' · genel kârlılık parametreleri', [
+      openDashboardDetail(row.product + ' · genel kârlılık parametreleri', [
         'Satılan miktar: ' + Number(row.quantity || 0).toLocaleString('tr-TR',{maximumFractionDigits:2}),
         'Teslim edilmiş sipariş adedi: ' + orders.length,
         'Toplam ciro: ' + fmtTRY(row.revenue),
@@ -2846,18 +2851,18 @@
       set('financialReceivable', money(metrics.receivable));
       set('financialPendingValue', money(metrics.undeliveredValue));
       const productRows = HasatLogic.aggregateProductProfitability(
-        state.orders || [], state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}
+        state.orders || [], state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}, state.productCatalog || []
       );
       const productBody = document.getElementById('productProfitabilityBody');
       if (productBody) {
         productBody.innerHTML = productRows.map(row => {
-          const unit = row.product === 'Zeytinyağı' ? 'L' : 'kg';
+          const unit = row.saleUnit || (row.product === 'Zeytinyağı' ? 'L' : 'kg');
           const qty = `${Number(row.quantity).toLocaleString('tr-TR',{minimumFractionDigits:0,maximumFractionDigits:2})} ${unit}`;
           const profit = row.profit === null ? 'Maliyet eksik' : fmtTRY(row.profit);
           const unitProfit = row.unitProfit === null ? '—' : `${fmtTRY(row.unitProfit)} / ${unit}`;
           const profitOnCost = row.profitOnCostPct === null ? '—' : `%${row.profitOnCostPct.toFixed(1)}`;
           const margin = row.marginPct === null ? '—' : `%${row.marginPct.toFixed(1)}`;
-          return `<tr data-product-detail="${escapeHtml(row.product)}" tabindex="0" role="button" class="cursor-pointer hover:bg-[#f7f8f4]"><td class="font-semibold whitespace-nowrap">${escapeHtml(row.product)}</td><td class="text-right whitespace-nowrap">${qty}</td><td class="text-right whitespace-nowrap">${fmtTRY(row.revenue)}</td><td class="text-right whitespace-nowrap">${unitProfit}</td><td class="text-right font-semibold whitespace-nowrap">${profit}</td><td class="text-right whitespace-nowrap">${profitOnCost}</td><td class="text-right whitespace-nowrap">${margin}</td></tr>`;
+          return `<tr data-product-detail="${escapeHtml(row.productId || row.product)}" tabindex="0" role="button" class="cursor-pointer hover:bg-[#f7f8f4]"><td class="font-semibold whitespace-nowrap">${escapeHtml(row.product)}</td><td class="text-right whitespace-nowrap">${qty}</td><td class="text-right whitespace-nowrap">${fmtTRY(row.revenue)}</td><td class="text-right whitespace-nowrap">${unitProfit}</td><td class="text-right font-semibold whitespace-nowrap">${profit}</td><td class="text-right whitespace-nowrap">${profitOnCost}</td><td class="text-right whitespace-nowrap">${margin}</td></tr>`;
         }).join('') || '<tr><td colspan="7" class="py-4 text-center text-[#69766d]">Henüz teslim edilmiş satış bulunmuyor.</td></tr>';
       }
       const productNote = document.getElementById('productProfitabilityNote');

@@ -272,7 +272,7 @@ test('schema 12 migration links current records to stable product IDs without ch
   assert.equal(state.productCatalog.find(x => x.id === 'prd_oil').saleToStockFactor, 0.913);
   assert.equal(state.procurements[0].productId, 'prd_oil');
   assert.equal(state.stock.find(row => row.id === 'stock-oil').productId, 'prd_oil');
-  assert.equal(state.stock[1].productId, undefined, 'ambiguous legacy fig stock is not force-assigned');
+  assert.equal(state.stock.find(row => row.id === 'stock-legacy-fig').productId, undefined, 'ambiguous legacy fig stock is not force-assigned');
   assert.equal(state.orders[0].productId, 'prd_oil');
   assert.equal(state.orders[0].lines[0].productId, 'prd_fig_duble');
   assert.equal(state.orders[0].lines[0].product, 'Kuru İncir Duble Premium');

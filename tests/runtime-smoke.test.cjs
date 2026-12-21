@@ -389,6 +389,82 @@ test('schema 8 migration tracks the existing 80L returnable drum as an asset at 
   assert.equal(state.returnableContainerAssets[0].acquisitionCost, null);
 });
 
+test('new catalog returnable package uses the asset ledger only and restores FIFO on order deletion', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_crate', name: 'Meyve Kasası', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 1,
+      price: 50, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'KASA',
+      active: true,
+      packages: [{
+        id: 'returnable-crate-10', name: 'Geri Dönüşlü Kasa',
+        capacity: 10, unit: 'kg', cost: 0, active: true,
+        isPackaging: true, returnable: true
+      }]
+    }],
+    stock: [{
+      id: 'crate-order-batch', productId: 'prd_crate',
+      name: 'Meyve Kasası partisi', category: 'Meyve Kasası',
+      qty: 20, cost: 10
+    }],
+    pkgStock: { 'Geri Dönüşlü Kasa': 4 },
+    pkgCosts: { 'Geri Dönüşlü Kasa': 0 },
+    returnableContainerAssets: [{
+      id: 'crate-asset-1', package: 'Geri Dönüşlü Kasa',
+      productId: 'prd_crate', packageId: 'returnable-crate-10',
+      capacity: 10, capacityUnit: 'kg', status: 'available',
+      currentCustomer: null, currentOrderId: null, movements: []
+    }],
+    orders: [], procurements: [], consignments: []
+  });
+  harness.el('orderLinesContainer').handlers.change({
+    target: { value: 'Meyve Kasası', dataset: { lineIdx: '0', lineField: 'product' } }
+  });
+  harness.el('orderLinesContainer').handlers.change({
+    target: { value: 'Geri Dönüşlü Kasa', dataset: { lineIdx: '0', lineField: 'pkg' } }
+  });
+  harness.el('orderLinesContainer').handlers.input({
+    target: { value: '10', dataset: { lineIdx: '0', lineField: 'qty' } }
+  });
+  harness.el('orderCustomer').value = 'Bayi Kasa';
+  harness.el('orderDelivery').value = 'Teslim Edildi';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+
+  let state = harness.getState();
+  assert.equal(state.orders.length, 1);
+  const order = state.orders[0];
+  assert.equal(order.lines[0].productId, 'prd_crate');
+  assert.equal(order.lines[0].pkg, 'Geri Dönüşlü Kasa');
+  assert.equal(order.lines[0].packageReturnableSnapshot, true);
+  assert.equal(order.lines[0].packageIsPackagingSnapshot, true);
+  assert.equal(state.stock[0].qty, 10);
+  assert.equal(state.pkgStock['Geri Dönüşlü Kasa'], 4,
+    'reusable packaging must not also be deducted from disposable package inventory');
+  assert.equal(state.returnableContainerAssets[0].status, 'with_customer');
+  assert.equal(state.returnableContainerAssets[0].currentOrderId, order.id);
+  assert.equal(state.returnableContainerAssets[0].currentCustomer, 'Bayi Kasa');
+
+  harness.el('orderTableBody').handlers.click({
+    target: { closest(selector) {
+      return selector === 'button' || selector === '[data-returnable-container-order]'
+        ? { dataset: { returnableContainerOrder: order.id } } : null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.returnableContainerAssets[0].status, 'available');
+  assert.equal(state.returnableContainerAssets[0].currentOrderId, null);
+
+  harness.el('orderTableBody').handlers.click({
+    target: { closest() { return { dataset: { delOrder: order.id } }; } }
+  });
+  state = harness.getState();
+  assert.equal(state.orders.length, 0);
+  assert.equal(state.stock[0].qty, 20);
+  assert.equal(state.pkgStock['Geri Dönüşlü Kasa'], 4);
+  assert.equal(state.returnableContainerAssets[0].status, 'available');
+});
+
 test('cevizde ambalaj seçimi, otomatik poşet maliyeti ve stok düşümü uygulanmaz', () => {
   const harness = createHarness({
     stock: [{ id: 'walnut', name: 'Ceviz', category: 'Ceviz', qty: 10, cost: 100 }],

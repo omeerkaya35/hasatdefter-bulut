@@ -6770,32 +6770,55 @@
         if (partner === null) return;
         const date = prompt('Konsinye tarihi (YYYY-AA-GG):', c.date || '');
         if (date === null) return;
+        const definition = productCatalogEntry(c.productId || c.product, { includeArchived: true });
+        if (!definition) { showToast('Konsinye ürün tanımı bulunamadı; kayıt değiştirilemedi.'); return; }
+        const unit = consignmentSaleUnit(c);
         let packageLabel = c.package || '';
         let packageCount = Number(c.packageCount) || 0;
         let sentQty = Number(c.sentQty) || 0;
-        if (c.product === 'Zeytinyağı' || String(c.product || '').startsWith('Kuru İncir')) {
-          const choices = c.product === 'Zeytinyağı'
-            ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke']
-            : ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'];
-          const currentIndex = Math.max(0, choices.indexOf(packageLabel));
-          const selected = prompt('Ambalajı seçin:\n' + choices.map((x,i) => (i+1) + '. ' + x).join('\n'), String(currentIndex + 1));
+        const packageDefinitions = productPackageDefinitions(definition.id);
+        let packageChoices = packageDefinitions.map(item => item.name);
+        if (packageLabel && !packageChoices.includes(packageLabel)) packageChoices.unshift(packageLabel);
+        if (packageChoices.length && !packageChoices.includes('Ambalajsız')) packageChoices.push('Ambalajsız');
+        const hasPackageSelection = packageDefinitions.some(item => item.isPackaging !== false) || Boolean(packageLabel);
+        if (hasPackageSelection && packageChoices.length > 1) {
+          const currentIndex = Math.max(0, packageChoices.indexOf(packageLabel || 'Ambalajsız'));
+          const selected = prompt('Ambalajı seçin:\n' + packageChoices.map((x,i) => (i+1) + '. ' + x).join('\n'), String(currentIndex + 1));
           if (selected === null) return;
           const choiceIndex = Number(selected) - 1;
-          if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= choices.length) {
+          if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= packageChoices.length) {
             showToast('Geçersiz ambalaj seçimi.'); return;
           }
-          packageLabel = choices[choiceIndex];
+          packageLabel = packageChoices[choiceIndex];
+        }
+        const packageDefinition = packageDefinitions.find(item => item.name === packageLabel) ||
+          (definition.packages || []).find(item => item && item.name === packageLabel) || null;
+        const isUnpackaged = !packageLabel || packageLabel === 'Ambalajsız' ||
+          (packageDefinition && packageDefinition.isPackaging === false);
+        const isReturnablePackage = !!(packageDefinition && packageDefinition.returnable) ||
+          HasatLogic.isReturnableContainer(packageLabel);
+        if (isReturnablePackage) {
+          showToast('İade edilebilir ambalajlı konsinye henüz fiziksel varlık takibine bağlı değil. Kayıt düzenlenmedi.');
+          return;
+        }
+        const packageCapacity = !isUnpackaged && packageDefinition && Number(packageDefinition.capacity) > 0
+          ? HasatProductCatalog.convertQuantityUnit(
+            Number(packageDefinition.capacity), packageDefinition.unit || unit, unit
+          )
+          : (!isUnpackaged ? Number(CONS_PACKAGE_CAPACITY[packageLabel]) || 0 : 0);
+        if (isUnpackaged || !packageCapacity) {
+          const qtyInput = prompt('Miktar (' + unit + '):', String(sentQty));
+          if (qtyInput === null) return;
+          sentQty = Number(qtyInput);
+          packageCount = 0;
+          if (isUnpackaged) packageLabel = packageLabel || 'Ambalajsız';
+          if (!Number.isFinite(sentQty) || sentQty <= 0) { showToast('Miktar sıfırdan büyük olmalı.'); return; }
+        } else {
           const countInput = prompt('Ambalaj adedi:', String(packageCount || 1));
           if (countInput === null) return;
           packageCount = Number(countInput);
           if (!Number.isInteger(packageCount) || packageCount < 1) { showToast('Ambalaj adedi en az 1 olmalı.'); return; }
-          sentQty = Number((packageCount * CONS_PACKAGE_CAPACITY[packageLabel]).toFixed(3));
-        } else {
-          const qtyInput = prompt('Miktar (kg):', String(sentQty));
-          if (qtyInput === null) return;
-          sentQty = Number(qtyInput);
-          packageLabel = ''; packageCount = 0;
-          if (!Number.isFinite(sentQty) || sentQty <= 0) { showToast('Miktar sıfırdan büyük olmalı.'); return; }
+          sentQty = Number((packageCount * packageCapacity).toFixed(3));
         }
         const soldInput = prompt('Bayinin bugüne kadar sattığı toplam mikt (' + (c.product === 'Zeytinyağı' ? 'L' : 'kg') + '):', String(Number(c.soldQty) || 0));
         if (soldInput === null) return;

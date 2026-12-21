@@ -198,6 +198,25 @@ test('satış stok miktarı tarihsel dönüşüm katsayısı görüntüsünü ku
   }), 3);
 });
 
+test('satış toplamları katalog kimliğiyle eski ve yeni ürün adlarını tek grupta toplar', () => {
+  const catalog = [{
+    id: 'prd_oil', name: 'Yeni Hasat Yağı', aliases: ['Zeytinyağı'], saleUnit: 'L'
+  }];
+  const rows = Logic.aggregateSalesByProduct([
+    { saleTotal: 500, lines: [{
+      productId: 'prd_oil', product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', unitPrice: 100
+    }] },
+    { saleTotal: 550, lines: [{
+      productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 5, qtyUnit: 'L', unitPrice: 110
+    }] }
+  ], catalog);
+  assert.deepEqual(Object.keys(rows), ['prd_oil']);
+  assert.equal(rows.prd_oil.product, 'Yeni Hasat Yağı');
+  assert.equal(rows.prd_oil.productId, 'prd_oil');
+  assert.equal(rows.prd_oil.quantity, 10);
+  assert.equal(rows.prd_oil.revenue, 1050);
+});
+
 test('ürün cirosunda gerçekleşen birim fiyat kullanılır, indirim ikinci kez düşülmez', () => {
   const rows = Logic.aggregateSalesByProduct([{
     saleTotal: 800,

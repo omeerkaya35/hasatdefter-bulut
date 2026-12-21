@@ -224,6 +224,30 @@ test('tek satırlı siparişte gerçekleşen birim fiyat ile sipariş toplamı u
 });
 
 
+test('ürün tanımından gelen tekrar kullanılabilir ambalaj satış maliyetine eklenmez', () => {
+  const order = {
+    product: 'Çam Balı', saleTotal: 1000, pkgCost: 0,
+    lines: [{
+      product: 'Çam Balı', qty: 12, pkg: 'İade Kasası',
+      packageIsPackagingSnapshot: true, packageReturnableSnapshot: true,
+      pkgCostSnapshot: 0
+    }]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), true);
+});
+
+test('katalogda ambalaj olmadığı kaydedilmiş satışa sonradan ambalaj maliyeti uydurulmaz', () => {
+  const order = {
+    product: 'Yeni Ürün', saleTotal: 1000, pkgCost: 0,
+    lines: [{
+      product: 'Yeni Ürün', qty: 4, pkg: 'Ambalajsız',
+      packageIsPackagingSnapshot: false, packageReturnableSnapshot: false,
+      pkgCostSnapshot: 0
+    }]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), true);
+});
+
 test('80L iade bidonu tek kullanımlık ambalaj maliyeti sayılmaz', () => {
   const order = {
     product: 'Zeytinyağı', qty: 80, qtyUnit: 'L', pkg: '80L İade Bidon',

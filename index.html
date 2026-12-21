@@ -5061,6 +5061,7 @@
       const value = productSelect.value;
       const definition = productCatalogEntry(value, { includeArchived: true });
       const previous = pkg.value;
+      productSelect.disabled = false;
       const isWalnut = definition ? definition.id === 'prd_walnut' : value === 'Ceviz';
       const options = isEmptyBottle ? ['750 ml Cam Şişe'] :
         (isWalnut ? ['Poşet', 'Ambalajsız'] : (productPackageNames(value).length ? productPackageNames(value) : ['Ambalajsız']));
@@ -5068,6 +5069,7 @@
       pkg.value = isGift && definition && definition.id === 'prd_oil' && options.includes('750 ml Cam Şişe')
         ? '750 ml Cam Şişe' : (options.includes(previous) ? previous : options[0]);
       if (isEmptyBottle) pkg.value = '750 ml Cam Şişe';
+      pkg.disabled = false;
       const unpackaged = pkg.value === 'Ambalajsız';
       const walnutBag = isWalnut && pkg.value === 'Poşet';
       count.disabled = unpackaged || walnutBag || isEmptyBottle;
@@ -5518,7 +5520,9 @@
       const packageCount = pkg === 'Ambalajsız' ? 0 : (isWalnutBag ? HasatLogic.getWalnutBagCount(qty) : Math.max(1, Math.floor(Number(document.getElementById('wastePackageCount').value) || 0)));
       const qtyUnit = isEmptyBottle ? 'adet' : (definition ? definition.saleUnit : productSaleUnit(product));
       const step = definition ? Number(definition.quantityStep) || 1 : 1;
-      const validStep = Number.isFinite(qty) && Math.abs(qty / step - Math.round(qty / step)) < 0.000001;
+      const fixedPackageQuantity = packageCount > 0 && pkg !== 'Ambalajsız';
+      const validStep = Number.isFinite(qty) && (fixedPackageQuantity ||
+        Math.abs(qty / step - Math.round(qty / step)) < 0.000001);
       if (!personName || !Number.isFinite(qty) || qty <= 0 || !validStep || (!isEmptyBottle && !definition)) {
         showToast('İlgili kişi, ürün ve ürün tanımındaki miktar adımını kontrol edin.');
         return;

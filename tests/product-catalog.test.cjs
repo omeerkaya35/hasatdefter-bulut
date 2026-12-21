@@ -189,7 +189,7 @@ test('aliases are normalized case-insensitively and cannot shadow another produc
 test('package metadata and quantity calculation are product-definition driven', () => {
   const rows = Catalog.createProduct(seeded(), {
     id: 'prd_honey', name: 'Çam Balı',
-    purchaseUnit: 'kg', saleUnit: 'adet', stockUnit: 'kg',
+    purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
     packages: [
       { id: 'jar-750', name: '750 g Kavanoz', capacity: 750, unit: 'g', cost: 12 },
       { id: 'returnable-crate', name: 'İade Kasası', capacity: 6, unit: 'kg', cost: 0, returnable: true },

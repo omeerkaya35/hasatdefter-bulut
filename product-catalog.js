@@ -195,23 +195,65 @@
 
   function attachProductIds(state, products) {
     const result = state && typeof state === 'object' ? state : {};
-    const lookup = value => findProduct(products, value);
+    const lookup = value => findProduct(products, value, { includeArchived: true });
     const link = (record, value) => {
-      const product = lookup(value);
+      if (!record || typeof record !== 'object') return null;
+      const product = record.productId
+        ? (Array.isArray(products) ? products.find(item => item && item.id === record.productId) : null)
+        : lookup(value);
       if (product && !record.productId) record.productId = product.id;
+      return product || null;
     };
-    for (const row of Array.isArray(result.stock) ? result.stock : []) link(row, row.category || row.product);
-    for (const row of Array.isArray(result.procurements) ? result.procurements : []) link(row, row.product);
-    for (const row of Array.isArray(result.consignments) ? result.consignments : []) link(row, row.product);
-    for (const row of Array.isArray(result.wasteLogs) ? result.wasteLogs : []) link(row, row.product);
+    const conversion = product => product && product.id === 'prd_oil'
+      ? Number(result.oilKgPerLiter) || Number(product.saleToStockFactor) || 0.910
+      : Number(product && product.saleToStockFactor) || 1;
+    for (const row of Array.isArray(result.stock) ? result.stock : []) {
+      const product = link(row, row.category || row.product);
+      if (product && !row.productUnitSnapshot) row.productUnitSnapshot = product.stockUnit;
+    }
+    for (const row of Array.isArray(result.procurements) ? result.procurements : []) {
+      const product = link(row, row.product);
+      if (product) {
+        if (!row.purchaseUnitSnapshot) row.purchaseUnitSnapshot = product.purchaseUnit;
+        if (!(Number(row.purchaseToStockFactorSnapshot) > 0)) row.purchaseToStockFactorSnapshot = Number(product.purchaseToStockFactor) || 1;
+        if (!row.stockUnitSnapshot) row.stockUnitSnapshot = product.stockUnit;
+        if (!(Number(row.stockQtyAdded) > 0)) row.stockQtyAdded = Number(row.qty) || 0;
+      }
+    }
+    for (const row of Array.isArray(result.consignments) ? result.consignments : []) {
+      const product = link(row, row.product);
+      if (product) {
+        if (!row.saleUnitSnapshot) row.saleUnitSnapshot = row.qtyUnit || product.saleUnit;
+        if (!(Number(row.saleToStockFactorSnapshot) > 0)) row.saleToStockFactorSnapshot = conversion(product);
+        if (!row.stockUnitSnapshot) row.stockUnitSnapshot = product.stockUnit;
+      }
+    }
+    for (const row of Array.isArray(result.wasteLogs) ? result.wasteLogs : []) {
+      const product = link(row, row.product);
+      if (product) {
+        if (!row.saleUnitSnapshot) row.saleUnitSnapshot = row.qtyUnit || product.saleUnit;
+        if (!(Number(row.saleToStockFactorSnapshot) > 0)) row.saleToStockFactorSnapshot = conversion(product);
+        if (!row.stockUnitSnapshot) row.stockUnitSnapshot = product.stockUnit;
+      }
+    }
     for (const row of Array.isArray(result.reminders) ? result.reminders : []) link(row, row.product);
     for (const order of Array.isArray(result.orders) ? result.orders : []) {
       const lines = Array.isArray(order.lines) ? order.lines : [];
-      for (const line of lines) link(line, line.product);
-      link(order, order.product);
-      for (const movement of Array.isArray(order.stockMovements) ? order.stockMovements : []) {
-        link(movement, movement.product || movement.category);
+      for (const line of lines) {
+        const product = link(line, line.product);
+        if (product) {
+          if (!line.saleUnitSnapshot) line.saleUnitSnapshot = line.qtyUnit || product.saleUnit;
+          if (!(Number(line.saleToStockFactorSnapshot) > 0)) line.saleToStockFactorSnapshot = conversion(product);
+          if (!line.stockUnitSnapshot) line.stockUnitSnapshot = product.stockUnit;
+        }
       }
+      const headerProduct = link(order, order.product);
+      if (headerProduct) {
+        if (!order.saleUnitSnapshot) order.saleUnitSnapshot = order.qtyUnit || headerProduct.saleUnit;
+        if (!(Number(order.saleToStockFactorSnapshot) > 0)) order.saleToStockFactorSnapshot = conversion(headerProduct);
+        if (!order.stockUnitSnapshot) order.stockUnitSnapshot = headerProduct.stockUnit;
+      }
+      for (const movement of Array.isArray(order.stockMovements) ? order.stockMovements : []) link(movement, movement.product || movement.category);
       for (const exception of Array.isArray(order.costExceptions) ? order.costExceptions : []) link(exception, exception.product);
     }
     return result;

@@ -5495,27 +5495,27 @@
       const product = document.getElementById('wasteProduct').value;
       const pkg = document.getElementById('wastePackage').value || 'Ambalajsız';
       const qty = Number(document.getElementById('wasteQty').value);
-      const isWalnutBag = product === 'Ceviz' && pkg === 'Poşet';
-      const packageCount = pkg === 'Ambalajsız' ? 0 : (isWalnutBag ? HasatLogic.getWalnutBagCount(qty) : Math.max(1, Math.floor(Number(document.getElementById('wastePackageCount').value) || 0)));
+      const definition = productCatalogEntry(product, { includeArchived: true });
       const isEmptyBottle = type === 'Hediye' && product === 'Boş 750 ml Cam Şişe';
-      const isOil = product === 'Zeytinyağı';
-      const qtyUnit = isEmptyBottle ? 'adet' : (isOil ? 'L' : 'kg');
-      if (!personName || !Number.isFinite(qty) || qty <= 0 || (!isOil && !isEmptyBottle && product.startsWith('Kuru İncir') && Math.abs(qty * 2 - Math.round(qty * 2)) > 0.000001)) {
-        showToast('İlgili kişi adı ve geçerli miktar girin.');
+      const isWalnutBag = definition && definition.id === 'prd_walnut' && pkg === 'Poşet';
+      const packageCount = pkg === 'Ambalajsız' ? 0 : (isWalnutBag ? HasatLogic.getWalnutBagCount(qty) : Math.max(1, Math.floor(Number(document.getElementById('wastePackageCount').value) || 0)));
+      const qtyUnit = isEmptyBottle ? 'adet' : (definition ? definition.saleUnit : productSaleUnit(product));
+      const step = definition ? Number(definition.quantityStep) || 1 : 1;
+      const validStep = Number.isFinite(qty) && Math.abs(qty / step - Math.round(qty / step)) < 0.000001;
+      if (!personName || !Number.isFinite(qty) || qty <= 0 || !validStep || (!isEmptyBottle && !definition)) {
+        showToast('İlgili kişi, ürün ve ürün tanımındaki miktar adımını kontrol edin.');
         return;
       }
       const packageKey = packageCount > 0 ? pkg : null;
       const packageStock = Number((state.pkgStock || {})[pkg]) || 0;
       if (packageKey && packageStock < packageCount) {
-        showToast(`${pkg} ambalaj stoğu yetersiz (${packageStock} / ${packageCount}). Çıkış kaydedilmedi.`);
+        showToast(pkg + ' ambalaj stoğu yetersiz (' + packageStock + ' / ' + packageCount + '). Çıkış kaydedilmedi.');
         return;
       }
-      const stockQty = isEmptyBottle ? 0 : (isOil
-        ? HasatLogic.orderLineStockQty({ product, qty, qtyUnit: 'L' }, state.oilKgPerLiter)
-        : Number(qty.toFixed(3)));
+      const stockQty = isEmptyBottle ? 0 : HasatProductCatalog.toStockQuantity(definition, qty, 'sale');
       const previousState = structuredClone(state);
       const fifoMovements = [];
-      if (!isEmptyBottle && !applyFifoStockDelta(product, stockQty, -1, fifoMovements)) {
+      if (!isEmptyBottle && !applyFifoStockDelta(definition.id, stockQty, -1, fifoMovements)) {
         showToast('Yetersiz ürün stoğu. Fire/hediye/numune kaydı oluşturulmadı.');
         return;
       }
@@ -5529,7 +5529,10 @@
       const costImpact = Number((productCost + packageCost).toFixed(2));
       state.wasteLogs = state.wasteLogs || [];
       state.wasteLogs.unshift({
-        id: 'w_' + Date.now(), date: HasatLogic.toLocalDateKey(new Date()), type, personName, product, package: pkg,
+        id: 'w_' + Date.now(), date: HasatLogic.toLocalDateKey(new Date()), type, personName, product,
+        productId: definition ? definition.id : null, saleUnitSnapshot: qtyUnit,
+        saleToStockFactorSnapshot: definition ? Number(definition.id === 'prd_oil' ? state.oilKgPerLiter : definition.saleToStockFactor) || 1 : 1,
+        stockUnitSnapshot: definition ? definition.stockUnit : 'adet', package: pkg,
         packageCount, qty, qtyUnit, stockQty, costImpact,
         productCostImpact: Number(productCost.toFixed(2)),
         packageCostImpact: Number(packageCost.toFixed(2)),

@@ -1368,7 +1368,7 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-medium text-[#4b5249] mb-1">Miktar (kg)</label>
+            <label id="procQtyLabel" class="block text-xs font-medium text-[#4b5249] mb-1">Miktar (kg)</label>
             <input id="procQty" type="number" step="0.01" min="0.5" required value="100" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
           </div>
           <div>
@@ -3429,13 +3429,12 @@
       if (!product) return HasatLogic.orderLineStockQty(line, state.oilKgPerLiter);
       const quantity = Math.max(0, Number(line && line.qty) || 0);
       const unit = String(line && line.qtyUnit || product.saleUnit);
-      if (unit !== product.saleUnit) {
-        // Historic lines may carry a legacy unit; only the established oil litre/kg
-        // conversion has a safe compatibility rule.
-        if (product.id === 'prd_oil') return HasatLogic.orderLineStockQty(line, state.oilKgPerLiter);
-        throw new Error('Ürün satış birimi değişmiş; eski sipariş miktarı stok birimine güvenle çevrilemiyor.');
+      if (product.id === 'prd_oil' && unit !== 'L' && !line.saleToStockFactorSnapshot) {
+        return HasatLogic.orderLineStockQty(line, state.oilKgPerLiter);
       }
-      return HasatProductCatalog.toStockQuantity(product, quantity, 'sale');
+      const factor = Number(line && line.saleToStockFactorSnapshot) ||
+        (product.id === 'prd_oil' ? Number(state.oilKgPerLiter) : Number(product.saleToStockFactor)) || 1;
+      return Number((quantity * factor).toFixed(6));
     }
 
     function getOrderListUnitPrice(product, pkgLabel, quantity) {
@@ -5313,8 +5312,11 @@
       const supplier = document.getElementById('procSupplier').value.trim() || 'Üretici';
       const supplierPaidAmount = supplierPaidRaw ? Number(supplierPaidRaw) : 0;
       const supplierAdvanceAmount = supplierAdvanceRaw ? Number(supplierAdvanceRaw) : 0;
-      if (!qtyRaw || !Number.isFinite(qty) || qty < 0.5) {
-        showToast('Tedarik miktarı en az 0,5 kg olmalı ve geçerli bir sayı olarak girilmelidir.');
+      const selectedProductForQty = productCatalogEntry(product, { includeArchived: true });
+      const purchaseStep = selectedProductForQty ? Number(selectedProductForQty.quantityStep) || 1 : 1;
+      if (!qtyRaw || !Number.isFinite(qty) || qty <= 0 ||
+          Math.abs(qty / purchaseStep - Math.round(qty / purchaseStep)) > 0.000001) {
+        showToast('Tedarik miktarı ürün tanımındaki alış miktar adımına uygun olmalıdır.');
         document.getElementById('procQty').focus?.();
         return;
       }
@@ -5350,7 +5352,9 @@
       const advanceAppliedAmount = Number(advanceApplications.reduce((sum, app) => sum + Math.max(0, Number(app && app.amount) || 0), 0).toFixed(2));
       if (supplierPaidAmount + advanceAppliedAmount > goodsCost + 0.005) { showToast('Nakit ödeme ve mahsup edilen avans toplamı ham ürün bedelini aşıyor. İşlem durduruldu.'); return; }
       if (oldRecord && alreadyAppliedToThisPurchase > 0.005 && supplierNameKey(oldRecord.supplier) !== supplierNameKey(supplier)) { showToast('Bu alımda daha önce mahsup edilmiş avans var. Tedarikçi değiştirilemez.'); return; }
-      const newRecord = { ...(oldRecord || {}), id: oldRecord ? oldRecord.id : createProcurementRecordId(), supplier, product, qty, goodsCost, shipCost, pkgCost, dueDate, procurementDate, batchName: batchName || (oldRecord && oldRecord.batchName) || '' };
+      const selectedProduct = productCatalogEntry(product, { includeArchived: true });
+      if (!selectedProduct) { showToast('Seçilen ürün katalogda bulunamadı.'); return; }
+      const newRecord = { ...(oldRecord || {}), id: oldRecord ? oldRecord.id : createProcurementRecordId(), supplier, product, productId: selectedProduct.id, qty, goodsCost, shipCost, pkgCost, dueDate, procurementDate, batchName: batchName || (oldRecord && oldRecord.batchName) || '' };
       // Never reinterpret a legacy generic payment as a supplier payment.
       // A positive amount entered while editing explicitly establishes the new basis.
       if (!oldRecord || Object.prototype.hasOwnProperty.call(oldRecord, 'supplierPaidAmount') || supplierPaidAmount > 0) newRecord.supplierPaidAmount = supplierPaidAmount;

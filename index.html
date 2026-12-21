@@ -4271,25 +4271,30 @@
       for (let lineIndex = 0; lineIndex < draftOrderLines.length; lineIndex += 1) {
         const line = draftOrderLines[lineIndex];
         const originalLine = editingSourceLines[lineIndex] || null;
+        const definition = productCatalogEntry(line.productId || line.product, { includeArchived: true });
         const qty = Number(line.qty);
         const unitPrice = Number(line.unitPrice);
-        const qtyStep = line.product && line.product.startsWith('Kuru İncir') ? 0.5 : 1;
+        const qtyStep = definition ? Number(definition.quantityStep) || 1 : 1;
         const validQtyStep = Number.isFinite(qty) && Math.abs(qty / qtyStep - Math.round(qty / qtyStep)) < 0.000001;
-        if (!line.product || !Number.isFinite(qty) || qty <= 0 || !validQtyStep) {
-          showToast('İncirde miktar 0,5 kg; ceviz ve zeytinyağında 1 kg/L adımlarıyla girilmelidir.');
+        if (!line.product || !Number.isFinite(qty) || qty <= 0 || !validQtyStep || !definition) {
+          showToast('Ürün, miktar ve ürün tanımındaki miktar adımı birbiriyle uyumlu olmalıdır.');
           return;
         }
         if (line.unitPrice === '' || line.unitPrice === null || !Number.isFinite(unitPrice) || unitPrice < 0) {
           showToast('Birim satış fiyatı sıfır veya pozitif, geçerli bir sayı olmalıdır.');
           return;
         }
-        const isOil = line.product === 'Zeytinyağı';
+        const saleUnit = definition.saleUnit;
         const lineCopy = {
           ...line,
+          productId: definition.id,
           qty: Number(qty.toFixed(3)),
-          qtyUnit: isOil ? 'L' : 'kg',
+          qtyUnit: saleUnit,
+          saleUnitSnapshot: saleUnit,
+          saleToStockFactorSnapshot: Number(definition.id === 'prd_oil' ? state.oilKgPerLiter : definition.saleToStockFactor) || 1,
+          stockUnitSnapshot: definition.stockUnit,
           listUnitPriceSnapshot: Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, qty),
-          pkg: line.product === 'Ceviz' ? '' : line.pkg,
+          pkg: definition.id === 'prd_walnut' ? '' : line.pkg,
           pkgCount: calcOrderPkgCost(line.product, qty, line.pkg).count,
           // New orders always snapshot the sale-time packaging cost. For modern
           // orders, unchanged lines retain their immutable snapshot while edited
@@ -4307,7 +4312,7 @@
               : (line.pkgCostSnapshot !== undefined && line.pkgCostSnapshot !== null
                 ? Number(line.pkgCostSnapshot) : null))
         };
-        if (isOil) lineCopy.effectiveQty = lineCopy.qty;
+        if (definition.id === 'prd_oil') lineCopy.effectiveQty = lineCopy.qty;
         lineCopies.push(lineCopy);
       }
 
@@ -4384,8 +4389,12 @@
         note: editingOrderId ? note : [oldOrder && oldOrder.note, note].filter(Boolean).join(' | ').slice(0, 200),
         lines: combinedLines,
         product: firstLine.product,
+        productId: firstLine.productId || (productCatalogEntry(firstLine.product, { includeArchived: true }) || {}).id || null,
         qty: Number(firstLine.qty) || 0,
-        qtyUnit: firstLine.qtyUnit || (firstLine.product === 'Zeytinyağı' ? 'L' : 'kg'),
+        qtyUnit: firstLine.qtyUnit || productSaleUnit(firstLine.product),
+        saleUnitSnapshot: firstLine.saleUnitSnapshot || firstLine.qtyUnit || productSaleUnit(firstLine.product),
+        saleToStockFactorSnapshot: Number(firstLine.saleToStockFactorSnapshot) || 1,
+        stockUnitSnapshot: firstLine.stockUnitSnapshot || (productCatalogEntry(firstLine.product, { includeArchived: true }) || {}).stockUnit || 'kg',
         pkg: firstLine.product === 'Ceviz' ? 'Ambalaj seçimi yok' : (firstLine.pkg || 'Standart'),
         pkgCount: combinedLines.reduce((sum, line) => sum + (Number(line.pkgCount) || 0), 0),
         pkgCost: pkgCostTotal,

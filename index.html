@@ -1057,6 +1057,10 @@
             <label class="text-xs text-[#60675e]">Toplu satış fiyatı (₺)
               <input id="productBulkPrice" type="number" min="0" step="0.01" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
             </label>
+            <label class="sm:col-span-2 text-xs text-[#60675e]">Ambalaj tanımları (JSON)
+              <textarea id="productPackages" rows="3" spellcheck="false" placeholder='[{"id":"jar-1kg","name":"1 kg Kavanoz","capacity":1,"unit":"kg","cost":12}]' class="mt-1 w-full px-3 py-2 text-xs font-mono"></textarea>
+              <span class="block mt-1 text-[10px] text-[#778278]">Ambalaj yoksa boş bırakın veya []. Kapasite ürünün satış birimi cinsindendir; maliyet TL/adettir. Her ambalajın değişmeyen bir id alanı olmalıdır.</span>
+            </label>
             <p class="sm:col-span-2 rounded-xl bg-[#f1f4ed] border border-[#e2e9de] p-3 text-[11px] leading-5 text-[#5d6c60]">Katsayı, girilen miktarın stok birimine çevrilmesinde kullanılır. Örneğin 1 L satış = 0,913 kg stok için satış katsayısı 0,913; kg alış = kg stok için alış katsayısı 1 olmalıdır.</p>
             <div class="sm:col-span-2 flex gap-2">
               <button type="submit" class="flex-1 px-4 py-2.5 text-sm font-semibold rounded-xl bg-olive-800 text-white hover:bg-olive-700">Ürünü Kaydet</button>
@@ -2259,6 +2263,7 @@
       document.getElementById('productSaleFactor').value = '1';
       document.getElementById('productPrice').value = '0';
       document.getElementById('productBulkPrice').value = '0';
+      document.getElementById('productPackages').value = '[]';
       const submit = form?.querySelector?.('button[type="submit"]');
       if (submit) submit.textContent = 'Ürünü Kaydet';
     }
@@ -2295,6 +2300,7 @@
       document.getElementById('productSaleFactor').value = product.saleToStockFactor;
       document.getElementById('productPrice').value = product.price;
       document.getElementById('productBulkPrice').value = product.bulkPrice;
+      document.getElementById('productPackages').value = JSON.stringify(product.packages || [], null, 2);
       const submit = document.querySelector('#productForm button[type="submit"]');
       if (submit) submit.textContent = 'Ürün Tanımını Güncelle';
       document.getElementById('productName')?.focus?.();
@@ -2318,9 +2324,20 @@
           purchaseToStockFactor: Number(document.getElementById('productPurchaseFactor').value),
           saleToStockFactor: Number(document.getElementById('productSaleFactor').value),
           price: Number(document.getElementById('productPrice').value),
-          bulkPrice: Number(document.getElementById('productBulkPrice').value)
+          bulkPrice: Number(document.getElementById('productBulkPrice').value),
+          packages: (() => {
+            const raw = document.getElementById('productPackages').value.trim() || '[]';
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed)) throw new Error('Ambalaj tanımları bir JSON dizisi olmalıdır.');
+            return parsed;
+          })()
         };
         try {
+          if (id && fields.name !== productCatalogEntry(id, { includeArchived: true })?.name) {
+            // Retain historical list-price keys while giving the renamed product
+            // a current price entry under its new display name.
+            state.listPrices[fields.name] = fields.price;
+          }
           state.productCatalog = id
             ? HasatProductCatalog.updateProduct(state.productCatalog || [], id, fields)
             : HasatProductCatalog.createProduct(state.productCatalog || [], fields);

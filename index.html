@@ -2128,6 +2128,7 @@
     function renderAfterCloudLoad() {
       renderAll();
       renderProductCatalog();
+      renderProductSelectors();
       renderCustomerSelect();
       syncListPriceInputs();
       renderProcurements();
@@ -2150,6 +2151,97 @@
 
     function productCatalogEntry(value, options) {
       return HasatProductCatalog.findProduct(state.productCatalog || [], value, options);
+    }
+
+    function activeProductDefinitions() {
+      return HasatProductCatalog.validateCatalog(state.productCatalog || []).filter(product => product.active);
+    }
+
+    function productStockReference(value) {
+      const product = productCatalogEntry(value, { includeArchived: true });
+      return product ? { id: product.id, name: product.name, aliases: product.aliases || [] } : value;
+    }
+
+    function productSaleUnit(value) {
+      const product = productCatalogEntry(value, { includeArchived: true });
+      return product ? product.saleUnit : (value === 'Zeytinyağı' ? 'L' : 'kg');
+    }
+
+    function productQuantityStep(value) {
+      const product = productCatalogEntry(value, { includeArchived: true });
+      return product ? Number(product.quantityStep) || 1 : (String(value || '').startsWith('Kuru İncir') ? 0.5 : 1);
+    }
+
+    function productPackageDefinitions(value) {
+      const product = productCatalogEntry(value, { includeArchived: true });
+      if (product && Array.isArray(product.packages) && product.packages.length) {
+        return product.packages.filter(item => item.active !== false).map(item => ({
+          name: item.name, capacity: Number(item.capacity), unit: item.unit, cost: Number(item.cost) || 0
+        }));
+      }
+      const name = product ? product.name : String(value || '');
+      const legacyNames = product ? [product.name, ...(product.aliases || [])] : [name];
+      const legacyKey = legacyNames.find(key => Object.prototype.hasOwnProperty.call(PKG_OPTIONS, key));
+      const options = legacyKey ? PKG_OPTIONS[legacyKey] : [];
+      return options.map(label => ({
+        name: label,
+        capacity: name === 'Zeytinyağı' ? getOilPkgCapacity(label) : getFigPkgCapacity(label),
+        unit: productSaleUnit(value),
+        cost: Number((state.pkgCosts || {})[label]) || 0
+      }));
+    }
+
+    function productPackageNames(value) {
+      const definitions = productPackageDefinitions(value);
+      if (definitions.length) return definitions.map(item => item.name);
+      const product = productCatalogEntry(value, { includeArchived: true });
+      return product && product.id === 'prd_walnut' ? [] : ['Ambalajsız'];
+    }
+
+    function productPackageCapacity(value, label) {
+      const definition = productPackageDefinitions(value).find(item => item.name === label);
+      if (definition && definition.capacity > 0) return definition.capacity;
+      if (value === 'Zeytinyağı') return getOilPkgCapacity(label);
+      if (String(value || '').startsWith('Kuru İncir')) return getFigPkgCapacity(label);
+      return 1;
+    }
+
+    function productOptionsMarkup(selectedValue, includeHistoricalAlias = false) {
+      const selected = String(selectedValue || '');
+      const products = activeProductDefinitions();
+      const options = products.map(product =>
+        '<option value="' + escapeHtml(product.name) + '"' + (selected === product.name ? ' selected' : '') + '>' +
+        escapeHtml(product.name + ' · ' + product.saleUnit) + '</option>'
+      );
+      if (includeHistoricalAlias && selected && !products.some(product => product.name === selected) &&
+          productCatalogEntry(selected, { includeArchived: true })) {
+        options.unshift('<option value="' + escapeHtml(selected) + '" selected>' + escapeHtml(selected + ' · eski ürün adı') + '</option>');
+      }
+      return options.join('');
+    }
+
+    function renderProductSelectors() {
+      const specs = [
+        ['procProduct', false], ['consProduct', false], ['wasteProduct', true], ['remProduct', false]
+      ];
+      for (const [id, includeSpecial] of specs) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const current = el.value;
+        const products = productOptionsMarkup(current, true);
+        const special = includeSpecial
+          ? '<option value="Boş 750 ml Cam Şişe"' + (current === 'Boş 750 ml Cam Şişe' ? ' selected' : '') + '>Boş 750 ml Cam Şişe</option>'
+          : '';
+        el.innerHTML = products + special;
+        if (current && (productCatalogEntry(current, { includeArchived: true }) || (includeSpecial && current === 'Boş 750 ml Cam Şişe'))) el.value = current;
+        else if (el.options && el.options.length) el.value = el.options[0].value;
+      }
+      const filter = document.getElementById('orderProductFilter');
+      if (filter) {
+        const current = filter.value || 'all';
+        filter.innerHTML = '<option value="all">Tüm Ürünler</option>' + productOptionsMarkup(current, true);
+        filter.value = current;
+      }
     }
 
     function resetProductForm() {
@@ -6545,6 +6637,7 @@
       if (window.lucide) window.lucide.createIcons();
       renderAll();
       renderProductCatalog();
+      renderProductSelectors();
       renderCustomerSelect();
       syncListPriceInputs();
       renderProcurements();

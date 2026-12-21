@@ -6573,7 +6573,7 @@
       }).join('');
       const consignmentRows = (state.consignments || []).map(c => {
         const remaining = Math.max(0, (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0));
-        const qtyUnit = c.qtyUnit || (c.product === 'Zeytinyağı' ? 'L' : 'kg');
+        const qtyUnit = consignmentSaleUnit(c);
         return `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
             <p class="font-semibold">${escapeHtml(c.partner)} · ${escapeHtml(c.product)}</p>

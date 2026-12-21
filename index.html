@@ -2191,9 +2191,14 @@
       const legacyNames = product ? [product.name, ...(product.aliases || [])] : [name];
       const legacyKey = legacyNames.find(key => Object.prototype.hasOwnProperty.call(PKG_OPTIONS, key));
       const options = legacyKey ? PKG_OPTIONS[legacyKey] : [];
+      const legacyPackageFamily = product
+        ? (product.id === 'prd_oil' ? 'oil' :
+          (product.id === 'prd_fig_duble' || product.id === 'prd_fig_a3' ? 'fig' : product.family))
+        : (legacyKey === 'Zeytinyağı' ? 'oil' : (legacyKey && legacyKey.startsWith('Kuru İncir') ? 'fig' : 'general'));
       return options.map(label => ({
         name: label,
-        capacity: name === 'Zeytinyağı' ? getOilPkgCapacity(label) : getFigPkgCapacity(label),
+        capacity: legacyPackageFamily === 'oil' ? getOilPkgCapacity(label) :
+          (legacyPackageFamily === 'fig' ? getFigPkgCapacity(label) : 1),
         unit: productSaleUnit(value),
         cost: Number((state.pkgCosts || {})[label]) || 0,
         isPackaging: label !== 'Ambalajsız',

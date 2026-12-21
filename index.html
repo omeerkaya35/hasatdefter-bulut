@@ -626,6 +626,7 @@
       <nav role="tablist" aria-label="Ana menü" class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#efede7]">
         <button role="tab" aria-selected="true" data-tab="overview" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Genel Bakış</button>
         <button role="tab" aria-selected="false" data-tab="orders" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Siparişler ve Satışlar</button>
+        <button role="tab" aria-selected="false" data-tab="products" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Ürün Yönetimi</button>
         <button role="tab" aria-selected="false" data-tab="stock" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Ürün ve Ambalaj Stoku</button>
         <button role="tab" aria-selected="false" data-tab="procurement" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Tedarik</button>
         <button role="tab" aria-selected="false" data-tab="cost-management" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap">Maliyet ve Kârlılık</button>
@@ -1010,6 +1011,74 @@
         </form>
 
         <ul id="taskList" class="divide-y divide-[#efede7]"></ul>
+      </div>
+    </section>
+
+    <!-- DYNAMIC PRODUCT CATALOG -->
+    <section id="panel-products" class="hidden space-y-6">
+      <div class="grid grid-cols-1 xl:grid-cols-5 gap-5">
+        <div class="card p-5 space-y-4 xl:col-span-2">
+          <div>
+            <h2 class="text-base font-semibold">Ürün Tanımı</h2>
+            <p class="text-xs text-[#60675e] mt-1">Ürün kimliği sistem tarafından kalıcı tutulur. Ad değişikliği geçmiş kayıtların bağını koparmaz; ürün silinmez, arşivlenir.</p>
+          </div>
+          <form id="productForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input id="productId" type="hidden" />
+            <label class="sm:col-span-2 text-xs text-[#60675e]">Ürün adı
+              <input id="productName" type="text" required maxlength="90" placeholder="Örn. Çam Balı" class="mt-1 w-full px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs text-[#60675e]">Ürün ailesi
+              <input id="productFamily" type="text" required maxlength="40" value="general" placeholder="Örn. honey" class="mt-1 w-full px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs text-[#60675e]">Parti kodu öneki
+              <input id="productBatchPrefix" type="text" required maxlength="8" value="PRD" class="mt-1 w-full px-3 py-2 text-sm uppercase" />
+            </label>
+            <label class="text-xs text-[#60675e]">Alış birimi
+              <select id="productPurchaseUnit" class="mt-1 w-full px-3 py-2 text-sm"><option>kg</option><option>g</option><option>L</option><option>ml</option><option>adet</option><option>koli</option><option>paket</option></select>
+            </label>
+            <label class="text-xs text-[#60675e]">Satış birimi
+              <select id="productSaleUnit" class="mt-1 w-full px-3 py-2 text-sm"><option>kg</option><option>g</option><option>L</option><option>ml</option><option>adet</option><option>koli</option><option>paket</option></select>
+            </label>
+            <label class="text-xs text-[#60675e]">Stok birimi
+              <select id="productStockUnit" class="mt-1 w-full px-3 py-2 text-sm"><option>kg</option><option>g</option><option>L</option><option>ml</option><option>adet</option><option>koli</option><option>paket</option></select>
+            </label>
+            <label class="text-xs text-[#60675e]">Miktar adımı
+              <input id="productQuantityStep" type="number" required min="0.001" step="0.001" value="1" class="mt-1 w-full px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs text-[#60675e]">Alış → stok katsayısı
+              <input id="productPurchaseFactor" type="number" required min="0.000001" step="0.000001" value="1" class="mt-1 w-full px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs text-[#60675e]">Satış → stok katsayısı
+              <input id="productSaleFactor" type="number" required min="0.000001" step="0.000001" value="1" class="mt-1 w-full px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs text-[#60675e]">Liste satış fiyatı (₺)
+              <input id="productPrice" type="number" min="0" step="0.01" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs text-[#60675e]">Toplu satış fiyatı (₺)
+              <input id="productBulkPrice" type="number" min="0" step="0.01" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
+            </label>
+            <p class="sm:col-span-2 rounded-xl bg-[#f1f4ed] border border-[#e2e9de] p-3 text-[11px] leading-5 text-[#5d6c60]">Katsayı, girilen miktarın stok birimine çevrilmesinde kullanılır. Örneğin 1 L satış = 0,913 kg stok için satış katsayısı 0,913; kg alış = kg stok için alış katsayısı 1 olmalıdır.</p>
+            <div class="sm:col-span-2 flex gap-2">
+              <button type="submit" class="flex-1 px-4 py-2.5 text-sm font-semibold rounded-xl bg-olive-800 text-white hover:bg-olive-700">Ürünü Kaydet</button>
+              <button id="resetProductForm" type="button" class="px-4 py-2.5 text-sm font-semibold rounded-xl border text-[#526253]">Temizle</button>
+            </div>
+          </form>
+        </div>
+        <div class="card p-5 space-y-4 xl:col-span-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold">Ürün Kataloğu</h2>
+              <p class="text-xs text-[#60675e] mt-1">Aktif ve arşivlenmiş tanımlar. Arşivlenen ürün geçmiş işlemlerde tutulur.</p>
+            </div>
+            <span id="productCatalogCount" class="text-xs text-[#60675e]"></span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead><tr><th>Ürün</th><th>Birim yapısı</th><th class="text-right">Fiyat</th><th>Durum</th><th class="text-right">İşlem</th></tr></thead>
+              <tbody id="productCatalogRows"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -2124,6 +2193,7 @@
       const panelGroups = {
         overview: ['overview'],
         orders: ['orders'],
+        products: ['products'],
         stock: ['stock', 'packaging', 'non-sales'],
         procurement: ['procurement'],
         'cost-management': ['calculator', 'cost-management'],
@@ -2131,10 +2201,11 @@
         reports: ['smart-analysis', 'ai-report']
       };
       const visiblePanels = new Set(panelGroups[tabName] || [tabName]);
-      ['overview', 'stock', 'procurement', 'orders', 'packaging', 'calculator', 'tasks', 'reminders', 'non-sales', 'ai-report', 'cost-management', 'smart-analysis'].forEach(name => {
+      ['overview', 'stock', 'procurement', 'orders', 'products', 'packaging', 'calculator', 'tasks', 'reminders', 'non-sales', 'ai-report', 'cost-management', 'smart-analysis'].forEach(name => {
         document.getElementById('panel-' + name).classList.toggle('hidden', !visiblePanels.has(name));
       });
       renderCharts();
+      if (tabName === 'products') renderProductCatalog();
       if (tabName === 'procurement' || tabName === 'cost-management') renderCostManagement();
       if (tabName === 'reports') { renderAnalysisQuestions(); renderAnalyticsCenter(); }
     }

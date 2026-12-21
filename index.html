@@ -2009,19 +2009,33 @@
       const signedInPanel = document.getElementById('cloudSignedInPanel');
       const userLabel = document.getElementById('cloudUserLabel');
       const state = cloudSyncStatus.state || 'local';
+      const syncRecovery = window.hasatCloudSync?.getSyncState?.() || null;
+      const syncButton = document.getElementById('cloudSyncNowBtn');
       let label = 'Bu cihazda kayıt';
       if (state === 'loading') label = 'Bulut yükleniyor';
       else if (state === 'syncing') label = 'Eşitleniyor';
       else if (state === 'connected') label = 'Buluta bağlı';
       else if (state === 'warning') label = 'Bağlantı uyarısı';
+      else if (state === 'conflict') label = 'Eşitleme bekliyor';
       else if (state === 'error') label = 'Bulut hatası';
+      if (syncButton) {
+        syncButton.disabled = !!syncRecovery?.localProtection;
+        syncButton.textContent = syncRecovery?.localProtection
+          ? 'Önce kaydı onaylayın'
+          : (syncRecovery?.requiresManualRecovery ? 'Bu cihazdaki kayıtları buluta aktar' : 'Şimdi eşitle');
+        syncButton.title = syncRecovery?.requiresManualRecovery
+          ? 'Bulutta bekleyen yerel değişiklikleri, son bulut sürümünü koruyarak yeni bir sürüm olarak kaydet.'
+          : 'Bu cihazdaki kayıtları bulutla eşitle.';
+        syncButton.classList.toggle('opacity-50', !!syncRecovery?.localProtection);
+        syncButton.classList.toggle('cursor-not-allowed', !!syncRecovery?.localProtection);
+      }
       if (badge) {
         badge.textContent = signedIn ? label : 'Bu cihazda kayıt';
         badge.title = signedIn ? (cloudSyncStatus.message || 'HasatDefter bulut hesabı bağlı.') : 'Bu cihazda yerel kayıt. Bulut için hesabınıza giriş yapın.';
         badge.classList.toggle('bg-olive-100', state === 'connected' && signedIn);
         badge.classList.toggle('text-olive-800', state === 'connected' && signedIn);
-        badge.classList.toggle('bg-amberwarm-100', signedIn && ['warning', 'error'].includes(state));
-        badge.classList.toggle('text-amberwarm-700', signedIn && ['warning', 'error'].includes(state));
+        badge.classList.toggle('bg-amberwarm-100', signedIn && ['warning', 'error', 'conflict'].includes(state));
+        badge.classList.toggle('text-amberwarm-700', signedIn && ['warning', 'error', 'conflict'].includes(state));
       }
       if (statusText) statusText.textContent = signedIn ? label : 'Giriş yapılmadı · Bu cihazda kayıt';
       if (authMessage && cloudSyncStatus.message) authMessage.textContent = cloudSyncStatus.message;
@@ -2837,8 +2851,25 @@
       catch (error) { updateCloudUI({ state: 'error', message: error.message || 'Oturum kapatılamadı.' }); }
     });
     document.getElementById('cloudSyncNowBtn').addEventListener('click', async () => {
-      try { await window.hasatCloudSync.syncNow(); showToast('Veriler buluta eşitlendi.'); }
-      catch (error) { updateCloudUI({ state: 'error', message: error.message || 'Eşitleme başarısız.' }); }
+      try {
+        const recovery = window.hasatCloudSync?.getSyncState?.() || {};
+        if (recovery.localProtection) {
+          throw new Error('Önce açık kayıt inceleme penceresinden işlemi onaylayın veya iptal edin.');
+        }
+        if (recovery.requiresManualRecovery) {
+          const accepted = window.confirm(
+            'Bu cihazda buluta aktarılmamış kayıtlar var. Devam edersen bu cihazdaki kayıtlar, buluttaki son sürümün üzerine yeni bir sürüm olarak kaydedilecek. Buluttaki önceki sürüm geçmişte korunur; ancak başka bir cihazda ayrıca yapılmış ve bu cihaza gelmemiş değişiklikler üzerine yazılabilir. Devam edilsin mi?'
+          );
+          if (!accepted) return;
+          await window.hasatCloudSync.syncNow({ allowPendingLocal: true });
+          showToast('Bu cihazdaki bekleyen kayıtlar buluta aktarıldı.');
+        } else {
+          await window.hasatCloudSync.syncNow();
+          showToast('Veriler buluta eşitlendi.');
+        }
+      } catch (error) {
+        updateCloudUI({ state: 'error', message: error.message || 'Eşitleme başarısız.' });
+      }
     });
     document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
     document.getElementById('modalExportJson').addEventListener('click', exportJSON);

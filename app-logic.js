@@ -670,14 +670,30 @@
     }));
   }
 
-  function aggregateSalesByProduct(orders = []) {
+  function aggregateSalesByProduct(orders = [], productCatalog = []) {
     const result = {};
+    const catalog = Array.isArray(productCatalog) ? productCatalog : [];
+    const findProduct = value => {
+      const raw = String(value || '').trim();
+      if (!raw) return null;
+      const lower = raw.toLocaleLowerCase('tr-TR');
+      return catalog.find(item => item && item.id === raw) || catalog.find(item => item &&
+        [item.name, ...(Array.isArray(item.aliases) ? item.aliases : [])]
+          .some(name => String(name || '').trim().toLocaleLowerCase('tr-TR') === lower)) || null;
+    };
     for (const order of (Array.isArray(orders) ? orders : [])) {
       if (!order || typeof order !== 'object') continue;
       const lines = Array.isArray(order.lines) && order.lines.length ? order.lines : [order];
       for (const line of lines) {
-        const name = String(line.product || order.product || 'Belirtilmemiş');
-        const row = result[name] || (result[name] = { orderLines: 0, quantity: 0, revenue: 0 });
+        const rawName = String(line.product || order.product || 'Belirtilmemiş');
+        const definition = findProduct(line.productId || order.productId) || findProduct(rawName);
+        const name = definition ? String(definition.name || rawName) : rawName;
+        const key = definition ? String(definition.id) : name;
+        const row = result[key] || (result[key] = {
+          product: name, productId: definition ? definition.id : null,
+          orderLines: 0, quantity: 0, revenue: 0
+        });
+        row.product = name;
         const qty = Math.max(0, Number(line.qty) || 0);
         // unitPrice is already the realized, discounted price.
         const hasRealizedUnitPrice = line.unitPrice !== null && line.unitPrice !== '' &&

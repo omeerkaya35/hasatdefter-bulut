@@ -1867,6 +1867,55 @@ test('dealer net sale uses the standard customer order, FIFO stock, packaging an
 });
 
 
+test('pasifleştirilen katalog ambalajının eski sipariş stoğu satır görüntüsünden geri yüklenir', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_powder', name: 'Meyve Tozu', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 0.5,
+      price: 100, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'TOZ',
+      active: true,
+      packages: [{
+        id: 'jar-750', name: '750 g Kavanoz', capacity: 0.75, unit: 'kg',
+        cost: 5, active: false, isPackaging: true, returnable: false
+      }]
+    }],
+    stock: [{
+      id: 'powder-historic-batch', productId: 'prd_powder',
+      name: 'Meyve Tozu partisi', category: 'Meyve Tozu',
+      qty: 0, cost: 80
+    }],
+    pkgStock: { '750 g Kavanoz': 3 },
+    orders: [{
+      id: 'historic-powder-order', customer: 'Test Müşteri',
+      product: 'Meyve Tozu', productId: 'prd_powder',
+      delivery: 'Teslim Edildi', stockDeducted: true,
+      saleTotal: 150, pkgCost: 10,
+      lines: [{
+        product: 'Meyve Tozu', productId: 'prd_powder',
+        qty: 1.5, qtyUnit: 'kg', saleUnitSnapshot: 'kg',
+        saleToStockFactorSnapshot: 1, stockUnitSnapshot: 'kg',
+        pkg: '750 g Kavanoz', pkgCount: 2,
+        packageIsPackagingSnapshot: true, packageReturnableSnapshot: false,
+        pkgCostSnapshot: 10, unitPrice: 100
+      }],
+      stockMovements: [{
+        stockId: 'powder-historic-batch', productId: 'prd_powder',
+        product: 'Meyve Tozu', category: 'Meyve Tozu',
+        qty: 1.5, cost: 80
+      }]
+    }],
+    procurements: [], consignments: []
+  });
+  harness.el('orderTableBody').handlers.click({
+    target: { closest() { return { dataset: { delOrder: 'historic-powder-order' } }; } }
+  });
+  const state = harness.getState();
+  assert.equal(state.orders.length, 0);
+  assert.equal(state.stock[0].qty, 1.5);
+  assert.equal(state.pkgStock['750 g Kavanoz'], 5);
+});
+
 test('silinen teslim edilmiş siparişin FIFO ve ambalaj stoğu yalnızca bir kez geri yüklenir', () => {
   const harness = createHarness({
     stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 5.45, cost: 200 }],

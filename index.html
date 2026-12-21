@@ -3582,9 +3582,9 @@
     function consignmentStockQuantity(c, quantity) {
       const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
       const qty = Math.max(0, Number(quantity) || 0);
-      if (!product) return c && (c.productId === 'prd_oil' || c.product === 'Zeytinyağı')
-        ? (c.qtyUnit === 'kg' ? Number(qty.toFixed(3)) : HasatLogic.oilLitresToKg(qty, state.oilKgPerLiter))
-        : qty;
+      const isOil = c && (c.productId === 'prd_oil' || (product && product.id === 'prd_oil') || c.product === 'Zeytinyağı');
+      if (isOil && c.qtyUnit === 'kg') return Number(qty.toFixed(3));
+      if (!product) return isOil ? HasatLogic.oilLitresToKg(qty, state.oilKgPerLiter) : qty;
       const snapshot = Number(c && c.saleToStockFactorSnapshot);
       const factor = Number.isFinite(snapshot) && snapshot > 0
         ? snapshot
@@ -6617,11 +6617,14 @@
       const dueDate = document.getElementById('consDueDate').value || '';
       const date = document.getElementById('consDate').value || HasatLogic.toLocalDateKey(new Date());
       const selectedPackageDefinition = productPackageDefinition(product, packageLabel);
+      const packageChoiceRequired = productPackageDefinitions(product).some(item => item.isPackaging !== false);
       const packageRequiresCount = !!packageLabel && packageLabel !== 'Ambalajsız' &&
         (selectedPackageDefinition ? selectedPackageDefinition.isPackaging !== false : true);
+      const packageSelectionInvalid = (packageChoiceRequired && !packageLabel) ||
+        (packageRequiresCount && packageCount <= 0);
       const saleMode = document.getElementById('consSaleMode').value;
       if (saleMode === 'direct') {
-        if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (packageRequiresCount && packageCount <= 0)) {
+        if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || packageSelectionInvalid) {
           showToast('Bayi, miktar, ambalaj, fiyat ve vade bilgilerini kontrol edin.'); return;
         }
         let buyer = (state.customers || []).find(x => String(x.name || '').trim().toLocaleLowerCase('tr-TR') === partner.toLocaleLowerCase('tr-TR'));
@@ -6650,7 +6653,7 @@
         }
         return;
       }
-      if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (packageRequiresCount && packageCount <= 0)) {
+      if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || packageSelectionInvalid) {
         showToast('Bayi, miktar, ambalaj ve birim fiyat bilgilerini kontrol edin.');
         return;
       }

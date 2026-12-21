@@ -102,7 +102,10 @@
     if (recorded !== null && recorded !== undefined && recorded !== '' &&
         Number.isFinite(Number(recorded)) && Number(recorded) >= 0) return Number(recorded);
     const qty = Math.max(0, Number(item.qty) || 0);
-    if (item.product === 'Zeytinyağı') {
+    const factor = Number(item.saleToStockFactorSnapshot);
+    if (Number.isFinite(factor) && factor > 0) return Number((qty * factor).toFixed(6));
+    // Older oil records may not have a stable-ID conversion snapshot.
+    if (item.productId === 'prd_oil' || item.product === 'Zeytinyağı') {
       return item.qtyUnit === 'kg'
         ? Number(qty.toFixed(3))
         : oilLitresToKg(qty, kgPerLitre);

@@ -3365,15 +3365,24 @@
       if (!order) return requirements;
       for (const line of orderLinesOf(order)) {
         const product = line.product || order.product;
+        const productId = String(line.productId || order.productId || '').trim();
         const packageLabel = String(line.pkg || '');
         const packageDefinition = productPackageDefinition(
-          line.productId || product, packageLabel, { includeInactive: true }
+          productId || product, packageLabel, { includeInactive: true }
         );
         const isReturnable = line.packageReturnableSnapshot === true ||
           !!(packageDefinition && packageDefinition.returnable) ||
           HasatLogic.isReturnableContainer(packageLabel);
         if (!isReturnable) continue;
         if (!packageDefinition && line.packageReturnableSnapshot === true) return null;
+        const resolvedProduct = productCatalogEntry(productId || product, { includeArchived: true });
+        const stableProductId = String(productId || (resolvedProduct && resolvedProduct.id) || '').trim();
+        if (!stableProductId) return null;
+        const packageId = packageDefinition && packageDefinition.id
+          ? String(packageDefinition.id) : null;
+        // Legacy 80L oil assets predate product/package IDs; keep their exact
+        // label mapping while all catalog-defined reusable packages use both IDs.
+        if (!packageId && !(stableProductId === 'prd_oil' && HasatLogic.isReturnableContainer(packageLabel))) return null;
         const hasPackageCountSnapshot = line.pkgCount !== null && line.pkgCount !== undefined &&
           line.pkgCount !== '' && Number.isFinite(Number(line.pkgCount)) && Number(line.pkgCount) >= 0;
         const count = hasPackageCountSnapshot
@@ -3385,9 +3394,13 @@
             )
             : HasatLogic.getPackageCount(product, Number(line.qty) || 0, packageLabel));
         if (count <= 0) return null;
-        requirements[packageLabel] = (requirements[packageLabel] || 0) + count;
+        const key = stableProductId + '::' + (packageId || ('legacy:' + packageLabel));
+        const entry = requirements[key] || (requirements[key] = {
+          productId: stableProductId, packageId, package: packageLabel, count: 0
+        });
+        entry.count += count;
       }
-      return requirements;
+      return Object.values(requirements);
     }
 
     function returnableAssetsForOrder(order) {
@@ -3400,6 +3413,18 @@
       return returnableAssetsForOrder(order).length > 0;
     }
 
+    function returnableAssetMatchesRequirement(asset, requirement) {
+      if (!asset || !requirement || asset.package !== requirement.package) return false;
+      if (asset.productId || asset.packageId) {
+        return String(asset.productId || '') === requirement.productId &&
+          String(asset.packageId || '') === String(requirement.packageId || '');
+      }
+      // Legacy asset rows are intentionally matched by label only for the
+      // historical 80L oil returnable-container type.
+      return requirement.productId === 'prd_oil' && !requirement.packageId &&
+        HasatLogic.isReturnableContainer(requirement.package);
+    }
+
     function assignReturnableContainersForOrder(order) {
       const requirements = returnableContainerRequirements(order);
       if (!requirements) {
@@ -3407,13 +3432,16 @@
         return false;
       }
       const assets = state.returnableContainerAssets || (state.returnableContainerAssets = []);
-      for (const [packageLabel, required] of Object.entries(requirements)) {
-        const assigned = assets.filter(asset => asset.package === packageLabel &&
+      for (const requirement of requirements) {
+        const { package: packageLabel, count: required } = requirement;
+        const assigned = assets.filter(asset =>
+          returnableAssetMatchesRequirement(asset, requirement) &&
           asset.status === 'with_customer' && asset.currentOrderId === order.id).length;
         const missing = Math.max(0, required - assigned);
-        const available = assets.filter(asset => asset.package === packageLabel && asset.status === 'available');
+        const available = assets.filter(asset =>
+          returnableAssetMatchesRequirement(asset, requirement) && asset.status === 'available');
         if (available.length < missing) {
-          showToast(`${packageLabel} mevcut işletme stoğunda yetersiz. Kullanılabilir: ${available.length}, gerekli: ${missing}. Önce iade bidonu kaydedin veya mevcut bidonun iadesini alın.`);
+          showToast(`${packageLabel} (${requirement.productId}) mevcut işletme varlığında yetersiz. Kullanılabilir: ${available.length}, gerekli: ${missing}. Önce aynı ürün ve ambalaja ait varlığı kaydedin veya iadesini alın.`);
           return false;
         }
         for (const asset of available.slice(0, missing)) {
@@ -3427,7 +3455,7 @@
           asset.lastOrderId = order.id || null;
           asset.movements = Array.isArray(asset.movements) ? asset.movements : [];
           asset.movements.push({ type: 'issued', date: issuedAt, customer: order.customer || '',
-            orderId: order.id || null, note: 'Sipariş tesliminde işletme malı iade bidonu müşteriye verildi.' });
+            orderId: order.id || null, note: 'Sipariş tesliminde işletme malı geri dönüşlü ambalaj müşteriye verildi.' });
         }
       }
       return true;
@@ -3481,18 +3509,59 @@
 
     function addReturnableContainerAsset() {
       state.returnableContainerAssets = Array.isArray(state.returnableContainerAssets) ? state.returnableContainerAssets : [];
-      const id = 'rc_80l_' + Date.now().toString(36);
+      const eligible = activeProductDefinitions().flatMap(product =>
+        (product.packages || []).filter(item => item && item.active !== false &&
+          item.returnable === true && item.isPackaging !== false).map(item => ({
+            productId: product.id, product: product.name,
+            packageId: item.id, package: item.name,
+            capacity: Number(item.capacity), capacityUnit: item.unit || product.saleUnit
+          }))
+      );
+      const options = eligible.slice();
+      if (!options.some(item => item.package === '80L İade Bidon' && item.productId === 'prd_oil')) {
+        options.push({
+          productId: 'prd_oil', product: productCatalogEntry('prd_oil', { includeArchived: true })?.name || 'Zeytinyağı',
+          packageId: null, package: '80L İade Bidon', capacity: 80, capacityUnit: 'L', legacy: true
+        });
+      }
+      const selectedInput = prompt('Kaydedilecek geri dönüşlü ambalajı seçin:\n' +
+        options.map((item, index) => (index + 1) + ' = ' + item.product + ' · ' + item.package).join('\n'),
+        String(Math.max(0, options.findIndex(item => item.package === '80L İade Bidon' && item.productId === 'prd_oil')) + 1));
+      if (selectedInput === null) return;
+      const selectedIndex = Number(selectedInput) - 1;
+      if (!Number.isInteger(selectedIndex) || !options[selectedIndex]) {
+        showToast('Geçersiz geri dönüşlü ambalaj seçimi.'); return;
+      }
+      const selected = options[selectedIndex];
+      const countInput = prompt('Eklenecek fiziksel varlık adedi:', '1');
+      if (countInput === null) return;
+      const count = Number(countInput);
+      if (!Number.isInteger(count) || count < 1 || count > 500) {
+        showToast('Varlık adedi 1 ile 500 arasında tam sayı olmalıdır.'); return;
+      }
+      const existing = (state.returnableContainerAssets || []).filter(asset =>
+        returnableAssetMatchesRequirement(asset, selected)
+      ).length;
       const date = HasatLogic.toLocalDateKey(new Date());
-      state.returnableContainerAssets.push({
-        id, package: '80L İade Bidon', capacityL: 80, status: 'available',
-        acquisitionDate: date, acquisitionCost: null,
-        acquisitionNote: 'İşletmeye ait tekrar kullanılabilir taşıma bidonu. Bu kayıt tek başına yeni bir gider veya stok maliyeti oluşturmaz.',
-        currentCustomer: null, currentOrderId: null, issuedAt: null, returnedAt: null,
-        movements: [{ type: 'acquired', date, note: 'İşletme varlığı olarak kaydedildi; ayrıca maliyet yazılmadı.' }]
-      });
+      for (let index = 0; index < count; index++) {
+        const sequence = existing + index + 1;
+        const id = 'rc_' + String(selected.productId).replace(/[^A-Za-z0-9_-]/g, '') + '_' +
+          String(selected.packageId || 'legacy').replace(/[^A-Za-z0-9_-]/g, '') + '_' +
+          Date.now().toString(36) + '_' + sequence;
+        state.returnableContainerAssets.push({
+          id, productId: selected.productId, packageId: selected.packageId || null,
+          product: selected.product, package: selected.package,
+          capacity: selected.capacity, capacityUnit: selected.capacityUnit,
+          ...(selected.package === '80L İade Bidon' ? { capacityL: 80 } : {}),
+          status: 'available', acquisitionDate: date, acquisitionCost: null,
+          acquisitionNote: 'İşletmeye ait geri dönüşlü ambalaj fiziksel varlığı. Kayıt tek başına yeni gider veya stok maliyeti oluşturmaz.',
+          currentCustomer: null, currentOrderId: null, issuedAt: null, returnedAt: null,
+          movements: [{ type: 'acquired', date, note: 'İşletme varlığı olarak kaydedildi; ayrıca maliyet yazılmadı.' }]
+        });
+      }
       if (!saveState()) return;
       renderReturnableContainerPanel();
-      showToast('80L iade bidonu işletme varlığı olarak kaydedildi.');
+      showToast(count + ' adet ' + selected.package + ' işletme varlığı olarak kaydedildi.');
     }
 
     function orderLinesOf(order) {

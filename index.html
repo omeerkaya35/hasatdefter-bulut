@@ -5113,27 +5113,53 @@
       for (const source of sources) { if (remaining <= .005) break; const available = getSupplierAdvance(source); if (available <= .005) continue; const amount = Number(Math.min(available,remaining).toFixed(2)); if (amount <= 0) continue; applications.push({sourceProcurementId:String(source.id),sourceBatchCode:source.batchCode||'',supplier:String(supplier||'').trim(),amount,appliedAt:new Date().toISOString()}); remaining = Number((remaining-amount).toFixed(2)); }
       return applications;
     }
+    function productProcurementBatchCode(product, productId, date) {
+      const definition = productCatalogEntry(productId || product, { includeArchived: true });
+      if (!definition || definition.legacy) return HasatLogic.getProcurementBatchCode(state.procurements, product, date);
+      const prefix = definition.batchPrefix || 'PRD';
+      const rows = (state.procurements || []).filter(item =>
+        item && (item.productId === definition.id ||
+          (!item.productId && productCatalogEntry(item.product, { includeArchived: true })?.id === definition.id)));
+      const max = rows.reduce((value, item) => {
+        const code = String(item.batchCode || '');
+        const digits = code.startsWith(prefix) ? Number(code.slice(prefix.length)) : 0;
+        return Number.isFinite(digits) ? Math.max(value, digits) : value;
+      }, 0);
+      return prefix + String(max + 1).padStart(2, '0');
+    }
+
     function applyProcurementStockChange(oldRecord, newRecord) {
-      // Each new purchase has its own FIFO stock row. Sales consume the oldest rows first.
+      // Each procurement creates exactly one immutable FIFO batch. Procurement
+      // quantities and costs are converted to the product's stock unit once.
       if (!oldRecord && newRecord) {
-        const batchId = `stock_${newRecord.id}`;
-        const existingBatch = (state.stock || []).find(item => item.id === batchId);
-        if (existingBatch) {
+        const batchId = 'stock_' + newRecord.id;
+        if ((state.stock || []).some(item => item.id === batchId)) {
           showToast('Bu tedarik kaydının stok parti kimliği zaten mevcut. Olası çift kayıt nedeniyle işlem durduruldu.');
           return false;
         }
+        const definition = productCatalogEntry(newRecord.productId || newRecord.product, { includeArchived: true });
+        if (!definition) { showToast('Tedarik ürününün katalog tanımı bulunamadı.'); return false; }
         const qty = Math.max(0, Number(newRecord.qty) || 0);
         if (qty <= 0) { showToast('Tedarik miktarı sıfırdan büyük olmalıdır.'); return false; }
-        const category = getStockCategory(newRecord.product);
+        const factor = Number(definition.purchaseToStockFactor) || 1;
+        const stockQty = HasatProductCatalog.toStockQuantity(definition, qty, 'purchase');
+        if (stockQty <= 0) { showToast('Tedarik miktarı stok birimine çevrilemedi.'); return false; }
+        newRecord.productId = definition.id;
+        newRecord.purchaseUnitSnapshot = definition.purchaseUnit;
+        newRecord.purchaseToStockFactorSnapshot = factor;
+        newRecord.stockUnitSnapshot = definition.stockUnit;
+        newRecord.stockQtyAdded = stockQty;
         newRecord.procurementDate = newRecord.procurementDate || HasatLogic.toLocalDateKey(new Date());
-        newRecord.batchCode = newRecord.batchCode || HasatLogic.getProcurementBatchCode(state.procurements, newRecord.product, newRecord.procurementDate);
+        newRecord.batchCode = newRecord.batchCode || productProcurementBatchCode(newRecord.product, definition.id, newRecord.procurementDate);
         newRecord.batchName = String(newRecord.batchName || '').trim() || (newRecord.supplier || 'Üretici') + ' · ' + newRecord.procurementDate;
         state.stock.push({
           id: batchId,
-          name: `${newRecord.batchCode} · ${newRecord.batchName}`,
-          category,
-          qty,
-          cost: Number((procurementTotal(newRecord) / qty).toFixed(4)),
+          productId: definition.id,
+          name: newRecord.batchCode + ' · ' + newRecord.batchName,
+          category: newRecord.product,
+          unit: definition.stockUnit,
+          qty: stockQty,
+          cost: Number((procurementTotal(newRecord) / stockQty).toFixed(4)),
           procurementId: newRecord.id,
           batchCode: newRecord.batchCode,
           batchName: newRecord.batchName,
@@ -5142,7 +5168,6 @@
           createdAt: newRecord.procurementDate
         });
         newRecord.stockBatchId = batchId;
-        newRecord.stockQtyAdded = qty;
         return true;
       }
 
@@ -5156,7 +5181,7 @@
         const remainingQty = Math.max(0, Number(batch.qty) || 0);
         const consumedQty = Math.max(0, addedQty - remainingQty);
         if (consumedQty > 0.000001) {
-          showToast(`Bu tedarik partisinden ${consumedQty.toFixed(2)} kg tüketilmiş. Geçmiş satışların stok izini korumak için tedarik kaydı silinemez.`);
+          showToast('Bu tedarik partisinden ' + consumedQty.toFixed(2) + ' stok birimi tüketilmiş. Geçmiş satışların stok izi korunacağı için tedarik kaydı silinemez.');
           return false;
         }
         state.stock = state.stock.filter(item => item.id !== batch.id);
@@ -5165,31 +5190,32 @@
 
       if (oldRecord && newRecord) {
         const batch = findProcurementStockBatch(oldRecord);
-        const stockFieldsChanged =
-          oldRecord.product !== newRecord.product ||
-          Number(oldRecord.qty) !== Number(newRecord.qty) ||
-          Number(oldRecord.goodsCost) !== Number(newRecord.goodsCost) ||
-          Number(oldRecord.shipCost || 0) !== Number(newRecord.shipCost || 0) ||
-          Number(oldRecord.pkgCost || 0) !== Number(newRecord.pkgCost || 0);
+        const oldDefinition = productCatalogEntry(oldRecord.productId || oldRecord.product, { includeArchived: true });
+        const newDefinition = productCatalogEntry(newRecord.productId || newRecord.product, { includeArchived: true });
+        if (!oldDefinition || !newDefinition || oldDefinition.id !== newDefinition.id) {
+          showToast('Mevcut tedarik kaydının ürün kimliği değiştirilemez. Başka ürün için yeni tedarik kaydı açın.');
+          return false;
+        }
         if (!batch) {
-          if (stockFieldsChanged) {
+          const materialChanged = Number(oldRecord.qty) !== Number(newRecord.qty) ||
+            Number(oldRecord.goodsCost) !== Number(newRecord.goodsCost) ||
+            Number(oldRecord.shipCost || 0) !== Number(newRecord.shipCost || 0) ||
+            Number(oldRecord.pkgCost || 0) !== Number(newRecord.pkgCost || 0);
+          if (materialChanged) {
             showToast('Bu eski tedarik kaydının stok partisi kesin olarak belirlenemiyor. Miktar veya maliyet değişikliği engellendi; stok ve kayıt korunuyor.');
             return false;
           }
-          return true; // Supplier, payment and due-date edits do not change inventory.
+          return true;
         }
         if (batch.procurementId && batch.procurementId !== oldRecord.id) {
           showToast('Tedarik kaydı ile stok partisi farklı kimliklere bağlı. Değişiklik güvenlik nedeniyle engellendi.');
           return false;
         }
-
-        const oldCategory = getStockCategory(oldRecord.product);
-        const newCategory = getStockCategory(newRecord.product);
-        if (oldCategory !== newCategory) {
-          showToast('Ürün grubu değiştirilemez. Yanlış ürün kaydını silip doğru ürünle yeni tedarik girin.');
-          return false;
-        }
-        const addedQty = Math.max(0, Number(oldRecord.stockQtyAdded) || Number(oldRecord.qty) || 0);
+        const oldFactor = Number(oldRecord.purchaseToStockFactorSnapshot) ||
+          Number(oldDefinition.purchaseToStockFactor) || 1;
+        const newFactor = Number(newDefinition.purchaseToStockFactor) || 1;
+        const addedQty = Math.max(0, Number(oldRecord.stockQtyAdded) ||
+          HasatProductCatalog.toStockQuantity(oldDefinition, Number(oldRecord.qty) || 0, 'purchase'));
         const remainingQty = Math.max(0, Number(batch.qty) || 0);
         if (remainingQty > addedQty + 0.001) {
           showToast('Stok partisi kalan miktarı başlangıç miktarını aşıyor. Önce stok mutabakatı yapılmalı; tedarik düzenlemesi durduruldu.');
@@ -5201,35 +5227,47 @@
           Number(oldRecord.goodsCost) !== Number(newRecord.goodsCost) ||
           Number(oldRecord.shipCost || 0) !== Number(newRecord.shipCost || 0) ||
           Number(oldRecord.pkgCost || 0) !== Number(newRecord.pkgCost || 0) ||
+          Math.abs(oldFactor - newFactor) > 0.0000001 ||
+          String(oldRecord.purchaseUnitSnapshot || oldDefinition.purchaseUnit) !== String(newDefinition.purchaseUnit) ||
           String(oldRecord.procurementDate || '') !== String(newRecord.procurementDate || '');
         if (alreadyConsumed > 0.000001 && materialBasisChanged) {
-          showToast('Bu tedarik partisinden satış veya çıkış yapılmış. Geçmiş FIFO maliyetlerini değiştirmemek için miktar, maliyet bileşenleri ve tedarik tarihi kilitlendi; yalnızca açıklama ve ödeme bilgileri düzenlenebilir.');
+          showToast('Bu tedarik partisinden satış veya çıkış yapılmış. Geçmiş FIFO maliyetlerini değiştirmemek için miktar, maliyet, birim dönüşümü ve tedarik tarihi kilitlendi; yalnızca açıklama ve ödeme bilgileri düzenlenebilir.');
           return false;
         }
-        const revisedQty = Math.max(0, Number(newRecord.qty) || 0);
-        if (revisedQty + 0.000001 < alreadyConsumed) {
-          showToast(`Bu partiden ${alreadyConsumed.toFixed(2)} kg/litre tüketilmiş. Yeni miktar bunun altına indirilemez.`);
+        const purchaseQty = Math.max(0, Number(newRecord.qty) || 0);
+        const revisedStockQty = HasatProductCatalog.toStockQuantity(newDefinition, purchaseQty, 'purchase');
+        if (revisedStockQty <= 0 || revisedStockQty + 0.000001 < alreadyConsumed) {
+          showToast('Yeni tedarik miktarı, bu partiden daha önce tüketilmiş stok miktarından düşük olamaz.');
           return false;
         }
-        if (revisedQty <= 0) { showToast('Tedarik miktarı sıfırdan büyük olmalıdır.'); return false; }
-        batch.qty = Number((revisedQty - alreadyConsumed).toFixed(3));
-        batch.cost = Number((procurementTotal(newRecord) / revisedQty).toFixed(4));
+        batch.qty = Number((revisedStockQty - alreadyConsumed).toFixed(3));
+        batch.cost = Number((procurementTotal(newRecord) / revisedStockQty).toFixed(4));
+        // A renamed product keeps the original batch label; the immutable ID
+        // carries the association to the current catalog entry.
+        batch.productId = newDefinition.id;
+        batch.unit = newDefinition.stockUnit;
+        newRecord.productId = newDefinition.id;
+        newRecord.purchaseUnitSnapshot = newDefinition.purchaseUnit;
+        newRecord.purchaseToStockFactorSnapshot = newFactor;
+        newRecord.stockUnitSnapshot = newDefinition.stockUnit;
         newRecord.procurementDate = newRecord.procurementDate || oldRecord.procurementDate || '';
-        newRecord.batchCode = oldRecord.batchCode || HasatLogic.getProcurementBatchCode(state.procurements, newRecord.product, newRecord.procurementDate);
-        newRecord.batchName = String(newRecord.batchName || oldRecord.batchName || '').trim() || (newRecord.supplier || 'Üretici') + (newRecord.procurementDate ? ' · ' + newRecord.procurementDate : '');
-        batch.name = `${newRecord.batchCode} · ${newRecord.batchName}`;
+        newRecord.batchCode = oldRecord.batchCode || productProcurementBatchCode(newRecord.product, newDefinition.id, newRecord.procurementDate);
+        newRecord.batchName = String(newRecord.batchName || oldRecord.batchName || '').trim() ||
+          (newRecord.supplier || 'Üretici') + (newRecord.procurementDate ? ' · ' + newRecord.procurementDate : '');
+        batch.name = oldRecord.product === newRecord.product
+          ? newRecord.batchCode + ' · ' + newRecord.batchName
+          : batch.name;
         batch.batchCode = newRecord.batchCode;
         batch.batchName = newRecord.batchName;
         batch.supplier = newRecord.supplier || 'Üretici';
         batch.procurementDate = newRecord.procurementDate;
         batch.createdAt = newRecord.procurementDate;
         newRecord.stockBatchId = batch.id;
-        newRecord.stockQtyAdded = revisedQty;
+        newRecord.stockQtyAdded = revisedStockQty;
         return true;
       }
       return false;
     }
-
     if (document.getElementById('procDate') && !document.getElementById('procDate').value) {
       document.getElementById('procDate').value = HasatLogic.toLocalDateKey(new Date());
     }

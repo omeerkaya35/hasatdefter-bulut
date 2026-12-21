@@ -152,6 +152,52 @@ test('kısmi ödeme tutarı tahsilata eklenir ve durum doğru normalize edilir',
 });
 
 
+test('ürün kârlılığı sabit ürün kimliğiyle eski ve yeni adları tek satırda toplar', () => {
+  const catalog = [{
+    id: 'prd_oil', name: 'Yeni Hasat Yağı', aliases: ['Zeytinyağı'],
+    saleUnit: 'L', saleToStockFactor: 0.905
+  }];
+  const orders = [
+    {
+      id: 'old-name', delivery: 'Teslim Edildi', saleTotal: 500, pkgCost: 0,
+      lines: [{
+        productId: 'prd_oil', product: 'Zeytinyağı', qty: 5, qtyUnit: 'L',
+        saleToStockFactorSnapshot: 0.91, saleUnitSnapshot: 'L',
+        unitPrice: 100, pkg: 'Ambalajsız', pkgCount: 0,
+        packageIsPackagingSnapshot: false, packageReturnableSnapshot: false,
+        pkgCostSnapshot: 0
+      }],
+      stockMovements: [{ productId: 'prd_oil', product: 'Zeytinyağı', qty: 4.55, cost: 200 }]
+    },
+    {
+      id: 'new-name', delivery: 'Teslim Edildi', saleTotal: 550, pkgCost: 0,
+      lines: [{
+        productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 5, qtyUnit: 'L',
+        saleToStockFactorSnapshot: 0.9, saleUnitSnapshot: 'L',
+        unitPrice: 110, pkg: 'Ambalajsız', pkgCount: 0,
+        packageIsPackagingSnapshot: false, packageReturnableSnapshot: false,
+        pkgCostSnapshot: 0
+      }],
+      stockMovements: [{ productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 4.5, cost: 300 }]
+    }
+  ];
+  const rows = Logic.aggregateProductProfitability(orders, [], [], {}, catalog);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].productId, 'prd_oil');
+  assert.equal(rows[0].product, 'Yeni Hasat Yağı');
+  assert.equal(rows[0].saleUnit, 'L');
+  assert.equal(rows[0].quantity, 10);
+  assert.equal(rows[0].revenue, 1050);
+  assert.equal(rows[0].productCost, 2260);
+  assert.equal(rows[0].profit, -1210);
+});
+
+test('satış stok miktarı tarihsel dönüşüm katsayısı görüntüsünü kullanır', () => {
+  assert.equal(Logic.orderLineStockQty({
+    product: 'Yeni Ürün', qty: 4, saleToStockFactorSnapshot: 0.75
+  }), 3);
+});
+
 test('ürün cirosunda gerçekleşen birim fiyat kullanılır, indirim ikinci kez düşülmez', () => {
   const rows = Logic.aggregateSalesByProduct([{
     saleTotal: 800,

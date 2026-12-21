@@ -1682,6 +1682,9 @@
         oilKgPerLiter: merged.oilKgPerLiter,
         listPrices: merged.listPrices
       });
+      // Capture stable IDs from the original header and each line before legacy
+      // single-line summary normalization can rewrite the historical header label.
+      HasatProductCatalog.attachProductIds(merged, merged.productCatalog);
       merged.minStockThreshold = Math.max(0, Number(merged.minStockThreshold) || 0);
       merged.pkgAlertThreshold = Math.max(0, Number(merged.pkgAlertThreshold) || 0);
       // Version 4 standardizes oil quantities as litres in orders, while inventory remains kg.

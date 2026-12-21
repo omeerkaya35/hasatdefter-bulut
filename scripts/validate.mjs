@@ -31,6 +31,9 @@ assert.match(html, /function syncOrderPaymentForm\(\)/, 'Order form must synchro
 assert.match(html, /Yerel güvenlik kopyası oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud state must not replace local data if the local safety backup fails');
 assert.match(html, /Bulut geçiş yedeği oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud schema migration must fail closed if its backup cannot be created');
 assert.match(html, /merged\.schemaVersion = 12/, 'Schema 12 stable product-ID migration must be present');
+assert.match(html, /id="productPackages"/, 'Product management must allow custom packaging definitions');
+assert.match(html, /purchaseToStockFactorSnapshot/, 'Procurement stock conversion must be snapshotted per batch');
+assert.match(html, /saleToStockFactorSnapshot/, 'Sales, waste and consignment conversion must be snapshotted per movement');
 assert.match(html, /HasatProductCatalog\.attachProductIds\(merged, merged\.productCatalog\)/, 'Existing operational records must be linked to stable product IDs');
 assert.match(logic, /if \(order && order\.payment === 'Kısmen Ödendi'\)/, 'Collected total must honor partial payment amount');
 
@@ -39,7 +42,7 @@ assert.match(html, /function getLegacyUnallocatedBalance\(record\)/, 'Legacy pay
 assert.match(html, /supplierPaidAmount/, 'New procurement records must store supplier-only payments');
 assert.match(html, /getSupplierPayable\(p\)/, 'Procurement dashboards and reports must use the shared supplier payable calculation');
 assert.match(html, /paymentBasis: Object\.prototype\.hasOwnProperty/, 'AI source export must identify legacy versus supplier-only payment basis');
-assert.match(html, /data-line-unit="\$\{isOil \? 'L' : 'kg'\}"/, 'Order quantity unit must be explicit');
+assert.match(html, /data-line-unit="\$\{escapeHtml\(saleUnit\)\}"/, 'Order quantity unit must be driven by the selected product definition');
 assert.match(html, /normalizeState\(candidate\)/, 'JSON import must use state normalization');
 assert.match(html, /localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(state\)\)/, 'Local persistence must be implemented');
 assert.doesNotMatch(html, /payment\s+is\s+not\s+defined/i, 'A prior runtime error must not be hard-coded');

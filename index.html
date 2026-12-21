@@ -2187,7 +2187,8 @@
       const product = productCatalogEntry(value, { includeArchived: true });
       if (product && Array.isArray(product.packages) && product.packages.length) {
         return product.packages.filter(item => item.active !== false).map(item => ({
-          name: item.name, capacity: Number(item.capacity), unit: item.unit, saleUnit: product.saleUnit, cost: Number(item.cost) || 0,
+          id: item.id, name: item.name, capacity: Number(item.capacity), unit: item.unit,
+          saleUnit: product.saleUnit, cost: Number(item.cost) || 0,
           isPackaging: item.isPackaging !== false, returnable: item.returnable === true
         }));
       }

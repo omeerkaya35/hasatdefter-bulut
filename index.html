@@ -3282,18 +3282,18 @@
     function getStockCategory(product) { return HasatLogic.getStockCategory(product); }
 
     function getStockMatches(product) {
-      return HasatLogic.stockMatches(state.stock, product);
+      return HasatLogic.stockMatches(state.stock, productStockReference(product));
     }
 
     function calcOrderPkgCost(product, qty, pkgLabel) {
       const costs = state.pkgCosts || DEFAULT_STATE.pkgCosts;
       const n = Math.max(0, Number(qty) || 0);
-      let packageKey = null;
-      let count = 0;
-      if (product === 'Ceviz') { packageKey = null; count = 0; }
-      else if (product === 'Zeytinyağı' || String(product || '').startsWith('Kuru İncir')) packageKey = pkgLabel;
-      count = HasatLogic.getPackageCount(product, n, pkgLabel);
-      return { bags: count, totalPkg: packageKey ? count * (Number(costs[packageKey]) || 0) : 0, packageKey, count };
+      const definition = productCatalogEntry(product, { includeArchived: true });
+      const packages = productPackageDefinitions(product);
+      const package = packages.find(item => item.name === pkgLabel);
+      const packageKey = package && package.name !== 'Ambalajsız' ? package.name : null;
+      const count = !packageKey ? 0 : Math.ceil((n / Math.max(0.000001, Number(package.capacity) || 1)) - 0.0000001);
+      return { bags: count, totalPkg: packageKey ? count * (Number(costs[packageKey]) || Number(package.cost) || 0) : 0, packageKey, count };
     }
 
     function returnableContainerRequirements(order) {
@@ -3418,14 +3418,30 @@
     function orderLinePhysicalQty(line) { return HasatLogic.orderLinePhysicalQty(line); }
 
     // Oil orders are entered in litres, while inventory and procurement are kept in kg.
-    function orderLineStockQty(line) { return HasatLogic.orderLineStockQty(line, state.oilKgPerLiter); }
+    function orderLineStockQty(line) {
+      const product = productCatalogEntry(line && (line.productId || line.product), { includeArchived: true });
+      if (!product) return HasatLogic.orderLineStockQty(line, state.oilKgPerLiter);
+      const quantity = Math.max(0, Number(line && line.qty) || 0);
+      const unit = String(line && line.qtyUnit || product.saleUnit);
+      if (unit !== product.saleUnit) {
+        // Historic lines may carry a legacy unit; only the established oil litre/kg
+        // conversion has a safe compatibility rule.
+        if (product.id === 'prd_oil') return HasatLogic.orderLineStockQty(line, state.oilKgPerLiter);
+        throw new Error('Ürün satış birimi değişmiş; eski sipariş miktarı stok birimine güvenle çevrilemiyor.');
+      }
+      return HasatProductCatalog.toStockQuantity(product, quantity, 'sale');
+    }
 
     function getOrderListUnitPrice(product, pkgLabel, quantity) {
-      return HasatLogic.getOrderListUnitPrice(product, pkgLabel, quantity, state.listPrices || {});
+      const prices = state.listPrices || {};
+      const known = Object.prototype.hasOwnProperty.call(prices, product) ? Number(prices[product]) : NaN;
+      if (product === 'Zeytinyağı') return HasatLogic.getOrderListUnitPrice(product, pkgLabel, quantity, prices);
+      return Number.isFinite(known) ? Math.max(0, known) :
+        (Number(productCatalogEntry(product, { includeArchived: true })?.price) || HasatLogic.getOrderListUnitPrice(product, pkgLabel, quantity, prices));
     }
 
     function applyFifoStockDelta(product, qty, sign, movementLog) {
-      return HasatLogic.applyFifoStockDelta(state.stock, product, qty, sign, movementLog);
+      return HasatLogic.applyFifoStockDelta(state.stock, productStockReference(product), qty, sign, movementLog);
     }
 
     function restoreOrderStockMovements(movements) {

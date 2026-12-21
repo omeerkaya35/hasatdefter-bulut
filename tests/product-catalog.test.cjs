@@ -159,7 +159,7 @@ test('bulk sale pricing requires a positive threshold and oil keeps its legacy 3
     id: 'prd_bad_bulk', name: 'Eşik Hatası',
     purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
     price: 300, bulkPrice: 270, bulkPriceThreshold: 0
-  }), /eşik/);
+  }), /eşiği/);
 });
 
 test('catalog rejects non-finite prices and packaging costs', () => {

@@ -208,10 +208,34 @@
     const p = normalizeProduct(product);
     const name = clean(packageName);
     const includeInactive = !options || options.includeInactive !== false;
-    return p.packages.find(item => item.name === name && (includeInactive || item.active)) || null;
+    const item = p.packages.find(row => row.name === name && (includeInactive || row.active));
+    return item ? { ...item, saleUnit: p.saleUnit } : null;
   }
 
-  function packageCount(packageDefinition, quantity) {
+  function convertQuantityUnit(quantity, fromUnit, toUnit) {
+    const qty = Number(quantity);
+    const from = clean(fromUnit);
+    const to = clean(toUnit);
+    if (!Number.isFinite(qty) || !from || !to) throw new Error('Ambalaj miktar birimi geçersiz.');
+    if (from === to) return qty;
+    const units = {
+      kg: { family: 'mass', factor: 1000 },
+      g: { family: 'mass', factor: 1 },
+      L: { family: 'volume', factor: 1000 },
+      ml: { family: 'volume', factor: 1 },
+      adet: { family: 'count', factor: 1 },
+      koli: { family: 'count', factor: 1 },
+      paket: { family: 'count', factor: 1 }
+    };
+    const a = units[from], b = units[to];
+    if (!a || !b || a.family !== b.family) {
+      throw new Error('Satış birimi ile ambalaj kapasite birimi dönüştürülemiyor: ' + from + ' → ' + to + '.');
+    }
+    if (a.family === 'count') throw new Error('Adet, koli ve paket birimleri arasında otomatik dönüşüm yapılamaz.');
+    return qty * a.factor / b.factor;
+  }
+
+  function packageCount(packageDefinition, quantity, quantityUnit) {
     const qty = Number(quantity);
     if (!Number.isFinite(qty) || qty <= 0 || !packageDefinition ||
         packageDefinition.isPackaging === false) return 0;
@@ -219,7 +243,10 @@
     if (!Number.isFinite(capacity) || capacity <= 0) {
       throw new Error('Ambalaj kapasitesi geçersiz; adet hesaplanamadı.');
     }
-    return Math.ceil((qty / capacity) - 0.0000001);
+    const fromUnit = clean(quantityUnit || packageDefinition.saleUnit || packageDefinition.unit);
+    const toUnit = clean(packageDefinition.unit || fromUnit);
+    const comparableQty = convertQuantityUnit(qty, fromUnit, toUnit);
+    return Math.ceil((comparableQty / capacity) - 0.0000001);
   }
 
   function toStockQuantity(product, quantity, source) {
@@ -302,6 +329,6 @@
   return Object.freeze({
     LEGACY_PRODUCTS, normalizeProduct, seedCatalog, validateCatalog, createProduct,
     renameProduct, updateProduct, archiveProduct, findProduct, findPackage,
-    packageCount, toStockQuantity, attachProductIds
+    convertQuantityUnit, packageCount, toStockQuantity, attachProductIds
   });
 });

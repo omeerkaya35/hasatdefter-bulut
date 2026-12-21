@@ -142,3 +142,42 @@ test('invalid unit, factor, step and package definitions are rejected rather tha
     packages: [{ id: 'x', name: 'Kutu', capacity: 1, unit: 'invalid' }]
   }), /ambalaj/);
 });
+
+
+test('catalog rejects non-finite prices and packaging costs', () => {
+  assert.throws(() => Catalog.normalizeProduct({
+    id: 'bad-price', name: 'Bozuk Fiyat', price: Infinity,
+    purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg'
+  }), /fiyatları/);
+  assert.throws(() => Catalog.normalizeProduct({
+    id: 'bad-package', name: 'Bozuk Ambalaj', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+    packages: [{ id: 'box', name: 'Kutu', capacity: 1, unit: 'kg', cost: Infinity }]
+  }), /ambalaj/);
+});
+
+test('aliases are normalized case-insensitively and cannot shadow another product', () => {
+  const rows = Catalog.createProduct(seeded(), {
+    id: 'prd_honey', name: 'Çam Balı', aliases: ['Eski Bal', ' eski bal ', 'ÇAM BALI'],
+    purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg'
+  });
+  const honey = Catalog.findProduct(rows, 'prd_honey');
+  assert.deepEqual(honey.aliases, ['Eski Bal']);
+  assert.throws(() => Catalog.createProduct(rows, {
+    id: 'prd_other', name: 'Yeni Ürün', aliases: ['ceviz'],
+    purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg'
+  }), /eski adı/);
+});
+
+test('changing future conversion settings does not rewrite recorded sale snapshots', () => {
+  const rows = seeded({ oilKgPerLiter: 0.913 });
+  const original = Catalog.findProduct(rows, 'prd_oil');
+  const recordedSale = {
+    productId: original.id,
+    qty: 10,
+    saleToStockFactorSnapshot: original.saleToStockFactor
+  };
+  const changed = Catalog.updateProduct(rows, 'prd_oil', { saleToStockFactor: 0.905 });
+  const current = Catalog.findProduct(changed, 'prd_oil');
+  assert.equal(Catalog.toStockQuantity(current, 10, 'sale'), 9.05);
+  assert.equal(recordedSale.qty * recordedSale.saleToStockFactorSnapshot, 9.13);
+});

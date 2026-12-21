@@ -2183,7 +2183,8 @@
       const product = productCatalogEntry(value, { includeArchived: true });
       if (product && Array.isArray(product.packages) && product.packages.length) {
         return product.packages.filter(item => item.active !== false).map(item => ({
-          name: item.name, capacity: Number(item.capacity), unit: item.unit, cost: Number(item.cost) || 0
+          name: item.name, capacity: Number(item.capacity), unit: item.unit, cost: Number(item.cost) || 0,
+          isPackaging: item.isPackaging !== false, returnable: item.returnable === true
         }));
       }
       const name = product ? product.name : String(value || '');
@@ -2194,8 +2195,14 @@
         name: label,
         capacity: name === 'Zeytinyağı' ? getOilPkgCapacity(label) : getFigPkgCapacity(label),
         unit: productSaleUnit(value),
-        cost: Number((state.pkgCosts || {})[label]) || 0
+        cost: Number((state.pkgCosts || {})[label]) || 0,
+        isPackaging: label !== 'Ambalajsız',
+        returnable: HasatLogic.isReturnableContainer(label)
       }));
+    }
+
+    function productPackageDefinition(value, label) {
+      return productPackageDefinitions(value).find(item => item.name === String(label || '')) || null;
     }
 
     function productPackageNames(value) {
@@ -3314,12 +3321,16 @@
     function calcOrderPkgCost(product, qty, pkgLabel) {
       const costs = state.pkgCosts || DEFAULT_STATE.pkgCosts;
       const n = Math.max(0, Number(qty) || 0);
-      const definition = productCatalogEntry(product, { includeArchived: true });
       const packages = productPackageDefinitions(product);
       const package = packages.find(item => item.name === pkgLabel);
-      const packageKey = package && package.name !== 'Ambalajsız' ? package.name : null;
-      const count = !packageKey ? 0 : Math.ceil((n / Math.max(0.000001, Number(package.capacity) || 1)) - 0.0000001);
-      return { bags: count, totalPkg: packageKey ? count * (Number(costs[packageKey]) || Number(package.cost) || 0) : 0, packageKey, count };
+      const packageKey = package && package.isPackaging !== false ? package.name : null;
+      const count = packageKey ? HasatProductCatalog.packageCount(package, n) : 0;
+      const configuredCost = packageKey && Object.prototype.hasOwnProperty.call(costs, packageKey)
+        ? Number(costs[packageKey]) : Number(package && package.cost) || 0;
+      const unitCost = Number.isFinite(configuredCost) && configuredCost >= 0 ? configuredCost : 0;
+      const totalPkg = packageKey && !(package.returnable || HasatLogic.isReturnableContainer(package.name))
+        ? Number((count * unitCost).toFixed(2)) : 0;
+      return { bags: count, totalPkg, packageKey, count, returnable: !!(package && (package.returnable || HasatLogic.isReturnableContainer(package.name))) };
     }
 
     function returnableContainerRequirements(order) {
@@ -3328,8 +3339,14 @@
       for (const line of orderLinesOf(order)) {
         const product = line.product || order.product;
         const packageLabel = String(line.pkg || '');
-        if (product !== 'Zeytinyağı' || !HasatLogic.isReturnableContainer(packageLabel)) continue;
-        const count = HasatLogic.getPackageCount(product, Number(line.qty) || 0, packageLabel);
+        const packageDefinition = productPackageDefinition(line.productId || product, packageLabel);
+        const isReturnable = packageDefinition
+          ? (packageDefinition.returnable === true || HasatLogic.isReturnableContainer(packageLabel))
+          : HasatLogic.isReturnableContainer(packageLabel);
+        if (!isReturnable) continue;
+        const count = packageDefinition
+          ? HasatProductCatalog.packageCount(packageDefinition, Number(line.qty) || 0)
+          : HasatLogic.getPackageCount(product, Number(line.qty) || 0, packageLabel);
         if (count > 0) requirements[packageLabel] = (requirements[packageLabel] || 0) + count;
       }
       return requirements;
@@ -4324,6 +4341,19 @@
           return;
         }
         const saleUnit = definition.saleUnit;
+        const selectedPackage = productPackageDefinition(definition.id, line.pkg);
+        const sameHistoricalPackage = !!(originalLine &&
+          String(originalLine.productId || originalLine.product || editingSourceOrder.product) === String(definition.id) &&
+          Math.abs((Number(originalLine.qty) || 0) - qty) < 0.000001 &&
+          String(originalLine.pkg || '') === String(line.pkg || ''));
+        const packageIsPackagingSnapshot = sameHistoricalPackage &&
+          originalLine.packageIsPackagingSnapshot !== undefined
+          ? originalLine.packageIsPackagingSnapshot === true
+          : !!(selectedPackage ? selectedPackage.isPackaging !== false : line.pkg && line.pkg !== 'Ambalajsız');
+        const packageReturnableSnapshot = sameHistoricalPackage &&
+          originalLine.packageReturnableSnapshot !== undefined
+          ? originalLine.packageReturnableSnapshot === true
+          : !!(selectedPackage && selectedPackage.returnable || HasatLogic.isReturnableContainer(line.pkg));
         const lineCopy = {
           ...line,
           productId: definition.id,
@@ -4334,6 +4364,8 @@
           stockUnitSnapshot: definition.stockUnit,
           listUnitPriceSnapshot: Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, qty),
           pkg: definition.id === 'prd_walnut' ? '' : line.pkg,
+          packageIsPackagingSnapshot,
+          packageReturnableSnapshot,
           pkgCount: calcOrderPkgCost(line.product, qty, line.pkg).count,
           // New orders always snapshot the sale-time packaging cost. For modern
           // orders, unchanged lines retain their immutable snapshot while edited

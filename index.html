@@ -5293,11 +5293,34 @@
       if (a) a.textContent = fmtTRY(available); if (b) b.textContent = fmtTRY(applied); if (c) c.textContent = fmtTRY(remaining);
       if (noteEl) noteEl.textContent = current ? 'Bu kayıtta daha önce mahsup edilen avans korunur; düzenleme sırasında ikinci kez mahsup yapılmaz.' : 'Aynı tedarikçideki teyitli eski avans, üreticiye nakit ödemeden sonra kalan ham ürün bedeline otomatik mahsup edilir. Nakliye, ambalaj ve FIFO stok maliyeti değişmez.';
     }
+    function syncProcProductUI() {
+      const select = document.getElementById('procProduct');
+      const product = productCatalogEntry(select && select.value, { includeArchived: true });
+      if (!product) return;
+      const qty = document.getElementById('procQty');
+      const label = document.getElementById('procQtyLabel');
+      if (label) label.textContent = 'Miktar (' + product.purchaseUnit + ')';
+      if (qty) {
+        qty.step = String(product.quantityStep);
+        qty.min = String(product.quantityStep);
+        if (!Number(qty.value) || Number(qty.value) < product.quantityStep) qty.value = String(product.quantityStep);
+      }
+      const unitCostLabel = document.getElementById('procUnitGoodsCost')?.previousElementSibling;
+      if (unitCostLabel) unitCostLabel.textContent = 'Birim Temin (₺/' + product.purchaseUnit + ')';
+      const unitCost = document.getElementById('procUnitGoodsCost');
+      if (unitCost && qty && document.activeElement !== unitCost) {
+        unitCost.value = (Number(document.getElementById('procGoodsCost').value) / Math.max(0.000001, Number(qty.value) || 1)).toFixed(2);
+      }
+    }
+    document.getElementById('procProduct')?.addEventListener('change', syncProcProductUI);
     ['procSupplier','procGoodsCost','procPaid','procQty','procUnitGoodsCost'].forEach(id => { document.getElementById(id)?.addEventListener('input', updateProcAdvancePreview); document.getElementById(id)?.addEventListener('change', updateProcAdvancePreview); });
+    syncProcProductUI();
     updateProcAdvancePreview();
     document.getElementById('procForm').addEventListener('submit', e => {
       e.preventDefault();
       const product = document.getElementById('procProduct').value;
+      const selectedDefinition = productCatalogEntry(product, { includeArchived: true });
+      if (!selectedDefinition || !selectedDefinition.active) { showToast('Yeni tedarik için aktif ürün seçilmelidir.'); return; }
       const qtyRaw = String(document.getElementById('procQty').value || '').trim();
       const goodsCostRaw = String(document.getElementById('procGoodsCost').value || '').trim();
       const shipCostRaw = String(document.getElementById('procShipCost').value || '').trim();
@@ -5379,7 +5402,8 @@
       e.target.reset();
       document.getElementById('procDate').value = HasatLogic.toLocalDateKey(new Date());
       document.getElementById('procBatchName').value = '';
-      document.getElementById('procQty').value = '1';
+      document.getElementById('procQty').value = String(productCatalogEntry(document.getElementById('procProduct').value)?.quantityStep || 1);
+      syncProcProductUI();
       document.getElementById('procUnitGoodsCost').value = '300';
       document.getElementById('procGoodsCost').value = '300.00';
       document.getElementById('procAdvance').value = '0';

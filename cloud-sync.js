@@ -396,6 +396,11 @@
         if (!data || !data.payload || typeof data.payload !== 'object') {
           throw new Error('Bulutta karşılaştırılacak ana kayıt bulunamadı. Yerel veriyi korudum; otomatik üzerine yazma yapılmadı.');
         }
+        const localSchema = Number(getState() && getState().schemaVersion) || 0;
+        const cloudSchema = Number(data.payload.schemaVersion) || 0;
+        if (cloudSchema > localSchema) {
+          throw new Error(`Bulut verisi daha yeni bir şema kullanıyor (${cloudSchema}). Yerel uygulamanın ${localSchema}. şemasıyla üzerine yazma engellendi.`);
+        }
         revision = Number(data.revision) || 0;
         cloudInitialized = true;
         publishStatus('syncing', `Bulutun ${revision}. sürümü doğrulandı. Bu cihazdaki bekleyen kayıtlar yeni sürüm olarak aktarılıyor…`);

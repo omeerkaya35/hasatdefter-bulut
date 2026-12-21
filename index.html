@@ -6616,9 +6616,12 @@
       const paymentTerm = document.getElementById('consPaymentTerm').value;
       const dueDate = document.getElementById('consDueDate').value || '';
       const date = document.getElementById('consDate').value || HasatLogic.toLocalDateKey(new Date());
+      const selectedPackageDefinition = productPackageDefinition(product, packageLabel);
+      const packageRequiresCount = !!packageLabel && packageLabel !== 'Ambalajsız' &&
+        (selectedPackageDefinition ? selectedPackageDefinition.isPackaging !== false : true);
       const saleMode = document.getElementById('consSaleMode').value;
       if (saleMode === 'direct') {
-        if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (productPackageNames(product).length > 0 && (!packageLabel || packageCount <= 0))) {
+        if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (packageRequiresCount && packageCount <= 0)) {
           showToast('Bayi, miktar, ambalaj, fiyat ve vade bilgilerini kontrol edin.'); return;
         }
         let buyer = (state.customers || []).find(x => String(x.name || '').trim().toLocaleLowerCase('tr-TR') === partner.toLocaleLowerCase('tr-TR'));
@@ -6647,7 +6650,7 @@
         }
         return;
       }
-      if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (productPackageNames(product).length > 0 && (!packageLabel || packageCount <= 0))) {
+      if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (packageRequiresCount && packageCount <= 0)) {
         showToast('Bayi, miktar, ambalaj ve birim fiyat bilgilerini kontrol edin.');
         return;
       }
@@ -6743,6 +6746,10 @@
       if (deleteId) {
         const c = (state.consignments || []).find(x => x.id === deleteId);
         if (!c) return;
+        if (consignmentPackageIsReturnable(c)) {
+          showToast('İade edilebilir ambalaj için konsinye kayıt silme işlemi desteklenmiyor; fiziksel varlık takibi korunuyor.');
+          return;
+        }
         const remaining = Math.max(0, (Number(c.sentQty)||0) - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0));
         const unit = consignmentSaleUnit(c);
         if (!confirm('Bu konsinye kaydı silinecek. Satılmış ' + (Number(c.soldQty)||0) + ' ' + unit + ' stoğa dönmez. Satılmamış kalan ' + remaining + ' ' + unit + ' ve kullanılmamış ambalajlar stoğa iade edilecek. Devam edilsin mi?')) return;
@@ -6765,6 +6772,10 @@
       if (editId) {
         const c = (state.consignments || []).find(x => x.id === editId);
         if (!c) return;
+        if (consignmentPackageIsReturnable(c)) {
+          showToast('İade edilebilir ambalajın fiziksel varlık takibi bu konsinye kaydıyla bağlı değil. Güvenlik için düzenleme durduruldu.');
+          return;
+        }
         const previousState = structuredClone(state);
         const partner = prompt('Bayi / yer adı:', c.partner || '');
         if (partner === null) return;
@@ -6939,6 +6950,10 @@
       const previousState = structuredClone(state);
       const c = (state.consignments || []).find(x => x.id === retId);
       if (!c) return;
+      if (consignmentPackageIsReturnable(c)) {
+        showToast('İade edilebilir ambalaj için fiziksel varlık takibi tamamlanmadan konsinye iadesi yapılamaz.');
+        return;
+      }
       const remaining = Math.max(0, (Number(c.sentQty)||0) - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0));
       if (remaining <= 0) { showToast('İade alınacak kalan ürün yok.'); return; }
       const stockQty = consignmentStockQuantity(c, remaining);

@@ -1597,6 +1597,7 @@
 
   <script>
     const STORAGE_KEY = 'hasatdefter_bulut_v1';
+    const DEFAULT_OIL_KG_PER_LITRE = HasatLogic.DEFAULT_OIL_KG_PER_LITRE;
     const DEFAULT_STATE = {
       productCatalog: [],
       stock: [],
@@ -1629,7 +1630,7 @@
         '2 kg Sızdırmaz Kap': 80,
         'Poşet': 200
       },
-      oilKgPerLiter: 0.910,
+      oilKgPerLiter: DEFAULT_OIL_KG_PER_LITRE,
       listPrices: {
         'Zeytinyağı': 425,
         'ZeytinyağıBulk': 400,
@@ -1681,7 +1682,7 @@
           : structuredClone(base[key] || []);
       }
       const factor = Number(merged.oilKgPerLiter);
-      merged.oilKgPerLiter = Number.isFinite(factor) && factor >= 0.5 && factor <= 1.0 ? factor : 0.910;
+      merged.oilKgPerLiter = Number.isFinite(factor) && factor >= 0.5 && factor <= 1.0 ? factor : DEFAULT_OIL_KG_PER_LITRE;
       merged.productCatalog = HasatProductCatalog.seedCatalog(source.productCatalog, {
         oilKgPerLiter: merged.oilKgPerLiter,
         listPrices: merged.listPrices
@@ -2547,7 +2548,7 @@
       if (alertProdEl) alertProdEl.value = String(prodMin);
       if (alertPkgEl) alertPkgEl.value = String(pkgMin);
       const oilFactorInput = document.getElementById('oilKgPerLiterInput');
-      if (oilFactorInput && document.activeElement !== oilFactorInput) oilFactorInput.value = Number(state.oilKgPerLiter || 0.910).toFixed(3);
+      if (oilFactorInput && document.activeElement !== oilFactorInput) oilFactorInput.value = Number(state.oilKgPerLiter || DEFAULT_OIL_KG_PER_LITRE).toFixed(3);
       const openTasks = state.tasks.filter(t => !t.done);
       const calcRes = computeCalc();
 
@@ -2653,10 +2654,10 @@
       document.getElementById('taskList').innerHTML = filteredTasks.map(t => `
         <li class="py-3 flex items-center justify-between gap-3">
           <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
-            <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} class="w-4 h-4 accent-olive-800 rounded" />
+            <input type="checkbox" data-toggle-task="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''} class="w-4 h-4 accent-olive-800 rounded" />
             <span class="text-sm truncate ${t.done ? 'line-through text-[#8a9188]' : ''}">${escapeHtml(t.text)}</span>
           </label>
-          <button type="button" data-del-task="${t.id}" class="text-xs text-[#60675e] hover:text-red-700">Kaldır</button>
+          <button type="button" data-del-task="${escapeHtml(t.id)}" class="text-xs text-[#60675e] hover:text-red-700">Kaldır</button>
         </li>
       `).join('') || '<li class="py-4 text-sm text-[#60675e]">Bu filtrede görev yok.</li>';
 
@@ -3906,7 +3907,7 @@
             </div>
             <div>
               <span class="block text-[11px] text-[#60675e] mb-1">Stok (Adet)</span>
-              <input type="number" step="1" min="0" data-pkg-stock="${escapeHtml(name)}" value="${st}" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+              <input type="number" step="1" min="0" data-pkg-stock="${escapeHtml(name)}" value="${escapeHtml(st)}" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
             </div>
           </div>
         </div>
@@ -3954,7 +3955,7 @@
           const stockValue = matches.reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0) * Math.max(0, Number(item.cost) || 0), 0);
           const stockCost = stockQty > 0 ? stockValue / stockQty : 0;
           const physicalQty = orderLinePhysicalQty(line);
-          const kgFactor = product === 'Zeytinyağı' ? (Number(state.oilKgPerLiter) || 0.910) : 1;
+          const kgFactor = product === 'Zeytinyağı' ? (Number(state.oilKgPerLiter) || DEFAULT_OIL_KG_PER_LITRE) : 1;
           productCost += physicalQty * stockCost * kgFactor;
         }
         calculatedPkgCost += calcOrderPkgCost(product, qty, line.pkg).totalPkg;
@@ -3981,7 +3982,7 @@
       const orderRevenue = Math.max(0, Number(order.saleTotal) || 0);
       const revenue = allLines.length === 1 ? orderRevenue : (allGross > 0 ? orderRevenue * selectedGross / allGross : 0);
       const selectedQty = lines.reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
-      const factor = Number(state.oilKgPerLiter) || 0.910;
+      const factor = Number(state.oilKgPerLiter) || DEFAULT_OIL_KG_PER_LITRE;
       const expectedStockQty = lines.reduce((sum, line) => sum + orderLineStockQty(line), 0);
       const movements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
       const matchingMovements = movements.filter(m => {
@@ -4031,7 +4032,7 @@
 
     function renderAnalyticsSummary() {
       const oilKg = state.stock.filter(s => s.category === 'Zeytinyağı').reduce((a, s) => a + (Number(s.qty) || 0), 0);
-      const factor = Number(state.oilKgPerLiter) || 0.910;
+      const factor = Number(state.oilKgPerLiter) || DEFAULT_OIL_KG_PER_LITRE;
       const oilLitres = factor > 0 ? oilKg / factor : oilKg;
       const banner = document.getElementById('oilConversionBanner');
       if (banner) {
@@ -4139,27 +4140,27 @@
             <td class="py-3 px-3">${escapeHtml(pkgLabel)} <span class="text-xs text-[#60675e]">(${fmtTRY(info.pkgCost)} · Kargo ${fmtTRY(info.ship)})</span>${returnableStatus}</td>
             <td class="py-3 px-3 space-y-1 text-xs">
               <div class="text-[#60675e]">Sip: ${escapeHtml((o.orderDate || (o.createdAt || '').slice(0, 10) || '-'))}</div>
-              <input type="date" data-order-delivery-date="${o.id}" value="${escapeHtml(o.deliveryDate || '')}" class="px-1.5 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white" />
+              <input type="date" data-order-delivery-date="${escapeHtml(o.id)}" value="${escapeHtml(o.deliveryDate || '')}" class="px-1.5 py-0.5 text-xs rounded border border-[#dcd9cf] bg-white" />
             </td>
             <td class="py-3 px-3">
-              <select data-order-payment="${o.id}" class="px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white">
+              <select data-order-payment="${escapeHtml(o.id)}" class="px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white">
                 <option value="Ödenmedi" ${o.payment === 'Ödenmedi' ? 'selected' : ''}>Ödenmedi</option>
                 <option value="Kısmen Ödendi" ${o.payment === 'Kısmen Ödendi' ? 'selected' : ''}>Kısmen Ödendi</option>
                 <option value="Ödendi" ${o.payment === 'Ödendi' ? 'selected' : ''}>Ödendi</option>
               </select>
               <div class="text-[11px] text-[#60675e] mt-1">Tahsil edilen (₺)</div>
               <input type="number" min="0" max="${Number(o.saleTotal) || 0}" step="0.01" inputmode="decimal"
-                data-order-collected="${o.id}" aria-label="Tahsil edilen tutar"
+                data-order-collected="${escapeHtml(o.id)}" aria-label="Tahsil edilen tutar"
                 value="${getOrderCollected(o).toFixed(2)}"
                 class="mt-1 w-full max-w-[125px] px-2 py-1 text-xs rounded-lg border border-[#dcd9cf] bg-white" />
               <div class="text-[11px] text-[#60675e] mt-1">Kalan: ${fmtTRY(Math.max(0,(Number(o.saleTotal)||0)-getOrderCollected(o)))}</div>
             </td>
             <td class="py-3 px-3 text-right font-semibold ${info.net === null ? 'text-amber-700' : (info.net >= 0 ? 'text-olive-800' : 'text-red-700')}">${info.net === null ? 'Maliyet eksik' : fmtTRY(info.net)}</td>
             <td class="py-3 pl-3 text-right whitespace-nowrap space-x-2">
-              ${returnableOutstanding > 0 ? `<button type="button" data-returnable-container-order="${o.id}" class="text-xs font-semibold text-olive-800 hover:underline">Bidon iade alındı</button>` : ''}
-              <button type="button" data-order-detail="${o.id}" class="text-xs text-olive-700 hover:underline">Detay</button><button type="button" data-copy-order="${o.id}" class="text-xs text-olive-700 hover:underline">Fiş</button>
-              ${canEdit ? `<button type="button" data-edit-order="${o.id}" class="text-xs text-olive-700 hover:underline">Düzenle</button>` : ''}
-              <button type="button" data-del-order="${o.id}" class="text-xs text-red-700 hover:underline">Sil</button>
+              ${returnableOutstanding > 0 ? `<button type="button" data-returnable-container-order="${escapeHtml(o.id)}" class="text-xs font-semibold text-olive-800 hover:underline">Bidon iade alındı</button>` : ''}
+              <button type="button" data-order-detail="${escapeHtml(o.id)}" class="text-xs text-olive-700 hover:underline">Detay</button><button type="button" data-copy-order="${escapeHtml(o.id)}" class="text-xs text-olive-700 hover:underline">Fiş</button>
+              ${canEdit ? `<button type="button" data-edit-order="${escapeHtml(o.id)}" class="text-xs text-olive-700 hover:underline">Düzenle</button>` : ''}
+              <button type="button" data-del-order="${escapeHtml(o.id)}" class="text-xs text-red-700 hover:underline">Sil</button>
             </td>
           </tr>
         `;
@@ -4277,10 +4278,10 @@
           '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Ürün</label>' +
           '<select data-line-idx="' + idx + '" data-line-field="product" aria-label="Ürün" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white">' + productOptionsMarkup(line.product, true) + '</select></div>' +
           '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Miktar (' + escapeHtml(saleUnit) + ')</label>' +
-          '<input type="number" step="' + step + '" min="' + step + '" data-line-idx="' + idx + '" data-line-field="qty" data-line-unit="' + escapeHtml(saleUnit) + '" value="' + line.qty + '" aria-label="Miktar ' + escapeHtml(saleUnit) + '" title="' + escapeHtml(saleUnit) + ' miktarı stok birimine ürün dönüşüm katsayısıyla çevrilir." class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
+          '<input type="number" step="' + step + '" min="' + step + '" data-line-idx="' + idx + '" data-line-field="qty" data-line-unit="' + escapeHtml(saleUnit) + '" value="' + escapeHtml(line.qty) + '" aria-label="Miktar ' + escapeHtml(saleUnit) + '" title="' + escapeHtml(saleUnit) + ' miktarı stok birimine ürün dönüşüm katsayısıyla çevrilir." class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
           '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Ambalaj</label>' + pkgControl + '</div>' +
           '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Birim fiyat (₺/' + escapeHtml(saleUnit) + ')</label>' +
-          '<input type="number" step="0.01" min="0" data-line-idx="' + idx + '" data-line-field="unitPrice" value="' + line.unitPrice + '" aria-label="Birim satış fiyatı" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
+          '<input type="number" step="0.01" min="0" data-line-idx="' + idx + '" data-line-field="unitPrice" value="' + escapeHtml(line.unitPrice) + '" aria-label="Birim satış fiyatı" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
           '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">İndirim (%)</label>' +
           '<input type="number" step="0.1" min="0" max="99" data-line-idx="' + idx + '" data-line-field="discountPct" value="' + Number(line.discountPct || 0).toFixed(1) + '" aria-label="İndirim yüzdesi" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
           '<div class="flex flex-col justify-end text-xs"><span class="block text-[10px] font-medium text-[#60675e] mb-1">Satır toplamı</span>' +
@@ -4392,7 +4393,7 @@
       oilFactorInput.addEventListener('change', e => {
         const factor = Number(e.target.value);
         if (!Number.isFinite(factor) || factor < 0.5 || factor > 1.0) {
-          e.target.value = Number(state.oilKgPerLiter || 0.910).toFixed(3);
+          e.target.value = Number(state.oilKgPerLiter || DEFAULT_OIL_KG_PER_LITRE).toFixed(3);
           showToast('Dönüşüm katsayısı 0,500–1,000 kg/L arasında olmalıdır.');
           return;
         }
@@ -4863,7 +4864,7 @@
           const checked = (g.members || []).includes(c.name) ? 'checked' : '';
           return `
             <label class="flex items-center gap-2 text-xs py-0.5 cursor-pointer">
-              <input type="checkbox" data-grp-member="${g.id}" data-cust-name="${escapeHtml(c.name)}" ${checked} class="accent-olive-800" />
+              <input type="checkbox" data-grp-member="${escapeHtml(g.id)}" data-cust-name="${escapeHtml(c.name)}" ${checked} class="accent-olive-800" />
               <span>${escapeHtml(c.name)}</span>
             </label>
           `;
@@ -4900,8 +4901,8 @@
               <p class="text-xs text-[#60675e]">Periyot: ${r.periodDays} gün · Sonraki tarih: ${escapeHtml(r.nextDate)} · Kişiler: ${escapeHtml(members)}</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <button type="button" data-copy-rem="${r.id}" data-rem-msg="${escapeHtml(msg)}" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Mesaj Kopyala</button>
-              <button type="button" data-del-rem="${r.id}" class="text-xs text-red-700 hover:underline">Sil</button>
+              <button type="button" data-copy-rem="${escapeHtml(r.id)}" data-rem-msg="${escapeHtml(msg)}" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Mesaj Kopyala</button>
+              <button type="button" data-del-rem="${escapeHtml(r.id)}" class="text-xs text-red-700 hover:underline">Sil</button>
             </div>
           </li>
         `;
@@ -5222,7 +5223,7 @@
             <td class="py-3 px-3">${escapeHtml(p.dueDate || '-')}</td>
             <td class="py-3 px-3 text-right font-semibold text-olive-800">${fmtTRY(unit)} / kg</td>
             <td class="py-3 pl-3 text-right">
-              <button type="button" data-edit-proc="${p.id}" class="text-xs text-olive-700 hover:underline mr-2">Düzenle</button><button type="button" data-del-proc="${p.id}" class="text-xs text-red-700 hover:underline">Sil</button>
+              <button type="button" data-edit-proc="${escapeHtml(p.id)}" class="text-xs text-olive-700 hover:underline mr-2">Düzenle</button><button type="button" data-del-proc="${escapeHtml(p.id)}" class="text-xs text-red-700 hover:underline">Sil</button>
             </td>
           </tr>
         `;
@@ -6053,7 +6054,7 @@
         wasteCost: salesFinancials.wasteCost, totalCost: salesFinancials.totalCost,
         netProfit: salesFinancials.netProfit, profitMarginPct: salesFinancials.profitMarginPct,
         incompleteCostOrders: salesFinancials.incompleteCostOrders, costDataComplete: salesFinancials.costDataComplete,
-        revenueMinusProcurementNotProfit: revenue-procurementTotal, oilKgPerLiter: Number(state.oilKgPerLiter)||0.910 };
+        revenueMinusProcurementNotProfit: revenue-procurementTotal, oilKgPerLiter: Number(state.oilKgPerLiter)||DEFAULT_OIL_KG_PER_LITRE };
       return {
         reportTitle: 'HasatDefter İşletme Analiz Kaynak Raporu',
         generatedAt: new Date().toISOString(),
@@ -6522,7 +6523,7 @@
       }));
       return {
         currency: 'TRY',
-        oilKgPerLiter: Number(state.oilKgPerLiter) || 0.91,
+        oilKgPerLiter: Number(state.oilKgPerLiter) || DEFAULT_OIL_KG_PER_LITRE,
         listPrices: state.listPrices || {},
         packagingStock: state.pkgStock || {},
         packagingCosts: state.pkgCosts || {},

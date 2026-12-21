@@ -226,6 +226,10 @@ test('renamed product waste edits recover stock from the recorded sale conversio
     productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 4,
     qtyUnit: 'L', saleToStockFactorSnapshot: 0.905, stockQty: 3.5
   }), 3.5, 'an explicit stock-quantity ledger remains authoritative');
+  assert.equal(Logic.getWasteStockQty({
+    productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 1,
+    qtyUnit: 'kg', saleToStockFactorSnapshot: 0.905
+  }), 1, 'legacy kg-entered exits already use the stock unit and must not be converted again');
 });
 
 test('ürün cirosunda gerçekleşen birim fiyat kullanılır, indirim ikinci kez düşülmez', () => {

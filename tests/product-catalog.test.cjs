@@ -168,6 +168,28 @@ test('aliases are normalized case-insensitively and cannot shadow another produc
   }), /eski adı/);
 });
 
+test('package metadata and quantity calculation are product-definition driven', () => {
+  const rows = Catalog.createProduct(seeded(), {
+    id: 'prd_honey', name: 'Çam Balı',
+    purchaseUnit: 'kg', saleUnit: 'adet', stockUnit: 'kg',
+    packages: [
+      { id: 'jar-750', name: '750 g Kavanoz', capacity: 0.75, unit: 'kg', cost: 12 },
+      { id: 'returnable-crate', name: 'İade Kasası', capacity: 6, unit: 'kg', cost: 0, returnable: true },
+      { id: 'unpacked', name: 'Ambalajsız', capacity: 1, unit: 'kg', cost: 0, isPackaging: false }
+    ]
+  });
+  const honey = Catalog.findProduct(rows, 'prd_honey');
+  const jar = Catalog.findPackage(honey, '750 g Kavanoz');
+  const crate = Catalog.findPackage(honey, 'İade Kasası');
+  const unpacked = Catalog.findPackage(honey, 'Ambalajsız');
+  assert.equal(Catalog.packageCount(jar, 1.6), 3);
+  assert.equal(Catalog.packageCount(crate, 13), 3);
+  assert.equal(crate.returnable, true);
+  assert.equal(Catalog.packageCount(unpacked, 13), 0);
+  assert.equal(unpacked.isPackaging, false);
+  assert.equal(Catalog.findPackage(honey, 'unknown'), null);
+});
+
 test('changing future conversion settings does not rewrite recorded sale snapshots', () => {
   const rows = seeded({ oilKgPerLiter: 0.913 });
   const original = Catalog.findProduct(rows, 'prd_oil');

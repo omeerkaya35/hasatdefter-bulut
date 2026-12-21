@@ -2167,7 +2167,7 @@
       document.getElementById('productSaleFactor').value = '1';
       document.getElementById('productPrice').value = '0';
       document.getElementById('productBulkPrice').value = '0';
-      const submit = form?.querySelector('button[type="submit"]');
+      const submit = form?.querySelector?.('button[type="submit"]');
       if (submit) submit.textContent = 'Ürünü Kaydet';
     }
 
@@ -2205,7 +2205,7 @@
       document.getElementById('productBulkPrice').value = product.bulkPrice;
       const submit = document.querySelector('#productForm button[type="submit"]');
       if (submit) submit.textContent = 'Ürün Tanımını Güncelle';
-      document.getElementById('productName').focus();
+      document.getElementById('productName')?.focus?.();
     }
 
     const productForm = document.getElementById('productForm');

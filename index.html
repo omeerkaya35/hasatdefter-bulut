@@ -2224,7 +2224,11 @@
 
     function productPackageCapacity(value, label) {
       const definition = productPackageDefinitions(value).find(item => item.name === label);
-      if (definition && definition.capacity > 0) return definition.capacity;
+      if (definition && definition.capacity > 0) {
+        return HasatProductCatalog.convertQuantityUnit(
+          definition.capacity, definition.unit || definition.saleUnit, definition.saleUnit || definition.unit
+        );
+      }
       if (value === 'Zeytinyağı') return getOilPkgCapacity(label);
       if (String(value || '').startsWith('Kuru İncir')) return getFigPkgCapacity(label);
       return 1;

@@ -6309,10 +6309,10 @@
       const count = document.getElementById('consPackageCount');
       const qty = document.getElementById('consQty');
       const price = document.getElementById('consUnitPrice');
-      const options = product === 'Zeytinyağı' || String(product || '').startsWith('Kuru İncir');
-      const capacity = CONS_PACKAGE_CAPACITY[pkg.value] || 0;
-      const unpackaged = product === 'Zeytinyağı' && pkg.value === 'Ambalajsız';
-      if (options && !unpackaged) {
+      const options = productPackageNames(product);
+      const unpackaged = !options.length || pkg.value === 'Ambalajsız';
+      if (options.length && !unpackaged) {
+        const capacity = productPackageCapacity(product, pkg.value);
         const amount = Number(count.value) * capacity;
         qty.value = Number.isFinite(amount) ? String(Number(amount.toFixed(3))) : '';
       }
@@ -6321,38 +6321,30 @@
     }
     function syncConsignmentForm() {
       const product = document.getElementById('consProduct').value;
+      const definition = productCatalogEntry(product, { includeArchived: true });
       const pkg = document.getElementById('consPackage');
       const count = document.getElementById('consPackageCount');
       const qty = document.getElementById('consQty');
-      const oil = product === 'Zeytinyağı';
-      const fig = String(product || '').startsWith('Kuru İncir');
       const previousPackage = pkg.value;
-      const options = oil
-        ? ['750 ml Cam Şişe','1L PET Şişe','3L PET Şişe','3L Teneke','5L PET Şişe','5L Teneke','Ambalajsız']
-        : (fig ? ['500g Sızdırmaz Kap','1 kg Sızdırmaz Kap','2 kg Sızdırmaz Kap'] : []);
-      pkg.innerHTML = options.map(x => '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>').join('');
+      const options = productPackageNames(product);
+      pkg.innerHTML = options.map(name => '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + '</option>').join('');
       if (options.includes(previousPackage)) pkg.value = previousPackage;
+      const saleUnit = definition ? definition.saleUnit : productSaleUnit(product);
+      const step = definition ? Number(definition.quantityStep) || 1 : 1;
       pkg.disabled = !options.length;
-      count.disabled = !options.length || (oil && pkg.value === 'Ambalajsız');
-      if (!options.length) {
+      count.disabled = !options.length || pkg.value === 'Ambalajsız';
+      qty.step = String(step);
+      qty.min = String(step);
+      if (!options.length || pkg.value === 'Ambalajsız') {
         count.value = '0';
         qty.readOnly = false;
-        qty.placeholder = 'Miktar (kg)';
-        document.getElementById('consQtyHelp').textContent = 'Ceviz ambalaj seçimi olmadan kilogram olarak kaydedilir.';
+        qty.placeholder = 'Miktar (' + saleUnit + ')';
+        document.getElementById('consQtyHelp').textContent = 'Ambalajsız teslimat: miktarı doğrudan ' + saleUnit + ' olarak girin.';
       } else {
-        if (oil && pkg.value === 'Ambalajsız') {
-          count.value = '0';
-          qty.readOnly = false;
-          qty.placeholder = 'Toplam litre';
-          document.getElementById('consQtyHelp').textContent = 'Ambalajsız teslimat: litre miktarını doğrudan girin. Ambalaj stoğu ve ambalaj maliyeti oluşmaz.';
-        } else {
         if (!Number(count.value) || Number(count.value) < 1) count.value = '1';
         qty.readOnly = true;
-        qty.placeholder = oil ? 'Toplam litre' : 'Toplam kilogram';
-        document.getElementById('consQtyHelp').textContent = oil
-          ? 'Ambalaj adedi × ambalaj litresi = toplam litre. Stoktan kg karşılığı düşülür.'
-          : 'Ambalaj adedi × ambalaj kg değeri = toplam kilogram.';
-        }
+        qty.placeholder = 'Toplam ' + saleUnit;
+        document.getElementById('consQtyHelp').textContent = 'Ambalaj adedi × ambalaj kapasitesi = toplam ' + saleUnit + '. Stok miktarı ürünün dönüşüm katsayısıyla hesaplanır.';
       }
       updateConsignmentTotals();
     }
@@ -6366,7 +6358,7 @@
       }).join('');
       const consignmentRows = (state.consignments || []).map(c => {
         const remaining = Math.max(0, (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0));
-        const qtyUnit = c.product === 'Zeytinyağı' ? 'L' : 'kg';
+        const qtyUnit = c.qtyUnit || (c.product === 'Zeytinyağı' ? 'L' : 'kg');
         return `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
             <p class="font-semibold">${escapeHtml(c.partner)} · ${escapeHtml(c.product)}</p>
@@ -6411,7 +6403,7 @@
       const date = document.getElementById('consDate').value || HasatLogic.toLocalDateKey(new Date());
       const saleMode = document.getElementById('consSaleMode').value;
       if (saleMode === 'direct') {
-        if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (product !== 'Ceviz' && (!packageLabel || packageCount <= 0))) {
+        if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (productPackageNames(product).length > 0 && (!packageLabel || packageCount <= 0))) {
           showToast('Bayi, miktar, ambalaj, fiyat ve vade bilgilerini kontrol edin.'); return;
         }
         let buyer = (state.customers || []).find(x => String(x.name || '').trim().toLocaleLowerCase('tr-TR') === partner.toLocaleLowerCase('tr-TR'));
@@ -6424,9 +6416,11 @@
         document.getElementById('orderDate').value = date;
         document.getElementById('orderDeliveryDate').value = date;
         const listPrice = getOrderListUnitPrice(product, packageLabel, sentQty) || unitPrice;
+        const definition = productCatalogEntry(product);
+        if (!definition) { showToast('Seçilen ürün aktif katalogda bulunamadı.'); return; }
         draftOrderLines = [{
-          product, qty: Number(sentQty.toFixed(3)), qtyUnit: product === 'Zeytinyağı' ? 'L' : 'kg',
-          pkg: product === 'Ceviz' ? '' : packageLabel, unitPrice,
+          product, productId: definition.id, qty: Number(sentQty.toFixed(3)), qtyUnit: definition.saleUnit,
+          pkg: productPackageNames(product).length ? packageLabel : '', unitPrice,
           listUnitPriceSnapshot: listPrice, discountPct: listPrice > 0 ? Math.max(0, (listPrice-unitPrice)/listPrice*100) : 0
         }];
         dealerDirectSaleMeta = { dealerSale: true, dealerName: partner, paymentTerm, dueDate: paymentTerm === 'Vadeli' ? dueDate : '' };
@@ -6438,23 +6432,28 @@
         }
         return;
       }
-      if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (product !== 'Ceviz' && (!packageLabel || packageCount <= 0))) {
+      if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || (productPackageNames(product).length > 0 && (!packageLabel || packageCount <= 0))) {
         showToast('Bayi, miktar, ambalaj ve birim fiyat bilgilerini kontrol edin.');
         return;
       }
+      const definition = productCatalogEntry(product);
+      if (!definition) { showToast('Konsinye için aktif ürün seçilmelidir.'); return; }
+      const saleFactor = Number(definition.id === 'prd_oil' ? state.oilKgPerLiter : definition.saleToStockFactor) || 1;
+      const conversionContext = { product, productId: definition.id, saleToStockFactorSnapshot: saleFactor };
       const previousState = structuredClone(state);
-      if (packageLabel && (Number(state.pkgStock?.[packageLabel]) || 0) < packageCount) { showToast(packageLabel + ' ambalaj stoğu yetersiz.'); return; }
-      const stockQty = product === 'Zeytinyağı' ? HasatLogic.oilLitresToKg(sentQty, state.oilKgPerLiter) : sentQty;
+      if (packageLabel && packageLabel !== 'Ambalajsız' && (Number(state.pkgStock?.[packageLabel]) || 0) < packageCount) { showToast(packageLabel + ' ambalaj stoğu yetersiz.'); return; }
+      const stockQty = consignmentStockQuantity(conversionContext, sentQty);
       const stockMovements = [];
-      if (!applyFifoStockDelta(product, stockQty, -1, stockMovements)) {
+      if (!applyFifoStockDelta(definition.id, stockQty, -1, stockMovements)) {
         showToast('Konsinye çıkışı yapılamadı; yeterli stok bulunmuyor.');
         return;
       }
       if (packageLabel) state.pkgStock[packageLabel] = (Number(state.pkgStock[packageLabel]) || 0) - packageCount;
       state.consignments = state.consignments || [];
       state.consignments.unshift({
-        id: 'cn_' + Date.now(), partner, product, package: packageLabel,
-        packageCount, sentQty, stockQty, qtyUnit: product === 'Zeytinyağı' ? 'L' : 'kg',
+        id: 'cn_' + Date.now(), partner, product, productId: definition.id, package: packageLabel,
+        packageCount, sentQty, stockQty, qtyUnit: definition.saleUnit,
+        saleUnitSnapshot: definition.saleUnit, saleToStockFactorSnapshot: saleFactor, stockUnitSnapshot: definition.stockUnit,
         stockMovements, stockMovementsComplete: true, returnedStockMovements: [],
         unitPrice, total, payment, paymentTerm, dueDate, date, soldQty: 0, returnedQty: 0, returnedPackageCount: 0, packageStockDeducted: true,
         createdAt: new Date().toISOString()

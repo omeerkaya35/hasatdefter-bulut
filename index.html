@@ -2187,7 +2187,7 @@
       const product = productCatalogEntry(value, { includeArchived: true });
       if (product && Array.isArray(product.packages) && product.packages.length) {
         return product.packages.filter(item => item.active !== false).map(item => ({
-          name: item.name, capacity: Number(item.capacity), unit: item.unit, cost: Number(item.cost) || 0,
+          name: item.name, capacity: Number(item.capacity), unit: item.unit, saleUnit: product.saleUnit, cost: Number(item.cost) || 0,
           isPackaging: item.isPackaging !== false, returnable: item.returnable === true
         }));
       }
@@ -2204,6 +2204,7 @@
         capacity: legacyPackageFamily === 'oil' ? getOilPkgCapacity(label) :
           (legacyPackageFamily === 'fig' ? getFigPkgCapacity(label) : 1),
         unit: productSaleUnit(value),
+        saleUnit: productSaleUnit(value),
         cost: Number((state.pkgCosts || {})[label]) || 0,
         isPackaging: label !== 'Ambalajsız',
         returnable: HasatLogic.isReturnableContainer(label)

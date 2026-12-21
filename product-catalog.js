@@ -83,8 +83,8 @@
         ...base,
         ...(Number.isFinite(price) && price > 0 ? { price } : {}),
         ...(Number.isFinite(bulkPrice) && bulkPrice > 0 ? { bulkPrice } : {}),
-        ...(base.id === 'prd_oil' && Number.isFinite(oilFactor) && oilFactor >= 0.5 && oilFactor <= 1 ? { saleToStockFactor: oilFactor } : {}),
         ...saved,
+        ...(base.id === 'prd_oil' && Number.isFinite(oilFactor) && oilFactor >= 0.5 && oilFactor <= 1 ? { saleToStockFactor: oilFactor } : {}),
         id: base.id
       });
     });
@@ -149,8 +149,15 @@
     const target = rows.find(p => p.id === id);
     if (!target) throw new Error('Ürün bulunamadı.');
     if (Object.prototype.hasOwnProperty.call(patch || {}, 'id')) throw new Error('Ürün kimliği değiştirilemez.');
-    return validateCatalog(rows.map(p => p.id === id
-      ? normalizeProduct({ ...p, ...patch, id, updatedAt: new Date().toISOString() }) : p));
+    const changes = { ...(patch || {}) };
+    let nextRows = rows;
+    if (Object.prototype.hasOwnProperty.call(changes, 'name')) {
+      const nextName = changes.name;
+      delete changes.name;
+      nextRows = renameProduct(nextRows, id, nextName);
+    }
+    return validateCatalog(nextRows.map(p => p.id === id
+      ? normalizeProduct({ ...p, ...changes, id, updatedAt: new Date().toISOString() }) : p));
   }
 
   function archiveProduct(products, id) {
@@ -174,6 +181,7 @@
     const qty = Number(quantity);
     if (!Number.isFinite(qty) || qty < 0) throw new Error('Miktar sıfır veya daha büyük olmalıdır.');
     const mode = source || 'sale';
+    if (!['purchase', 'sale', 'stock'].includes(mode)) throw new Error('Stok dönüşüm yönü purchase, sale veya stock olmalıdır.');
     const factor = mode === 'purchase' ? p.purchaseToStockFactor :
       mode === 'stock' ? 1 : p.saleToStockFactor;
     return round(qty * factor);

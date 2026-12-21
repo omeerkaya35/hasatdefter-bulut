@@ -250,6 +250,29 @@ test('ambalaj kullanıldığı halde kayıtlı ambalaj maliyeti sıfırsa net k�
 });
 
 
+test('FIFO stock matching prefers immutable product IDs and accepts renamed historical aliases', () => {
+  const stock = [
+    { id: 'new-name', productId: 'prd_fig_duble', category: 'Kuru İncir Duble Premium', name: 'İNC01' },
+    { id: 'a3', productId: 'prd_fig_a3', category: 'Kuru İncir A3', name: 'İNC02' },
+    { id: 'legacy', category: 'Kuru İncir Duble Premium', name: 'Eski parti' }
+  ];
+  const renamedPremium = { id: 'prd_fig_duble', name: 'Kuru İncir Seçkin', aliases: ['Kuru İncir Duble Premium'] };
+  assert.deepEqual(Logic.stockMatches(stock, renamedPremium).map(row => row.id), ['new-name', 'legacy']);
+  assert.deepEqual(Logic.stockMatches(stock, { id: 'prd_fig_a3', name: 'A3 Premium Değil', aliases: ['Kuru İncir A3'] }).map(row => row.id), ['a3']);
+  assert.deepEqual(Logic.stockMatches(stock, { id: 'prd_fig_duble', name: 'Kuru İncir Seçkin' }).map(row => row.id), ['new-name']);
+});
+
+test('FIFO movement snapshots retain immutable product identity', () => {
+  const stock = [
+    { id: 'oil-batch', productId: 'prd_oil', name: 'ZY01', category: 'Zeytinyağı', qty: 10, cost: 200 }
+  ];
+  const movements = [];
+  assert.equal(Logic.applyFifoStockDelta(stock, { id: 'prd_oil', name: 'Yeni Yağ Adı', aliases: ['Zeytinyağı'] }, 2, -1, movements), true);
+  assert.equal(movements[0].productId, 'prd_oil');
+  assert.equal(movements[0].qty, 2);
+  assert.equal(stock[0].qty, 8);
+});
+
 test('A3 ve Duble Premium ayrı stok havuzlarıdır', () => {
   const batches = [
     { id: 'premium', name: 'Kuru İncir Duble Premium (Tedarik)', category: 'Kuru İncir Duble Premium', qty: 10, cost: 500 },

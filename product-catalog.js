@@ -7,10 +7,10 @@
   'use strict';
 
   const LEGACY_PRODUCTS = Object.freeze([
-    { id: 'prd_oil', name: 'Zeytinyağı', family: 'oil', purchaseUnit: 'kg', saleUnit: 'L', stockUnit: 'kg', stockFactor: 0.910, price: 425, bulkPrice: 400, batchPrefix: 'ZY', active: true, legacy: true },
-    { id: 'prd_fig_duble', name: 'Kuru İncir Duble Premium', family: 'fig', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg', stockFactor: 1, price: 890, batchPrefix: 'İNC', active: true, legacy: true },
-    { id: 'prd_fig_a3', name: 'Kuru İncir A3', family: 'fig', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg', stockFactor: 1, price: 620, batchPrefix: 'İNC', active: true, legacy: true },
-    { id: 'prd_walnut', name: 'Ceviz', family: 'general', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg', stockFactor: 1, price: 690, batchPrefix: 'CVZ', active: true, legacy: true }
+    { id: 'prd_oil', name: 'Zeytinyağı', aliases: ['Zeytinyağ'], family: 'oil', purchaseUnit: 'kg', saleUnit: 'L', stockUnit: 'kg', purchaseToStockFactor: 1, saleToStockFactor: 0.910, quantityStep: 1, price: 425, bulkPrice: 400, batchPrefix: 'ZY', active: true, legacy: true },
+    { id: 'prd_fig_duble', name: 'Kuru İncir Duble Premium', aliases: ['Kuru İncir Duble'], family: 'fig', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg', purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 0.5, price: 890, batchPrefix: 'İNC', active: true, legacy: true },
+    { id: 'prd_fig_a3', name: 'Kuru İncir A3', aliases: [], family: 'fig', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg', purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 0.5, price: 620, batchPrefix: 'İNC', active: true, legacy: true },
+    { id: 'prd_walnut', name: 'Ceviz', aliases: [], family: 'general', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg', purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 1, price: 690, batchPrefix: 'CVZ', active: true, legacy: true }
   ]);
 
   const clean = value => String(value == null ? '' : value).trim();
@@ -24,51 +24,108 @@
     const purchaseUnit = clean(p.purchaseUnit || 'kg');
     const saleUnit = clean(p.saleUnit || purchaseUnit);
     const stockUnit = clean(p.stockUnit || purchaseUnit);
-    const stockFactor = Number(p.stockFactor);
+    const purchaseToStockFactor = Number(p.purchaseToStockFactor === undefined ? 1 : p.purchaseToStockFactor);
+    const saleToStockFactor = Number(p.saleToStockFactor === undefined ? 1 : p.saleToStockFactor);
+    const quantityStep = Number(p.quantityStep === undefined ? 1 : p.quantityStep);
     if (!id || !name) throw new Error('Ürün kimliği ve adı zorunludur.');
     if (![purchaseUnit, saleUnit, stockUnit].every(validUnit)) throw new Error('Geçersiz ürün birimi.');
-    if (!Number.isFinite(stockFactor) || stockFactor <= 0) throw new Error('Stok dönüşüm katsayısı sıfırdan büyük olmalıdır.');
+    if (![purchaseToStockFactor, saleToStockFactor].every(x => Number.isFinite(x) && x > 0)) {
+      throw new Error('Alış ve satış stok dönüşüm katsayıları sıfırdan büyük olmalıdır.');
+    }
+    if (!Number.isFinite(quantityStep) || quantityStep <= 0) throw new Error('Miktar adımı sıfırdan büyük olmalıdır.');
     const aliases = [...new Set((Array.isArray(p.aliases) ? p.aliases : []).map(clean).filter(x => x && x !== name))];
     const packages = (Array.isArray(p.packages) ? p.packages : []).map(x => ({
-      id: clean(x && x.id), name: clean(x && x.name), capacity: Number(x && x.capacity),
-      unit: clean(x && x.unit || saleUnit), active: x && x.active !== false
+      id: clean(x && x.id),
+      name: clean(x && x.name),
+      capacity: Number(x && x.capacity),
+      unit: clean(x && x.unit || saleUnit),
+      cost: Math.max(0, Number(x && x.cost) || 0),
+      active: !x || x.active !== false
     })).filter(x => x.id && x.name && Number.isFinite(x.capacity) && x.capacity > 0 && validUnit(x.unit));
+    const ids = new Set();
+    const packageNames = new Set();
+    for (const item of packages) {
+      if (ids.has(item.id) || packageNames.has(item.name.toLocaleLowerCase('tr-TR'))) {
+        throw new Error('Ürün ambalajlarında tekrar eden kimlik veya ad bulunamaz.');
+      }
+      ids.add(item.id);
+      packageNames.add(item.name.toLocaleLowerCase('tr-TR'));
+    }
     return {
+      ...p,
       id, name, family: clean(p.family || 'general'), purchaseUnit, saleUnit, stockUnit,
-      stockFactor: round(stockFactor), price: Math.max(0, Number(p.price) || 0),
-      bulkPrice: Math.max(0, Number(p.bulkPrice) || 0), batchPrefix: clean(p.batchPrefix || 'PRD').toLocaleUpperCase('tr-TR'),
+      purchaseToStockFactor: round(purchaseToStockFactor),
+      saleToStockFactor: round(saleToStockFactor),
+      quantityStep: round(quantityStep),
+      price: Math.max(0, Number(p.price) || 0),
+      bulkPrice: Math.max(0, Number(p.bulkPrice) || 0),
+      batchPrefix: clean(p.batchPrefix || 'PRD').toLocaleUpperCase('tr-TR'),
       active: p.active !== false, legacy: p.legacy === true, aliases, packages,
-      createdAt: p.createdAt || null, updatedAt: p.updatedAt || null
+      createdAt: p.createdAt || null, updatedAt: p.updatedAt || null,
+      archivedAt: p.archivedAt || null
     };
   }
 
-  function seedCatalog(existing) {
+  function seedCatalog(existing, options) {
     const source = Array.isArray(existing) ? existing : [];
+    const opts = options && typeof options === 'object' ? options : {};
     const byId = new Map(source.filter(x => x && x.id).map(x => [String(x.id), x]));
-    return LEGACY_PRODUCTS.map(base => normalizeProduct({ ...base, ...(byId.get(base.id) || {}) }))
-      .concat(source.filter(x => x && x.id && !LEGACY_PRODUCTS.some(base => base.id === x.id)).map(normalizeProduct));
+    const listPrices = opts.listPrices && typeof opts.listPrices === 'object' ? opts.listPrices : {};
+    const oilFactor = Number(opts.oilKgPerLiter);
+    const rows = LEGACY_PRODUCTS.map(base => {
+      const saved = byId.get(base.id) || {};
+      const price = base.id === 'prd_oil' ? Number(listPrices['Zeytinyağı']) :
+        base.id === 'prd_fig_duble' ? Number(listPrices['Kuru İncir Duble Premium']) :
+        base.id === 'prd_fig_a3' ? Number(listPrices['Kuru İncir A3']) :
+        base.id === 'prd_walnut' ? Number(listPrices['Ceviz']) : NaN;
+      const bulkPrice = base.id === 'prd_oil' ? Number(listPrices.ZeytinyağıBulk) : NaN;
+      return normalizeProduct({
+        ...base,
+        ...(Number.isFinite(price) && price > 0 ? { price } : {}),
+        ...(Number.isFinite(bulkPrice) && bulkPrice > 0 ? { bulkPrice } : {}),
+        ...(base.id === 'prd_oil' && Number.isFinite(oilFactor) && oilFactor >= 0.5 && oilFactor <= 1 ? { saleToStockFactor: oilFactor } : {}),
+        ...saved,
+        id: base.id
+      });
+    });
+    const extras = source.filter(x => x && x.id && !LEGACY_PRODUCTS.some(base => base.id === x.id)).map(normalizeProduct);
+    return validateCatalog([...rows, ...extras]);
   }
 
   function validateCatalog(products) {
     const rows = (Array.isArray(products) ? products : []).map(normalizeProduct);
-    const ids = new Set(), names = new Map();
+    const ids = new Set();
+    const names = new Map();
+    const aliases = new Map();
     rows.forEach(p => {
       if (ids.has(p.id)) throw new Error('Tekrarlanan ürün kimliği: ' + p.id);
       ids.add(p.id);
-      if (p.active) {
-        const key = p.name.toLocaleLowerCase('tr-TR');
-        if (names.has(key)) throw new Error('Aynı isimde birden fazla aktif ürün olamaz: ' + p.name);
-        names.set(key, p.id);
+      if (!p.active) return;
+      const nameKey = p.name.toLocaleLowerCase('tr-TR');
+      if (names.has(nameKey)) throw new Error('Aynı isimde birden fazla aktif ürün olamaz: ' + p.name);
+      names.set(nameKey, p.id);
+      for (const alias of p.aliases) {
+        const key = alias.toLocaleLowerCase('tr-TR');
+        if (key === nameKey) continue;
+        if ((names.has(key) && names.get(key) !== p.id) || (aliases.has(key) && aliases.get(key) !== p.id)) {
+          throw new Error('Ürün adı veya eski adı başka bir aktif üründe kullanılıyor: ' + alias);
+        }
+        aliases.set(key, p.id);
       }
     });
+    for (const [key, id] of names) {
+      if (aliases.has(key) && aliases.get(key) !== id) throw new Error('Ürün adı başka bir ürünün eski adı olarak kullanılıyor: ' + key);
+    }
     return rows;
   }
 
-  function createProduct(products, input) {
+  function createProduct(products, input, options) {
     const rows = validateCatalog(products);
-    const id = clean(input && input.id) || ('prd_' + Date.now().toString(36));
-    if (rows.some(p => p.id === id)) throw new Error('Bu ürün kimliği zaten kullanılıyor.');
-    const product = normalizeProduct({ ...input, id, active: true, legacy: false });
+    const opts = options || {};
+    const id = clean(input && input.id) || (typeof opts.idFactory === 'function'
+      ? clean(opts.idFactory()) : ('prd_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)));
+    if (!id || rows.some(p => p.id === id)) throw new Error('Bu ürün kimliği zaten kullanılıyor veya üretilemedi.');
+    const product = normalizeProduct({ ...input, id, active: true, legacy: false, createdAt: new Date().toISOString() });
     return validateCatalog([...rows, product]);
   }
 
@@ -78,11 +135,13 @@
     const rows = validateCatalog(products);
     const target = rows.find(p => p.id === id);
     if (!target) throw new Error('Ürün bulunamadı.');
-    if (rows.some(p => p.active && p.id !== id && p.name.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'))) {
-      throw new Error('Bu isim başka bir aktif üründe kullanılıyor.');
+    if (rows.some(p => p.active && p.id !== id &&
+        [p.name, ...(p.aliases || [])].some(value => value.toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR')))) {
+      throw new Error('Bu isim başka bir aktif üründe veya eski ürün adında kullanılıyor.');
     }
     const aliases = [...new Set([...(target.aliases || []), target.name].filter(x => x !== name))];
-    return rows.map(p => p.id === id ? normalizeProduct({ ...p, name, aliases, updatedAt: new Date().toISOString() }) : p);
+    return validateCatalog(rows.map(p => p.id === id
+      ? normalizeProduct({ ...p, name, aliases, updatedAt: new Date().toISOString() }) : p));
   }
 
   function updateProduct(products, id, patch) {
@@ -90,28 +149,62 @@
     const target = rows.find(p => p.id === id);
     if (!target) throw new Error('Ürün bulunamadı.');
     if (Object.prototype.hasOwnProperty.call(patch || {}, 'id')) throw new Error('Ürün kimliği değiştirilemez.');
-    return validateCatalog(rows.map(p => p.id === id ? normalizeProduct({ ...p, ...patch, id, updatedAt: new Date().toISOString() }) : p));
+    return validateCatalog(rows.map(p => p.id === id
+      ? normalizeProduct({ ...p, ...patch, id, updatedAt: new Date().toISOString() }) : p));
   }
 
   function archiveProduct(products, id) {
     const rows = validateCatalog(products);
     if (!rows.some(p => p.id === id)) throw new Error('Ürün bulunamadı.');
-    return rows.map(p => p.id === id ? { ...p, active: false, updatedAt: new Date().toISOString() } : p);
+    return rows.map(p => p.id === id
+      ? normalizeProduct({ ...p, active: false, archivedAt: new Date().toISOString(), updatedAt: new Date().toISOString() }) : p);
   }
 
-  function findProduct(products, value) {
+  function findProduct(products, value, options) {
     const key = clean(value).toLocaleLowerCase('tr-TR');
+    const includeArchived = !!(options && options.includeArchived);
     return (Array.isArray(products) ? products : []).find(p =>
-      p && (p.id === value || p.name.toLocaleLowerCase('tr-TR') === key ||
-        (Array.isArray(p.aliases) && p.aliases.some(a => a.toLocaleLowerCase('tr-TR') === key))) || null;
+      p && (includeArchived || p.active !== false) &&
+      (p.id === clean(value) || p.name.toLocaleLowerCase('tr-TR') === key ||
+        (Array.isArray(p.aliases) && p.aliases.some(a => a.toLocaleLowerCase('tr-TR') === key)))) || null;
   }
 
-  function toStockQuantity(product, quantity) {
+  function toStockQuantity(product, quantity, source) {
     const p = normalizeProduct(product);
     const qty = Number(quantity);
     if (!Number.isFinite(qty) || qty < 0) throw new Error('Miktar sıfır veya daha büyük olmalıdır.');
-    return round(qty * p.stockFactor);
+    const mode = source || 'sale';
+    const factor = mode === 'purchase' ? p.purchaseToStockFactor :
+      mode === 'stock' ? 1 : p.saleToStockFactor;
+    return round(qty * factor);
   }
 
-  return Object.freeze({ LEGACY_PRODUCTS, normalizeProduct, seedCatalog, validateCatalog, createProduct, renameProduct, updateProduct, archiveProduct, findProduct, toStockQuantity });
+  function attachProductIds(state, products) {
+    const result = state && typeof state === 'object' ? state : {};
+    const lookup = value => findProduct(products, value);
+    const link = (record, value) => {
+      const product = lookup(value);
+      if (product && !record.productId) record.productId = product.id;
+    };
+    for (const row of Array.isArray(result.stock) ? result.stock : []) link(row, row.category || row.product);
+    for (const row of Array.isArray(result.procurements) ? result.procurements : []) link(row, row.product);
+    for (const row of Array.isArray(result.consignments) ? result.consignments : []) link(row, row.product);
+    for (const row of Array.isArray(result.wasteLogs) ? result.wasteLogs : []) link(row, row.product);
+    for (const row of Array.isArray(result.reminders) ? result.reminders : []) link(row, row.product);
+    for (const order of Array.isArray(result.orders) ? result.orders : []) {
+      const lines = Array.isArray(order.lines) ? order.lines : [];
+      for (const line of lines) link(line, line.product);
+      link(order, order.product);
+      for (const movement of Array.isArray(order.stockMovements) ? order.stockMovements : []) {
+        link(movement, movement.product || movement.category);
+      }
+      for (const exception of Array.isArray(order.costExceptions) ? order.costExceptions : []) link(exception, exception.product);
+    }
+    return result;
+  }
+
+  return Object.freeze({
+    LEGACY_PRODUCTS, normalizeProduct, seedCatalog, validateCatalog, createProduct,
+    renameProduct, updateProduct, archiveProduct, findProduct, toStockQuantity, attachProductIds
+  });
 });

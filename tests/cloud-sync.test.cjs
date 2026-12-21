@@ -496,6 +496,79 @@ test('unsaved local changes remain protected across sign-out and application rel
   second.dispose();
 });
 
+test('manual recovery sync uploads protected local data after re-reading the latest cloud revision', async () => {
+  const fake = makeClient();
+  const values = new Map([['hasatdefter_bulut_v1_cloud_dirty', '1']]);
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: key => values.delete(key)
+  };
+  const localPayload = {
+    schemaVersion: 10,
+    procurements: [{ id: 'new-procurement', product: 'Zeytinyağı', qty: 25 }],
+    stock: [{ id: 'new-stock-batch', qty: 25 }]
+  };
+  const applied = [];
+  const statuses = [];
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    storage,
+    getState: () => localPayload,
+    applyState: (payload, meta) => applied.push({ payload, meta }),
+    onStatus: status => statuses.push(status)
+  });
+
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  assert.equal(applied.length, 0, 'a dirty local snapshot must not be replaced by the cloud read');
+  assert.equal(sync.getRevision(), 0);
+  assert.deepEqual(sync.getSyncState(), {
+    localDirty: true,
+    localProtection: false,
+    cloudInitialized: false,
+    revision: 0,
+    requiresManualRecovery: true
+  });
+
+  await sync.syncNow({ allowPendingLocal: true });
+  assert.equal(fake.rpcCalls.length, 1);
+  assert.equal(fake.rpcCalls[0].args.p_expected_revision, 4,
+    'manual recovery must re-read and use the current cloud revision');
+  assert.deepEqual(fake.rpcCalls[0].args.p_payload, localPayload);
+  assert.equal(sync.getRevision(), 5);
+  assert.equal(values.has('hasatdefter_bulut_v1_cloud_dirty'), false);
+  assert.equal(sync.getSyncState().requiresManualRecovery, false);
+  assert.ok(statuses.some(status => status.state === 'connected'));
+  sync.dispose();
+});
+
+test('manual recovery sync cannot upload a write that is still awaiting user approval', async () => {
+  const fake = makeClient();
+  const values = new Map([['hasatdefter_bulut_v1_cloud_dirty', '1']]);
+  const storage = {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: key => values.delete(key)
+  };
+  const sync = HasatCloud.create({
+    sdk: { createClient: () => fake.client },
+    storage,
+    getState: () => ({ stock: [{ id: 'pending-review', qty: 30 }] }),
+    applyState: () => {}
+  });
+  await sync.init();
+  await sync.signIn('owner@example.test', 'not-a-real-password');
+  sync.protectLocalChanges();
+  await assert.rejects(
+    () => sync.syncNow({ allowPendingLocal: true }),
+    /Onay bekleyen bir kayıt/
+  );
+  assert.equal(fake.rpcCalls.length, 0);
+  assert.equal(values.get('hasatdefter_bulut_v1_cloud_dirty'), '1');
+  sync.dispose();
+});
+
 test('successful revision-checked cloud save clears the persistent local-dirty marker', async () => {
   const fake = makeClient();
   const values = new Map();

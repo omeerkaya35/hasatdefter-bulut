@@ -40,3 +40,14 @@ node --test tests/*.test.cjs
 ## Güvenlik sınırı
 
 Tarayıcıda yalnızca Supabase publishable anahtarı bulunur. `service_role` veya secret key kullanılmaz. `save_hasat_state` fonksiyonu `SECURITY INVOKER` çalışır, `auth.uid()` doğrular ve kayıt sürümünü atomik artırır. Kullanıcı kayıtları ve geçmiş satırları RLS ile korunur.
+
+## Yayın güvenliği kontrol listesi
+
+Aşağıdakiler kod ile değil, GitHub ve Supabase panellerinden yapılır; her sürüm öncesinde gözden geçirin.
+
+- GitHub: `main` dalı için branch protection açın; pull request ve `validate-and-deploy` kontrolünü zorunlu yapın.
+- Supabase Auth: yeni kullanıcı kaydını (signup) panelden kapatın. Uygulamadaki kayıt formunun kapalı olması tek başına yeterli değildir; publishable anahtar herkese açıktır.
+- Supabase Auth: sızdırılmış parola korumasını (planınız destekliyorsa) açın.
+- Supabase şeması: tablolar, RLS politikaları ve `save_hasat_state` fonksiyonu `supabase/migrations/` altında SQL olarak tutulmalıdır (henüz depoda yok).
+- Tarayıcı konsolunda `Content-Security-Policy-Report-Only` ihlal uyarısı görmüyorsanız, `firebase.json` içindeki başlık adını `Content-Security-Policy` yapabilirsiniz. Önce ihlalleri izleyin; Tailwind CDN `unsafe-eval` gerektirdiği sürece bu politika sıkı değildir.
+- Uygulama kabuğunu değiştirdiğinizde `service-worker.js` içindeki `app-vN` sürüm numarasını artırın.

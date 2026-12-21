@@ -6,6 +6,9 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createHasatLogic() {
   'use strict';
 
+  // Single source of truth for the default oil density used across the app (kg per litre).
+  const DEFAULT_OIL_KG_PER_LITRE = 0.910;
+
   const OIL_PACKAGE_CAPACITIES = Object.freeze({
     '750 ml Cam Şişe': 0.75,
     '1L PET Şişe': 1,
@@ -41,15 +44,15 @@
     return String(product || '');
   }
 
-  function oilLitresToKg(litres, kgPerLitre = 0.910) {
+  function oilLitresToKg(litres, kgPerLitre = DEFAULT_OIL_KG_PER_LITRE) {
     const qty = Math.max(0, Number(litres) || 0);
-    const factor = positiveNumber(kgPerLitre, 0.910);
+    const factor = positiveNumber(kgPerLitre, DEFAULT_OIL_KG_PER_LITRE);
     return Number((qty * factor).toFixed(3));
   }
 
-  function oilKgToLitres(kilograms, kgPerLitre = 0.910) {
+  function oilKgToLitres(kilograms, kgPerLitre = DEFAULT_OIL_KG_PER_LITRE) {
     const qty = Math.max(0, Number(kilograms) || 0);
-    const factor = positiveNumber(kgPerLitre, 0.910);
+    const factor = positiveNumber(kgPerLitre, DEFAULT_OIL_KG_PER_LITRE);
     return Number((qty / factor).toFixed(3));
   }
 
@@ -81,7 +84,7 @@
     return qty;
   }
 
-  function orderLineStockQty(line, kgPerLitre = 0.910) {
+  function orderLineStockQty(line, kgPerLitre = DEFAULT_OIL_KG_PER_LITRE) {
     const physicalQty = orderLinePhysicalQty(line || {});
     return line && line.product === 'Zeytinyağı'
       ? oilLitresToKg(physicalQty, kgPerLitre)
@@ -90,7 +93,7 @@
 
   // Recover legacy non-sales stock exits using their recorded unit when stockQty/FIFO detail is absent.
   // In particular, 1 kg of oil must not be mistaken for 1 litre (0.91 kg) during an edit.
-  function getWasteStockQty(item, kgPerLitre = 0.910) {
+  function getWasteStockQty(item, kgPerLitre = DEFAULT_OIL_KG_PER_LITRE) {
     if (!item || (item.type === 'Hediye' && item.product === 'Boş 750 ml Cam Şişe')) return 0;
     const recorded = item.stockQty;
     if (recorded !== null && recorded !== undefined && recorded !== '' &&
@@ -880,6 +883,7 @@
   }
 
   return Object.freeze({
+    DEFAULT_OIL_KG_PER_LITRE,
     OIL_PACKAGE_CAPACITIES,
     FIG_PACKAGE_CAPACITIES,
     getOilPkgCapacity,

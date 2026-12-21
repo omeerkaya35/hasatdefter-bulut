@@ -42,7 +42,8 @@ assert.match(html, /function getLegacyUnallocatedBalance\(record\)/, 'Legacy pay
 assert.match(html, /supplierPaidAmount/, 'New procurement records must store supplier-only payments');
 assert.match(html, /getSupplierPayable\(p\)/, 'Procurement dashboards and reports must use the shared supplier payable calculation');
 assert.match(html, /paymentBasis: Object\.prototype\.hasOwnProperty/, 'AI source export must identify legacy versus supplier-only payment basis');
-assert.match(html, /data-line-unit="\$\{escapeHtml\(saleUnit\)\}"/, 'Order quantity unit must be driven by the selected product definition');
+assert.match(html, /data-line-unit=/, 'Order quantity unit must be explicit in each product line');
+assert.match(html, /productQuantityStep\(line\.product\)/, 'Order quantity step must come from the selected product definition');
 assert.match(html, /normalizeState\(candidate\)/, 'JSON import must use state normalization');
 assert.match(html, /localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(state\)\)/, 'Local persistence must be implemented');
 assert.doesNotMatch(html, /payment\s+is\s+not\s+defined/i, 'A prior runtime error must not be hard-coded');

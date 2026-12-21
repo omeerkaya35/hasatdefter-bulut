@@ -798,6 +798,38 @@ test('ceviz hediye çıkışında alıcı adı kaydedilir ve poşet adedi otomat
 });
 
 
+test('ceviz poşetli hediye düzeltmesi otomatik poşet adedinin maliyetini de yeniden hesaplar', () => {
+  const harness = createHarness({
+    stock: [{
+      id: 'walnut-gift-batch', productId: 'prd_walnut', name: 'Ceviz partisi',
+      category: 'Ceviz', qty: 14, cost: 80
+    }],
+    pkgStock: { 'Poşet': 18 }, pkgCosts: { 'Poşet': 2 },
+    wasteLogs: [{
+      id: 'old-walnut-gift', type: 'Hediye', personName: 'Ahmet',
+      product: 'Ceviz', productId: 'prd_walnut', saleUnitSnapshot: 'kg',
+      saleToStockFactorSnapshot: 1, stockUnitSnapshot: 'kg',
+      qty: 6, qtyUnit: 'kg', stockQty: 6, package: 'Poşet',
+      packageCount: 2, packageIsPackagingSnapshot: true,
+      packageReturnableSnapshot: false, stockMovements: [], costImpact: 480
+    }],
+    orders: [], procurements: []
+  });
+  harness.setPromptResponses(['2', '4', 'Ahmet', '1', '6']);
+  harness.el('wasteList').handlers.click({
+    target: { closest() { return { dataset: { editWaste: 'old-walnut-gift' } }; } }
+  });
+  const state = harness.getState();
+  const edited = state.wasteLogs[0];
+  assert.equal(edited.productId, 'prd_walnut');
+  assert.equal(edited.package, 'Poşet');
+  assert.equal(edited.packageCount, 2);
+  assert.equal(edited.packageCostImpact, 4);
+  assert.equal(edited.costImpact, 484);
+  assert.equal(state.pkgStock['Poşet'], 18);
+  assert.equal(state.stock[0].qty, 14);
+});
+
 test('hediye modülünde boş 750 ml cam şişe yalnızca ambalaj stoğunu ve maliyetini düşer', () => {
   const harness = createHarness({
     stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 5, cost: 100 }],

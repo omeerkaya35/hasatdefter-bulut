@@ -102,14 +102,13 @@
     if (recorded !== null && recorded !== undefined && recorded !== '' &&
         Number.isFinite(Number(recorded)) && Number(recorded) >= 0) return Number(recorded);
     const qty = Math.max(0, Number(item.qty) || 0);
+    const isOil = item.productId === 'prd_oil' || item.product === 'Zeytinyağı';
+    // Legacy waste exits could be entered directly in kg. That unit is already
+    // the stock unit and must not receive the oil litre-to-kg factor.
+    if (isOil && item.qtyUnit === 'kg') return Number(qty.toFixed(3));
     const factor = Number(item.saleToStockFactorSnapshot);
     if (Number.isFinite(factor) && factor > 0) return Number((qty * factor).toFixed(6));
-    // Older oil records may not have a stable-ID conversion snapshot.
-    if (item.productId === 'prd_oil' || item.product === 'Zeytinyağı') {
-      return item.qtyUnit === 'kg'
-        ? Number(qty.toFixed(3))
-        : oilLitresToKg(qty, kgPerLitre);
-    }
+    if (isOil) return oilLitresToKg(qty, kgPerLitre);
     return Number(qty.toFixed(3));
   }
 

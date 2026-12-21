@@ -249,10 +249,15 @@
   function hasRecordedPackageCost(order) {
     const lines = Array.isArray(order && order.lines) && order.lines.length ? order.lines : [order || {}];
     const disposablePackagingUsed = lines.some(line => {
-      const product = line.product || (order && order.product) || '';
       const qty = Math.max(0, Number(line.qty) || 0);
-      if (qty <= 0 || product === 'Ceviz') return false;
-      return Boolean(line.pkg) && line.pkg !== 'Ambalajsız' && !isReturnableContainer(line.pkg);
+      if (qty <= 0) return false;
+      const isPackaging = line.packageIsPackagingSnapshot === undefined
+        ? Boolean(line.pkg) && line.pkg !== 'Ambalajsız'
+        : line.packageIsPackagingSnapshot === true;
+      const isReturnable = line.packageReturnableSnapshot === undefined
+        ? isReturnableContainer(line.pkg)
+        : line.packageReturnableSnapshot === true;
+      return isPackaging && !isReturnable;
     });
     const snapshotsComplete = lines.length > 0 && lines.every(line =>
       line && line.pkgCostSnapshot !== null && line.pkgCostSnapshot !== '' &&

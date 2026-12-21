@@ -5078,8 +5078,9 @@
       const step = isEmptyBottle ? 1 : productQuantityStep(value);
       qty.step = String(step);
       qty.min = String(step);
+      const unitLabel = saleUnit === 'L' ? 'litre' : saleUnit;
       unit.textContent = isEmptyBottle ? 'Boş şişe adedi' :
-        (isWalnut && walnutBag ? 'Toplam ' + saleUnit + ' · poşet adedi otomatik hesaplanır' : 'Toplam ' + saleUnit);
+        (isWalnut && walnutBag ? 'Toplam ' + unitLabel + ' · poşet adedi otomatik hesaplanır' : 'Toplam ' + unitLabel);
       if (walnutBag) {
         const walnutQty = Math.max(0, Number(qty.value) || 0);
         count.value = walnutQty > 0 ? String(HasatLogic.getWalnutBagCount(walnutQty)) : '0';

@@ -1057,6 +1057,10 @@
             <label class="text-xs text-[#60675e]">Toplu satış fiyatı (₺)
               <input id="productBulkPrice" type="number" min="0" step="0.01" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
             </label>
+            <label class="text-xs text-[#60675e]">Toplu fiyat miktar eşiği
+              <input id="productBulkPriceThreshold" type="number" min="0" step="0.001" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
+              <span class="block mt-1 text-[10px] text-[#778278]">Satış birimi cinsinden; örneğin 3 L veya 5 kg.</span>
+            </label>
             <label class="sm:col-span-2 text-xs text-[#60675e]">Ambalaj tanımları (JSON)
               <textarea id="productPackages" rows="3" spellcheck="false" placeholder='[{"id":"jar-1kg","name":"1 kg Kavanoz","capacity":1,"unit":"kg","cost":12}]' class="mt-1 w-full px-3 py-2 text-xs font-mono"></textarea>
               <span class="block mt-1 text-[10px] text-[#778278]">Ambalaj yoksa boş bırakın veya []. Kapasite ürünün satış birimi cinsindendir; maliyet TL/adettir. Her ambalajın değişmeyen bir id alanı olmalıdır.</span>
@@ -2278,6 +2282,7 @@
       document.getElementById('productSaleFactor').value = '1';
       document.getElementById('productPrice').value = '0';
       document.getElementById('productBulkPrice').value = '0';
+      document.getElementById('productBulkPriceThreshold').value = '0';
       document.getElementById('productPackages').value = '[]';
       const submit = form?.querySelector?.('button[type="submit"]');
       if (submit) submit.textContent = 'Ürünü Kaydet';
@@ -2315,6 +2320,7 @@
       document.getElementById('productSaleFactor').value = product.saleToStockFactor;
       document.getElementById('productPrice').value = product.price;
       document.getElementById('productBulkPrice').value = product.bulkPrice;
+      document.getElementById('productBulkPriceThreshold').value = product.bulkPriceThreshold || 0;
       document.getElementById('productPackages').value = JSON.stringify(product.packages || [], null, 2);
       const submit = document.querySelector('#productForm button[type="submit"]');
       if (submit) submit.textContent = 'Ürün Tanımını Güncelle';
@@ -2340,6 +2346,7 @@
           saleToStockFactor: Number(document.getElementById('productSaleFactor').value),
           price: Number(document.getElementById('productPrice').value),
           bulkPrice: Number(document.getElementById('productBulkPrice').value),
+          bulkPriceThreshold: Number(document.getElementById('productBulkPriceThreshold').value),
           packages: (() => {
             const raw = document.getElementById('productPackages').value.trim() || '[]';
             const parsed = JSON.parse(raw);
@@ -3486,10 +3493,20 @@
 
     function getOrderListUnitPrice(product, pkgLabel, quantity) {
       const prices = state.listPrices || {};
-      const known = Object.prototype.hasOwnProperty.call(prices, product) ? Number(prices[product]) : NaN;
+      const definition = productCatalogEntry(product, { includeArchived: true });
+      const name = definition ? definition.name : String(product || '');
+      const known = Object.prototype.hasOwnProperty.call(prices, name) ? Number(prices[name]) :
+        (Object.prototype.hasOwnProperty.call(prices, product) ? Number(prices[product]) : NaN);
+      if (definition) {
+        const regularPrice = Number.isFinite(known) ? Math.max(0, known) : Math.max(0, Number(definition.price) || 0);
+        const bulkPrice = Math.max(0, Number(definition.bulkPrice) || 0);
+        const threshold = Number(definition.bulkPriceThreshold) || 0;
+        const requested = Number(quantity);
+        return bulkPrice > 0 && threshold > 0 && Number.isFinite(requested) && requested >= threshold
+          ? bulkPrice : regularPrice;
+      }
       if (product === 'Zeytinyağı') return HasatLogic.getOrderListUnitPrice(product, pkgLabel, quantity, prices);
-      return Number.isFinite(known) ? Math.max(0, known) :
-        (Number(productCatalogEntry(product, { includeArchived: true })?.price) || HasatLogic.getOrderListUnitPrice(product, pkgLabel, quantity, prices));
+      return Number.isFinite(known) ? Math.max(0, known) : HasatLogic.getOrderListUnitPrice(product, pkgLabel, quantity, prices);
     }
 
     function applyFifoStockDelta(product, qty, sign, movementLog) {

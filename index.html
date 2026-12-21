@@ -6473,7 +6473,7 @@
       const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
       const packageDefinition = consignmentPackageDefinition(c);
       if (packageDefinition && Number(packageDefinition.capacity) > 0) {
-        const unit = String(c.saleUnitSnapshot || c.qtyUnit || (product && product.saleUnit) || packageDefinition.unit || '');
+        const unit = consignmentSaleUnit(c) || String((product && product.saleUnit) || packageDefinition.unit || '');
         return HasatProductCatalog.convertQuantityUnit(
           Number(packageDefinition.capacity), packageDefinition.unit || unit, unit
         );

@@ -845,6 +845,7 @@
   }
 
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
+    const productRef = product && typeof product === 'object' ? product : null;
     let remaining = Math.max(0, Number(quantity) || 0);
     // FIFO is chronological, never dependent on array insertion/display order.
     // Undated legacy stock is treated as older than newly dated batches; its relative order is preserved.
@@ -867,7 +868,7 @@
         if (take > 0 && Array.isArray(movementLog)) {
           movementLog.push({
             stockId: item.id,
-            productId: item.productId || (descriptor && descriptor.id) || null,
+            productId: item.productId || (productRef && productRef.id) || null,
             name: item.name,
             category: item.category,
             cost: Number(item.cost) || 0,

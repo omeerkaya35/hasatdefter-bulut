@@ -3374,12 +3374,16 @@
           HasatLogic.isReturnableContainer(packageLabel);
         if (!isReturnable) continue;
         if (!packageDefinition && line.packageReturnableSnapshot === true) return null;
-        const count = packageDefinition
-          ? HasatProductCatalog.packageCount(
-            packageDefinition, Number(line.qty) || 0,
-            line.saleUnitSnapshot || line.qtyUnit || packageDefinition.saleUnit
-          )
-          : HasatLogic.getPackageCount(product, Number(line.qty) || 0, packageLabel);
+        const hasPackageCountSnapshot = line.pkgCount !== null && line.pkgCount !== undefined &&
+          line.pkgCount !== '' && Number.isFinite(Number(line.pkgCount)) && Number(line.pkgCount) >= 0;
+        const count = hasPackageCountSnapshot
+          ? Number(line.pkgCount)
+          : (packageDefinition
+            ? HasatProductCatalog.packageCount(
+              packageDefinition, Number(line.qty) || 0,
+              line.saleUnitSnapshot || line.qtyUnit || packageDefinition.saleUnit
+            )
+            : HasatLogic.getPackageCount(product, Number(line.qty) || 0, packageLabel));
         if (count <= 0) return null;
         requirements[packageLabel] = (requirements[packageLabel] || 0) + count;
       }
@@ -3683,19 +3687,29 @@
           const stockQty = orderLineStockQty(line);
           stockNeeds.set(productKey, (stockNeeds.get(productKey) || 0) + stockQty);
           stockLabels.set(productKey, definition ? definition.name : product);
-          const pkg = calcOrderPkgCost(product, line.qty, line.pkg);
+          const packageLabel = String(line.pkg || '');
+          const pkg = calcOrderPkgCost(product, line.qty, packageLabel);
           const packageDefinition = productPackageDefinition(
-            line.productId || product, pkg.packageKey, { includeInactive: true }
+            line.productId || product, packageLabel, { includeInactive: true }
           );
           const isReturnable = line.packageReturnableSnapshot === true ||
             !!(packageDefinition && packageDefinition.returnable) ||
-            HasatLogic.isReturnableContainer(pkg.packageKey);
+            HasatLogic.isReturnableContainer(packageLabel);
           const isPackaging = line.packageIsPackagingSnapshot === undefined
-            ? !!pkg.packageKey && pkg.packageKey !== 'Ambalajsız' &&
+            ? !!packageLabel && packageLabel !== 'Ambalajsız' &&
               !(packageDefinition && packageDefinition.isPackaging === false)
             : line.packageIsPackagingSnapshot === true;
-          if (pkg.packageKey && pkg.count > 0 && isPackaging && !isReturnable) {
-            packageNeeds.set(pkg.packageKey, (packageNeeds.get(pkg.packageKey) || 0) + pkg.count);
+          const hasPackageCountSnapshot = line.pkgCount !== null && line.pkgCount !== undefined &&
+            line.pkgCount !== '' && Number.isFinite(Number(line.pkgCount)) && Number(line.pkgCount) >= 0;
+          const packageCount = hasPackageCountSnapshot
+            ? Number(line.pkgCount)
+            : (pkg.count || (packageDefinition
+              ? HasatProductCatalog.packageCount(
+                packageDefinition, Number(line.qty) || 0,
+                line.saleUnitSnapshot || line.qtyUnit || packageDefinition.saleUnit
+              ) : 0));
+          if (packageLabel && packageCount > 0 && isPackaging && !isReturnable) {
+            packageNeeds.set(packageLabel, (packageNeeds.get(packageLabel) || 0) + packageCount);
           }
         }
 

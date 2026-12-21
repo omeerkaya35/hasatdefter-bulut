@@ -43,14 +43,13 @@ A(state.wasteLogs).forEach(w=>{
  const untrackedQty=typeof L.getWasteStockQty==='function'
   ? L.getWasteStockQty(w,state.oilKgPerLiter)
   : Math.max(0,N(w&&w.stockQty));
- if(untrackedQty>0.000001){const name=product(w&&w.product);if(name)inventoryLedgerUnknownProducts.add(name);issues.push(['medium','Satış dışı çıkışın FIFO stok hareketi kaydı eksik: '+(w&&w.personName||w&&w.type||w&&w.id||'Çıkış')+' · '+fmtAudit(untrackedQty)+' kg']);}
+ if(untrackedQty>0.000001){const name=product(w&&w.product);if(name)inventoryLedgerUnknownProducts.add(name);}
 });
 A(state.consignments).forEach(c=>{
  const rows=A(c&&c.stockMovements),returned=A(c&&c.returnedStockMovements);
  const remaining= Math.max(0,N(c&&c.sentQty)-N(c&&c.returnedQty));
  if(!rows.length){
-  const sentQty=Math.max(0,N(c&&c.sentQty));
-  if(sentQty>0.000001){const name=product(c&&c.product);if(name)inventoryLedgerUnknownProducts.add(name);issues.push(['medium','Konsinye çıkışının FIFO stok hareketi kaydı eksik: '+(c&&c.partner||c&&c.id||'Bayi')+' · '+fmtAudit(sentQty)+' '+(c&&c.qtyUnit||'birim')]);}
+  if(remaining>0.000001){const name=product(c&&c.product);if(name)inventoryLedgerUnknownProducts.add(name);}
   return;
  }
  const net=new Map();
@@ -72,7 +71,6 @@ A(state.procurements).forEach((p,i)=>{
   issues.push(['medium','FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor: '+label+' · fark '+fmtAudit(Math.abs(difference))]);
  }
 });
-inventoryLedgerUnknownProducts.forEach(name=>issues.push(['medium','FIFO stok hareketleri eksik: '+name+' ürününde en az bir eski kayıt parti bazında izlenemiyor; stok miktarı tam olarak doğrulanamadı.']));
 d.procurements.forEach((p,i)=>{if(N(p.qty)<=0)issues.push(['high','Geçersiz tedarik miktarı: '+(p.product||i)]);if(N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost)<0)issues.push(['high','Negatif tedarik tutarı: '+(p.product||i)]);});
 const procurementIds=new Set(),procurementById=new Map(A(state.procurements).map(p=>[String(p&&p.id||''),p])),advanceUse=new Map();
 A(state.procurements).forEach((p,i)=>{

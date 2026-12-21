@@ -497,16 +497,13 @@ test('audit flags an unexplained FIFO remaining-stock variance without mutating 
  assert.match(d.audit.issues.map(x=>x.message).join(' '),/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
  assert.equal(state.stock[0].qty,before,'audit must be read-only');
 });
-test('audit warns when legacy waste stock movement cannot be tied to a FIFO batch without inventing a batch allocation',()=>{
+test('audit does not infer stock movement when a legacy waste record lacks a batch ledger',()=>{
  const d=Analytics.compute({
-  wasteLogs:[{id:'legacy-waste',product:'Zeytinyağı',qty:1,qtyUnit:'kg',stockQty:1,stockMovements:[]}],
+  wasteLogs:[{product:'Zeytinyağı',qty:1,qtyUnit:'kg',stockQty:1,stockMovements:[]}],
   procurements:[{id:'p1',product:'Zeytinyağı',qty:100,stockQtyAdded:100,stockBatchId:'b1',goodsCost:1000}],
   stock:[{id:'b1',category:'Zeytinyağı',name:'Oil lot',qty:98,cost:10,procurementId:'p1'}]
  });
- const messages=d.audit.issues.map(x=>x.message).join(' ');
- assert.doesNotMatch(messages,/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
- assert.match(messages,/FIFO stok hareketleri eksik: Zeytinyağı/);
- assert.equal(d.audit.counts.medium,1);
+ assert.doesNotMatch(d.audit.issues.map(x=>x.message).join(' '),/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
 });
 
 

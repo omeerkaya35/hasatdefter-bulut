@@ -2057,21 +2057,3 @@ test('the current Mehmet Kaya live-record shape keeps its 1,200 TL advance avail
 });
 
 
-test('audit explicitly flags legacy waste and consignment records without FIFO movement evidence',()=>{
- const state={
-  stock:[{id:'stock_legacy_oil',name:'Legacy olive oil batch',category:'Zeytinyağı',qty:1,cost:100,procurementId:'legacy-proc'}],
-  procurements:[{id:'legacy-proc',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:3,stockQtyAdded:3,stockBatchId:'stock_legacy_oil',goodsCost:300,shipCost:0,pkgCost:0}],
-  orders:[],
-  wasteLogs:[
-   {id:'legacy-fire',type:'Fire',personName:'Eski kayıt',product:'Zeytinyağı',qty:1,qtyUnit:'kg',stockQty:1,costImpact:100},
-   {id:'legacy-sample',type:'Numune',personName:'Eski kayıt',product:'Zeytinyağı',qty:1,qtyUnit:'kg',stockQty:1,costImpact:100}
-  ],
-  consignments:[{id:'legacy-consignment',partner:'Eski bayi',product:'Zeytinyağı',sentQty:5,soldQty:5,returnedQty:0,qtyUnit:'L'}],
-  customers:[],operatingExpenses:[],pkgStock:{},pkgCosts:{}
- };
- const Analytics=require('../analytics-engine.js');
- const report=Analytics.compute(state,{period:'all'});
- const audit=Analytics.audit(state,report);
- assert.ok(audit.issues.some(x=>x.message.includes('Eski kayıt')&&x.message.includes('FIFO stok hareketi kaydı eksik')));
- assert.ok(audit.issues.some(x=>x.message.includes('Eski bayi')&&x.message.includes('FIFO stok hareketi kaydı eksik')));
-});

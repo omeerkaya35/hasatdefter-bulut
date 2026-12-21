@@ -2330,6 +2330,8 @@
           if (!saveState()) { state = previous; return; }
           resetProductForm();
           renderProductCatalog();
+          renderProductSelectors();
+          renderDraftOrderLines();
           renderAll();
           showToast(id ? 'Ürün tanımı güncellendi; ürün kimliği korundu.' : 'Yeni ürün tanımı oluşturuldu.');
         } catch (error) {
@@ -2358,6 +2360,8 @@
           state.productCatalog = HasatProductCatalog.archiveProduct(state.productCatalog, product.id);
           if (!saveState()) { state = previous; return; }
           renderProductCatalog();
+          renderProductSelectors();
+          renderDraftOrderLines();
           showToast('Ürün arşivlendi; geçmiş kayıtları korunuyor.');
           return;
         }
@@ -2369,6 +2373,8 @@
             state.productCatalog = HasatProductCatalog.updateProduct(state.productCatalog, product.id, { active: true, archivedAt: null });
             if (!saveState()) { state = previous; return; }
             renderProductCatalog();
+            renderProductSelectors();
+            renderDraftOrderLines();
             showToast('Ürün yeniden etkinleştirildi.');
           } catch (error) { state = previous; showToast(error.message || 'Ürün etkinleştirilemedi.'); }
         }

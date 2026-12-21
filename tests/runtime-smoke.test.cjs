@@ -713,6 +713,47 @@ test('fire/numune maliyeti stoktan düşülen FIFO partilerinin gerçek maliyeti
 });
 
 
+test('satış dışı çıkış düzeltmesi katalogdaki yeniden adlandırılmış ürünü ve tarihsel stok katsayısını korur', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_oil', name: 'Yeni Hasat Yağı', aliases: ['Zeytinyağı'],
+      family: 'oil', purchaseUnit: 'kg', saleUnit: 'L', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 0.905, quantityStep: 1,
+      price: 425, bulkPrice: 400, bulkPriceThreshold: 3, batchPrefix: 'ZY', active: true
+    }, {
+      id: 'prd_test_powder', name: 'Meyve Tozu', aliases: [],
+      family: 'general', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 0.8, quantityStep: 1,
+      price: 100, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'TOZ', active: true,
+      packages: []
+    }],
+    stock: [{
+      id: 'powder-batch', productId: 'prd_test_powder', name: 'Meyve Tozu partisi',
+      category: 'Meyve Tozu', qty: 8.4, cost: 100
+    }],
+    wasteLogs: [{
+      id: 'old-powder-waste', type: 'Numune', personName: 'Önceki alıcı',
+      productId: 'prd_test_powder', product: 'Meyve Tozu',
+      saleUnitSnapshot: 'kg', saleToStockFactorSnapshot: 0.8, stockUnitSnapshot: 'kg',
+      qty: 2, qtyUnit: 'kg', stockQty: null, package: 'Ambalajsız',
+      packageCount: 0, stockMovements: [], costImpact: 160
+    }],
+    orders: [], procurements: []
+  });
+  harness.setPromptResponses(['3', '5', 'Yeni alıcı', '1', '3']);
+  harness.el('wasteList').handlers.click({
+    target: { closest() { return { dataset: { editWaste: 'old-powder-waste' } }; } }
+  });
+  const state = harness.getState();
+  assert.equal(state.wasteLogs[0].productId, 'prd_test_powder');
+  assert.equal(state.wasteLogs[0].product, 'Meyve Tozu');
+  assert.equal(state.wasteLogs[0].qty, 3);
+  assert.equal(state.wasteLogs[0].stockQty, 2.4);
+  assert.equal(state.wasteLogs[0].saleToStockFactorSnapshot, 0.8);
+  assert.equal(state.stock.find(row => row.id === 'powder-batch').qty, 7.6);
+  assert.equal(state.wasteLogs[0].costImpact, 240);
+});
+
 test('hediye türü ürün seçimini korur ve zeytinyağı ambalaj miktarını hesaplar', () => {
   const harness = createHarness({
     stock: [{ id: 'oil', name: 'Yağ', category: 'Zeytinyağı', qty: 10, cost: 100 }],

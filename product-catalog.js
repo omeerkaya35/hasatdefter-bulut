@@ -34,14 +34,20 @@
     }
     if (!Number.isFinite(quantityStep) || quantityStep <= 0) throw new Error('Miktar adımı sıfırdan büyük olmalıdır.');
     const aliases = [...new Set((Array.isArray(p.aliases) ? p.aliases : []).map(clean).filter(x => x && x !== name))];
-    const packages = (Array.isArray(p.packages) ? p.packages : []).map(x => ({
-      id: clean(x && x.id),
-      name: clean(x && x.name),
-      capacity: Number(x && x.capacity),
-      unit: clean(x && x.unit || saleUnit),
-      cost: Math.max(0, Number(x && x.cost) || 0),
-      active: !x || x.active !== false
-    })).filter(x => x.id && x.name && Number.isFinite(x.capacity) && x.capacity > 0 && validUnit(x.unit));
+    const packages = (Array.isArray(p.packages) ? p.packages : []).map(x => {
+      const item = {
+        id: clean(x && x.id),
+        name: clean(x && x.name),
+        capacity: Number(x && x.capacity),
+        unit: clean(x && x.unit || saleUnit),
+        cost: Math.max(0, Number(x && x.cost) || 0),
+        active: !x || x.active !== false
+      };
+      if (!item.id || !item.name || !Number.isFinite(item.capacity) || item.capacity <= 0 || !validUnit(item.unit)) {
+        throw new Error('Ürün ambalaj tanımı geçersiz; kimlik, ad, kapasite ve birim kontrol edilmelidir.');
+      }
+      return item;
+    });
     const ids = new Set();
     const packageNames = new Set();
     for (const item of packages) {

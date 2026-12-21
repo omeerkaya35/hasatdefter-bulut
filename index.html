@@ -5801,7 +5801,7 @@
       const paidOrders = orders.filter(o => o.payment === 'Ödendi').length;
       const deliveredOrderRows = orders.filter(o => o.delivery === 'Teslim Edildi');
       const deliveredOrders = deliveredOrderRows.length;
-      const byProduct = HasatLogic.aggregateSalesByProduct(deliveredOrderRows);
+      const byProduct = HasatLogic.aggregateSalesByProduct(deliveredOrderRows, state.productCatalog || []);
       const productRevenueTotal = Object.values(byProduct).reduce((sum, row) => sum + (Number(row.revenue) || 0), 0);
       const productRevenueVariance = Number((revenue - productRevenueTotal).toFixed(2));
       const byCustomer = {};
@@ -6124,8 +6124,9 @@
       const yearOrders=deliveredOrders.filter(o=>dateOf(o).startsWith(yearKey));
       const totalFor=rows=>rows.reduce((a,o)=>a+(Number(o.saleTotal)||0),0);
       const productTotals={};
-      Object.entries(HasatLogic.aggregateSalesByProduct(orders)).forEach(([name,row]) => {
-        productTotals[name] = { qty: Number(row.quantity) || 0, revenue: Number(row.revenue) || 0 };
+      Object.entries(HasatLogic.aggregateSalesByProduct(orders, state.productCatalog || [])).forEach(([key,row]) => {
+        const name = row.product || key;
+        productTotals[name] = { qty: Number(row.quantity) || 0, revenue: Number(row.revenue) || 0, productId: row.productId || null };
       });
       const supplierDebt=procs.reduce((a,p)=>a+getSupplierPayable(p),0);
       const legacyUnallocatedBalance=procs.reduce((a,p)=>a+getLegacyUnallocatedBalance(p),0);

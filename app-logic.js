@@ -867,6 +867,7 @@
         if (take > 0 && Array.isArray(movementLog)) {
           movementLog.push({
             stockId: item.id,
+            productId: item.productId || (descriptor && descriptor.id) || null,
             name: item.name,
             category: item.category,
             cost: Number(item.cost) || 0,

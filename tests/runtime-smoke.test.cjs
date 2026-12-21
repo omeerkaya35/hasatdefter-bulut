@@ -1685,6 +1685,80 @@ test('new catalog product consignment uses sale conversion and unit-aware packag
   assert.equal(state.consignments[0].returnedPackageCount, 1);
 });
 
+test('consignment edit preserves sale-time conversion for a renamed custom product', () => {
+  const catalog = [{
+    id: 'prd_powder', name: 'Yeni Meyve Tozu', aliases: ['Meyve Tozu'],
+    family: 'general', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'g',
+    purchaseToStockFactor: 1000, saleToStockFactor: 900, quantityStep: 0.5,
+    price: 100, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'TOZ', active: true,
+    packages: [{
+      id: 'pack-750g', name: '750 g Kilitli Poşet',
+      capacity: 750, unit: 'g', cost: 5, active: true,
+      isPackaging: true, returnable: false
+    }]
+  }];
+  const harness = createHarness({
+    productCatalog: catalog,
+    stock: [{
+      id: 'powder-edit-batch', productId: 'prd_powder',
+      name: 'Yeni Meyve Tozu partisi', category: 'Yeni Meyve Tozu',
+      qty: 6900, unit: 'g', cost: 0.08
+    }],
+    pkgStock: { '750 g Kilitli Poşet': 8 },
+    pkgCosts: { '750 g Kilitli Poşet': 5 },
+    consignments: [{
+      id: 'powder-edit-consignment', partner: 'Bayi Toz',
+      product: 'Meyve Tozu', productId: 'prd_powder',
+      package: '750 g Kilitli Poşet', packageCount: 2,
+      sentQty: 1.5, stockQty: 1500, qtyUnit: 'kg',
+      saleUnitSnapshot: 'kg', saleToStockFactorSnapshot: 1000,
+      stockUnitSnapshot: 'g',
+      stockMovements: [{
+        stockId: 'powder-edit-batch', productId: 'prd_powder',
+        product: 'Meyve Tozu', category: 'Yeni Meyve Tozu',
+        qty: 1500, cost: 0.08
+      }],
+      stockMovementsComplete: true, returnedStockMovements: [],
+      unitPrice: 100, total: 150, payment: 'Ödenmedi',
+      paymentTerm: 'Peşin', date: '2026-12-20',
+      soldQty: 0.5, returnedQty: 0, returnedPackageCount: 0,
+      packageStockDeducted: true
+    }],
+    orders: [], procurements: []
+  });
+  harness.setPromptResponses([
+    'Bayi Toz Güncel', '2026-12-20',
+    '1', '3', '0.5', '100', '1', '1'
+  ]);
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      return selector === '[data-cons-edit]'
+        ? { dataset: { consEdit: 'powder-edit-consignment' } } : null;
+    } }
+  });
+  let state = harness.getState();
+  const edited = state.consignments[0];
+  assert.equal(edited.productId, 'prd_powder');
+  assert.equal(edited.product, 'Meyve Tozu', 'historical display name is not rewritten');
+  assert.equal(edited.saleToStockFactorSnapshot, 1000, 'later catalog factor must not replace the recorded snapshot');
+  assert.equal(edited.sentQty, 2.25);
+  assert.equal(edited.stockQty, 2250);
+  assert.equal(edited.stockMovements.reduce((sum, movement) => sum + movement.qty, 0), 2250);
+  assert.equal(state.stock[0].qty, 6150);
+  assert.equal(state.pkgStock['750 g Kilitli Poşet'], 7);
+
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      return selector === '[data-cons-return]'
+        ? { dataset: { consReturn: 'powder-edit-consignment' } } : null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.consignments[0].returnedQty, 1.75);
+  assert.equal(state.stock[0].qty, 7900);
+  assert.equal(state.pkgStock['750 g Kilitli Poşet'], 9);
+});
+
 test('consignment refuses a reusable package until the physical asset ledger supports consignment returns', () => {
   const harness = createHarness({
     productCatalog: [{

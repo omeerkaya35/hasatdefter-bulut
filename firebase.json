@@ -8,6 +8,7 @@
       "firebase.json",
       "firestore.rules",
       ".firebaserc",
+      "package.json",
       ".github/**",
       "scripts/**",
       "tests/**",
@@ -38,6 +39,12 @@
       },
       {
         "source": "/cloud-sync.js",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      },
+      {
+        "source": "**/*.js",
         "headers": [
           { "key": "Cache-Control", "value": "no-cache" }
         ]

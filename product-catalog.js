@@ -40,10 +40,17 @@
       const key = alias.toLocaleLowerCase('tr-TR');
       if (alias && !aliasKeys.has(key)) { aliases.push(alias); aliasKeys.add(key); }
     }
+    const family = clean(p.family || 'general');
     const price = Number(p.price === undefined ? 0 : p.price);
     const bulkPrice = Number(p.bulkPrice === undefined ? 0 : p.bulkPrice);
+    const bulkPriceThreshold = Number(p.bulkPriceThreshold === undefined
+      ? (family === 'oil' ? 3 : 0) : p.bulkPriceThreshold);
     if (![price, bulkPrice].every(x => Number.isFinite(x) && x >= 0)) {
       throw new Error('Ürün satış fiyatları sıfır veya pozitif, geçerli sayılar olmalıdır.');
+    }
+    if (!Number.isFinite(bulkPriceThreshold) || bulkPriceThreshold < 0 ||
+        (bulkPrice > 0 && bulkPriceThreshold <= 0)) {
+      throw new Error('Toplu satış fiyatı için pozitif bir miktar eşiği tanımlanmalıdır.');
     }
     const packages = (Array.isArray(p.packages) ? p.packages : []).map(x => {
       const packageCost = Number(x && x.cost === undefined ? 0 : x && x.cost);
@@ -73,12 +80,13 @@
     }
     return {
       ...p,
-      id, name, family: clean(p.family || 'general'), purchaseUnit, saleUnit, stockUnit,
+      id, name, family, purchaseUnit, saleUnit, stockUnit,
       purchaseToStockFactor: round(purchaseToStockFactor),
       saleToStockFactor: round(saleToStockFactor),
       quantityStep: round(quantityStep),
       price,
       bulkPrice,
+      bulkPriceThreshold,
       batchPrefix: clean(p.batchPrefix || 'PRD').toLocaleUpperCase('tr-TR'),
       active: p.active !== false, legacy: p.legacy === true, aliases, packages,
       createdAt: p.createdAt || null, updatedAt: p.updatedAt || null,

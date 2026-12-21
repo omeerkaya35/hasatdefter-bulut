@@ -43,13 +43,14 @@ A(state.wasteLogs).forEach(w=>{
  const untrackedQty=typeof L.getWasteStockQty==='function'
   ? L.getWasteStockQty(w,state.oilKgPerLiter)
   : Math.max(0,N(w&&w.stockQty));
- if(untrackedQty>0.000001){const name=product(w&&w.product);if(name)inventoryLedgerUnknownProducts.add(name);}
+ if(untrackedQty>0.000001){const name=product(w&&w.product);if(name)inventoryLedgerUnknownProducts.add(name);issues.push(['medium','Satış dışı çıkışın FIFO stok hareketi kaydı eksik: '+(w&&w.personName||w&&w.type||w&&w.id||'Çıkış')+' · '+fmtAudit(untrackedQty)+' kg']);}
 });
 A(state.consignments).forEach(c=>{
  const rows=A(c&&c.stockMovements),returned=A(c&&c.returnedStockMovements);
  const remaining= Math.max(0,N(c&&c.sentQty)-N(c&&c.returnedQty));
  if(!rows.length){
-  if(remaining>0.000001){const name=product(c&&c.product);if(name)inventoryLedgerUnknownProducts.add(name);}
+  const sentQty=Math.max(0,N(c&&c.sentQty));
+  if(sentQty>0.000001){const name=product(c&&c.product);if(name)inventoryLedgerUnknownProducts.add(name);issues.push(['medium','Konsinye çıkışının FIFO stok hareketi kaydı eksik: '+(c&&c.partner||c&&c.id||'Bayi')+' · '+fmtAudit(sentQty)+' '+(c&&c.qtyUnit||'birim')]);}
   return;
  }
  const net=new Map();
@@ -71,11 +72,12 @@ A(state.procurements).forEach((p,i)=>{
   issues.push(['medium','FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor: '+label+' · fark '+fmtAudit(Math.abs(difference))]);
  }
 });
+inventoryLedgerUnknownProducts.forEach(name=>issues.push(['medium','FIFO stok hareketleri eksik: '+name+' ürününde en az bir eski kayıt parti bazında izlenemiyor; stok miktarı tam olarak doğrulanamadı.']));
 d.procurements.forEach((p,i)=>{if(N(p.qty)<=0)issues.push(['high','Geçersiz tedarik miktarı: '+(p.product||i)]);if(N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost)<0)issues.push(['high','Negatif tedarik tutarı: '+(p.product||i)]);});
 const procurementIds=new Set(),procurementById=new Map(A(state.procurements).map(p=>[String(p&&p.id||''),p])),advanceUse=new Map();
 A(state.procurements).forEach((p,i)=>{
  const id=String(p.id||''); if(id&&procurementIds.has(id))issues.push(['high','Aynı tedarik kaydı kimliği birden fazla kez kullanılmış: '+id]); if(id)procurementIds.add(id);
- const total=N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost),hasNewPayment=Object.prototype.hasOwnProperty.call(p,'supplierPaidAmount'),payment=hasNewPayment?N(p.supplierPaidAmount):N(p.paidAmount),limit=hasNewPayment?N(p.goodsCost):total,advance=N(p.supplierAdvanceAmount),applications=A(p.supplierAdvanceApplications),applied=applications.reduce((sum,app)=>sum+Math.max(0,N(app&&app.amount)),0);
+ const total=N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost),hasNewPayment=Object.prototype.hasOwnProperty.call(p,'supplierPaidAmount'),payment=hasNewPayment?N(p.supplierPaidAmount):N(p.paidAmount),advance=N(p.supplierAdvanceAmount),confirmedLegacyAdvance=!hasNewPayment&&p.supplierAdvanceConfirmed===true?Math.max(0,advance):0,limit=hasNewPayment?N(p.goodsCost):total+confirmedLegacyAdvance,applications=A(p.supplierAdvanceApplications),applied=applications.reduce((sum,app)=>sum+Math.max(0,N(app&&app.amount)),0);
  if(payment<0)issues.push(['high','Negatif tedarik ödeme tutarı: '+(p.supplier||id||i)]);
  if(payment>limit+0.01)issues.push(['high',hasNewPayment?'Üretici ödemesi ham ürün bedelini aşıyor: '+(p.supplier||id||i):'Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor: '+(p.supplier||id||i)]);
  if(advance<0)issues.push(['high','Negatif tedarikçi avansı: '+(p.supplier||id||i)]);

@@ -887,7 +887,9 @@
           </button>
         </div>
 
-                <div id="stockSummaryGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4"></div><div class="mb-4 p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] flex flex-wrap items-center gap-4">
+                <div id="stockSummaryGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4"></div>
+        <div id="productStockSummaryGrid" class="mb-4"></div>
+        <div class="mb-4 p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] flex flex-wrap items-center gap-4">
           <span class="text-xs font-semibold text-[#4b5249]">Stok Alarm Eşikleri:</span>
           <label class="flex items-center gap-2 text-xs text-[#60675e]">
             Ürün (kg)
@@ -2222,6 +2224,20 @@
       renderKpiTrendSparklines();
       const stockSummary=document.getElementById('stockSummaryGrid');
       if(stockSummary){const lotCount=(state.stock||[]).length,stockQty=(state.stock||[]).reduce((sum,item)=>sum+(Number(item.qty)||0),0),avgCost=stockQty>0?rawStockVal/stockQty:0;stockSummary.innerHTML=[['Aktif stok partisi',String(lotCount)],['Toplam fiziksel stok',stockQty.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg'],['Ağırlıklı ortalama maliyet',fmtTRY(avgCost)+' / kg']].map(([label,value])=>'<div class="rounded-xl border border-[#e7e9e1] bg-[#fbfcf9] p-3"><p class="text-[11px] text-[#758071]">'+label+'</p><p class="mt-1 text-base font-semibold text-[#26382b]">'+value+'</p></div>').join('');}
+      const productStockSummary=document.getElementById('productStockSummaryGrid');
+      if(productStockSummary){
+        const groups=new Map();
+        (state.stock||[]).forEach(batch=>{
+          const product=String(batch.category||batch.name||'Belirtilmemiş');
+          const row=groups.get(product)||{qty:0,value:0,lots:0};
+          const qty=Number(batch.qty)||0,cost=Number(batch.cost)||0;
+          row.qty+=qty;row.value+=qty*cost;row.lots+=1;groups.set(product,row);
+        });
+        const rows=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'tr'));
+        productStockSummary.innerHTML=rows.length
+          ? '<div class="overflow-x-auto rounded-xl border border-[#e7e9e1] bg-white"><div class="px-3.5 py-2.5 border-b border-[#edf0ea] text-xs font-semibold text-[#4b5b4d]">Ürün bazında toplam stok · FIFO partileri ayrı korunur</div><table class="w-full text-sm"><thead class="bg-[#f8faf7] text-[11px] text-[#69766d]"><tr><th class="px-3 py-2 text-left">Ürün</th><th class="px-3 py-2 text-right">Parti</th><th class="px-3 py-2 text-right">Toplam stok</th><th class="px-3 py-2 text-right">Ort. maliyet / kg</th><th class="px-3 py-2 text-right">Stok değeri</th></tr></thead><tbody class="divide-y divide-[#edf0ea]">'+rows.map(([product,row])=>'<tr><td class="px-3 py-2.5 font-medium">'+escapeHtml(product)+'</td><td class="px-3 py-2.5 text-right">'+row.lots+'</td><td class="px-3 py-2.5 text-right font-semibold">'+row.qty.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' kg</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.qty>0?row.value/row.qty:0)+'</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.value)+'</td></tr>').join('')+'</tbody></table></div>'
+          : '<div class="rounded-xl border border-dashed border-[#dfe5dc] p-3 text-xs text-[#758071]">Henüz ürün stoğu bulunmuyor.</div>';
+      }
 
       // Calculator fields & output
       const c = state.calc;

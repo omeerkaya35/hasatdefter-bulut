@@ -13,6 +13,7 @@ const firebaseConfig = JSON.parse(read('firebase.json'));
 const worker = read('service-worker.js');
 const logic = read('app-logic.js');
 const analytics = read('analytics-engine.js');
+const productCatalog = read('product-catalog.js');
 const cloud = read('cloud-sync.js');
 
 assert.match(html, /<html lang="tr">/i, 'HTML document must declare Turkish language');
@@ -20,6 +21,7 @@ assert.match(html, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/s
 assert.match(html, /<script src="\.\/cloud-sync\.js"><\/script>/, 'Cloud sync adapter must load');
 assert.match(html, /<script src="\.\/app-logic\.js"><\/script>/, 'app-logic.js must load before app code');
 assert.match(html, /<script src="\.\/analytics-engine\.js"><\/script>/, 'Analytics engine must load before app code');
+assert.match(html, /<script src="\.\/product-catalog\.js"><\/script>/, 'Dynamic product catalog must load before app code');
 assert.match(html, /id="orderForm"/, 'Order form must exist');
 assert.match(html, /id="procForm"/, 'Procurement form must exist');
 assert.match(html, /id="orderPartialPaymentWrap"/, 'Partial payment amount input must be present');
@@ -28,7 +30,8 @@ assert.match(html, /data-order-collected=/, 'Order list must support inline coll
 assert.match(html, /function syncOrderPaymentForm\(\)/, 'Order form must synchronize partial payment amount visibility');
 assert.match(html, /Yerel güvenlik kopyası oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud state must not replace local data if the local safety backup fails');
 assert.match(html, /Bulut geçiş yedeği oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud schema migration must fail closed if its backup cannot be created');
-assert.match(html, /merged\.schemaVersion = 10/, 'Schema 10 procurement batch-code migration must be present');
+assert.match(html, /merged\.schemaVersion = 12/, 'Schema 12 stable product-ID migration must be present');
+assert.match(html, /HasatProductCatalog\.attachProductIds\(merged, merged\.productCatalog\)/, 'Existing operational records must be linked to stable product IDs');
 assert.match(logic, /if \(order && order\.payment === 'Kısmen Ödendi'\)/, 'Collected total must honor partial payment amount');
 
 assert.match(html, /function getSupplierPayable\(record\)/, 'Supplier debt must use a single explicit payment-basis helper');
@@ -50,6 +53,7 @@ inlineScripts.forEach((source, index) => new vm.Script(source, { filename: `inde
 new vm.Script(worker, { filename: 'service-worker.js' });
 new vm.Script(logic, { filename: 'app-logic.js' });
 new vm.Script(analytics, { filename: 'analytics-engine.js' });
+new vm.Script(productCatalog, { filename: 'product-catalog.js' });
 new vm.Script(cloud, { filename: 'cloud-sync.js' });
 
 // Catch duplicate IDs, which can silently bind controls to the wrong element.
@@ -78,6 +82,7 @@ assert.ok(shellMatch, 'Service worker app shell declaration must exist');
 const shellAssets = [...shellMatch[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
 assert.ok(shellAssets.includes('./app-logic.js'), 'App logic must be precached for offline startup');
 assert.ok(shellAssets.includes('./analytics-engine.js'), 'Analytics engine must be precached for offline startup');
+assert.ok(shellAssets.includes('./product-catalog.js'), 'Product catalog must be precached for offline startup');
 assert.ok(shellAssets.includes('./cloud-sync.js'), 'Cloud adapter must be precached for offline startup');
 for (const asset of shellAssets) {
   assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `Missing service worker asset: ${asset}`);
@@ -118,7 +123,7 @@ assert.match(html, /Sonraki Alıma Devredecek Fazla Ödeme \/ Avans/, 'New inten
 assert.match(analytics, /supplierAdvanceAppliedTotal/, 'Analytics must report applied supplier advances separately');
 assert.match(analytics, /advanceUseMap/, 'Analytics must reconcile advance usage against source balances');
 assert.match(analytics, /farklı tedarikçiye mahsup edilmiş/, 'Audit must detect cross-supplier advance applications');
-assert.match(worker, /app-v18/, 'Service worker cache must be bumped for the tablet navigation release');
+assert.match(worker, /app-v19/, 'Service worker cache must be bumped for the tablet navigation release');
 assert.match(html, /Premium Nature/, 'Record-entry forms must use the approved Premium Nature design');
 assert.match(html, /value="Kısmen Ödendi"/, 'Partial payment choice must remain available');
 assert.match(html, /id="orderCollectedAmount"/, 'Partial payment amount must remain available');

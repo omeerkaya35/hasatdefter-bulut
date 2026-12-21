@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const HasatLogic = require('../app-logic.js');
+const HasatProductCatalog = require('../product-catalog.js');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -84,7 +85,7 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
     console, document, window, localStorage, FileReader: MockFileReader,
     prompt: () => promptResponses.length ? promptResponses.shift() : null, confirm: () => true,
     navigator: {}, location: { protocol: 'http:' },
-    tailwind: {}, HasatLogic, structuredClone,
+    tailwind: {}, HasatLogic, HasatProductCatalog, structuredClone,
     setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1,
     URL, Blob: CapturedBlob, Intl, Date: MockDate, Math, Number, String, Array, Object, Map, Set, JSON,
     parseFloat, parseInt, isNaN, Error
@@ -251,6 +252,37 @@ test('procurement unit cost x quantity synchronizes and editing changes one stoc
 });
 
 
+test('schema 12 migration links current records to stable product IDs without changing historic labels or quantities', () => {
+  const harness = createHarness({
+    schemaVersion: 10,
+    oilKgPerLiter: 0.913,
+    procurements: [{ id: 'proc-oil', product: 'Zeytinyağı', qty: 10, goodsCost: 2000 }],
+    stock: [
+      { id: 'stock-oil', procurementId: 'proc-oil', category: 'Zeytinyağı', qty: 7, cost: 200 },
+      { id: 'stock-legacy-fig', category: 'Kuru İncir', qty: 2, cost: 400 }
+    ],
+    orders: [{ id: 'order-1', product: 'Zeytinyağı', qty: 1, lines: [
+      { product: 'Kuru İncir Duble Premium', qty: 0.5, qtyUnit: 'kg' }
+    ], stockMovements: [{ category: 'Zeytinyağı', product: 'Zeytinyağı', stockId: 'stock-oil', qty: 0.913 }] }],
+    consignments: [{ id: 'cons-1', product: 'Ceviz', sentQty: 1 }]
+  });
+  const state = harness.getState();
+  assert.equal(state.schemaVersion, 12);
+  assert.equal(state.productCatalog.length, 4);
+  assert.equal(state.productCatalog.find(x => x.id === 'prd_oil').saleToStockFactor, 0.913);
+  assert.equal(state.procurements[0].productId, 'prd_oil');
+  assert.equal(state.stock[0].productId, 'prd_oil');
+  assert.equal(state.stock[1].productId, undefined, 'ambiguous legacy fig stock is not force-assigned');
+  assert.equal(state.orders[0].productId, 'prd_oil');
+  assert.equal(state.orders[0].lines[0].productId, 'prd_fig_duble');
+  assert.equal(state.orders[0].lines[0].product, 'Kuru İncir Duble Premium');
+  assert.equal(state.orders[0].stockMovements[0].productId, 'prd_oil');
+  assert.equal(state.consignments[0].productId, 'prd_walnut');
+  assert.equal(state.stock[0].qty, 7);
+  assert.equal(state.procurements[0].goodsCost, 2000);
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v12'));
+});
+
 test('tedarik kodları ürün ailesine göre kalıcı olarak dönüştürülür ve stok hareketleri eşleştirilir', () => {
   const harness = createHarness({
     schemaVersion: 9,
@@ -272,7 +304,7 @@ test('tedarik kodları ürün ailesine göre kalıcı olarak dönüştürülür 
     ] }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 10);
+  assert.equal(state.schemaVersion, 12);
   assert.deepEqual(
     state.procurements.map(item => [item.product, item.batchCode]),
     [['Kuru İncir Duble Premium', 'İNC01'], ['Zeytinyağı', 'ZY01'],
@@ -282,7 +314,7 @@ test('tedarik kodları ürün ailesine göre kalıcı olarak dönüştürülür 
   assert.equal(state.stock.find(item => item.id === 'stock-fig-a3').batchCode, 'İNC02');
   assert.equal(state.orders[0].stockMovements[0].batchCode, 'ZY01');
   assert.equal(state.orders[0].stockMovements[1].batchCode, 'İNC02');
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v10'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v12'));
 });
 
 test('schema 10 migration repairs procurement links from a unique FIFO batch owner without changing quantities', () => {
@@ -917,7 +949,7 @@ test('consignment return restores only the unsold source FIFO batch after record
 
 test('future-schema local payload is preserved and all writes remain locked', () => {
   const futureState = {
-    schemaVersion: 11,
+    schemaVersion: 13,
     stock: [{ id: 'future-stock', category: 'Zeytinyağı', qty: 12, cost: 200 }],
     orders: [], procurements: [], customers: [],
     futureFeatureData: { important: true }
@@ -930,15 +962,15 @@ test('future-schema local payload is preserved and all writes remain locked', ()
   harness.el('taskForm').handlers.submit({ preventDefault() {}, target: harness.el('taskForm') });
 
   assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), original);
-  assert.equal(harness.getState().schemaVersion, 11);
+  assert.equal(harness.getState().schemaVersion, 13);
 });
 
 test('future-schema wrapped backup is rejected without replacing current data', () => {
   const existing = { schemaVersion: 9, stock: [{ id: 'current', category: 'Zeytinyağı', qty: 3, cost: 200 }], orders: [], procurements: [], customers: [] };
   const harness = createHarness(existing);
   const futureBackup = {
-    format: 'HasatDefterBackup', schemaVersion: 11,
-    state: { schemaVersion: 11, stock: [], orders: [], procurements: [], customers: [], futureFeatureData: { retained: true } }
+    format: 'HasatDefterBackup', schemaVersion: 13,
+    state: { schemaVersion: 13, stock: [], orders: [], procurements: [], customers: [], futureFeatureData: { retained: true } }
   };
   harness.el('importJsonInput').files = [{ content: JSON.stringify(futureBackup) }];
   harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
@@ -966,7 +998,7 @@ test('JSON backup metadata matches the embedded normalized state schema version'
   const backup = JSON.parse(await blobs[0].text());
   assert.equal(backup.format, 'HasatDefterBackup');
   assert.equal(backup.schemaVersion, backup.state.schemaVersion);
-  assert.equal(backup.schemaVersion, 10);
+  assert.equal(backup.schemaVersion, 12);
 });
 
 test('order list and customer analytics filters and sort controls work independently', () => {

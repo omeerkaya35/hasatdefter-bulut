@@ -144,6 +144,24 @@ test('invalid unit, factor, step and package definitions are rejected rather tha
 });
 
 
+test('bulk sale pricing requires a positive threshold and oil keeps its legacy 3 litre threshold', () => {
+  const oil = seeded().find(item => item.id === 'prd_oil');
+  assert.equal(oil.bulkPriceThreshold, 3);
+  const rows = Catalog.createProduct(seeded(), {
+    id: 'prd_honey', name: 'Çam Balı', family: 'honey',
+    purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+    price: 300, bulkPrice: 270, bulkPriceThreshold: 5
+  });
+  const honey = Catalog.findProduct(rows, 'prd_honey');
+  assert.equal(honey.bulkPrice, 270);
+  assert.equal(honey.bulkPriceThreshold, 5);
+  assert.throws(() => Catalog.createProduct(seeded(), {
+    id: 'prd_bad_bulk', name: 'Eşik Hatası',
+    purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+    price: 300, bulkPrice: 270, bulkPriceThreshold: 0
+  }), /eşik/);
+});
+
 test('catalog rejects non-finite prices and packaging costs', () => {
   assert.throws(() => Catalog.normalizeProduct({
     id: 'bad-price', name: 'Bozuk Fiyat', price: Infinity,

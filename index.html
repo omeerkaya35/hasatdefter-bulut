@@ -3463,14 +3463,18 @@
         if (!batch) continue;
         const batchCategory = String(batch.category || '').trim();
         const movementProduct = String(movement.product || movement.category || '').trim();
-        const categoryMatches = batchCategory && movementProduct && (
+        const stableIdMatches = movement.productId && batch.productId
+          ? String(movement.productId) === String(batch.productId) : false;
+        if (movement.productId && batch.productId && !stableIdMatches) return false;
+        const categoryMatches = stableIdMatches || (batchCategory && movementProduct && (
           batchCategory === movementProduct ||
-          HasatLogic.stockMatches([batch], movementProduct).length > 0 ||
+          HasatLogic.stockMatches([batch], productStockReference(movement.productId || movementProduct)).length > 0 ||
           HasatLogic.stockMatches([{
+            productId: movement.productId || null,
             category: movementProduct,
             name: movement.batchName || movement.name || movementProduct
-          }], batchCategory).length > 0
-        );
+          }], productStockReference(batch.productId || batchCategory)).length > 0
+        ));
         if (!categoryMatches) return false;
         // A movement with a recorded procurement identity must still point to
         // that exact source batch owner. Missing/changed ownership is not inferred.
@@ -3482,6 +3486,7 @@
         if (!batch) {
           batch = {
             id: movement.stockId,
+            productId: movement.productId || null,
             name: movement.batchName || movement.name || movement.category,
             category: movement.product || movement.category,
             qty: 0,
@@ -3569,12 +3574,15 @@
         }
         const lines = orderLinesOf(order);
         const stockNeeds = new Map();
+        const stockLabels = new Map();
         const packageNeeds = new Map();
         for (const line of lines) {
           const product = line.product || order.product;
+          const definition = productCatalogEntry(line.productId || product, { includeArchived: true });
+          const productKey = definition ? definition.id : getStockCategory(product);
           const stockQty = orderLineStockQty(line);
-          const category = getStockCategory(product);
-          stockNeeds.set(category, (stockNeeds.get(category) || 0) + stockQty);
+          stockNeeds.set(productKey, (stockNeeds.get(productKey) || 0) + stockQty);
+          stockLabels.set(productKey, definition ? definition.name : product);
           const pkg = calcOrderPkgCost(product, line.qty, line.pkg);
           if (pkg.packageKey && pkg.count > 0 && !HasatLogic.isReturnableContainer(pkg.packageKey)) {
             packageNeeds.set(pkg.packageKey, (packageNeeds.get(pkg.packageKey) || 0) + pkg.count);
@@ -3592,13 +3600,19 @@
             }
             const batch = state.stock.find(item => item.id === movement.stockId);
             const source = batch || {
+              productId: movement.productId || null,
               category: movement.category || movement.product,
               name: movement.batchName || movement.name || movement.category || movement.product
             };
-            const explicitProduct = String(movement.product || '').trim();
-            const candidates = [...stockNeeds.keys()].filter(product => {
-              if (explicitProduct && explicitProduct !== product) return false;
-              return HasatLogic.stockMatches([source], product).length > 0;
+            const movementProductId = String(movement.productId || source.productId || '').trim();
+            const explicitProduct = String(movement.product || movement.category || '').trim();
+            const candidates = [...stockNeeds.keys()].filter(productKey => {
+              if (movementProductId && movementProductId !== productKey) return false;
+              if (!movementProductId && explicitProduct) {
+                const explicitDefinition = productCatalogEntry(explicitProduct, { includeArchived: true });
+                if (explicitDefinition ? explicitDefinition.id !== productKey : explicitProduct !== productKey) return false;
+              }
+              return HasatLogic.stockMatches([source], productStockReference(productKey)).length > 0;
             });
             if (candidates.length !== 1) {
               showToast('Sipariş FIFO hareketi ürün kalemleriyle kesin eşleşmiyor. Stok güvenliği için geri alma durduruldu.');
@@ -3619,10 +3633,11 @@
         }
 
         if (sign < 0) {
-          for (const [category, required] of stockNeeds) {
-            const available = getStockMatches(category).reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0);
+          for (const [productKey, required] of stockNeeds) {
+            const available = getStockMatches(productKey).reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0);
             if (available + 0.000001 < required) {
-              showToast(`${category} stoğu yetersiz (${available.toFixed(2)} kg / ${required.toFixed(2)} kg). Teslim kaydedilmedi.`);
+              const category = stockLabels.get(productKey) || productKey;
+              showToast(category + ' stoğu yetersiz (' + available.toFixed(2) + ' stok birimi / ' + required.toFixed(2) + ' stok birimi). Teslim kaydedilmedi.');
               rollback();
               return false;
             }
@@ -3647,9 +3662,11 @@
           const movements = [];
           for (const line of lines) {
             const product = line.product || order.product;
+            const definition = productCatalogEntry(line.productId || product, { includeArchived: true });
+            const productKey = definition ? definition.id : product;
             const stockQty = orderLineStockQty(line);
-            if (stockQty > 0 && !applyFifoStockDelta(product, stockQty, sign, sign < 0 ? movements : undefined)) {
-              showToast(`${product} stok hareketi uygulanamadı.`);
+            if (stockQty > 0 && !applyFifoStockDelta(productKey, stockQty, sign, sign < 0 ? movements : undefined)) {
+              showToast((definition ? definition.name : product) + ' stok hareketi uygulanamadı.');
               rollback();
               return false;
             }

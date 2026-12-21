@@ -53,7 +53,9 @@
         capacity: Number(x && x.capacity),
         unit: clean(x && x.unit || saleUnit),
         cost: packageCost,
-        active: !x || x.active !== false
+        active: !x || x.active !== false,
+        isPackaging: !(x && x.isPackaging === false) && clean(x && x.name) !== 'Ambalajsız',
+        returnable: !!(x && x.returnable)
       };
       if (!item.id || !item.name || !Number.isFinite(item.capacity) || item.capacity <= 0 || !validUnit(item.unit) || !Number.isFinite(item.cost) || item.cost < 0) {
         throw new Error('Ürün ambalaj tanımı geçersiz; kimlik, ad, kapasite ve birim kontrol edilmelidir.');
@@ -194,6 +196,24 @@
         (Array.isArray(p.aliases) && p.aliases.some(a => a.toLocaleLowerCase('tr-TR') === key)))) || null;
   }
 
+  function findPackage(product, packageName, options) {
+    const p = normalizeProduct(product);
+    const name = clean(packageName);
+    const includeInactive = !options || options.includeInactive !== false;
+    return p.packages.find(item => item.name === name && (includeInactive || item.active)) || null;
+  }
+
+  function packageCount(packageDefinition, quantity) {
+    const qty = Number(quantity);
+    if (!Number.isFinite(qty) || qty <= 0 || !packageDefinition ||
+        packageDefinition.isPackaging === false) return 0;
+    const capacity = Number(packageDefinition.capacity);
+    if (!Number.isFinite(capacity) || capacity <= 0) {
+      throw new Error('Ambalaj kapasitesi geçersiz; adet hesaplanamadı.');
+    }
+    return Math.ceil((qty / capacity) - 0.0000001);
+  }
+
   function toStockQuantity(product, quantity, source) {
     const p = normalizeProduct(product);
     const qty = Number(quantity);
@@ -273,6 +293,7 @@
 
   return Object.freeze({
     LEGACY_PRODUCTS, normalizeProduct, seedCatalog, validateCatalog, createProduct,
-    renameProduct, updateProduct, archiveProduct, findProduct, toStockQuantity, attachProductIds
+    renameProduct, updateProduct, archiveProduct, findProduct, findPackage,
+    packageCount, toStockQuantity, attachProductIds
   });
 });

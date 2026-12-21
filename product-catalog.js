@@ -33,17 +33,29 @@
       throw new Error('Alış ve satış stok dönüşüm katsayıları sıfırdan büyük olmalıdır.');
     }
     if (!Number.isFinite(quantityStep) || quantityStep <= 0) throw new Error('Miktar adımı sıfırdan büyük olmalıdır.');
-    const aliases = [...new Set((Array.isArray(p.aliases) ? p.aliases : []).map(clean).filter(x => x && x !== name))];
+    const aliases = [];
+    const aliasKeys = new Set([name.toLocaleLowerCase('tr-TR')]);
+    for (const rawAlias of (Array.isArray(p.aliases) ? p.aliases : [])) {
+      const alias = clean(rawAlias);
+      const key = alias.toLocaleLowerCase('tr-TR');
+      if (alias && !aliasKeys.has(key)) { aliases.push(alias); aliasKeys.add(key); }
+    }
+    const price = Number(p.price === undefined ? 0 : p.price);
+    const bulkPrice = Number(p.bulkPrice === undefined ? 0 : p.bulkPrice);
+    if (![price, bulkPrice].every(x => Number.isFinite(x) && x >= 0)) {
+      throw new Error('Ürün satış fiyatları sıfır veya pozitif, geçerli sayılar olmalıdır.');
+    }
     const packages = (Array.isArray(p.packages) ? p.packages : []).map(x => {
+      const packageCost = Number(x && x.cost === undefined ? 0 : x && x.cost);
       const item = {
         id: clean(x && x.id),
         name: clean(x && x.name),
         capacity: Number(x && x.capacity),
         unit: clean(x && x.unit || saleUnit),
-        cost: Math.max(0, Number(x && x.cost) || 0),
+        cost: packageCost,
         active: !x || x.active !== false
       };
-      if (!item.id || !item.name || !Number.isFinite(item.capacity) || item.capacity <= 0 || !validUnit(item.unit)) {
+      if (!item.id || !item.name || !Number.isFinite(item.capacity) || item.capacity <= 0 || !validUnit(item.unit) || !Number.isFinite(item.cost) || item.cost < 0) {
         throw new Error('Ürün ambalaj tanımı geçersiz; kimlik, ad, kapasite ve birim kontrol edilmelidir.');
       }
       return item;
@@ -63,8 +75,8 @@
       purchaseToStockFactor: round(purchaseToStockFactor),
       saleToStockFactor: round(saleToStockFactor),
       quantityStep: round(quantityStep),
-      price: Math.max(0, Number(p.price) || 0),
-      bulkPrice: Math.max(0, Number(p.bulkPrice) || 0),
+      price,
+      bulkPrice,
       batchPrefix: clean(p.batchPrefix || 'PRD').toLocaleUpperCase('tr-TR'),
       active: p.active !== false, legacy: p.legacy === true, aliases, packages,
       createdAt: p.createdAt || null, updatedAt: p.updatedAt || null,

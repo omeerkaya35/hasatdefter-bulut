@@ -1,0 +1,144 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Catalog = require('../product-catalog.js');
+
+function seeded(overrides = {}) {
+  return Catalog.seedCatalog([], {
+    oilKgPerLiter: overrides.oilKgPerLiter || 0.913,
+    listPrices: {
+      Zeytinyağı: 425,
+      ZeytinyağıBulk: 400,
+      'Kuru İncir Duble Premium': 890,
+      'Kuru İncir A3': 620,
+      Ceviz: 690
+    }
+  });
+}
+
+test('legacy product records receive stable IDs and preserve current app prices', () => {
+  const rows = seeded();
+  assert.deepEqual(rows.map(x => x.id), ['prd_oil', 'prd_fig_duble', 'prd_fig_a3', 'prd_walnut']);
+  assert.equal(rows.find(x => x.id === 'prd_oil').saleToStockFactor, 0.913);
+  assert.equal(rows.find(x => x.id === 'prd_oil').price, 425);
+  assert.equal(rows.find(x => x.id === 'prd_oil').bulkPrice, 400);
+});
+
+test('purchase and sale conversion factors are independent', () => {
+  const oil = seeded().find(x => x.id === 'prd_oil');
+  assert.equal(Catalog.toStockQuantity(oil, 10, 'purchase'), 10);
+  assert.equal(Catalog.toStockQuantity(oil, 10, 'sale'), 9.13);
+  assert.equal(Catalog.toStockQuantity(oil, 10, 'stock'), 10);
+  assert.throws(() => Catalog.toStockQuantity(oil, 10, 'unknown'), /dönüşüm yönü/);
+});
+
+test('renaming a product retains its immutable ID and previous names as aliases', () => {
+  const before = seeded();
+  const after = Catalog.renameProduct(before, 'prd_fig_duble', 'Kuru İncir Seçkin');
+  const renamed = Catalog.findProduct(after, 'prd_fig_duble');
+  assert.equal(renamed.name, 'Kuru İncir Seçkin');
+  assert.equal(renamed.id, 'prd_fig_duble');
+  assert.ok(renamed.aliases.includes('Kuru İncir Duble Premium'));
+  assert.ok(renamed.aliases.includes('Kuru İncir Duble'));
+  assert.equal(Catalog.findProduct(after, 'Kuru İncir Duble Premium').id, 'prd_fig_duble');
+});
+
+test('updating product name also retains the historical name', () => {
+  const after = Catalog.updateProduct(seeded(), 'prd_walnut', { name: 'Ceviz İçi' });
+  assert.equal(Catalog.findProduct(after, 'Ceviz').id, 'prd_walnut');
+  assert.equal(Catalog.findProduct(after, 'prd_walnut').name, 'Ceviz İçi');
+});
+
+test('new custom products can define units, conversion rules, price, batch prefix and package rules', () => {
+  const after = Catalog.createProduct(seeded(), {
+    id: 'prd_honey',
+    name: 'Çam Balı',
+    family: 'honey',
+    purchaseUnit: 'kg',
+    saleUnit: 'adet',
+    stockUnit: 'kg',
+    purchaseToStockFactor: 1,
+    saleToStockFactor: 0.75,
+    quantityStep: 1,
+    price: 310,
+    batchPrefix: 'BAL',
+    packages: [{ id: 'jar-750', name: '750 g Kavanoz', capacity: 0.75, unit: 'kg', cost: 12 }]
+  });
+  const honey = Catalog.findProduct(after, 'prd_honey');
+  assert.equal(Catalog.toStockQuantity(honey, 4, 'sale'), 3);
+  assert.equal(honey.packages[0].capacity, 0.75);
+  assert.equal(honey.packages[0].cost, 12);
+});
+
+test('catalog rejects duplicate IDs, active names, and ambiguous aliases', () => {
+  const rows = seeded();
+  assert.throws(() => Catalog.createProduct(rows, {
+    id: 'prd_oil', name: 'Yeni Yağ', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+    purchaseToStockFactor: 1, saleToStockFactor: 1
+  }), /kimliği/);
+  assert.throws(() => Catalog.createProduct(rows, {
+    id: 'prd_other', name: 'Ceviz', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+    purchaseToStockFactor: 1, saleToStockFactor: 1
+  }), /isim/);
+  assert.throws(() => Catalog.createProduct(rows, {
+    id: 'prd_other', name: 'Yeni Ürün', aliases: ['Ceviz'],
+    purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg', purchaseToStockFactor: 1, saleToStockFactor: 1
+  }), /eski adı/);
+});
+
+test('product ID cannot be changed and archived products are not selected by default', () => {
+  const rows = seeded();
+  assert.throws(() => Catalog.updateProduct(rows, 'prd_oil', { id: 'prd_changed' }), /değiştirilemez/);
+  const archived = Catalog.archiveProduct(rows, 'prd_walnut');
+  assert.equal(Catalog.findProduct(archived, 'Ceviz'), null);
+  assert.equal(Catalog.findProduct(archived, 'prd_walnut'), null);
+  assert.equal(Catalog.findProduct(archived, 'prd_walnut', { includeArchived: true }).active, false);
+});
+
+test('legacy records are linked to stable product IDs without rewriting historical names', () => {
+  const state = {
+    stock: [{ id: 's1', category: 'Zeytinyağı' }, { id: 's2', category: 'Kuru İncir' }],
+    procurements: [{ id: 'p1', product: 'Kuru İncir A3' }],
+    orders: [{ id: 'o1', product: 'Zeytinyağı', lines: [
+      { product: 'Kuru İncir Duble Premium' },
+      { product: 'Kuru İncir' }
+    ], stockMovements: [{ category: 'Ceviz' }] }],
+    consignments: [{ id: 'c1', product: 'Ceviz' }],
+    wasteLogs: [{ id: 'w1', product: 'Zeytinyağı' }],
+    reminders: [{ id: 'r1', product: 'Kuru İncir A3' }]
+  };
+  const originalName = state.orders[0].lines[0].product;
+  Catalog.attachProductIds(state, seeded());
+  assert.equal(state.stock[0].productId, 'prd_oil');
+  assert.equal(state.stock[1].productId, undefined, 'ambiguous legacy fig stock must not be assigned to a single grade');
+  assert.equal(state.procurements[0].productId, 'prd_fig_a3');
+  assert.equal(state.orders[0].productId, 'prd_oil');
+  assert.equal(state.orders[0].lines[0].productId, 'prd_fig_duble');
+  assert.equal(state.orders[0].lines[1].productId, undefined);
+  assert.equal(state.orders[0].stockMovements[0].productId, 'prd_walnut');
+  assert.equal(state.consignments[0].productId, 'prd_walnut');
+  assert.equal(state.wasteLogs[0].productId, 'prd_oil');
+  assert.equal(state.reminders[0].productId, 'prd_fig_a3');
+  assert.equal(state.orders[0].lines[0].product, originalName);
+});
+
+test('invalid unit, factor, step and package definitions are rejected rather than silently repaired', () => {
+  assert.throws(() => Catalog.normalizeProduct({
+    id: 'bad', name: 'Hatalı', purchaseUnit: 'invalid', saleUnit: 'kg', stockUnit: 'kg',
+    purchaseToStockFactor: 1, saleToStockFactor: 1
+  }), /birimi/);
+  assert.throws(() => Catalog.normalizeProduct({
+    id: 'bad', name: 'Hatalı', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+    purchaseToStockFactor: 0, saleToStockFactor: 1
+  }), /katsayıları/);
+  assert.throws(() => Catalog.normalizeProduct({
+    id: 'bad', name: 'Hatalı', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+    purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 0
+  }), /adımı/);
+  assert.throws(() => Catalog.normalizeProduct({
+    id: 'bad', name: 'Hatalı', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+    purchaseToStockFactor: 1, saleToStockFactor: 1,
+    packages: [{ id: 'x', name: 'Kutu', capacity: 1, unit: 'invalid' }]
+  }), /ambalaj/);
+});

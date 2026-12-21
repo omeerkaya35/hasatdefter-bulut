@@ -2211,7 +2211,12 @@
       }));
     }
 
-    function productPackageDefinition(value, label) {
+    function productPackageDefinition(value, label, options) {
+      const product = productCatalogEntry(value, { includeArchived: true });
+      if (options && options.includeInactive === true && product) {
+        const historical = (product.packages || []).find(item => item && item.name === String(label || ''));
+        if (historical) return { ...historical, saleUnit: product.saleUnit };
+      }
       return productPackageDefinitions(value).find(item => item.name === String(label || '')) || null;
     }
 
@@ -3361,15 +3366,22 @@
       for (const line of orderLinesOf(order)) {
         const product = line.product || order.product;
         const packageLabel = String(line.pkg || '');
-        const packageDefinition = productPackageDefinition(line.productId || product, packageLabel);
-        const isReturnable = packageDefinition
-          ? (packageDefinition.returnable === true || HasatLogic.isReturnableContainer(packageLabel))
-          : HasatLogic.isReturnableContainer(packageLabel);
+        const packageDefinition = productPackageDefinition(
+          line.productId || product, packageLabel, { includeInactive: true }
+        );
+        const isReturnable = line.packageReturnableSnapshot === true ||
+          !!(packageDefinition && packageDefinition.returnable) ||
+          HasatLogic.isReturnableContainer(packageLabel);
         if (!isReturnable) continue;
+        if (!packageDefinition && line.packageReturnableSnapshot === true) return null;
         const count = packageDefinition
-          ? HasatProductCatalog.packageCount(packageDefinition, Number(line.qty) || 0)
+          ? HasatProductCatalog.packageCount(
+            packageDefinition, Number(line.qty) || 0,
+            line.saleUnitSnapshot || line.qtyUnit || packageDefinition.saleUnit
+          )
           : HasatLogic.getPackageCount(product, Number(line.qty) || 0, packageLabel);
-        if (count > 0) requirements[packageLabel] = (requirements[packageLabel] || 0) + count;
+        if (count <= 0) return null;
+        requirements[packageLabel] = (requirements[packageLabel] || 0) + count;
       }
       return requirements;
     }
@@ -3386,6 +3398,10 @@
 
     function assignReturnableContainersForOrder(order) {
       const requirements = returnableContainerRequirements(order);
+      if (!requirements) {
+        showToast('İade edilebilir ambalajın ürün tanımı veya kapasitesi çözümlenemedi. Sipariş varlık hareketi güvenlik nedeniyle durduruldu.');
+        return false;
+      }
       const assets = state.returnableContainerAssets || (state.returnableContainerAssets = []);
       for (const [packageLabel, required] of Object.entries(requirements)) {
         const assigned = assets.filter(asset => asset.package === packageLabel &&
@@ -3668,7 +3684,17 @@
           stockNeeds.set(productKey, (stockNeeds.get(productKey) || 0) + stockQty);
           stockLabels.set(productKey, definition ? definition.name : product);
           const pkg = calcOrderPkgCost(product, line.qty, line.pkg);
-          if (pkg.packageKey && pkg.count > 0 && !HasatLogic.isReturnableContainer(pkg.packageKey)) {
+          const packageDefinition = productPackageDefinition(
+            line.productId || product, pkg.packageKey, { includeInactive: true }
+          );
+          const isReturnable = line.packageReturnableSnapshot === true ||
+            !!(packageDefinition && packageDefinition.returnable) ||
+            HasatLogic.isReturnableContainer(pkg.packageKey);
+          const isPackaging = line.packageIsPackagingSnapshot === undefined
+            ? !!pkg.packageKey && pkg.packageKey !== 'Ambalajsız' &&
+              !(packageDefinition && packageDefinition.isPackaging === false)
+            : line.packageIsPackagingSnapshot === true;
+          if (pkg.packageKey && pkg.count > 0 && isPackaging && !isReturnable) {
             packageNeeds.set(pkg.packageKey, (packageNeeds.get(pkg.packageKey) || 0) + pkg.count);
           }
         }

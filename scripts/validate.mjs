@@ -24,6 +24,9 @@ assert.match(html, /<script src="\.\/analytics-engine\.js"><\/script>/, 'Analyti
 assert.match(html, /<script src="\.\/product-catalog\.js"><\/script>/, 'Dynamic product catalog must load before app code');
 assert.match(html, /id="orderForm"/, 'Order form must exist');
 assert.match(html, /id="procForm"/, 'Procurement form must exist');
+assert.match(html, /id="analyticsTrendGranularity"/, 'Analytics trend must expose daily, weekly and monthly views');
+assert.match(html, /data-analytics-audit-index/, 'Audit findings must be individually actionable');
+assert.match(analytics, /function aggregateTrend\(/, 'Analytics engine must provide tested calendar-bucket aggregation');
 assert.match(html, /id="orderPartialPaymentWrap"/, 'Partial payment amount input must be present');
 assert.match(html, /option value="Kısmen Ödendi"/, 'Partial payment status must be available');
 assert.match(html, /data-order-collected=/, 'Order list must support inline collected amount updates');

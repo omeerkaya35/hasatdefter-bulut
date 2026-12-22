@@ -160,3 +160,15 @@ test('tasarım sistemi dosyası yüklenir, önbelleğe alınır ve masaüstü me
   // Header'daki backdrop-filter, fixed konumlu menüyü 50px'lik kutuya hapsediyordu.
   assert.match(css, /@media \(min-width: 1367px\)[\s\S]*?header \{[^}]*backdrop-filter: none/);
 });
+
+test('tüm sekme panelleri <main> içinde yer alır (dışarıda kalan paneller masaüstü menünün altında kalıyordu)', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const mainStart = html.indexOf('<main');
+  const mainEnd = html.indexOf('</main>');
+  assert.ok(mainStart > 0 && mainEnd > mainStart);
+  const panels = [...html.matchAll(/<section id="(panel-[a-z-]+)"/g)];
+  assert.ok(panels.length >= 13, 'beklenen panel sayısı');
+  for (const match of panels) {
+    assert.ok(match.index > mainStart && match.index < mainEnd, `${match[1]} <main> dışında kalmış`);
+  }
+});

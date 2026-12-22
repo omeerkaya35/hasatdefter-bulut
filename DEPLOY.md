@@ -1,4 +1,4 @@
-# HasatDefter 4.2 — yayın ve bulut kurulumu
+# HasatDefter 4.3 — yayın ve bulut kurulumu
 
 ## Mevcut kurulum
 
@@ -9,11 +9,13 @@ Bu depo `hasatdefter` Firebase Hosting projesine ve `bvtkjagpblurhkzqyevj` Supab
 Node.js 22 ile proje klasöründe:
 
 ```bash
+npm ci --ignore-scripts
+npm run build
 node scripts/validate.mjs
 node --test tests/*.test.cjs
 ```
 
-İki komut da başarılı olmadan yayına almayın.
+Komutların tümü başarılı olmadan yayına almayın.
 
 ## GitHub Actions ile yayın
 
@@ -49,5 +51,5 @@ Aşağıdakiler kod ile değil, GitHub ve Supabase panellerinden yapılır; her 
 - Supabase Auth: yeni kullanıcı kaydını (signup) panelden kapatın. Uygulamadaki kayıt formunun kapalı olması tek başına yeterli değildir; publishable anahtar herkese açıktır.
 - Supabase Auth: sızdırılmış parola korumasını (planınız destekliyorsa) açın.
 - Supabase şeması: tablolar, RLS politikaları ve `save_hasat_state` fonksiyonu `supabase/migrations/` altında SQL olarak tutulmalıdır (henüz depoda yok).
-- Tarayıcı konsolunda `Content-Security-Policy-Report-Only` ihlal uyarısı görmüyorsanız, `firebase.json` içindeki başlık adını `Content-Security-Policy` yapabilirsiniz. Önce ihlalleri izleyin; Tailwind CDN `unsafe-eval` gerektirdiği sürece bu politika sıkı değildir.
+- `Content-Security-Policy` zorunlu kipte çalışır ve satır içi betikleri SHA-256 özetiyle tanır. `index.html` değiştiyse yayından önce `npm run build` çalıştırın; aksi halde tarayıcı betiği engeller.
 - Uygulama kabuğunu değiştirdiğinizde `service-worker.js` içindeki `app-vN` sürüm numarasını artırın.

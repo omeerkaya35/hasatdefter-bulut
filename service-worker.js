@@ -1,11 +1,22 @@
 'use strict';
 
 const CACHE_PREFIX = 'hasatdefter-';
-const CACHE_NAME = `${CACHE_PREFIX}app-v22`;
+const CACHE_NAME = `${CACHE_PREFIX}app-v23`;
 const APP_SHELL = [
   './',
   './index.html',
   './design-system.css',
+  './vendor/tailwind.css',
+  './vendor/fonts.css',
+  './vendor/chart.umd.js',
+  './vendor/supabase.js',
+  './vendor/icons.js',
+  './vendor/fonts/dm-mono-latin-400-normal.woff2',
+  './vendor/fonts/dm-mono-latin-ext-400-normal.woff2',
+  './vendor/fonts/fraunces-latin-ext-opsz-normal.woff2',
+  './vendor/fonts/fraunces-latin-opsz-normal.woff2',
+  './vendor/fonts/inter-latin-ext-wght-normal.woff2',
+  './vendor/fonts/inter-latin-wght-normal.woff2',
   './app-logic.js',
   './product-catalog.js',
   './analytics-engine.js',
@@ -15,14 +26,6 @@ const APP_SHELL = [
   './icon-192.png',
   './icon-512.png'
 ];
-const RUNTIME_ASSET_HOSTS = new Set([
-  'cdn.tailwindcss.com',
-  'cdn.jsdelivr.net',
-  'unpkg.com',
-  'fonts.googleapis.com',
-  'fonts.gstatic.com'
-]);
-
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -48,12 +51,11 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  const isSameOrigin = url.origin === self.location.origin;
-  const isAllowedRuntimeAsset = RUNTIME_ASSET_HOSTS.has(url.hostname);
-  if (!isSameOrigin && !isAllowedRuntimeAsset) return;
+  // Only the app's own files are cached; Supabase traffic always goes straight to the network.
+  if (url.origin !== self.location.origin) return;
 
   // Keep the app document current when online; use the last good copy offline.
-  if (isSameOrigin && (request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/'))) {
+  if (request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {
     event.respondWith(
       fetch(request)
         .then(response => {
@@ -68,8 +70,8 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // JavaScript must be fresh online so stock/accounting fixes are not masked by an older cached bundle.
-  if (isSameOrigin && /\.js$/i.test(url.pathname)) {
+  // Scripts and styles must be fresh online so fixes are not masked by an older cached bundle.
+  if (/\.(?:js|css)$/i.test(url.pathname)) {
     event.respondWith(
       fetch(request)
         .then(response => {
@@ -84,12 +86,12 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Cache the same-origin shell and approved CDN assets after their first successful load.
+  // Icons and fonts change rarely: serve them from the cache first.
   event.respondWith(
     caches.match(request).then(cached => {
       if (cached) return cached;
       return fetch(request).then(response => {
-        if (response && (response.ok || response.type === 'opaque')) {
+        if (response && response.ok) {
           const copy = response.clone();
           return caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).then(() => response);
         }

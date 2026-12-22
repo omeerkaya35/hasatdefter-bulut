@@ -1,4 +1,4 @@
-# HasatDefter 4.2 — Bulut senkronizasyonlu sürüm
+# HasatDefter 4.3 — Bulut senkronizasyonlu sürüm
 
 HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, ambalaj ve kârlılık takibi yapan tek sayfalı bir web uygulamasıdır. Uygulama yerel çalışmayı sürdürür; HasatDefter hesabıyla giriş yapıldığında veriler Supabase üzerinde kullanıcıya özel olarak saklanır ve diğer cihazlarla canlı eşitlenir.
 
@@ -11,7 +11,8 @@ HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, am
 - Kuru incirde 500 g, 1 kg ve 2 kg sızdırmaz kaplar bulunur.
 - Sipariş ödeme durumu `Ödendi` / `Ödenmedi` / `Kısmen Ödendi` olarak izlenir; kısmi tahsilat tutarı ayrıca saklanır.
 - Tedarikçi ödemelerinde yeni kayıtlar ham ürün bedeline yapılan ödemeyi `supplierPaidAmount` alanında izler. Nakliye ve ambalaj giderleri üretici borcuna dahil edilmez. Eski kayıtların ödeme dağılımı teyit edilmediğinden kalan bakiyeleri ayrı gösterilir.
-- Her yeni sipariş tek ürün içindir. Önceki sürümden kalan çok ürünlü siparişler geçmiş kayıt olarak korunur.
+- Bir sipariş birden çok ürün ve ambalaj kalemi içerebilir. Aynı müşterinin 3 gün içindeki siparişleri kalemleri korunarak birleştirilir.
+- Ekranda sayı, yüzde ve tarihler Türkçe yazılır (`%28,6`, `210,4 kg`, `10.12.2026`); kayıtlarda ISO tarih ve ondalık nokta kullanılır.
 
 ## Bulut senkronizasyonu
 
@@ -39,6 +40,17 @@ python -m http.server 8000
 ```
 
 Tarayıcıda `http://localhost:8000` adresini açın. Bulut hesabı için internet bağlantısı gerekir; uygulamanın yerel özellikleri çevrimdışı çalışır.
+
+## Derleme
+
+Uygulama çalışırken dış CDN kullanmaz. Grafik, simge, Supabase istemcisi, yazı tipleri ve Tailwind sınıfları `vendor/` altında sürüm sabitlenmiş olarak tutulur. `index.html` içinde betik, simge veya Tailwind sınıfı değiştiğinde:
+
+```bash
+npm ci --ignore-scripts
+npm run build
+```
+
+Bu komut `vendor/` dosyalarını ve `firebase.json` içindeki Content-Security-Policy özetlerini yeniler. Unutulursa `validate.mjs` hata verir.
 
 ## Test ve doğrulama
 

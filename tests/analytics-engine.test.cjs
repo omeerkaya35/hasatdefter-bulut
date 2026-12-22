@@ -417,7 +417,7 @@ test('collection-rate intent returns the ratio and its underlying numerator and 
  ],stock:[],procurements:[]};
  const result=Analytics.answer('Tahsilat oranım yüzde kaç?',state);
  assert.equal(result.intent,'collection_rate');
- assert.equal(result.value,'%50.0');
+ assert.equal(result.value,'%50,0');
  assert.match(result.detail,/₺1\.000/);
 });
 

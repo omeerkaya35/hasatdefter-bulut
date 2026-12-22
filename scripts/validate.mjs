@@ -3,6 +3,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { contentSecurityPolicy } from './csp.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
@@ -17,7 +18,14 @@ const productCatalog = read('product-catalog.js');
 const cloud = read('cloud-sync.js');
 
 assert.match(html, /<html lang="tr">/i, 'HTML document must declare Turkish language');
-assert.match(html, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.120\.0"><\/script>/, 'Pinned Supabase client must load');
+for (const file of ['chart.umd.js', 'supabase.js', 'icons.js']) {
+  assert.ok(html.includes(`<script src="./vendor/${file}"></script>`), `vendor/${file} must load before app code`);
+}
+assert.ok(html.indexOf('./vendor/tailwind.css') > html.indexOf('./design-system.css'), 'Compiled utilities must load after the design system');
+assert.doesNotMatch(html, /<(?:script|link|img)[^>]+(?:src|href)="https?:/i, 'The app must not depend on any remote asset');
+// Every inline script must be allowed by the enforced policy; a stale hash would leave the live app blank.
+const enforcedPolicy = firebaseConfig.hosting.headers.flatMap(entry => entry.headers).find(entry => entry.key === 'Content-Security-Policy');
+assert.equal(enforcedPolicy?.value, contentSecurityPolicy(html), 'Content-Security-Policy is stale: run "npm run build"');
 assert.match(html, /<script src="\.\/cloud-sync\.js"><\/script>/, 'Cloud sync adapter must load');
 assert.match(html, /<script src="\.\/app-logic\.js"><\/script>/, 'app-logic.js must load before app code');
 assert.match(html, /<script src="\.\/analytics-engine\.js"><\/script>/, 'Analytics engine must load before app code');
@@ -90,6 +98,12 @@ const shellAssets = [...shellMatch[1].matchAll(/'([^']+)'/g)].map((match) => mat
 assert.ok(shellAssets.includes('./app-logic.js'), 'App logic must be precached for offline startup');
 assert.ok(shellAssets.includes('./analytics-engine.js'), 'Analytics engine must be precached for offline startup');
 assert.ok(shellAssets.includes('./product-catalog.js'), 'Product catalog must be precached for offline startup');
+for (const [, asset] of html.matchAll(/<(?:script src|link rel="stylesheet" href)="(\.\/[^"]+)"/g)) {
+  assert.ok(shellAssets.includes(asset), `${asset} must be precached for offline startup`);
+}
+for (const [, font] of read('vendor/fonts.css').matchAll(/url\(\.\/([^)]+)\)/g)) {
+  assert.ok(shellAssets.includes('./vendor/' + font), `Font must be precached: ${font}`);
+}
 assert.ok(shellAssets.includes('./cloud-sync.js'), 'Cloud adapter must be precached for offline startup');
 for (const asset of shellAssets) {
   assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `Missing service worker asset: ${asset}`);

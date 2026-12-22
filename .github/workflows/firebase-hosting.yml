@@ -30,6 +30,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+
+      - name: Install build dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Build vendored styles, icons and security policy
+        run: npm run build
 
       - name: Validate application source
         run: node scripts/validate.mjs

@@ -851,7 +851,7 @@ test('smart analysis exact routes calculate period sales, supplier debt, packagi
   };
   assert.match(ask('Tedarikçi borçlarımın toplamı ne kadar?'), /₺1\.000/);
   assert.match(ask('Ambalaj stoklarımın toplam mali değeri nedir?'), /₺41\.930/);
-  assert.match(ask('Satışlarımın ne kadarı tahsil edilmiş durumda?'), /%66\.7/);
+  assert.match(ask('Satışlarımın ne kadarı tahsil edilmiş durumda?'), /%66,7/);
   assert.match(ask('Ürün bazında toplam satış cirom nedir?'), /Zeytinyağı: ₺1\.000/);
 });
 
@@ -2571,3 +2571,33 @@ test('the current Mehmet Kaya live-record shape keeps its 1,200 TL advance avail
 });
 
 
+
+test('taslak açıkken doğrulama hatası gösterilir, "kaydedildi" mesajı onaya kadar bekler', () => {
+  const harness = createHarness({ customers: [], orders: [], stock: [], procurements: [] }, new Date(), { autoConfirmSaves: false });
+  assert.match(html, /pendingWriteOriginal && !isCommittingPendingWrite && pendingWriteToastWindow/);
+  assert.match(html, /setTimeout\(\(\) => \{ pendingWriteToastWindow = false; \}, 0\)/);
+  harness.el('orderCustomer').value = '';
+  harness.el('orderForm').handlers.submit({ preventDefault() {}, target: harness.el('orderForm') });
+  assert.match(harness.el('toast').textContent, /müşteri seçin/);
+});
+
+test('aynı adla ikinci müşteri kaydı açılmaz', () => {
+  const harness = createHarness({ customers: [{ id: 'c1', name: 'Işık Şarküteri' }] });
+  harness.el('customerName').value = 'ışık şarküteri';
+  const nameId = html.match(/id="customerForm"[\s\S]*?<input id="([^"]+)"/)[1];
+  harness.el(nameId).value = 'ışık şarküteri';
+  harness.el('customerForm').handlers.submit({ preventDefault() {}, target: harness.el('customerForm') });
+  assert.equal(harness.getState().customers.length, 1);
+  assert.match(harness.el('toast').textContent, /kayıtlı bir müşteri var/);
+});
+
+test('ekrana kaçışlı satır sonu yazılmaz ve başlık sabit menüyü hapsedecek sınıf taşımaz', () => {
+  assert.ok(!html.includes('\\\\n'), 'kullanıcı metinlerinde \\\\n kalmamalı');
+  assert.doesNotMatch(html, /<header class="[^"]*backdrop-blur/);
+});
+
+test('ödeme durumu üç değerle süzülür ve grafikte ayrı gösterilir', () => {
+  const filter = html.match(/<select id="orderPaymentFilter"[\s\S]*?<\/select>/)[0];
+  for (const status of ['Ödendi', 'Kısmen Ödendi', 'Ödenmedi']) assert.ok(filter.includes(`value="${status}"`));
+  assert.match(html, /const statuses = \['Ödendi', 'Kısmen Ödendi', 'Ödenmedi'\]/);
+});

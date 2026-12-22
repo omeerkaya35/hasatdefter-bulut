@@ -1,4 +1,4 @@
-# HasatDefter 4.2 — teknik doğrulama raporu
+# HasatDefter 4.3 — teknik doğrulama raporu
 
 ## Son otomatik doğrulama
 
@@ -62,3 +62,13 @@
 - Supplier advance totals appear in analytics and AI source exports.
 - Regression coverage verifies confirmed overpayments and unconfirmed overpayment findings.
 - Physical browser testing across separate Android/Windows sessions remains a required release check.
+
+## 2026-12-22 — 4.3 bütüncül gözden geçirme
+
+- Masaüstünde yalnızca "Genel Bakış"ı gösteren menü hatası giderildi; sekiz sekmenin tıklanabildiği tarayıcıda doğrulandı.
+- Taslak açıkken doğrulama hataları artık görünür; kısmi ödemeler grafikte ve süzgeçte ayrı gösterilir.
+- Dönem ve görev süzgeçleri onay istemez; hafta kapanışı kullanıcıdan onay beklemez.
+- Yerel güvenlik kopyaları tür başına en yeni 2–3 kopyayla sınırlandı.
+- Konsinye ve satış dışı çıkış düzeltmeleri art arda açılan soru kutuları yerine tek pencerede yapılır.
+- CDN bağımlılıkları kaldırıldı, içerik güvenlik politikası zorunlu kipe alındı.
+- Gerçek hesapla giriş ve iki fiziksel cihaz arasındaki eşitleme bu çalışmada denenmedi.

@@ -3290,7 +3290,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '4.5.2',
+        appVersion: '4.5.3',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -5414,7 +5414,7 @@
         cell(weights.every(weight => weight > 0) ? fmtNum(weights.reduce((a, b) => a + b, 0), 3) + ' kg' : party.records.length + ' ürün') +
         cell('<div class="font-semibold">' + fmtTRY(sum(procurementTotal)) + '</div>' + line('Nakliye', ship) + line('Ambalaj', pkg)) +
         cell('<span class="' + (debt > 0 ? 'text-amberwarm-700 font-semibold' : '') + '">' + fmtTRY(debt) + '</span>' + line('Teyit gerekli', sum(getLegacyUnallocatedBalance))) + cell(advance > 0 ? '+' + fmtTRY(advance) : '—') + cell('—') +
-        '<td class="text-right">' + '<button type="button" data-edit-shipment="' + escapeHtml(party.key) + '" class="text-xs text-olive-700 hover:underline">Nakliye / Ambalaj</button>' + '</td></tr>';
+        '<td class="text-right">' + '<button type="button" data-edit-shipment="' + escapeHtml(party.key) + '" class="text-xs text-olive-700 hover:underline">Maliyeti düzelt</button>' + '</td></tr>';
     }
     // Yalnız duran kayıtlar bağlanabilir; hiç karara bağlanmamış aynı tarihli kayıtlar önerilir.
     function linkableProcurements() {
@@ -5801,7 +5801,7 @@
           String(oldRecord.purchaseUnitSnapshot || oldDefinition.purchaseUnit) !== String(newDefinition.purchaseUnit) ||
           String(oldRecord.procurementDate || '') !== String(newRecord.procurementDate || '');
         if (alreadyConsumed > 0.000001 && materialBasisChanged) {
-          showToast('Bu tedarik partisinden satış veya çıkış yapılmış. Geçmiş FIFO maliyetlerini değiştirmemek için miktar, maliyet, birim dönüşümü ve tedarik tarihi kilitlendi; yalnızca açıklama ve ödeme bilgileri düzenlenebilir. Nakliye ve ambalajı, partinin satırındaki “Nakliye / Ambalaj” düğmesinden düzeltebilirsiniz.');
+          showToast('Bu tedarik partisinden satış veya çıkış yapılmış. Geçmiş FIFO maliyetlerini değiştirmemek için miktar, maliyet, birim dönüşümü ve tedarik tarihi kilitlendi; yalnızca açıklama ve ödeme bilgileri düzenlenebilir. Alış bedeli, nakliye ve ambalajı, partinin satırındaki “Maliyeti düzelt” düğmesinden düzeltebilirsiniz.');
           return false;
         }
         const purchaseQty = Math.max(0, Number(newRecord.qty) || 0);
@@ -6096,24 +6096,27 @@
       return Number(shipmentRecords(shipmentId).reduce((sum, record) => sum + (Number(record.shipCost) || 0), 0).toFixed(2));
     }
     // Ortak nakliye faturası sonradan değişirse toplam bir kez yazılır, paylar yeniden hesaplanır.
-    /* Nakliye ve ambalaj düzeltmesi geçmişe de işler: partinin stok maliyetiyle birlikte o partiden yapılmış
+    /* Alış bedeli, nakliye ve ambalaj düzeltmesi geçmişe de işler: partinin stok maliyetiyle birlikte o partiden yapılmış
        satış, konsinye ve fire/hediye çıkışlarının kayıtlı maliyeti de değişir. Miktarlara dokunulmaz. */
-    function repriceProcurementExtras(record, shipCost, pkgCost, effect) {
+    function repriceProcurementCosts(record, costs, effect) {
       const definition = productCatalogEntry(record.productId || record.product, { includeArchived: true });
       const batch = findProcurementStockBatch(record), batchId = String(batch ? batch.id : record.stockBatchId || '');
       const added = Number(record.stockQtyAdded) || (definition ? HasatProductCatalog.toStockQuantity(definition, Number(record.qty) || 0, 'purchase') : 0);
       if (!batchId || !(added > 0)) {
-        showToast((record.batchCode || record.product) + ': stok partisi bağlantısı bulunamadığı için nakliye ve ambalaj düzeltilemedi; hiçbir kayıt değişmedi.');
+        showToast((record.batchCode || record.product) + ': stok partisi bağlantısı bulunamadığı için tutarlar düzeltilemedi; hiçbir kayıt değişmedi.');
         return null;
       }
-      const updated = { ...record, shipCost, pkgCost };
+      const updated = { ...record, ...costs };
       const before = Number((procurementTotal(record) / added).toFixed(4)), after = Number((procurementTotal(updated) / added).toFixed(4));
       const known = [before, batch ? Number(batch.cost) : before], change = (procurementTotal(updated) - procurementTotal(record)) / added;
-      // Partinin maliyetiyle kaydedilmiş hareket yeni maliyeti alır; farklı maliyetli eski harekete yalnızca nakliye ve ambalaj farkı işlenir.
+      // Partinin maliyetiyle kaydedilmiş hareket yeni maliyeti alır; farklı maliyetli eski harekete yalnızca aradaki fark işlenir.
+      // Bedeli girilmeden satılmış ürünün maliyetsiz hareketi, bedel girilince gerçek maliyetini alır.
       const reprice = movements => (Array.isArray(movements) ? movements : []).reduce((delta, movement) => {
-        if (!movement || String(movement.stockId || '') !== batchId || movement.missingCost || !(Number(movement.cost) > 0)) return delta;
-        const old = Number(movement.cost);
-        movement.cost = known.some(value => Math.abs(value - old) < 0.0051) ? after : Number(Math.max(0, old + change).toFixed(4));
+        if (!movement || String(movement.stockId || '') !== batchId) return delta;
+        const old = Number(movement.cost) || 0, unpriced = movement.missingCost || !(old > 0);
+        if (unpriced && !(Number(updated.goodsCost) > 0)) return delta;
+        delete movement.missingCost;
+        movement.cost = unpriced || known.some(value => Math.abs(value - old) < 0.0051) ? after : Number(Math.max(0, old + change).toFixed(4));
         return delta + (movement.cost - old) * (Number(movement.qty) || 0);
       }, 0);
       const touches = item => (item.stockMovements || []).some(movement => movement && String(movement.stockId || '') === batchId);
@@ -6141,11 +6144,13 @@
       const initialMode = !several || hasSharedFreight(records[0]) ? 'weight' : 'each';
       const byWeight = values => (values.mode || initialMode) === 'weight';
       const label = record => (record.batchCode ? record.batchCode + ' · ' : '') + record.product;
+      const purchaseQtyText = record => fmtNum(Number(record.qty) || 0, 3) + ' ' + (record.purchaseUnitSnapshot || productCatalogEntry(record.productId || record.product, { includeArchived: true })?.purchaseUnit || 'kg');
       editWithDialog({
-        title: 'Nakliye ve ambalajı düzelt',
+        title: 'Parti maliyetini düzelt',
         intro: sold.length ? 'Bu partiden satış veya çıkış yapılmış: ' + sold.map(label).join(', ') + '. Yeni tutarlarla o satışların maliyeti ve geçmiş kârınız da yeniden hesaplanır.' : 'Yeni tutarlarla ürünlerin birim maliyeti yeniden hesaplanır.',
         submitLabel: 'Tutarları düzelt',
         fields: [
+          ...records.map(record => ({ key: 'goods_' + record.id, label: label(record) + ' toplam alış bedeli (' + purchaseQtyText(record) + ', ₺)', type: 'number', wide: true, value: Number(record.goodsCost) || 0 })),
           ...(several ? [{ key: 'mode', label: 'Nakliye nasıl dağıtılsın?', type: 'select', wide: true, value: initialMode, options: () => modes }] : []),
           { key: 'ship', label: several ? 'Toplam nakliye (₺)' : 'Nakliye (₺)', type: 'number', value: current, wide: true, visible: byWeight },
           ...(several ? records.map(record => ({ key: 'ship_' + record.id, label: label(record) + ' nakliyesi (₺)', type: 'number', wide: true, value: Number(record.shipCost) || 0, visible: values => !byWeight(values) })) : []),
@@ -6170,8 +6175,27 @@
           if (!Number.isFinite(amount) || amount < 0) { showToast('Ambalaj sıfır veya pozitif bir tutar olmalıdır.'); return; }
           packaging.push(Number(amount.toFixed(2)));
         }
+        const goods = [];
+        for (const record of records) {
+          const old = Number(record.goodsCost) || 0;
+          const input = ask(label(record) + ' toplam alış bedeli (₺):', String(old), 'goods_' + record.id);
+          if (input === null) return;
+          const amount = Number(parseDecimal(input).toFixed(2));
+          if (amount !== old) {
+            if (!Number.isFinite(amount) || amount <= 0) { showToast(label(record) + ': alış bedeli sıfırdan büyük olmalıdır.'); return; }
+            // Fazla ödeme sessizce kaybolmasın: yeni bedel, ödenen ve mahsup edilen tutarın altına inemez.
+            const explicit = Object.prototype.hasOwnProperty.call(record, 'supplierPaidAmount');
+            const settled = explicit ? (Number(record.supplierPaidAmount) || 0) + getSupplierAdvanceApplied(record) : Number(record.paidAmount) || 0;
+            const payable = explicit ? amount : amount + (Number(record.shipCost) || 0) + (Number(record.pkgCost) || 0);
+            if (settled > payable + 0.005) {
+              showToast(label(record) + ': bu alım için ' + fmtTRY(settled) + ' ödeme kayıtlı; yeni bedel bunun altında kalıyor. Önce “Düzenle” ile ödenen tutarı düzeltin, fazla ödediyseniz farkı avans olarak girin.');
+              return;
+            }
+          }
+          goods.push(amount);
+        }
         let shares = amounts;
-        // Yalnız ambalaj değiştiyse mevcut nakliye payları olduğu gibi kalır.
+        // Yalnız alış bedeli veya ambalaj değiştiyse mevcut nakliye payları olduğu gibi kalır.
         if (several && mode !== 'each' && initialMode === 'weight' && amounts[0] === current) shares = records.map(record => Number(record.shipCost) || 0);
         else if (mode !== 'each' && several) {
           const weights = records.map(record => purchaseWeightKg(productCatalogEntry(record.productId || record.product, { includeArchived: true }), Number(record.qty) || 0, record.shipmentWeightKg));
@@ -6179,16 +6203,18 @@
           shares = HasatLogic.allocateByWeight(amounts[0], weights);
         }
         const previousState = structuredClone(state), effect = { records: new Set(), cost: 0 };
+        const debtOf = () => partyRecords(key).reduce((sum, record) => sum + getSupplierPayable(record), 0), oldDebt = debtOf();
         for (let i = 0; i < records.length; i++) {
-          const updated = Number(records[i].shipCost || 0) === shares[i] && Number(records[i].pkgCost || 0) === packaging[i] ? { ...records[i] } : repriceProcurementExtras(records[i], shares[i], packaging[i], effect);
+          const costs = { goodsCost: goods[i], shipCost: shares[i], pkgCost: packaging[i] };
+          const updated = Object.keys(costs).every(key => (Number(records[i][key]) || 0) === costs[key]) ? { ...records[i] } : repriceProcurementCosts(records[i], costs, effect);
           if (!updated) { state = previousState; return; }
           if (several) { if (mode === 'each') updated.shipmentFreightManual = true; else delete updated.shipmentFreightManual; }
           state.procurements[state.procurements.findIndex(record => record.id === updated.id)] = updated;
         }
         if (!saveState()) { state = previousState; renderAll(); renderProcurements(); return; }
         renderAll(); renderProcurements(); renderOrders(); renderConsignments(); renderWasteAndCrm();
-        const cost = Number(effect.cost.toFixed(2));
-        showToast('Nakliye ve ambalaj kaydedildi; birim maliyetler güncellendi.' + (effect.records.size ? ' ' + effect.records.size + ' satış/çıkış kaydı yeniden maliyetlendi' + (cost ? '; geçmiş net kâr ' + fmtTRY(Math.abs(cost)) + (cost > 0 ? ' azaldı.' : ' arttı.') : '.') : ''));
+        const cost = Number(effect.cost.toFixed(2)), debt = Number((debtOf() - oldDebt).toFixed(2));
+        showToast('Tutarlar kaydedildi; birim maliyetler güncellendi.' + (effect.records.size ? ' ' + effect.records.size + ' satış/çıkış kaydı yeniden maliyetlendi' + (cost ? '; geçmiş net kâr ' + fmtTRY(Math.abs(cost)) + (cost > 0 ? ' azaldı.' : ' arttı.') : '.') : '') + (debt ? ' Üretici borcu ' + fmtTRY(Math.abs(debt)) + (debt > 0 ? ' arttı.' : ' azaldı.') : ''));
         return true;
       });
     }

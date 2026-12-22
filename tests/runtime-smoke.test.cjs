@@ -106,6 +106,24 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
   };
 }
 
+test('gizli kısmi tahsilat alanı yalnızca "Kısmen Ödendi" seçiliyken etkindir (tarayıcı doğrulaması siparişi engellemez)', () => {
+  const harness = createHarness({ stock: [], orders: [], procurements: [], customers: [] });
+  const amount = harness.el('orderCollectedAmount');
+  const payment = harness.el('orderPayment');
+  const change = () => payment.handlers.change({ target: payment });
+  // Varsayılan "Ödenmedi": alan gizli ve devre dışı olmalı; aksi halde min=0.01 kuralı formu sessizce engeller.
+  assert.equal(amount.disabled, true);
+  payment.value = 'Kısmen Ödendi';
+  change();
+  assert.equal(amount.disabled, false);
+  payment.value = 'Ödendi';
+  change();
+  assert.equal(amount.disabled, true);
+  payment.value = 'Ödenmedi';
+  change();
+  assert.equal(amount.disabled, true);
+});
+
 test('app boot, order create/delivery/payment and oil kg-litre stock movement work end-to-end', () => {
   const harness = createHarness({
     stock: [{ id: 'oil-batch', name: 'Yağ partisi', category: 'Zeytinyağı', qty: 10, cost: 200 }],

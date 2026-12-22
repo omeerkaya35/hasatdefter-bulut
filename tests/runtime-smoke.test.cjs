@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const HasatLogic = require('../app-logic.js');
+const HasatProductCatalog = require('../product-catalog.js');
 
 const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -84,7 +85,7 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
     console, document, window, localStorage, FileReader: MockFileReader,
     prompt: () => promptResponses.length ? promptResponses.shift() : null, confirm: () => true,
     navigator: {}, location: { protocol: 'http:' },
-    tailwind: {}, HasatLogic, structuredClone,
+    tailwind: {}, HasatLogic, HasatProductCatalog, structuredClone,
     setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1,
     URL, Blob: CapturedBlob, Intl, Date: MockDate, Math, Number, String, Array, Object, Map, Set, JSON,
     parseFloat, parseInt, isNaN, Error
@@ -269,6 +270,37 @@ test('procurement unit cost x quantity synchronizes and editing changes one stoc
 });
 
 
+test('schema 12 migration links current records to stable product IDs without changing historic labels or quantities', () => {
+  const harness = createHarness({
+    schemaVersion: 10,
+    oilKgPerLiter: 0.913,
+    procurements: [{ id: 'proc-oil', product: 'Zeytinyağı', qty: 10, goodsCost: 2000 }],
+    stock: [
+      { id: 'stock-oil', procurementId: 'proc-oil', category: 'Zeytinyağı', qty: 7, cost: 200 },
+      { id: 'stock-legacy-fig', category: 'Kuru İncir', qty: 2, cost: 400 }
+    ],
+    orders: [{ id: 'order-1', product: 'Zeytinyağı', qty: 1, lines: [
+      { product: 'Kuru İncir Duble Premium', qty: 0.5, qtyUnit: 'kg' }
+    ], stockMovements: [{ category: 'Zeytinyağı', product: 'Zeytinyağı', stockId: 'stock-oil', qty: 0.913 }] }],
+    consignments: [{ id: 'cons-1', product: 'Ceviz', sentQty: 1 }]
+  });
+  const state = harness.getState();
+  assert.equal(state.schemaVersion, 12);
+  assert.equal(state.productCatalog.length, 4);
+  assert.equal(state.productCatalog.find(x => x.id === 'prd_oil').saleToStockFactor, 0.913);
+  assert.equal(state.procurements[0].productId, 'prd_oil');
+  assert.equal(state.stock.find(row => row.id === 'stock-oil').productId, 'prd_oil');
+  assert.equal(state.stock.find(row => row.id === 'stock-legacy-fig').productId, undefined, 'ambiguous legacy fig stock is not force-assigned');
+  assert.equal(state.orders[0].productId, 'prd_oil');
+  assert.equal(state.orders[0].lines[0].productId, 'prd_fig_duble');
+  assert.equal(state.orders[0].lines[0].product, 'Kuru İncir Duble Premium');
+  assert.equal(state.orders[0].stockMovements[0].productId, 'prd_oil');
+  assert.equal(state.consignments[0].productId, 'prd_walnut');
+  assert.equal(state.stock[0].qty, 7);
+  assert.equal(state.procurements[0].goodsCost, 2000);
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v12'));
+});
+
 test('tedarik kodları ürün ailesine göre kalıcı olarak dönüştürülür ve stok hareketleri eşleştirilir', () => {
   const harness = createHarness({
     schemaVersion: 9,
@@ -290,7 +322,7 @@ test('tedarik kodları ürün ailesine göre kalıcı olarak dönüştürülür 
     ] }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 10);
+  assert.equal(state.schemaVersion, 12);
   assert.deepEqual(
     state.procurements.map(item => [item.product, item.batchCode]),
     [['Kuru İncir Duble Premium', 'İNC01'], ['Zeytinyağı', 'ZY01'],
@@ -300,7 +332,7 @@ test('tedarik kodları ürün ailesine göre kalıcı olarak dönüştürülür 
   assert.equal(state.stock.find(item => item.id === 'stock-fig-a3').batchCode, 'İNC02');
   assert.equal(state.orders[0].stockMovements[0].batchCode, 'ZY01');
   assert.equal(state.orders[0].stockMovements[1].batchCode, 'İNC02');
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v10'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v12'));
 });
 
 test('schema 10 migration repairs procurement links from a unique FIFO batch owner without changing quantities', () => {
@@ -339,14 +371,14 @@ test('legacy data migration creates a recovery copy and preserves the oil sale a
     }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 10);
+  assert.equal(state.schemaVersion, 12);
   assert.equal(state.orders[0].qty, 10);
   assert.equal(state.orders[0].qtyUnit, 'L');
   assert.equal(state.orders[0].saleTotal, 4000);
   assert.equal(state.orders[0].payment, 'Kısmen Ödendi');
   assert.equal(state.orders[0].collectedAmount, 1000);
   assert.equal(state.orders[0].legacyPartialCollectedAmount, undefined);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v10'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v12'));
   assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), JSON.stringify(state));
 });
 
@@ -365,7 +397,7 @@ test('schema 8 migration tracks the existing 80L returnable drum as an asset at 
     }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 10);
+  assert.equal(state.schemaVersion, 12);
   assert.equal(state.returnableContainerAssets.length, 1);
   assert.equal(state.returnableContainerAssets[0].package, '80L İade Bidon');
   assert.equal(state.returnableContainerAssets[0].capacityL, 80);
@@ -373,6 +405,172 @@ test('schema 8 migration tracks the existing 80L returnable drum as an asset at 
   assert.equal(state.returnableContainerAssets[0].currentCustomer, 'Süleyman Abi Çaycı');
   assert.equal(state.returnableContainerAssets[0].currentOrderId, 'suleyman-80l');
   assert.equal(state.returnableContainerAssets[0].acquisitionCost, null);
+});
+
+test('returnable asset register creates product and package identity from the catalog', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_crate', name: 'Meyve Kasası', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 1,
+      price: 50, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'KASA',
+      active: true,
+      packages: [{
+        id: 'returnable-crate-10', name: 'Geri Dönüşlü Kasa',
+        capacity: 10, unit: 'kg', cost: 0, active: true,
+        isPackaging: true, returnable: true
+      }]
+    }],
+    returnableContainerAssets: [], orders: [], procurements: []
+  });
+  harness.setPromptResponses(['1', '2']);
+  harness.el('addReturnableContainerBtn').handlers.click();
+  const state = harness.getState();
+  assert.equal(state.returnableContainerAssets.length, 2);
+  assert.ok(state.returnableContainerAssets.every(asset =>
+    asset.productId === 'prd_crate' &&
+    asset.packageId === 'returnable-crate-10' &&
+    asset.package === 'Geri Dönüşlü Kasa' &&
+    asset.status === 'available'
+  ));
+});
+
+test('same-named reusable package assets are not assigned across different products', () => {
+  const sharedPackageName = '10L Geri Dönüşlü Kasa';
+  const catalog = [
+    {
+      id: 'prd_crate_a', name: 'Elma Kasası', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 1,
+      price: 50, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'ELMA', active: true,
+      packages: [{
+        id: 'apple-crate-10', name: sharedPackageName,
+        capacity: 10, unit: 'kg', cost: 0, active: true,
+        isPackaging: true, returnable: true
+      }]
+    },
+    {
+      id: 'prd_crate_b', name: 'Armut Kasası', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 1,
+      price: 50, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'ARMUT', active: true,
+      packages: [{
+        id: 'pear-crate-10', name: sharedPackageName,
+        capacity: 10, unit: 'kg', cost: 0, active: true,
+        isPackaging: true, returnable: true
+      }]
+    }
+  ];
+  const harness = createHarness({
+    productCatalog: catalog,
+    stock: [{
+      id: 'apple-crate-batch', productId: 'prd_crate_a',
+      name: 'Elma Kasası partisi', category: 'Elma Kasası',
+      qty: 20, cost: 10
+    }],
+    pkgStock: { [sharedPackageName]: 3 },
+    returnableContainerAssets: [{
+      id: 'pear-only-asset', productId: 'prd_crate_b', packageId: 'pear-crate-10',
+      product: 'Armut Kasası', package: sharedPackageName,
+      capacity: 10, capacityUnit: 'kg', status: 'available',
+      currentCustomer: null, currentOrderId: null, movements: []
+    }],
+    orders: [], procurements: []
+  });
+  harness.el('orderLinesContainer').handlers.change({
+    target: { value: 'Elma Kasası', dataset: { lineIdx: '0', lineField: 'product' } }
+  });
+  harness.el('orderLinesContainer').handlers.change({
+    target: { value: sharedPackageName, dataset: { lineIdx: '0', lineField: 'pkg' } }
+  });
+  harness.el('orderLinesContainer').handlers.input({
+    target: { value: '10', dataset: { lineIdx: '0', lineField: 'qty' } }
+  });
+  harness.el('orderCustomer').value = 'Bayi Elma';
+  harness.el('orderDelivery').value = 'Teslim Edildi';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+  const state = harness.getState();
+  assert.equal(state.orders.length, 0, 'wrong-product assets must not satisfy a reusable package requirement');
+  assert.equal(state.stock[0].qty, 20, 'stock reduction must roll back atomically');
+  assert.equal(state.pkgStock[sharedPackageName], 3);
+  assert.equal(state.returnableContainerAssets[0].status, 'available');
+  assert.equal(state.returnableContainerAssets[0].currentOrderId, null);
+});
+
+test('new catalog returnable package uses the asset ledger only and restores FIFO on order deletion', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_crate', name: 'Meyve Kasası', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 1,
+      price: 50, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'KASA',
+      active: true,
+      packages: [{
+        id: 'returnable-crate-10', name: 'Geri Dönüşlü Kasa',
+        capacity: 10, unit: 'kg', cost: 0, active: true,
+        isPackaging: true, returnable: true
+      }]
+    }],
+    stock: [{
+      id: 'crate-order-batch', productId: 'prd_crate',
+      name: 'Meyve Kasası partisi', category: 'Meyve Kasası',
+      qty: 20, cost: 10
+    }],
+    pkgStock: { 'Geri Dönüşlü Kasa': 4 },
+    pkgCosts: { 'Geri Dönüşlü Kasa': 0 },
+    returnableContainerAssets: [{
+      id: 'crate-asset-1', package: 'Geri Dönüşlü Kasa',
+      productId: 'prd_crate', packageId: 'returnable-crate-10',
+      capacity: 10, capacityUnit: 'kg', status: 'available',
+      currentCustomer: null, currentOrderId: null, movements: []
+    }],
+    orders: [], procurements: [], consignments: []
+  });
+  harness.el('orderLinesContainer').handlers.change({
+    target: { value: 'Meyve Kasası', dataset: { lineIdx: '0', lineField: 'product' } }
+  });
+  harness.el('orderLinesContainer').handlers.change({
+    target: { value: 'Geri Dönüşlü Kasa', dataset: { lineIdx: '0', lineField: 'pkg' } }
+  });
+  harness.el('orderLinesContainer').handlers.input({
+    target: { value: '10', dataset: { lineIdx: '0', lineField: 'qty' } }
+  });
+  harness.el('orderCustomer').value = 'Bayi Kasa';
+  harness.el('orderDelivery').value = 'Teslim Edildi';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+
+  let state = harness.getState();
+  assert.equal(state.orders.length, 1);
+  const order = state.orders[0];
+  assert.equal(order.lines[0].productId, 'prd_crate');
+  assert.equal(order.lines[0].pkg, 'Geri Dönüşlü Kasa');
+  assert.equal(order.lines[0].packageReturnableSnapshot, true);
+  assert.equal(order.lines[0].packageIsPackagingSnapshot, true);
+  assert.equal(state.stock[0].qty, 10);
+  assert.equal(state.pkgStock['Geri Dönüşlü Kasa'], 4,
+    'reusable packaging must not also be deducted from disposable package inventory');
+  assert.equal(state.returnableContainerAssets[0].status, 'with_customer');
+  assert.equal(state.returnableContainerAssets[0].currentOrderId, order.id);
+  assert.equal(state.returnableContainerAssets[0].currentCustomer, 'Bayi Kasa');
+
+  harness.el('orderTableBody').handlers.click({
+    target: { closest(selector) {
+      return selector === 'button' || selector === '[data-returnable-container-order]'
+        ? { dataset: { returnableContainerOrder: order.id } } : null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.returnableContainerAssets[0].status, 'available');
+  assert.equal(state.returnableContainerAssets[0].currentOrderId, null);
+
+  harness.el('orderTableBody').handlers.click({
+    target: { closest() { return { dataset: { delOrder: order.id } }; } }
+  });
+  state = harness.getState();
+  assert.equal(state.orders.length, 0);
+  assert.equal(state.stock[0].qty, 20);
+  assert.equal(state.pkgStock['Geri Dönüşlü Kasa'], 4);
+  assert.equal(state.returnableContainerAssets[0].status, 'available');
 });
 
 test('cevizde ambalaj seçimi, otomatik poşet maliyeti ve stok düşümü uygulanmaz', () => {
@@ -537,7 +735,7 @@ test('geçerli eski şema yedeği normalleştirilir ve mevcut verinin kurtarma k
   harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
   const state = harness.getState();
   assert.equal(state.stock[0].id, 'restored-stock');
-  assert.equal(state.schemaVersion, 10);
+  assert.equal(state.schemaVersion, 12);
   const key = harness.getStorageKeys().find(item => item.startsWith('hasatdefter_bulut_v1_before_import_'));
   assert.ok(key);
   assert.equal(JSON.parse(harness.getStorageItem(key)).stock[0].id, 'old-stock');
@@ -699,6 +897,47 @@ test('fire/numune maliyeti stoktan düşülen FIFO partilerinin gerçek maliyeti
 });
 
 
+test('satış dışı çıkış düzeltmesi katalogdaki yeniden adlandırılmış ürünü ve tarihsel stok katsayısını korur', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_oil', name: 'Yeni Hasat Yağı', aliases: ['Zeytinyağı'],
+      family: 'oil', purchaseUnit: 'kg', saleUnit: 'L', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 0.905, quantityStep: 1,
+      price: 425, bulkPrice: 400, bulkPriceThreshold: 3, batchPrefix: 'ZY', active: true
+    }, {
+      id: 'prd_test_powder', name: 'Meyve Tozu', aliases: [],
+      family: 'general', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 0.8, quantityStep: 1,
+      price: 100, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'TOZ', active: true,
+      packages: []
+    }],
+    stock: [{
+      id: 'powder-batch', productId: 'prd_test_powder', name: 'Meyve Tozu partisi',
+      category: 'Meyve Tozu', qty: 8.4, cost: 100
+    }],
+    wasteLogs: [{
+      id: 'old-powder-waste', type: 'Numune', personName: 'Önceki alıcı',
+      productId: 'prd_test_powder', product: 'Meyve Tozu',
+      saleUnitSnapshot: 'kg', saleToStockFactorSnapshot: 0.8, stockUnitSnapshot: 'kg',
+      qty: 2, qtyUnit: 'kg', stockQty: null, package: 'Ambalajsız',
+      packageCount: 0, stockMovements: [], costImpact: 160
+    }],
+    orders: [], procurements: []
+  });
+  harness.setPromptResponses(['3', '5', 'Yeni alıcı', '1', '3']);
+  harness.el('wasteList').handlers.click({
+    target: { closest() { return { dataset: { editWaste: 'old-powder-waste' } }; } }
+  });
+  const state = harness.getState();
+  assert.equal(state.wasteLogs[0].productId, 'prd_test_powder');
+  assert.equal(state.wasteLogs[0].product, 'Meyve Tozu');
+  assert.equal(state.wasteLogs[0].qty, 3);
+  assert.equal(state.wasteLogs[0].stockQty, 2.4);
+  assert.equal(state.wasteLogs[0].saleToStockFactorSnapshot, 0.8);
+  assert.equal(state.stock.find(row => row.id === 'powder-batch').qty, 7.6);
+  assert.equal(state.wasteLogs[0].costImpact, 240);
+});
+
 test('hediye türü ürün seçimini korur ve zeytinyağı ambalaj miktarını hesaplar', () => {
   const harness = createHarness({
     stock: [{ id: 'oil', name: 'Yağ', category: 'Zeytinyağı', qty: 10, cost: 100 }],
@@ -742,6 +981,38 @@ test('ceviz hediye çıkışında alıcı adı kaydedilir ve poşet adedi otomat
   assert.equal(saved.packageCount, 2);
 });
 
+
+test('ceviz poşetli hediye düzeltmesi otomatik poşet adedinin maliyetini de yeniden hesaplar', () => {
+  const harness = createHarness({
+    stock: [{
+      id: 'walnut-gift-batch', productId: 'prd_walnut', name: 'Ceviz partisi',
+      category: 'Ceviz', qty: 14, cost: 80
+    }],
+    pkgStock: { 'Poşet': 18 }, pkgCosts: { 'Poşet': 2 },
+    wasteLogs: [{
+      id: 'old-walnut-gift', type: 'Hediye', personName: 'Ahmet',
+      product: 'Ceviz', productId: 'prd_walnut', saleUnitSnapshot: 'kg',
+      saleToStockFactorSnapshot: 1, stockUnitSnapshot: 'kg',
+      qty: 6, qtyUnit: 'kg', stockQty: 6, package: 'Poşet',
+      packageCount: 2, packageIsPackagingSnapshot: true,
+      packageReturnableSnapshot: false, stockMovements: [], costImpact: 480
+    }],
+    orders: [], procurements: []
+  });
+  harness.setPromptResponses(['2', '4', 'Ahmet', '1', '6']);
+  harness.el('wasteList').handlers.click({
+    target: { closest() { return { dataset: { editWaste: 'old-walnut-gift' } }; } }
+  });
+  const state = harness.getState();
+  const edited = state.wasteLogs[0];
+  assert.equal(edited.productId, 'prd_walnut');
+  assert.equal(edited.package, 'Poşet');
+  assert.equal(edited.packageCount, 2);
+  assert.equal(edited.packageCostImpact, 4);
+  assert.equal(edited.costImpact, 484);
+  assert.equal(state.pkgStock['Poşet'], 18);
+  assert.equal(state.stock[0].qty, 14);
+});
 
 test('hediye modülünde boş 750 ml cam şişe yalnızca ambalaj stoğunu ve maliyetini düşer', () => {
   const harness = createHarness({
@@ -935,7 +1206,7 @@ test('consignment return restores only the unsold source FIFO batch after record
 
 test('future-schema local payload is preserved and all writes remain locked', () => {
   const futureState = {
-    schemaVersion: 11,
+    schemaVersion: 13,
     stock: [{ id: 'future-stock', category: 'Zeytinyağı', qty: 12, cost: 200 }],
     orders: [], procurements: [], customers: [],
     futureFeatureData: { important: true }
@@ -948,15 +1219,15 @@ test('future-schema local payload is preserved and all writes remain locked', ()
   harness.el('taskForm').handlers.submit({ preventDefault() {}, target: harness.el('taskForm') });
 
   assert.equal(harness.getStorageItem('hasatdefter_bulut_v1'), original);
-  assert.equal(harness.getState().schemaVersion, 11);
+  assert.equal(harness.getState().schemaVersion, 13);
 });
 
 test('future-schema wrapped backup is rejected without replacing current data', () => {
   const existing = { schemaVersion: 9, stock: [{ id: 'current', category: 'Zeytinyağı', qty: 3, cost: 200 }], orders: [], procurements: [], customers: [] };
   const harness = createHarness(existing);
   const futureBackup = {
-    format: 'HasatDefterBackup', schemaVersion: 11,
-    state: { schemaVersion: 11, stock: [], orders: [], procurements: [], customers: [], futureFeatureData: { retained: true } }
+    format: 'HasatDefterBackup', schemaVersion: 13,
+    state: { schemaVersion: 13, stock: [], orders: [], procurements: [], customers: [], futureFeatureData: { retained: true } }
   };
   harness.el('importJsonInput').files = [{ content: JSON.stringify(futureBackup) }];
   harness.el('importJsonInput').handlers.change({ target: harness.el('importJsonInput') });
@@ -984,7 +1255,7 @@ test('JSON backup metadata matches the embedded normalized state schema version'
   const backup = JSON.parse(await blobs[0].text());
   assert.equal(backup.format, 'HasatDefterBackup');
   assert.equal(backup.schemaVersion, backup.state.schemaVersion);
-  assert.equal(backup.schemaVersion, 10);
+  assert.equal(backup.schemaVersion, 12);
 });
 
 test('order list and customer analytics filters and sort controls work independently', () => {
@@ -1200,7 +1471,7 @@ test('schema seven migration groups historical customer orders and preserves a r
     ]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 10);
+  assert.equal(state.schemaVersion, 12);
   assert.equal(state.orders.length, 1);
   assert.equal(state.orders[0].saleTotal, 3880);
   assert.equal(state.orders[0].payment, 'Kısmen Ödendi');
@@ -1209,7 +1480,7 @@ test('schema seven migration groups historical customer orders and preserves a r
   assert.equal(state.orders[0].lines.length, 2);
   assert.equal(state.orders[0].stockMovements.length, 2);
   assert.equal(state.orders[0].mergedOrderRecords.length, 2);
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v10'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v12'));
 });
 
 
@@ -1242,7 +1513,7 @@ test('schema seven migration separates A3 stock, restores Premium quantity and r
     wasteLogs: [{ id: 'waste-oil', product: 'Zeytinyağı', qty: 1, costImpact: 161.89 }]
   });
   const state = harness.getState();
-  assert.equal(state.schemaVersion, 10);
+  assert.equal(state.schemaVersion, 12);
   assert.equal(state.stock.find(x => x.id === 'premium-batch').category, 'Kuru İncir Duble Premium');
   assert.equal(state.stock.find(x => x.id === 'premium-batch').qty, 10);
   assert.equal(state.stockAuditIssues[0].product, 'Kuru İncir A3');
@@ -1257,7 +1528,7 @@ test('schema seven migration separates A3 stock, restores Premium quantity and r
   assert.equal(state.orders[0].product, 'Çok kalemli sipariş');
   assert.equal(state.orders[0].qtyUnit, 'karma');
   assert.equal(state.wasteLogs[0].qtyUnit, 'kg');
-  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v10'));
+  assert.ok(harness.getStorageItem('hasatdefter_bulut_v1_migration_v12'));
 });
 
 
@@ -1534,6 +1805,182 @@ test('consignment sold quantity can be entered and deleting returns only unsold 
   assert.equal(state.pkgStock['5L Teneke'],9);
 });
 
+test('new catalog product consignment uses sale conversion and unit-aware packaging on return', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_powder', name: 'Meyve Tozu', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'g',
+      purchaseToStockFactor: 1000, saleToStockFactor: 1000,
+      quantityStep: 0.5, price: 100, bulkPrice: 0, bulkPriceThreshold: 0,
+      batchPrefix: 'TOZ', active: true,
+      packages: [{
+        id: 'pack-750g', name: '750 g Kilitli Poşet',
+        capacity: 750, unit: 'g', cost: 5, active: true,
+        isPackaging: true, returnable: false
+      }]
+    }],
+    stock: [{
+      id: 'powder-consignment-batch', productId: 'prd_powder',
+      name: 'Meyve Tozu partisi', category: 'Meyve Tozu',
+      qty: 8400, unit: 'g', cost: 0.08
+    }],
+    pkgStock: { '750 g Kilitli Poşet': 10 },
+    pkgCosts: { '750 g Kilitli Poşet': 5 },
+    consignments: [], orders: [], procurements: []
+  });
+  harness.el('consPartner').value = 'Bayi Toz';
+  harness.el('consProduct').value = 'Meyve Tozu';
+  harness.el('consPackage').value = '750 g Kilitli Poşet';
+  harness.el('consPackageCount').value = '2';
+  harness.el('consQty').value = '1.5';
+  harness.el('consUnitPrice').value = '100';
+  harness.el('consPayment').value = 'Ödenmedi';
+  harness.el('consPaymentTerm').value = 'Peşin';
+  harness.el('consDate').value = '2026-12-20';
+  harness.el('consForm').handlers.submit({ preventDefault() {}, target: harness.el('consForm') });
+
+  let state = harness.getState();
+  assert.equal(state.consignments.length, 1);
+  const id = state.consignments[0].id;
+  assert.equal(state.consignments[0].productId, 'prd_powder');
+  assert.equal(state.consignments[0].saleToStockFactorSnapshot, 1000);
+  assert.equal(state.consignments[0].stockQty, 1500);
+  assert.equal(state.stock[0].qty, 6900);
+  assert.equal(state.pkgStock['750 g Kilitli Poşet'], 8);
+
+  harness.setPromptResponses(['0.5']);
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      return selector === '[data-cons-sold]' ? { dataset: { consSold: id } } : null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.consignments[0].soldQty, 0.5);
+
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      return selector === '[data-cons-return]' ? { dataset: { consReturn: id } } : null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.consignments[0].returnedQty, 1);
+  assert.equal(state.stock[0].qty, 7900);
+  assert.equal(state.pkgStock['750 g Kilitli Poşet'], 9);
+  assert.equal(state.consignments[0].returnedPackageCount, 1);
+});
+
+test('consignment edit preserves sale-time conversion for a renamed custom product', () => {
+  const catalog = [{
+    id: 'prd_powder', name: 'Yeni Meyve Tozu', aliases: ['Meyve Tozu'],
+    family: 'general', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'g',
+    purchaseToStockFactor: 1000, saleToStockFactor: 900, quantityStep: 0.5,
+    price: 100, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'TOZ', active: true,
+    packages: [{
+      id: 'pack-750g', name: '750 g Kilitli Poşet',
+      capacity: 750, unit: 'g', cost: 5, active: true,
+      isPackaging: true, returnable: false
+    }]
+  }];
+  const harness = createHarness({
+    productCatalog: catalog,
+    stock: [{
+      id: 'powder-edit-batch', productId: 'prd_powder',
+      name: 'Yeni Meyve Tozu partisi', category: 'Yeni Meyve Tozu',
+      qty: 6900, unit: 'g', cost: 0.08
+    }],
+    pkgStock: { '750 g Kilitli Poşet': 8 },
+    pkgCosts: { '750 g Kilitli Poşet': 5 },
+    consignments: [{
+      id: 'powder-edit-consignment', partner: 'Bayi Toz',
+      product: 'Meyve Tozu', productId: 'prd_powder',
+      package: '750 g Kilitli Poşet', packageCount: 2,
+      sentQty: 1.5, stockQty: 1500, qtyUnit: 'kg',
+      saleUnitSnapshot: 'kg', saleToStockFactorSnapshot: 1000,
+      stockUnitSnapshot: 'g',
+      stockMovements: [{
+        stockId: 'powder-edit-batch', productId: 'prd_powder',
+        product: 'Meyve Tozu', category: 'Yeni Meyve Tozu',
+        qty: 1500, cost: 0.08
+      }],
+      stockMovementsComplete: true, returnedStockMovements: [],
+      unitPrice: 100, total: 150, payment: 'Ödenmedi',
+      paymentTerm: 'Peşin', date: '2026-12-20',
+      soldQty: 0.5, returnedQty: 0, returnedPackageCount: 0,
+      packageStockDeducted: true
+    }],
+    orders: [], procurements: []
+  });
+  harness.setPromptResponses([
+    'Bayi Toz Güncel', '2026-12-20',
+    '1', '3', '0.5', '100', '1', '1'
+  ]);
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      return selector === '[data-cons-edit]'
+        ? { dataset: { consEdit: 'powder-edit-consignment' } } : null;
+    } }
+  });
+  let state = harness.getState();
+  const edited = state.consignments[0];
+  assert.equal(edited.productId, 'prd_powder');
+  assert.equal(edited.product, 'Meyve Tozu', 'historical display name is not rewritten');
+  assert.equal(edited.saleToStockFactorSnapshot, 1000, 'later catalog factor must not replace the recorded snapshot');
+  assert.equal(edited.sentQty, 2.25);
+  assert.equal(edited.stockQty, 2250);
+  assert.equal(edited.stockMovements.reduce((sum, movement) => sum + movement.qty, 0), 2250);
+  assert.equal(state.stock[0].qty, 6150);
+  assert.equal(state.pkgStock['750 g Kilitli Poşet'], 7);
+
+  harness.el('consList').handlers.click({
+    target: { closest(selector) {
+      return selector === '[data-cons-return]'
+        ? { dataset: { consReturn: 'powder-edit-consignment' } } : null;
+    } }
+  });
+  state = harness.getState();
+  assert.equal(state.consignments[0].returnedQty, 1.75);
+  assert.equal(state.stock[0].qty, 7900);
+  assert.equal(state.pkgStock['750 g Kilitli Poşet'], 9);
+});
+
+test('consignment refuses a reusable package until the physical asset ledger supports consignment returns', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_crate', name: 'Meyve Kasası', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1,
+      quantityStep: 1, price: 50, bulkPrice: 0, bulkPriceThreshold: 0,
+      batchPrefix: 'KASA', active: true,
+      packages: [{
+        id: 'crate-10', name: 'Geri Dönüşlü Kasa',
+        capacity: 10, unit: 'kg', cost: 0, active: true,
+        isPackaging: true, returnable: true
+      }]
+    }],
+    stock: [{
+      id: 'crate-batch', productId: 'prd_crate',
+      name: 'Meyve Kasası partisi', category: 'Meyve Kasası',
+      qty: 20, unit: 'kg', cost: 10
+    }],
+    pkgStock: { 'Geri Dönüşlü Kasa': 4 },
+    consignments: [], orders: [], procurements: []
+  });
+  harness.el('consPartner').value = 'Bayi Kasa';
+  harness.el('consProduct').value = 'Meyve Kasası';
+  harness.el('consPackage').value = 'Geri Dönüşlü Kasa';
+  harness.el('consPackageCount').value = '1';
+  harness.el('consQty').value = '10';
+  harness.el('consUnitPrice').value = '50';
+  harness.el('consPayment').value = 'Ödenmedi';
+  harness.el('consPaymentTerm').value = 'Peşin';
+  harness.el('consDate').value = '2026-12-20';
+  harness.el('consForm').handlers.submit({ preventDefault() {}, target: harness.el('consForm') });
+  const state = harness.getState();
+  assert.equal(state.consignments.length, 0);
+  assert.equal(state.stock[0].qty, 20);
+  assert.equal(state.pkgStock['Geri Dönüşlü Kasa'], 4);
+});
+
 test('dealer consignment stores credit terms and due date', () => {
   const harness=createHarness({
     stock:[{id:'oil-credit',name:'Oil batch',category:'Zeytinyağı',qty:20,cost:200}],
@@ -1603,6 +2050,55 @@ test('dealer net sale uses the standard customer order, FIFO stock, packaging an
   assert.equal(state.pkgStock['5L Teneke'],3);
 });
 
+
+test('pasifleştirilen katalog ambalajının eski sipariş stoğu satır görüntüsünden geri yüklenir', () => {
+  const harness = createHarness({
+    productCatalog: [{
+      id: 'prd_powder', name: 'Meyve Tozu', family: 'general',
+      purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg',
+      purchaseToStockFactor: 1, saleToStockFactor: 1, quantityStep: 0.5,
+      price: 100, bulkPrice: 0, bulkPriceThreshold: 0, batchPrefix: 'TOZ',
+      active: true,
+      packages: [{
+        id: 'jar-750', name: '750 g Kavanoz', capacity: 0.75, unit: 'kg',
+        cost: 5, active: false, isPackaging: true, returnable: false
+      }]
+    }],
+    stock: [{
+      id: 'powder-historic-batch', productId: 'prd_powder',
+      name: 'Meyve Tozu partisi', category: 'Meyve Tozu',
+      qty: 0, cost: 80
+    }],
+    pkgStock: { '750 g Kavanoz': 3 },
+    orders: [{
+      id: 'historic-powder-order', customer: 'Test Müşteri',
+      product: 'Meyve Tozu', productId: 'prd_powder',
+      delivery: 'Teslim Edildi', stockDeducted: true,
+      saleTotal: 150, pkgCost: 10,
+      lines: [{
+        product: 'Meyve Tozu', productId: 'prd_powder',
+        qty: 1.5, qtyUnit: 'kg', saleUnitSnapshot: 'kg',
+        saleToStockFactorSnapshot: 1, stockUnitSnapshot: 'kg',
+        pkg: '750 g Kavanoz', pkgCount: 2,
+        packageIsPackagingSnapshot: true, packageReturnableSnapshot: false,
+        pkgCostSnapshot: 10, unitPrice: 100
+      }],
+      stockMovements: [{
+        stockId: 'powder-historic-batch', productId: 'prd_powder',
+        product: 'Meyve Tozu', category: 'Meyve Tozu',
+        qty: 1.5, cost: 80
+      }]
+    }],
+    procurements: [], consignments: []
+  });
+  harness.el('orderTableBody').handlers.click({
+    target: { closest() { return { dataset: { delOrder: 'historic-powder-order' } }; } }
+  });
+  const state = harness.getState();
+  assert.equal(state.orders.length, 0);
+  assert.equal(state.stock[0].qty, 1.5);
+  assert.equal(state.pkgStock['750 g Kavanoz'], 5);
+});
 
 test('silinen teslim edilmiş siparişin FIFO ve ambalaj stoğu yalnızca bir kez geri yüklenir', () => {
   const harness = createHarness({

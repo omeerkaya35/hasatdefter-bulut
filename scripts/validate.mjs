@@ -13,6 +13,7 @@ const firebaseConfig = JSON.parse(read('firebase.json'));
 const worker = read('service-worker.js');
 const logic = read('app-logic.js');
 const analytics = read('analytics-engine.js');
+const productCatalog = read('product-catalog.js');
 const cloud = read('cloud-sync.js');
 
 assert.match(html, /<html lang="tr">/i, 'HTML document must declare Turkish language');
@@ -20,6 +21,7 @@ assert.match(html, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/s
 assert.match(html, /<script src="\.\/cloud-sync\.js"><\/script>/, 'Cloud sync adapter must load');
 assert.match(html, /<script src="\.\/app-logic\.js"><\/script>/, 'app-logic.js must load before app code');
 assert.match(html, /<script src="\.\/analytics-engine\.js"><\/script>/, 'Analytics engine must load before app code');
+assert.match(html, /<script src="\.\/product-catalog\.js"><\/script>/, 'Dynamic product catalog must load before app code');
 assert.match(html, /id="orderForm"/, 'Order form must exist');
 assert.match(html, /id="procForm"/, 'Procurement form must exist');
 assert.match(html, /id="orderPartialPaymentWrap"/, 'Partial payment amount input must be present');
@@ -28,7 +30,11 @@ assert.match(html, /data-order-collected=/, 'Order list must support inline coll
 assert.match(html, /function syncOrderPaymentForm\(\)/, 'Order form must synchronize partial payment amount visibility');
 assert.match(html, /Yerel güvenlik kopyası oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud state must not replace local data if the local safety backup fails');
 assert.match(html, /Bulut geçiş yedeği oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud schema migration must fail closed if its backup cannot be created');
-assert.match(html, /merged\.schemaVersion = 10/, 'Schema 10 procurement batch-code migration must be present');
+assert.match(html, /merged\.schemaVersion = 12/, 'Schema 12 stable product-ID migration must be present');
+assert.match(html, /id="productPackages"/, 'Product management must allow custom packaging definitions');
+assert.match(html, /purchaseToStockFactorSnapshot/, 'Procurement stock conversion must be snapshotted per batch');
+assert.match(html, /saleToStockFactorSnapshot/, 'Sales, waste and consignment conversion must be snapshotted per movement');
+assert.match(html, /HasatProductCatalog\.attachProductIds\(merged, merged\.productCatalog\)/, 'Existing operational records must be linked to stable product IDs');
 assert.match(logic, /if \(order && order\.payment === 'Kısmen Ödendi'\)/, 'Collected total must honor partial payment amount');
 
 assert.match(html, /function getSupplierPayable\(record\)/, 'Supplier debt must use a single explicit payment-basis helper');
@@ -36,7 +42,8 @@ assert.match(html, /function getLegacyUnallocatedBalance\(record\)/, 'Legacy pay
 assert.match(html, /supplierPaidAmount/, 'New procurement records must store supplier-only payments');
 assert.match(html, /getSupplierPayable\(p\)/, 'Procurement dashboards and reports must use the shared supplier payable calculation');
 assert.match(html, /paymentBasis: Object\.prototype\.hasOwnProperty/, 'AI source export must identify legacy versus supplier-only payment basis');
-assert.match(html, /data-line-unit="\$\{isOil \? 'L' : 'kg'\}"/, 'Order quantity unit must be explicit');
+assert.match(html, /data-line-unit=/, 'Order quantity unit must be explicit in each product line');
+assert.match(html, /productQuantityStep\(line\.product\)/, 'Order quantity step must come from the selected product definition');
 assert.match(html, /normalizeState\(candidate\)/, 'JSON import must use state normalization');
 assert.match(html, /localStorage\.setItem\(STORAGE_KEY, JSON\.stringify\(state\)\)/, 'Local persistence must be implemented');
 assert.doesNotMatch(html, /payment\s+is\s+not\s+defined/i, 'A prior runtime error must not be hard-coded');
@@ -50,6 +57,7 @@ inlineScripts.forEach((source, index) => new vm.Script(source, { filename: `inde
 new vm.Script(worker, { filename: 'service-worker.js' });
 new vm.Script(logic, { filename: 'app-logic.js' });
 new vm.Script(analytics, { filename: 'analytics-engine.js' });
+new vm.Script(productCatalog, { filename: 'product-catalog.js' });
 new vm.Script(cloud, { filename: 'cloud-sync.js' });
 
 // Catch duplicate IDs, which can silently bind controls to the wrong element.
@@ -78,6 +86,7 @@ assert.ok(shellMatch, 'Service worker app shell declaration must exist');
 const shellAssets = [...shellMatch[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
 assert.ok(shellAssets.includes('./app-logic.js'), 'App logic must be precached for offline startup');
 assert.ok(shellAssets.includes('./analytics-engine.js'), 'Analytics engine must be precached for offline startup');
+assert.ok(shellAssets.includes('./product-catalog.js'), 'Product catalog must be precached for offline startup');
 assert.ok(shellAssets.includes('./cloud-sync.js'), 'Cloud adapter must be precached for offline startup');
 for (const asset of shellAssets) {
   assert.ok(fs.existsSync(path.join(root, asset.replace(/^\.\//, ''))), `Missing service worker asset: ${asset}`);

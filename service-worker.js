@@ -6,6 +6,7 @@ const APP_SHELL = [
   './',
   './index.html',
   './app-logic.js',
+  './product-catalog.js',
   './analytics-engine.js',
   './cloud-sync.js',
   './manifest.webmanifest',

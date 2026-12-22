@@ -152,6 +152,86 @@ test('kısmi ödeme tutarı tahsilata eklenir ve durum doğru normalize edilir',
 });
 
 
+test('ürün kârlılığı sabit ürün kimliğiyle eski ve yeni adları tek satırda toplar', () => {
+  const catalog = [{
+    id: 'prd_oil', name: 'Yeni Hasat Yağı', aliases: ['Zeytinyağı'],
+    saleUnit: 'L', saleToStockFactor: 0.905
+  }];
+  const orders = [
+    {
+      id: 'old-name', delivery: 'Teslim Edildi', saleTotal: 500, pkgCost: 0,
+      lines: [{
+        productId: 'prd_oil', product: 'Zeytinyağı', qty: 5, qtyUnit: 'L',
+        saleToStockFactorSnapshot: 0.91, saleUnitSnapshot: 'L',
+        unitPrice: 100, pkg: 'Ambalajsız', pkgCount: 0,
+        packageIsPackagingSnapshot: false, packageReturnableSnapshot: false,
+        pkgCostSnapshot: 0
+      }],
+      stockMovements: [{ productId: 'prd_oil', product: 'Zeytinyağı', qty: 4.55, cost: 200 }]
+    },
+    {
+      id: 'new-name', delivery: 'Teslim Edildi', saleTotal: 550, pkgCost: 0,
+      lines: [{
+        productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 5, qtyUnit: 'L',
+        saleToStockFactorSnapshot: 0.9, saleUnitSnapshot: 'L',
+        unitPrice: 110, pkg: 'Ambalajsız', pkgCount: 0,
+        packageIsPackagingSnapshot: false, packageReturnableSnapshot: false,
+        pkgCostSnapshot: 0
+      }],
+      stockMovements: [{ productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 4.5, cost: 300 }]
+    }
+  ];
+  const rows = Logic.aggregateProductProfitability(orders, [], [], {}, catalog);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].productId, 'prd_oil');
+  assert.equal(rows[0].product, 'Yeni Hasat Yağı');
+  assert.equal(rows[0].saleUnit, 'L');
+  assert.equal(rows[0].quantity, 10);
+  assert.equal(rows[0].revenue, 1050);
+  assert.equal(rows[0].productCost, 2260);
+  assert.equal(rows[0].profit, -1210);
+});
+
+test('satış stok miktarı tarihsel dönüşüm katsayısı görüntüsünü kullanır', () => {
+  assert.equal(Logic.orderLineStockQty({
+    product: 'Yeni Ürün', qty: 4, saleToStockFactorSnapshot: 0.75
+  }), 3);
+});
+
+test('satış toplamları katalog kimliğiyle eski ve yeni ürün adlarını tek grupta toplar', () => {
+  const catalog = [{
+    id: 'prd_oil', name: 'Yeni Hasat Yağı', aliases: ['Zeytinyağı'], saleUnit: 'L'
+  }];
+  const rows = Logic.aggregateSalesByProduct([
+    { saleTotal: 500, lines: [{
+      productId: 'prd_oil', product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', unitPrice: 100
+    }] },
+    { saleTotal: 550, lines: [{
+      productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 5, qtyUnit: 'L', unitPrice: 110
+    }] }
+  ], catalog);
+  assert.deepEqual(Object.keys(rows), ['prd_oil']);
+  assert.equal(rows.prd_oil.product, 'Yeni Hasat Yağı');
+  assert.equal(rows.prd_oil.productId, 'prd_oil');
+  assert.equal(rows.prd_oil.quantity, 10);
+  assert.equal(rows.prd_oil.revenue, 1050);
+});
+
+test('renamed product waste edits recover stock from the recorded sale conversion snapshot', () => {
+  assert.equal(Logic.getWasteStockQty({
+    productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 4,
+    qtyUnit: 'L', saleToStockFactorSnapshot: 0.905
+  }), 3.62);
+  assert.equal(Logic.getWasteStockQty({
+    productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 4,
+    qtyUnit: 'L', saleToStockFactorSnapshot: 0.905, stockQty: 3.5
+  }), 3.5, 'an explicit stock-quantity ledger remains authoritative');
+  assert.equal(Logic.getWasteStockQty({
+    productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 1,
+    qtyUnit: 'kg', saleToStockFactorSnapshot: 0.905
+  }), 1, 'legacy kg-entered exits already use the stock unit and must not be converted again');
+});
+
 test('ürün cirosunda gerçekleşen birim fiyat kullanılır, indirim ikinci kez düşülmez', () => {
   const rows = Logic.aggregateSalesByProduct([{
     saleTotal: 800,
@@ -224,6 +304,30 @@ test('tek satırlı siparişte gerçekleşen birim fiyat ile sipariş toplamı u
 });
 
 
+test('ürün tanımından gelen tekrar kullanılabilir ambalaj satış maliyetine eklenmez', () => {
+  const order = {
+    product: 'Çam Balı', saleTotal: 1000, pkgCost: 0,
+    lines: [{
+      product: 'Çam Balı', qty: 12, pkg: 'İade Kasası',
+      packageIsPackagingSnapshot: true, packageReturnableSnapshot: true,
+      pkgCostSnapshot: 0
+    }]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), true);
+});
+
+test('katalogda ambalaj olmadığı kaydedilmiş satışa sonradan ambalaj maliyeti uydurulmaz', () => {
+  const order = {
+    product: 'Yeni Ürün', saleTotal: 1000, pkgCost: 0,
+    lines: [{
+      product: 'Yeni Ürün', qty: 4, pkg: 'Ambalajsız',
+      packageIsPackagingSnapshot: false, packageReturnableSnapshot: false,
+      pkgCostSnapshot: 0
+    }]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), true);
+});
+
 test('80L iade bidonu tek kullanımlık ambalaj maliyeti sayılmaz', () => {
   const order = {
     product: 'Zeytinyağı', qty: 80, qtyUnit: 'L', pkg: '80L İade Bidon',
@@ -249,6 +353,29 @@ test('ambalaj kullanıldığı halde kayıtlı ambalaj maliyeti sıfırsa net k�
   assert.equal(Logic.aggregateDailySales([order])[0].salesProfit, null);
 });
 
+
+test('FIFO stock matching prefers immutable product IDs and accepts renamed historical aliases', () => {
+  const stock = [
+    { id: 'new-name', productId: 'prd_fig_duble', category: 'Kuru İncir Duble Premium', name: 'İNC01' },
+    { id: 'a3', productId: 'prd_fig_a3', category: 'Kuru İncir A3', name: 'İNC02' },
+    { id: 'legacy', category: 'Kuru İncir Duble Premium', name: 'Eski parti' }
+  ];
+  const renamedPremium = { id: 'prd_fig_duble', name: 'Kuru İncir Seçkin', aliases: ['Kuru İncir Duble Premium'] };
+  assert.deepEqual(Logic.stockMatches(stock, renamedPremium).map(row => row.id), ['new-name', 'legacy']);
+  assert.deepEqual(Logic.stockMatches(stock, { id: 'prd_fig_a3', name: 'A3 Premium Değil', aliases: ['Kuru İncir A3'] }).map(row => row.id), ['a3']);
+  assert.deepEqual(Logic.stockMatches(stock, { id: 'prd_fig_duble', name: 'Kuru İncir Seçkin' }).map(row => row.id), ['new-name']);
+});
+
+test('FIFO movement snapshots retain immutable product identity', () => {
+  const stock = [
+    { id: 'oil-batch', productId: 'prd_oil', name: 'ZY01', category: 'Zeytinyağı', qty: 10, cost: 200 }
+  ];
+  const movements = [];
+  assert.equal(Logic.applyFifoStockDelta(stock, { id: 'prd_oil', name: 'Yeni Yağ Adı', aliases: ['Zeytinyağı'] }, 2, -1, movements), true);
+  assert.equal(movements[0].productId, 'prd_oil');
+  assert.equal(movements[0].qty, 2);
+  assert.equal(stock[0].qty, 8);
+});
 
 test('A3 ve Duble Premium ayrı stok havuzlarıdır', () => {
   const batches = [

@@ -85,6 +85,12 @@
   }
 
   function orderLineStockQty(line, kgPerLitre = DEFAULT_OIL_KG_PER_LITRE) {
+    const qty = Math.max(0, Number(line && line.qty) || 0);
+    const snapshot = line && line.saleToStockFactorSnapshot;
+    if (snapshot !== null && snapshot !== undefined && snapshot !== '' &&
+        Number.isFinite(Number(snapshot)) && Number(snapshot) > 0) {
+      return Number((qty * Number(snapshot)).toFixed(6));
+    }
     const physicalQty = orderLinePhysicalQty(line || {});
     return line && line.product === 'Zeytinyağı'
       ? oilLitresToKg(physicalQty, kgPerLitre)
@@ -99,11 +105,13 @@
     if (recorded !== null && recorded !== undefined && recorded !== '' &&
         Number.isFinite(Number(recorded)) && Number(recorded) >= 0) return Number(recorded);
     const qty = Math.max(0, Number(item.qty) || 0);
-    if (item.product === 'Zeytinyağı') {
-      return item.qtyUnit === 'kg'
-        ? Number(qty.toFixed(3))
-        : oilLitresToKg(qty, kgPerLitre);
-    }
+    const isOil = item.productId === 'prd_oil' || item.product === 'Zeytinyağı';
+    // Legacy waste exits could be entered directly in kg. That unit is already
+    // the stock unit and must not receive the oil litre-to-kg factor.
+    if (isOil && item.qtyUnit === 'kg') return Number(qty.toFixed(3));
+    const factor = Number(item.saleToStockFactorSnapshot);
+    if (Number.isFinite(factor) && factor > 0) return Number((qty * factor).toFixed(6));
+    if (isOil) return oilLitresToKg(qty, kgPerLitre);
     return Number(qty.toFixed(3));
   }
 
@@ -219,11 +227,19 @@
   }
 
   function stockMatches(stock, product) {
-    const category = getStockCategory(product);
-    const normalized = String(product || '').trim().toLocaleLowerCase('tr-TR');
+    const descriptor = product && typeof product === 'object' ? product : null;
+    const productId = String(descriptor && (descriptor.id || descriptor.productId) || '').trim();
+    const names = [descriptor && descriptor.name, ...(Array.isArray(descriptor && descriptor.aliases) ? descriptor.aliases : []),
+      ...(Array.isArray(descriptor && descriptor.legacyNames) ? descriptor.legacyNames : []), descriptor ? '' : product]
+      .map(value => String(value || '').trim().toLocaleLowerCase('tr-TR')).filter(Boolean);
+    const normalized = names[0] || String(product || '').trim().toLocaleLowerCase('tr-TR');
     return (Array.isArray(stock) ? stock : []).filter(item => {
       const itemCategory = String(item.category || '').trim().toLocaleLowerCase('tr-TR');
       const itemName = String(item.name || '').trim().toLocaleLowerCase('tr-TR');
+      // Stable product identity takes precedence over labels, which may change over time.
+      if (productId && item.productId) return String(item.productId) === productId;
+      if (names.some(name => name === itemCategory || itemName === name || itemName.startsWith(name + ' '))) return true;
+      if (productId && item.productId && String(item.productId) !== productId) return false;
       if (normalized === 'kuru incir duble premium') {
         // Legacy generic/Duble batches are accepted as Premium only; A3 is excluded.
         return itemCategory === normalized || itemCategory === 'kuru incir' ||
@@ -244,10 +260,15 @@
   function hasRecordedPackageCost(order) {
     const lines = Array.isArray(order && order.lines) && order.lines.length ? order.lines : [order || {}];
     const disposablePackagingUsed = lines.some(line => {
-      const product = line.product || (order && order.product) || '';
       const qty = Math.max(0, Number(line.qty) || 0);
-      if (qty <= 0 || product === 'Ceviz') return false;
-      return Boolean(line.pkg) && line.pkg !== 'Ambalajsız' && !isReturnableContainer(line.pkg);
+      if (qty <= 0) return false;
+      const isPackaging = line.packageIsPackagingSnapshot === undefined
+        ? Boolean(line.pkg) && line.pkg !== 'Ambalajsız'
+        : line.packageIsPackagingSnapshot === true;
+      const isReturnable = line.packageReturnableSnapshot === undefined
+        ? isReturnableContainer(line.pkg)
+        : line.packageReturnableSnapshot === true;
+      return isPackaging && !isReturnable;
     });
     const snapshotsComplete = lines.length > 0 && lines.every(line =>
       line && line.pkgCostSnapshot !== null && line.pkgCostSnapshot !== '' &&
@@ -397,8 +418,9 @@
   }
 
 
-  function aggregateProductProfitability(orders = [], operatingExpenses = [], wasteLogs = [], packageCosts = {}) {
+  function aggregateProductProfitability(orders = [], operatingExpenses = [], wasteLogs = [], packageCosts = {}, productCatalog = []) {
     const rows = {};
+    const catalog = Array.isArray(productCatalog) ? productCatalog : [];
     const delivered = (Array.isArray(orders) ? orders : []).filter(o => o && o.delivery === 'Teslim Edildi');
     const keyFor = value => {
       const original = String(value || '').trim();
@@ -409,15 +431,41 @@
       if (name === 'kuru incir' || name === 'kuru incir duble' || name === 'kuru incir duble premium' || name === 'duble premium') return 'Kuru İncir Duble Premium';
       return original || 'Diğer';
     };
-    const getRow = name => rows[name] || (rows[name] = {
-      product: name, quantity: 0, revenue: 0, productCost: 0, packageCost: 0,
+    const findCatalogProduct = value => {
+      const raw = String(value || '').trim();
+      if (!raw) return null;
+      const lower = raw.toLocaleLowerCase('tr-TR');
+      return catalog.find(item => item && item.id === raw) || catalog.find(item => item &&
+        [item.name, ...(Array.isArray(item.aliases) ? item.aliases : [])]
+          .some(name => String(name || '').trim().toLocaleLowerCase('tr-TR') === lower)) || null;
+    };
+    const identifyLine = (line, order) => {
+      const rawName = String(line && line.product || (order && order.product) || '').trim();
+      const rawId = String(line && line.productId || (order && order.productId) || '').trim();
+      const definition = findCatalogProduct(rawId) || findCatalogProduct(rawName);
+      if (definition) return {
+        key: definition.id, name: String(definition.name || rawName || definition.id),
+        id: definition.id, saleUnit: String(definition.saleUnit || (line && line.qtyUnit) || 'kg'),
+        aliases: [rawName, ...(Array.isArray(definition.aliases) ? definition.aliases : [])].filter(Boolean)
+      };
+      const name = keyFor(rawName);
+      return {
+        key: name, name, id: null,
+        saleUnit: String(line && (line.saleUnitSnapshot || line.qtyUnit) || (name === 'Zeytinyağı' ? 'L' : 'kg')),
+        aliases: [rawName, name].filter(Boolean)
+      };
+    };
+    const getRow = (key, name, id, saleUnit) => rows[key] || (rows[key] = {
+      product: name, productId: id || null, saleUnit: saleUnit || 'kg',
+      quantity: 0, revenue: 0, productCost: 0, packageCost: 0,
       shippingCost: 0, operatingCost: 0, wasteCost: 0, incompleteOrders: 0
     });
     let revenueTotal = 0;
     for (const order of delivered) {
       const lines = Array.isArray(order.lines) && order.lines.length ? order.lines : [order];
       const lineData = lines.map(line => {
-        const product = keyFor(line.product || order.product);
+        const identity = identifyLine(line, order);
+        const product = identity.key;
         const qty = Math.max(0, Number(line.qty) || 0);
         const unitPrice = Number(line.unitPrice);
         const revenue = line.unitPrice !== null && line.unitPrice !== '' && Number.isFinite(unitPrice)
@@ -426,10 +474,16 @@
           Number.isFinite(Number(line.pkgCostSnapshot)) && Number(line.pkgCostSnapshot) >= 0;
         const packageCount = Math.max(0, Number(line.pkgCount) || 0);
         const packageUnitCost = Math.max(0, Number(packageCosts && packageCosts[line.pkg]) || 0);
-        const usesPackage = qty > 0 && product !== 'Ceviz' && Boolean(line.pkg) &&
-          line.pkg !== 'Ambalajsız' && !isReturnableContainer(line.pkg);
+        const isPackaging = line.packageIsPackagingSnapshot === undefined
+          ? Boolean(line.pkg) && line.pkg !== 'Ambalajsız'
+          : line.packageIsPackagingSnapshot === true;
+        const isReturnable = line.packageReturnableSnapshot === undefined
+          ? isReturnableContainer(line.pkg)
+          : line.packageReturnableSnapshot === true;
+        const usesPackage = qty > 0 && isPackaging && !isReturnable;
         return {
-          line, product, qty, revenue,
+          line, product, productName: identity.name, productId: identity.id,
+          saleUnit: identity.saleUnit, aliases: identity.aliases, qty, revenue, usesPackage,
           hasPackageSnapshot,
           hasResolvablePackageCost: !usesPackage || (packageCount > 0 && packageUnitCost > 0),
           // Legacy line snapshots are absent. Use package count × current catalog
@@ -443,13 +497,9 @@
       const lineRevenueSum = lineData.reduce((s, x) => s + x.revenue, 0);
       const orderRevenue = Math.max(0, Number(order.saleTotal) || 0);
       const revenueScale = lineRevenueSum > 0 ? orderRevenue / lineRevenueSum : 0;
-      const packagedProducts = new Set(lineData.filter(x =>
-        x.qty > 0 && x.product !== 'Ceviz' && x.line.pkg && x.line.pkg !== 'Ambalajsız' &&
-        !isReturnableContainer(x.line.pkg)).map(x => x.product));
+      const packagedProducts = new Set(lineData.filter(x => x.usesPackage).map(x => x.product));
       const legacyPackageLines = lineData.filter(x => !x.hasPackageSnapshot);
-      const hasLegacyPackageAllocation = legacyPackageLines.some(x =>
-        x.qty > 0 && x.product !== 'Ceviz' && x.line.pkg && x.line.pkg !== 'Ambalajsız' &&
-        !isReturnableContainer(x.line.pkg));
+      const hasLegacyPackageAllocation = legacyPackageLines.some(x => x.usesPackage);
       const allMovements = Array.isArray(order.stockMovements) ? order.stockMovements : [];
       const movements = getValidCostMovements(order);
       const movementCosts = {};
@@ -463,14 +513,24 @@
         expectedStockQuantities[item.product] = (expectedStockQuantities[item.product] || 0) + stockQty;
       }
       const resolveMovementProduct = movement => {
-        const movementName = String(movement.name || '').trim().toLocaleLowerCase('tr-TR');
-        const nameMatch = [...lineProducts].sort((a, b) => b.length - a.length).find(candidate => {
-          const key = String(candidate).trim().toLocaleLowerCase('tr-TR');
-          return movementName === key || movementName.startsWith(key + ' ');
-        });
-        const candidates = [movement.product, movement.category, nameMatch, movement.name]
-          .filter(Boolean).map(value => keyFor(value));
-        return candidates.find(candidate => lineProducts.has(candidate)) || '';
+        const directId = String(movement && movement.productId || '').trim();
+        if (directId && lineProducts.has(directId)) return directId;
+        const candidates = [movement && movement.product, movement && movement.category, movement && movement.name]
+          .filter(Boolean);
+        for (const candidate of candidates) {
+          const definition = findCatalogProduct(candidate);
+          if (definition && lineProducts.has(definition.id)) return definition.id;
+          const canonical = keyFor(candidate);
+          if (lineProducts.has(canonical)) return canonical;
+          const lower = String(candidate).trim().toLocaleLowerCase('tr-TR');
+          const match = [...lineData].sort((a, b) => b.aliases.length - a.aliases.length).find(item =>
+            item.aliases.some(alias => {
+              const key = String(alias).trim().toLocaleLowerCase('tr-TR');
+              return key && (lower === key || lower.startsWith(key + ' '));
+            }));
+          if (match) return match.product;
+        }
+        return '';
       };
       // Attribute each ledger row independently so a shortage/cost exception on
       // one product does not suppress verified profitability for other products.
@@ -499,7 +559,8 @@
       // covers the product quantity with valid, priced movements. A real remaining
       // shortage is already detected by the per-product quantity reconciliation.
       for (const exception of (Array.isArray(order.costExceptions) ? order.costExceptions : [])) {
-        const product = keyFor(exception && exception.product);
+        const definition = findCatalogProduct(exception && (exception.productId || exception.product));
+        const product = definition ? definition.id : keyFor(exception && exception.product);
         if (lineProducts.has(product) &&
             (movementQuantities[product] || 0) + 0.001 < (expectedStockQuantities[product] || 0)) {
           unresolvedProducts.add(product);
@@ -516,9 +577,7 @@
         ? Math.max(0, packageTotal - snapshotPackageTotal) : 0;
       const legacyWeightTotal = legacyPackageLines.reduce((sum, item) =>
         sum + Math.max(0, Number(item.packageAllocationWeight) || 0), 0);
-      const usesDisposablePackaging = lineData.some(item =>
-        item.qty > 0 && item.product !== 'Ceviz' && Boolean(item.line.pkg) &&
-        item.line.pkg !== 'Ambalajsız' && !isReturnableContainer(item.line.pkg));
+      const usesDisposablePackaging = lineData.some(item => item.usesPackage);
       // New lines always use their immutable sale-time cost. Only legacy lines
       // without snapshots share the residual historical order-level package cost.
       const legacyPackageAllocationResolvable = legacyPackageLines.every(item =>
@@ -540,7 +599,7 @@
       }
       const movementCostApplied = new Set();
       for (const item of lineData) {
-        const row = getRow(item.product);
+        const row = getRow(item.product, item.productName, item.productId, item.saleUnit);
         const share = lineRevenueSum > 0 ? item.revenue / lineRevenueSum : 1 / lineData.length;
         row.quantity += item.qty;
         row.revenue += item.revenue * revenueScale;
@@ -550,10 +609,7 @@
         }
         row.packageCost += Math.max(0, Number(item.packageCostAllocated) || 0);
         row.shippingCost += Math.max(0, Number(order.shippingCost) || 0) * share;
-        const productUsesPackaging = item.qty > 0 && item.product !== 'Ceviz' &&
-          Boolean(item.line.pkg) && item.line.pkg !== 'Ambalajsız' &&
-          !isReturnableContainer(item.line.pkg);
-        const productPackageIncomplete = productUsesPackaging && !packageCostComplete;
+        const productPackageIncomplete = item.usesPackage && !packageCostComplete;
         const productAllocationIncomplete = packageAllocationIncomplete && packagedProducts.has(item.product);
         if (unresolvedProducts.has(item.product) || productPackageIncomplete || productAllocationIncomplete) {
           row.incompleteOrders += 1;
@@ -569,8 +625,10 @@
       row.operatingCost = expenseTotal * share;
     }
     for (const waste of (Array.isArray(wasteLogs) ? wasteLogs : [])) {
-      const product = keyFor(waste && waste.product);
-      const row = getRow(product);
+      const definition = findCatalogProduct(waste && (waste.productId || waste.product));
+      const product = definition ? definition.id : keyFor(waste && waste.product);
+      const row = getRow(product, definition ? definition.name : keyFor(waste && waste.product),
+        definition ? definition.id : null, definition ? definition.saleUnit : undefined);
       row.wasteCost += Math.max(0, Number(waste && waste.costImpact) || 0);
     }
     return Object.values(rows).map(row => {
@@ -617,14 +675,30 @@
     }));
   }
 
-  function aggregateSalesByProduct(orders = []) {
+  function aggregateSalesByProduct(orders = [], productCatalog = []) {
     const result = {};
+    const catalog = Array.isArray(productCatalog) ? productCatalog : [];
+    const findProduct = value => {
+      const raw = String(value || '').trim();
+      if (!raw) return null;
+      const lower = raw.toLocaleLowerCase('tr-TR');
+      return catalog.find(item => item && item.id === raw) || catalog.find(item => item &&
+        [item.name, ...(Array.isArray(item.aliases) ? item.aliases : [])]
+          .some(name => String(name || '').trim().toLocaleLowerCase('tr-TR') === lower)) || null;
+    };
     for (const order of (Array.isArray(orders) ? orders : [])) {
       if (!order || typeof order !== 'object') continue;
       const lines = Array.isArray(order.lines) && order.lines.length ? order.lines : [order];
       for (const line of lines) {
-        const name = String(line.product || order.product || 'Belirtilmemiş');
-        const row = result[name] || (result[name] = { orderLines: 0, quantity: 0, revenue: 0 });
+        const rawName = String(line.product || order.product || 'Belirtilmemiş');
+        const definition = findProduct(line.productId || order.productId) || findProduct(rawName);
+        const name = definition ? String(definition.name || rawName) : rawName;
+        const key = definition ? String(definition.id) : name;
+        const row = result[key] || (result[key] = {
+          product: name, productId: definition ? definition.id : null,
+          orderLines: 0, quantity: 0, revenue: 0
+        });
+        row.product = name;
         const qty = Math.max(0, Number(line.qty) || 0);
         // unitPrice is already the realized, discounted price.
         const hasRealizedUnitPrice = line.unitPrice !== null && line.unitPrice !== '' &&
@@ -840,6 +914,7 @@
   }
 
   function applyFifoStockDelta(stock, product, quantity, sign, movementLog) {
+    const productRef = product && typeof product === 'object' ? product : null;
     let remaining = Math.max(0, Number(quantity) || 0);
     // FIFO is chronological, never dependent on array insertion/display order.
     // Undated legacy stock is treated as older than newly dated batches; its relative order is preserved.
@@ -862,6 +937,7 @@
         if (take > 0 && Array.isArray(movementLog)) {
           movementLog.push({
             stockId: item.id,
+            productId: item.productId || (productRef && productRef.id) || null,
             name: item.name,
             category: item.category,
             cost: Number(item.cost) || 0,

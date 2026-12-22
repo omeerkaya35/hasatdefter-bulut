@@ -13,6 +13,35 @@ test('analytics totals reconcile delivered revenue, receipts and receivables',()
  assert.equal(d.revenue,1500);assert.equal(d.collected,1000);assert.equal(d.receivable,500);
  assert.equal(d.productCost,550);assert.equal(d.grossProfit,950);assert.equal(d.pending.length,1);
 });
+test('analytics consolidates renamed product sales by stable ID and uses sale-time conversion snapshots',()=>{
+ const state={oilKgPerLiter:0.905,productCatalog:[{
+  id:'prd_oil',name:'Yeni Hasat Yağı',aliases:['Zeytinyağı'],
+  saleUnit:'L',stockUnit:'kg',saleToStockFactor:0.905
+ }],orders:[
+  {id:'old-name',delivery:'Teslim Edildi',saleTotal:500,date:'2026-12-01',payment:'Ödendi',
+   lines:[{productId:'prd_oil',product:'Zeytinyağı',qty:5,qtyUnit:'L',saleUnitSnapshot:'L',
+    stockUnitSnapshot:'kg',saleToStockFactorSnapshot:0.91,unitPrice:100}]},
+  {id:'new-name',delivery:'Teslim Edildi',saleTotal:550,date:'2026-12-02',payment:'Ödendi',
+   lines:[{productId:'prd_oil',product:'Yeni Hasat Yağı',qty:5,qtyUnit:'L',saleUnitSnapshot:'L',
+    stockUnitSnapshot:'kg',saleToStockFactorSnapshot:0.90,unitPrice:110}]}
+ ],stock:[],procurements:[]};
+ const d=Analytics.compute(state);
+ const keys=Object.keys(d.productMap);
+ assert.deepEqual(keys,['prd_oil']);
+ assert.equal(d.productMap.prd_oil.product,'Yeni Hasat Yağı');
+ assert.equal(d.productMap.prd_oil.productId,'prd_oil');
+ assert.equal(d.productMap.prd_oil.quantity,10);
+ assert.equal(d.productMap.prd_oil.stockQuantity,9.05);
+ assert.equal(d.productMap.prd_oil.revenue,1050);
+ assert.equal(d.productMap.prd_oil.unit,'L');
+ assert.equal(d.productMap.prd_oil.unitMismatch,false);
+ const litres=Analytics.answer('Zeytinyağı kaç litre sattım?',state);
+ assert.match(litres.value,/10 L/);
+ const kilograms=Analytics.answer('Zeytinyağı kaç kg sattım?',state);
+ assert.match(kilograms.value,/9,05 kg/);
+ assert.match(kilograms.detail,/kaydedilmiş dönüşüm katsayıları/);
+});
+
 test('profit is withheld when any delivered order has incomplete FIFO or packaging cost',()=>{
  const state={orders:[{id:'1',delivery:'Teslim Edildi',saleTotal:100,stockDeducted:false,stockMovements:[],pkgCost:null}],stock:[],procurements:[]};
  const d=Analytics.compute(state);assert.equal(d.costComplete,false);assert.equal(d.grossProfit,null);assert.equal(d.incomplete,1);

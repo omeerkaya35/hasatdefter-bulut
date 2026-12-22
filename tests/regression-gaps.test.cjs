@@ -145,6 +145,9 @@ test('firebase.json: tüm JavaScript ve CSS dosyaları no-cache ile sunulur', ()
   const jsRule = rules.find(rule => rule.source === '**/*.@(js|css)');
   assert.ok(jsRule, 'JS ve CSS için genel bir önbellek kuralı olmalı');
   assert.ok(jsRule.headers.some(h => h.key === 'Cache-Control' && h.value === 'no-cache'));
+  // cleanUrls /index.html isteğini / adresine yönlendirir; asıl sayfa kuralı budur.
+  const pageRule = config.hosting.headers.find(rule => rule.source === '/');
+  assert.ok(pageRule?.headers.some(h => h.key === 'Cache-Control' && h.value === 'no-cache'), 'ana sayfa eski önbellekten açılmamalı');
   const appScripts = fs.readdirSync(root).filter(name => name.endsWith('.js'));
   assert.ok(appScripts.includes('analytics-engine.js'));
   assert.ok(!config.hosting.ignore.includes('analytics-engine.js'));

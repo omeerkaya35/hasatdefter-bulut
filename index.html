@@ -1385,6 +1385,7 @@
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Nakliye (₺)</label>
             <input id="procShipCost" type="number" step="1" min="0" value="1800" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+            <p id="procShipNote" class="hidden text-[11px] text-[#69766d] mt-1">Ortak nakliyenin payıdır. Miktar değişirse kaydederken yeniden hesaplanır; toplamı değiştirmek için listedeki “Nakliye” düğmesini kullanın.</p>
           </div>
           <div>
             <label class="block text-xs font-medium text-[#4b5249] mb-1">Nakliye Ambalajı (₺)</label>
@@ -3285,7 +3286,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '4.4.0',
+        appVersion: '4.4.1',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -5776,6 +5777,9 @@
       const save = document.getElementById('saveProcBtn');
       if (save) save.textContent = editingProcId ? 'Alımı Güncelle' : 'Alımı Kaydet';
       document.getElementById('cancelProcEditBtn')?.classList.toggle('hidden', !editingProcId);
+      const shared = !!(state.procurements || []).find(record => record.id === editingProcId)?.shipmentId;
+      document.getElementById('procShipCost').readOnly = shared;
+      document.getElementById('procShipNote').classList.toggle('hidden', !shared);
     }
     function resetProcForm() {
       document.getElementById('procForm').reset();
@@ -5952,11 +5956,35 @@
       renderAll(); renderProcurements(); renderOrders();
       showToast('Parti kaydedildi: ' + items.length + ' ürün, nakliye payları dahil birim maliyetleriyle stoğa girdi.');
     });
+    // Miktar değişince veya partiden ürün silinince toplam nakliye korunur, paylar yeniden dağıtılır.
+    // Satışı yapılmış partilerin payı kilitlidir; kalan nakliye diğer ürünlere ağırlıkla bölünür.
+    function rebalanceShipmentFreight(total, records) {
+      const isLocked = record => {
+        const batch = findProcurementStockBatch(record);
+        return !batch || (Number(record.stockQtyAdded) || Number(record.qty) || 0) - (Number(batch.qty) || 0) > 0.000001;
+      };
+      const open = records.filter(record => !isLocked(record));
+      const lockedTotal = records.filter(record => !open.includes(record)).reduce((sum, record) => sum + (Number(record.shipCost) || 0), 0);
+      const weights = open.map(record => purchaseWeightKg(productCatalogEntry(record.productId || record.product, { includeArchived: true }), Number(record.qty) || 0, record.shipmentWeightKg));
+      const remaining = Number((total - lockedTotal).toFixed(2));
+      if (!open.length || weights.some(weight => !(weight > 0))) return remaining <= 0.005;
+      const shares = HasatLogic.allocateByWeight(remaining, weights);
+      for (let i = 0; i < open.length; i++) {
+        if (Number(open[i].shipCost) === shares[i]) continue;
+        const updated = { ...open[i], shipCost: shares[i] };
+        if (!applyProcurementStockChange(open[i], updated)) return false;
+        state.procurements[state.procurements.findIndex(record => record.id === updated.id)] = updated;
+      }
+      return true;
+    }
+    function shipmentFreightTotal(shipmentId) {
+      return Number(shipmentRecords(shipmentId).reduce((sum, record) => sum + (Number(record.shipCost) || 0), 0).toFixed(2));
+    }
     // Ortak nakliye faturası sonradan değişirse toplam bir kez yazılır, paylar yeniden hesaplanır.
     function editShipmentFreight(shipmentId) {
       const records = shipmentRecords(shipmentId);
       if (!records.length) return;
-      const current = Number(records.reduce((sum, record) => sum + (Number(record.shipCost) || 0), 0).toFixed(2));
+      const current = shipmentFreightTotal(shipmentId);
       editWithDialog({
         title: 'Partinin nakliyesini düzelt',
         intro: records.map(record => record.product).join(', ') + '. Yeni toplam, ürünlere ağırlıklarına göre yeniden paylaştırılır. Satışı yapılmış partilerin maliyeti değiştirilemez.',
@@ -6060,11 +6088,21 @@
       newRecord.supplierAdvanceConfirmed = supplierAdvanceAmount > 0;
       newRecord.supplierAdvanceApplications = advanceApplications;
       newRecord.supplierAdvanceAppliedAmount = advanceAppliedAmount;
+      const sharedFreight = !!(oldRecord && oldRecord.shipmentId);
+      const redistribute = sharedFreight && Number(oldRecord.qty) !== qty;
+      const freightTotal = sharedFreight ? shipmentFreightTotal(oldRecord.shipmentId) : 0;
+      if (sharedFreight) newRecord.shipCost = Number(oldRecord.shipCost) || 0;
+      if (redistribute && Number(oldRecord.shipmentWeightKg) > 0) newRecord.shipmentWeightKg = Number((oldRecord.shipmentWeightKg * qty / Number(oldRecord.qty)).toFixed(3));
       if (!applyProcurementStockChange(oldRecord, newRecord)) return;
       if (oldRecord) state.procurements[idx] = newRecord;
       else {
         state.procurements = Array.isArray(state.procurements) ? state.procurements : [];
         state.procurements.unshift(newRecord);
+      }
+      if (redistribute && !rebalanceShipmentFreight(freightTotal, shipmentRecords(newRecord.shipmentId))) {
+        state = previousState;
+        showToast('Ortak nakliye yeniden paylaştırılamadı; kayıt değiştirilmedi.');
+        return;
       }
       if (!saveState()) {
         state = previousState;
@@ -6076,7 +6114,7 @@
       renderAll();
       renderProcurements();
       renderOrders();
-      showToast(oldRecord ? 'Tedarik kaydı güncellendi; stok partisi düzeltildi.' : 'Tedarik kaydedildi; ayrı FIFO stok partisi oluşturuldu.');
+      showToast(redistribute ? 'Tedarik kaydı güncellendi; partinin nakliye payları yeniden hesaplandı.' : oldRecord ? 'Tedarik kaydı güncellendi; stok partisi düzeltildi.' : 'Tedarik kaydedildi; ayrı FIFO stok partisi oluşturuldu.');
     });
 
     document.getElementById('procTableBody').addEventListener('click', e => {
@@ -6112,8 +6150,12 @@
       if (!target) return;
       if (getSupplierAdvanceUsed(target) > 0.005 || getSupplierAdvance(target) > 0.005) { showToast('Bu tedarik kaydında kullanılmamış veya sonraki alımlara mahsup edilmiş avans bulunuyor. Finansal alacak kaybolmaması için kaynak kayıt silinemez.'); return; }
       const previousState = structuredClone(state);
+      const freightTotal = shipmentFreightTotal(target.shipmentId);
       if (!applyProcurementStockChange(target, null)) return;
       state.procurements = (state.procurements || []).filter(p => p.id !== id);
+      const siblings = shipmentRecords(target.shipmentId);
+      // Kalan ürünlerin hepsinden satış yapıldıysa silinen pay kimseye yüklenemez; silme yine de yapılır.
+      const rebalanced = siblings.length > 0 && freightTotal > 0 && rebalanceShipmentFreight(freightTotal, siblings);
       if (!saveState()) {
         state = previousState;
         renderAll(); renderProcurements(); renderOrders();
@@ -6122,7 +6164,9 @@
       renderAll();
       renderProcurements();
       renderOrders();
-      showToast('Tedarik kaydı silindi; yalnızca partinin kalan stoğu kaldırıldı.');
+      showToast(rebalanced ? 'Tedarik kaydı silindi; ortak nakliye partide kalan ürünlere yeniden paylaştırıldı.'
+        : siblings.length && Number(target.shipCost) > 0 ? 'Tedarik kaydı silindi. Kalan ürünlerden satış yapıldığı için ' + fmtTRY(target.shipCost) + ' nakliye payı dağıtılamadı.'
+        : 'Tedarik kaydı silindi; yalnızca partinin kalan stoğu kaldırıldı.');
     });
 
 

@@ -10,7 +10,7 @@ HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, am
 - Ceviz için manuel ambalaj seçimi yoktur; poşet sayısı ağırlığa göre otomatik hesaplanır.
 - Kuru incirde 500 g, 1 kg ve 2 kg sızdırmaz kaplar bulunur.
 - Sipariş ödeme durumu `Ödendi` / `Ödenmedi` / `Kısmen Ödendi` olarak izlenir; kısmi tahsilat tutarı ayrıca saklanır.
-- Tek nakliyeyle gelen birden çok ürün **Parti alımı** formundan girilir. Ortak nakliye ağırlığa (kg) göre paylaştırılır; her ürün kendi ambalaj gideri ve nakliye payıyla ayrı bir FIFO stok partisi olur. Nakliye sonradan değişirse tablodaki `Nakliye` düğmesi payları yeniden hesaplar.
+- Tek nakliyeyle gelen birden çok ürün **Parti alımı** formundan girilir. Ortak nakliye ağırlığa (kg) göre paylaştırılır; her ürün kendi ambalaj gideri ve nakliye payıyla ayrı bir FIFO stok partisi olur. Bir ürünün miktarı düzeltilir veya ürün partiden silinirse toplam nakliye korunup paylar otomatik yeniden hesaplanır; satışı yapılmış ürünlerin payı sabit kalır. Nakliye toplamı sonradan değişirse tablodaki `Nakliye` düğmesi payları yeniden hesaplar.
 - Tedarikçi ödemelerinde yeni kayıtlar ham ürün bedeline yapılan ödemeyi `supplierPaidAmount` alanında izler. Nakliye ve ambalaj giderleri üretici borcuna dahil edilmez. Eski kayıtların ödeme dağılımı teyit edilmediğinden kalan bakiyeleri ayrı gösterilir.
 - Bir sipariş birden çok ürün ve ambalaj kalemi içerebilir. Aynı müşterinin 3 gün içindeki siparişleri kalemleri korunarak birleştirilir.
 - Ekranda sayı, yüzde ve tarihler Türkçe yazılır (`%28,6`, `210,4 kg`, `10.12.2026`); kayıtlarda ISO tarih ve ondalık nokta kullanılır.

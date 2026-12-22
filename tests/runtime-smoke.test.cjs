@@ -2678,3 +2678,53 @@ test('partinin nakliyesi düzeltilince paylar yeniden hesaplanır; satış yapı
   assert.deepEqual(sold.getState().procurements.map(p => p.shipCost).sort((a, b) => a - b), [400, 600, 3000]);
   assert.match(sold.el('toast').textContent, /kilitlendi/);
 });
+
+function editShipmentQty(harness, product, qty) {
+  const id = harness.getState().procurements.find(p => p.product === product).id;
+  harness.el('procTableBody').handlers.click({ target: { dataset: { editProc: id } } });
+  harness.el('procQty').value = String(qty);
+  harness.el('procForm').handlers.submit({ preventDefault() {}, target: harness.el('procForm') });
+}
+const freightOf = state => Object.fromEntries(state.procurements.map(p => [p.product, p.shipCost]));
+
+test('partide miktar değişince ortak nakliye toplamı korunup paylar ve birim maliyetler yeniden hesaplanır', () => {
+  const harness = createHarness({ stock: [], procurements: [], orders: [] });
+  fillShipment(harness, SHIPMENT_ROWS, 3000);
+  editShipmentQty(harness, 'Zeytinyağı', 200);
+  const state = harness.getState();
+  assert.deepEqual(freightOf(state), { 'Zeytinyağı': 2000, 'Kuru İncir Duble Premium': 600, 'Ceviz': 400 }, harness.el('toast').textContent);
+  const cost = product => state.stock.find(s => s.category === product).cost;
+  assert.equal(cost('Zeytinyağı'), 442);
+  assert.equal(cost('Kuru İncir Duble Premium'), 475);
+  assert.equal(cost('Ceviz'), 402.5);
+});
+
+test('miktar değişmeden yapılan düzenleme nakliye paylarına dokunmaz', () => {
+  const harness = createHarness({ stock: [], procurements: [], orders: [] });
+  fillShipment(harness, SHIPMENT_ROWS, 3000);
+  const before = freightOf(harness.getState());
+  editShipmentQty(harness, 'Zeytinyağı', 300);
+  assert.deepEqual(freightOf(harness.getState()), before);
+});
+
+test('satışı yapılmış ürünün nakliye payı ve maliyeti kilitli kalır, kalan nakliye diğerlerine bölünür', () => {
+  const first = createHarness({ stock: [], procurements: [], orders: [] });
+  fillShipment(first, SHIPMENT_ROWS, 3000);
+  const seed = first.getState();
+  seed.stock.find(s => s.category === 'Ceviz').qty -= 1;
+  const harness = createHarness(seed);
+  editShipmentQty(harness, 'Zeytinyağı', 120);
+  const state = harness.getState();
+  assert.deepEqual(freightOf(state), { 'Zeytinyağı': 1800, 'Kuru İncir Duble Premium': 900, 'Ceviz': 300 }, harness.el('toast').textContent);
+  assert.equal(state.stock.find(s => s.category === 'Ceviz').cost, 400);
+});
+
+test('partiden ürün silinince ortak nakliye kalan ürünlere dağıtılır', () => {
+  const harness = createHarness({ stock: [], procurements: [], orders: [] });
+  fillShipment(harness, SHIPMENT_ROWS, 3000);
+  const id = harness.getState().procurements.find(p => p.product === 'Zeytinyağı').id;
+  harness.el('procTableBody').handlers.click({ target: { dataset: { delProc: id } } });
+  const state = harness.getState();
+  assert.deepEqual(freightOf(state), { 'Kuru İncir Duble Premium': 1800, 'Ceviz': 1200 });
+  assert.equal(state.stock.find(s => s.category === 'Ceviz').cost, 422.5);
+});

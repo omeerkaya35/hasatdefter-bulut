@@ -1,4 +1,4 @@
-# HasatDefter 4.4 — teknik doğrulama raporu
+# HasatDefter 4.5 — teknik doğrulama raporu
 
 ## Son otomatik doğrulama
 

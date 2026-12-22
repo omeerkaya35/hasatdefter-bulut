@@ -2728,3 +2728,65 @@ test('partiden ürün silinince ortak nakliye kalan ürünlere dağıtılır', (
   assert.deepEqual(freightOf(state), { 'Kuru İncir Duble Premium': 1800, 'Ceviz': 1200 });
   assert.equal(state.stock.find(s => s.category === 'Ceviz').cost, 422.5);
 });
+
+const OLD_PROCUREMENTS = () => ({ orders: [],
+  procurements: [
+    { id: 'n1', product: 'Ceviz', supplier: 'C', qty: 10, goodsCost: 4000, shipCost: 90, pkgCost: 30, supplierPaidAmount: 4000, procurementDate: '2026-11-05', batchCode: 'CVZ02', stockBatchId: 'sn1', stockQtyAdded: 10 },
+    { id: 'o2', product: 'Ceviz', supplier: 'B', qty: 40, goodsCost: 15600, shipCost: 400, pkgCost: 50, supplierPaidAmount: 0, procurementDate: '2026-10-23', batchCode: 'CVZ01', stockBatchId: 'so2', stockQtyAdded: 40 },
+    { id: 'o1', product: 'Zeytinyağı', supplier: 'A', qty: 300, goodsCost: 85500, shipCost: 1500, pkgCost: 200, supplierPaidAmount: 0, procurementDate: '2026-10-23', batchCode: 'ZY01', stockBatchId: 'so1', stockQtyAdded: 300 }],
+  stock: [
+    { id: 'so1', procurementId: 'o1', category: 'Zeytinyağı', name: 'ZY01', batchCode: 'ZY01', qty: 250, cost: 290.6667 },
+    { id: 'so2', procurementId: 'o2', category: 'Ceviz', name: 'CVZ01', batchCode: 'CVZ01', qty: 40, cost: 401.25 },
+    { id: 'sn1', procurementId: 'n1', category: 'Ceviz', name: 'CVZ02', batchCode: 'CVZ02', qty: 10, cost: 412 }] });
+const partyNumbers = harness => [...harness.el('procTableBody').innerHTML.matchAll(/Parti (\d+)<\/button><div[^>]*>([\d.]+)/g)].map(m => m[1] + ':' + m[2]);
+
+test('tedarik partileri tarihe göre numaralanır; eski kayıtlar tutarları değişmeden bağlanır', () => {
+  const harness = createHarness(OLD_PROCUREMENTS());
+  assert.match(harness.el('partyLinkText').textContent, /bağlanmamış 2 tedarik/);
+  const before = harness.getState();
+  harness.setPromptResponses(['solo', 'day:2026-10-23', 'day:2026-10-23']);
+  harness.el('linkPartiesBtn').handlers.click();
+  const after = harness.getState(), of = id => after.procurements.find(p => p.id === id);
+  assert.equal(of('o1').shipmentId, of('o2').shipmentId, harness.el('toast').textContent);
+  assert.notEqual(of('n1').shipmentId, of('o1').shipmentId);
+  assert.deepEqual(partyNumbers(harness), ['2:05.11.2026', '1:23.10.2026']);
+  for (const p of after.procurements) {
+    const old = before.procurements.find(x => x.id === p.id);
+    for (const key of ['shipCost', 'pkgCost', 'goodsCost', 'qty', 'batchCode', 'procurementDate']) assert.equal(p[key], old[key]);
+  }
+  assert.deepEqual(after.stock, before.stock);
+});
+
+test('bağlanan eski partide miktar değişince elle girilen nakliye korunur; ürün partiden ayrılabilir', () => {
+  const harness = createHarness(OLD_PROCUREMENTS());
+  harness.setPromptResponses(['solo', 'day:2026-10-23', 'day:2026-10-23']);
+  harness.el('linkPartiesBtn').handlers.click();
+  harness.el('procTableBody').handlers.click({ target: { dataset: { editProc: 'o2' } } });
+  assert.equal(harness.el('procShipCost').readOnly, false);
+  harness.el('procQty').value = '50';
+  harness.el('procForm').handlers.submit({ preventDefault() {}, target: harness.el('procForm') });
+  let state = harness.getState();
+  assert.equal(state.procurements.find(p => p.id === 'o2').qty, 50, harness.el('toast').textContent);
+  assert.equal(state.procurements.find(p => p.id === 'o2').shipCost, 400);
+  assert.equal(state.procurements.find(p => p.id === 'o1').shipCost, 1500);
+  harness.el('procTableBody').handlers.click({ target: { dataset: { detachProc: 'o2' } } });
+  state = harness.getState();
+  assert.notEqual(state.procurements.find(p => p.id === 'o2').shipmentId, state.procurements.find(p => p.id === 'o1').shipmentId);
+  assert.equal(partyNumbers(harness).length, 3);
+});
+
+test('elle girilmiş nakliyeler "Nakliye" ile istenirse kiloya göre bölünür', () => {
+  const seed = OLD_PROCUREMENTS();
+  seed.stock[0].qty = 300;
+  const harness = createHarness(seed);
+  harness.setPromptResponses(['solo', 'day:2026-10-23', 'day:2026-10-23']);
+  harness.el('linkPartiesBtn').handlers.click();
+  const shipmentId = harness.getState().procurements.find(p => p.id === 'o1').shipmentId;
+  harness.setPromptResponses(['1700']);
+  harness.el('procTableBody').handlers.click({ target: { dataset: { editShipment: shipmentId } } });
+  const state = harness.getState(), of = id => state.procurements.find(p => p.id === id);
+  assert.equal(of('o1').shipCost, 1500);
+  assert.equal(of('o2').shipCost, 200);
+  assert.equal(of('o1').shipmentFreightManual, undefined);
+  assert.equal(state.stock.find(s => s.id === 'so2').cost, 396.25);
+});

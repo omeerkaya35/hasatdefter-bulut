@@ -1,4 +1,4 @@
-# HasatDefter 4.4 — Bulut senkronizasyonlu sürüm
+# HasatDefter 4.5 — Bulut senkronizasyonlu sürüm
 
 HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, ambalaj ve kârlılık takibi yapan tek sayfalı bir web uygulamasıdır. Uygulama yerel çalışmayı sürdürür; HasatDefter hesabıyla giriş yapıldığında veriler Supabase üzerinde kullanıcıya özel olarak saklanır ve diğer cihazlarla canlı eşitlenir.
 
@@ -11,6 +11,7 @@ HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, am
 - Kuru incirde 500 g, 1 kg ve 2 kg sızdırmaz kaplar bulunur.
 - Sipariş ödeme durumu `Ödendi` / `Ödenmedi` / `Kısmen Ödendi` olarak izlenir; kısmi tahsilat tutarı ayrıca saklanır.
 - Tek nakliyeyle gelen birden çok ürün **Parti alımı** formundan girilir. Ortak nakliye ağırlığa (kg) göre paylaştırılır; her ürün kendi ambalaj gideri ve nakliye payıyla ayrı bir FIFO stok partisi olur. Bir ürünün miktarı düzeltilir veya ürün partiden silinirse toplam nakliye korunup paylar otomatik yeniden hesaplanır; satışı yapılmış ürünlerin payı sabit kalır. Nakliye toplamı sonradan değişirse tablodaki `Nakliye` düğmesi payları yeniden hesaplar.
+- Tedarik partileri tarihe göre Parti 1, 2, 3… diye numaralanır; numara saklanmaz, eski tarihli kayıt girilince yeniden hesaplanır. Eski kayıtlar `Partilere bağla` ile gruplanır: nakliye, ambalaj ve maliyetler değişmez (`shipmentFreightManual`), otomatik paylaşım ancak `Nakliye` düğmesiyle istenirse başlar.
 - Tedarikçi ödemelerinde yeni kayıtlar ham ürün bedeline yapılan ödemeyi `supplierPaidAmount` alanında izler. Nakliye ve ambalaj giderleri üretici borcuna dahil edilmez. Eski kayıtların ödeme dağılımı teyit edilmediğinden kalan bakiyeleri ayrı gösterilir.
 - Bir sipariş birden çok ürün ve ambalaj kalemi içerebilir. Aynı müşterinin 3 gün içindeki siparişleri kalemleri korunarak birleştirilir.
 - Ekranda sayı, yüzde ve tarihler Türkçe yazılır (`%28,6`, `210,4 kg`, `10.12.2026`); kayıtlarda ISO tarih ve ondalık nokta kullanılır.

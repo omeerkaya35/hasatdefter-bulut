@@ -294,3 +294,8 @@ canvas { filter: none; }
 }
 
 #showShipmentBtn[aria-pressed="true"], #showSingleProcBtn[aria-pressed="true"] { color: #fff; background: var(--ds-grove); border-color: var(--ds-grove); }
+
+/* Tedarik partisi başlığı, altındaki ürün satırlarından ayrışır. */
+tr[hidden] { display: none !important; }
+table tbody tr.party-row, table tbody tr.party-row:hover { background: var(--ds-leaf); }
+@media (max-width: 767px) { main .stack-table tbody tr.party-row { background: var(--ds-leaf); } }

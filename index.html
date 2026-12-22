@@ -878,7 +878,7 @@
               <tr class="border-b border-[#e7e5de] text-xs uppercase text-[#60675e]">
                 <th class="py-2.5 pr-4">Ürün</th>
                 <th class="py-2.5 px-3">Kategori</th>
-                <th class="py-2.5 px-3 text-right">Miktar (kg)</th>
+                <th class="py-2.5 px-3 text-right">Miktar</th>
                 <th class="py-2.5 px-3 text-right">Birim Maliyet (₺/kg)</th>
                 <th class="py-2.5 px-3 text-right">Toplam Değer</th>
                 <th class="py-2.5 pl-3 text-right">İşlem</th>
@@ -1423,12 +1423,16 @@
           </div>
         </form>
 
+        <div id="partyLinkNotice" class="hidden rounded-xl border bg-white p-4 space-y-3">
+          <p id="partyLinkText" class="text-sm"></p>
+          <button id="linkPartiesBtn" type="button" class="px-4 py-2 text-sm font-medium rounded-xl border">Partilere bağla</button>
+        </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left">
             <thead>
               <tr class="border-b border-[#e7e5de] text-xs uppercase text-[#60675e]">
                 <th class="py-2.5 pr-4">Tedarik Partisi</th>
-                <th class="py-2.5 px-3 text-right">Miktar (kg)</th>
+                <th class="py-2.5 px-3 text-right">Miktar</th>
                 <th class="py-2.5 px-3 text-right">Toplam Maliyet</th>
                 <th class="py-2.5 px-3 text-right">Kalan Borç / Vade</th>
                 <th class="py-2.5 px-3 text-right">Tedarikçi Avansı</th>
@@ -2556,7 +2560,7 @@
     }
 
     const PENDING_COLLECTIONS=[{key:'productCatalog',label:'Ürün tanımı',name:x=>x.name||x.id||'Ürün'},{key:'orders',label:'Sipariş',name:x=>x.customer||x.product||x.id||'Sipariş'},{key:'procurements',label:'Tedarik',name:x=>(x.batchCode?x.batchCode+' · ':'')+(x.product||'Alım')+' · '+(x.supplier||'Tedarikçi')},{key:'stock',label:'Stok partisi',name:x=>x.batchCode||x.name||x.id||'Stok'},{key:'stockAuditIssues',label:'Stok denetim bulgusu',name:x=>x.title||x.message||x.id||'Stok bulgusu'},{key:'legacyPackagingBalances',label:'Eski ambalaj bakiyesi',name:x=>x.name||x.package||x.id||'Ambalaj bakiyesi'},{key:'customers',label:'Müşteri',name:x=>x.name||x.id||'Müşteri'},{key:'customerGroups',label:'Müşteri grubu',name:x=>x.name||x.id||'Grup'},{key:'consignments',label:'Bayi / konsinye',name:x=>(x.partner||x.location||'Bayi')+' · '+(x.product||'Ürün')},{key:'wasteLogs',label:'Satış dışı çıkış',name:x=>(x.type||'Çıkış')+' · '+(x.product||x.personName||'Ürün')},{key:'operatingExpenses',label:'İşletme gideri',name:x=>x.name||x.id||'Gider'},{key:'packagingPurchases',label:'Ambalaj alımı',name:x=>x.name||x.id||'Ambalaj'},{key:'packageStockAdjustments',label:'Ambalaj stok hareketi',name:x=>x.name||x.package||x.id||'Ambalaj'},{key:'weeklyClosings',label:'Haftalık kapanış',name:x=>x.week||x.id||'Haftalık kapanış'},{key:'reminders',label:'Hatırlatma',name:x=>x.product||x.groupName||x.id||'Hatırlatma'},{key:'tasks',label:'Görev',name:x=>x.text||x.id||'Görev'},{key:'returnableContainerAssets',label:'İade edilebilir kap',name:x=>x.name||x.id||'Kap'}];
-    const PENDING_FIELD_LABELS={shipmentId:'Parti kimliği',shipmentName:'Parti alımı',shipmentWeightKg:'Ağırlık (kg)',customer:'Müşteri',supplier:'Tedarikçi',supplierAdvanceRecipient:'Fazla ödemenin alıcısı',supplierAdvanceConfirmed:'Fazla ödeme teyidi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Bilinçli fazla ödeme / avans',supplierAdvanceNote:'Fazla ödeme açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',stockQtyAdded:'Parti başlangıç miktarı',stockBatchId:'Stok parti bağlantısı',name:'Ad',amount:'Tutar',partner:'Bayi',sentQty:'Verilen miktar',soldQty:'Satılan miktar',returnedQty:'İade miktarı',paymentTerm:'Vade türü',paidAt:'Ödeme tarihi',discountPct:'İndirim oranı',pkg:'Ambalaj',pkgCount:'Ambalaj adedi',members:'Grup üyeleri',status:'Durum',region:'Bölge',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu',lines:'Sipariş kalemleri',stockMovements:'FIFO stok hareketleri',returnedStockMovements:'İade edilen FIFO hareketleri',movements:'Hareket geçmişi',pkgStock:'Ambalaj stoğu',pkgCosts:'Ambalaj birim maliyeti',listPrices:'Liste fiyatı',calc:'Maliyet hesabı',raw:'Ham ürün',pack:'Ambalaj',label:'Etiket',shipping:'Kargo',price:'Fiyat',ZeytinyağıBulk:'Zeytinyağı (toplu)',shippingCost:'Kargo gideri',deliveryDate:'Teslim tarihi',stockDeducted:'Stoktan düşüldü',saleUnitSnapshot:'Satış birimi',saleToStockFactorSnapshot:'Satış → stok katsayısı',stockUnitSnapshot:'Stok birimi',productId:'Ürün kimliği',customerId:'Müşteri kimliği',procurementId:'Tedarik kimliği',mergeWindowStart:'Birleştirme başlangıcı',mergeWindowEnd:'Birleştirme bitişi',createdAt:'Kayıt zamanı',updatedAt:'Güncelleme zamanı',archivedAt:'Arşivlenme zamanı',active:'Etkin',packages:'Ambalaj tanımları',purchaseUnit:'Alış birimi',saleUnit:'Satış birimi',stockUnit:'Stok birimi',purchaseToStockFactor:'Alış → stok katsayısı',saleToStockFactor:'Satış → stok katsayısı',quantityStep:'Miktar adımı',bulkPrice:'Toplu satış fiyatı',bulkPriceThreshold:'Toplu fiyat eşiği',batchPrefix:'Parti öneki',family:'Ürün ailesi',aliases:'Eski adlar',unit:'Birim',category:'Kategori',supplierAdvanceApplications:'Avans mahsupları',supplierAdvanceAppliedAmount:'Mahsup edilen avans',done:'Tamamlandı',text:'Görev',groupName:'Grup',periodDays:'Tekrar (gün)',nextDate:'Sonraki tarih',type:'Tür',personName:'Kişi',package:'Ambalaj',packageCount:'Ambalaj adedi',stockQty:'Stok karşılığı',total:'Toplam',costImpact:'Maliyet etkisi',productCostImpact:'Ürün maliyeti etkisi',packageCostImpact:'Ambalaj maliyeti etkisi',returnedPackageCount:'İade ambalaj adedi',packageStockDeducted:'Ambalaj stoktan düşüldü',legacyPartialCollectedAmount:'Eski kısmi tahsilat',oilKgPerLiter:'Zeytinyağı katsayısı (kg/L)',currentCustomer:'Müşterideki kişi',returnedAt:'İade tarihi',issuedAt:'Teslim tarihi',activeWeek:'Etkin hafta',dealerName:'Bayi adı',dealerSale:'Bayi satışı'};
+    const PENDING_FIELD_LABELS={shipmentId:'Parti kimliği',shipmentName:'Parti alımı',shipmentWeightKg:'Ağırlık (kg)',shipmentFreightManual:'Nakliye payı elle girildi',customer:'Müşteri',supplier:'Tedarikçi',supplierAdvanceRecipient:'Fazla ödemenin alıcısı',supplierAdvanceConfirmed:'Fazla ödeme teyidi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Bilinçli fazla ödeme / avans',supplierAdvanceNote:'Fazla ödeme açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',stockQtyAdded:'Parti başlangıç miktarı',stockBatchId:'Stok parti bağlantısı',name:'Ad',amount:'Tutar',partner:'Bayi',sentQty:'Verilen miktar',soldQty:'Satılan miktar',returnedQty:'İade miktarı',paymentTerm:'Vade türü',paidAt:'Ödeme tarihi',discountPct:'İndirim oranı',pkg:'Ambalaj',pkgCount:'Ambalaj adedi',members:'Grup üyeleri',status:'Durum',region:'Bölge',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu',lines:'Sipariş kalemleri',stockMovements:'FIFO stok hareketleri',returnedStockMovements:'İade edilen FIFO hareketleri',movements:'Hareket geçmişi',pkgStock:'Ambalaj stoğu',pkgCosts:'Ambalaj birim maliyeti',listPrices:'Liste fiyatı',calc:'Maliyet hesabı',raw:'Ham ürün',pack:'Ambalaj',label:'Etiket',shipping:'Kargo',price:'Fiyat',ZeytinyağıBulk:'Zeytinyağı (toplu)',shippingCost:'Kargo gideri',deliveryDate:'Teslim tarihi',stockDeducted:'Stoktan düşüldü',saleUnitSnapshot:'Satış birimi',saleToStockFactorSnapshot:'Satış → stok katsayısı',stockUnitSnapshot:'Stok birimi',productId:'Ürün kimliği',customerId:'Müşteri kimliği',procurementId:'Tedarik kimliği',mergeWindowStart:'Birleştirme başlangıcı',mergeWindowEnd:'Birleştirme bitişi',createdAt:'Kayıt zamanı',updatedAt:'Güncelleme zamanı',archivedAt:'Arşivlenme zamanı',active:'Etkin',packages:'Ambalaj tanımları',purchaseUnit:'Alış birimi',saleUnit:'Satış birimi',stockUnit:'Stok birimi',purchaseToStockFactor:'Alış → stok katsayısı',saleToStockFactor:'Satış → stok katsayısı',quantityStep:'Miktar adımı',bulkPrice:'Toplu satış fiyatı',bulkPriceThreshold:'Toplu fiyat eşiği',batchPrefix:'Parti öneki',family:'Ürün ailesi',aliases:'Eski adlar',unit:'Birim',category:'Kategori',supplierAdvanceApplications:'Avans mahsupları',supplierAdvanceAppliedAmount:'Mahsup edilen avans',done:'Tamamlandı',text:'Görev',groupName:'Grup',periodDays:'Tekrar (gün)',nextDate:'Sonraki tarih',type:'Tür',personName:'Kişi',package:'Ambalaj',packageCount:'Ambalaj adedi',stockQty:'Stok karşılığı',total:'Toplam',costImpact:'Maliyet etkisi',productCostImpact:'Ürün maliyeti etkisi',packageCostImpact:'Ambalaj maliyeti etkisi',returnedPackageCount:'İade ambalaj adedi',packageStockDeducted:'Ambalaj stoktan düşüldü',legacyPartialCollectedAmount:'Eski kısmi tahsilat',oilKgPerLiter:'Zeytinyağı katsayısı (kg/L)',currentCustomer:'Müşterideki kişi',returnedAt:'İade tarihi',issuedAt:'Teslim tarihi',activeWeek:'Etkin hafta',dealerName:'Bayi adı',dealerSale:'Bayi satışı'};
     const PENDING_MONEY_FIELDS=/cost|price|amount|total|advance|paid|debt|revenue|profit|balance/i;
     function pendingNestedArrayText(key,value){const rows=Array.isArray(value)?value:[];if(!rows.length)return 'boş';if(key==='lines')return rows.map((x,i)=>'Kalem '+(i+1)+': '+String(x.product||'Ürün')+' · '+pendingValueText('qty',x.qty)+' '+String(x.qtyUnit||(x.product==='Zeytinyağı'?'L':'kg'))+' · '+pendingValueText('unitPrice',x.unitPrice)+' / birim · '+String(x.pkg||'Ambalajsız')+' · indirim %'+pendingValueText('discountPct',x.discountPct)).join(' | ');if(key==='stockMovements'||key==='returnedStockMovements')return rows.map((x,i)=>'Parti '+(i+1)+': '+String(x.batchCode||x.name||x.stockId||x.category||'Stok')+' · '+pendingValueText('qty',x.qty)+' · '+pendingValueText('cost',x.cost)+' / birim').join(' | ');if(key==='members')return rows.map(String).join(', ');return rows.slice(0,8).map((x,i)=>typeof x==='object'?(String(x.name||x.title||x.message||x.type||x.id||('Kayıt '+(i+1)))+' · '+Object.entries(x).filter(([k])=>k!=='id').slice(0,4).map(([k,v])=>(PENDING_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ')):String(x)).join(' | ')+(rows.length>8?' · +'+(rows.length-8)+' kayıt':'');}
     function pendingValueText(key,value){if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Evet':'Hayır';if(Array.isArray(value))return pendingNestedArrayText(key,value);if(value&&typeof value==='object')return Object.entries(value).map(([k,v])=>(PENDING_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ');if(typeof value==='number'&&PENDING_MONEY_FIELDS.test(key))return fmtTRY(value);if(typeof value==='number')return value.toLocaleString('tr-TR',{maximumFractionDigits:3});const text=fmtDate(value);return text.length>120?text.slice(0,117)+'…':text;}
@@ -3286,7 +3290,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '4.4.1',
+        appVersion: '4.5.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -5375,11 +5379,119 @@
       }, 0);
     }
 
+    /* Tedarik partileri kayıtlardan türetilir: numara tedarik tarihine göre verilir, saklanmaz.
+       shipmentId taşımayan kayıt tek başına bir partidir; ürün kodları (ZY01…) hiç değişmez. */
+    let procPartyOpen = {};
+    function procurementParties() {
+      const list = state.procurements || [], groups = new Map();
+      list.forEach((record, index) => {
+        const key = record.shipmentId || 'single:' + record.id;
+        if (!groups.has(key)) groups.set(key, { key, records: [], order: 0, date: '' });
+        const party = groups.get(key), date = String(record.procurementDate || record.date || '');
+        party.records.push(record);
+        party.order = index; // Liste yeniden eskiye dizilidir; büyük sıra daha eski kayıttır.
+        if (date && (!party.date || date < party.date)) party.date = date;
+      });
+      const parties = [...groups.values()].sort((a, b) => a.date.localeCompare(b.date) || b.order - a.order);
+      parties.forEach((party, i) => { party.number = i + 1; });
+      return parties.reverse();
+    }
+    // Ortak nakliye yalnızca birden çok ürünlü ve payları elle girilmemiş partide otomatik bölünür.
+    function hasSharedFreight(record) {
+      const records = shipmentRecords(record && record.shipmentId);
+      return records.length > 1 && !records.some(item => item.shipmentFreightManual);
+    }
+    function procurementPartyRow(party, open) {
+      const sum = read => party.records.reduce((total, record) => total + (Number(read(record)) || 0), 0);
+      const ship = sum(record => record.shipCost), pkg = sum(record => record.pkgCost), debt = sum(getSupplierPayable), advance = sum(getSupplierAdvance);
+      const weights = party.records.map(record => purchaseWeightKg(productCatalogEntry(record.productId || record.product, { includeArchived: true }), Number(record.qty) || 0, record.shipmentWeightKg));
+      const names = [...new Set(party.records.map(record => String(record.shipmentName || '').trim()).filter(Boolean))].join(', ');
+      const line = (label, value) => value > 0 ? '<div class="text-[11px] text-[#60675e]">' + label + ' ' + fmtTRY(value) + '</div>' : '';
+      const cell = html => '<td class="text-right">' + html + '</td>';
+      return '<tr class="party-row"><td><button type="button" data-party-toggle="' + escapeHtml(party.key) + '" aria-expanded="' + open + '" class="font-semibold text-left">' + (open ? '▾' : '▸') + ' Parti ' + party.number + '</button>' +
+        '<div class="text-xs text-[#60675e]">' + escapeHtml(party.date ? fmtDate(party.date) : 'Tarih yok') + (names ? ' · ' + escapeHtml(names) : '') + '</div>' +
+        '<div class="text-xs text-[#60675e]">' + escapeHtml(party.records.map(record => record.batchCode || record.product || 'Ürün').join(', ')) + '</div></td>' +
+        cell(weights.every(weight => weight > 0) ? fmtNum(weights.reduce((a, b) => a + b, 0), 3) + ' kg' : party.records.length + ' ürün') +
+        cell('<div class="font-semibold">' + fmtTRY(sum(procurementTotal)) + '</div>' + line('Nakliye', ship) + line('Ambalaj', pkg)) +
+        cell('<span class="' + (debt > 0 ? 'text-amberwarm-700 font-semibold' : '') + '">' + fmtTRY(debt) + '</span>' + line('Teyit gerekli', sum(getLegacyUnallocatedBalance))) + cell(advance > 0 ? '+' + fmtTRY(advance) : '—') + cell('—') +
+        '<td class="text-right">' + (party.records.length > 1 ? '<button type="button" data-edit-shipment="' + escapeHtml(party.key) + '" class="text-xs text-olive-700 hover:underline">Nakliye</button>' : '') + '</td></tr>';
+    }
+    // Yalnız duran kayıtlar bağlanabilir; hiç karara bağlanmamış aynı tarihli kayıtlar önerilir.
+    function linkableProcurements() {
+      const records = procurementParties().filter(party => party.records.length === 1).map(party => party.records[0]);
+      const days = {};
+      records.forEach(record => { if (!record.shipmentId && record.procurementDate) days[record.procurementDate] = (days[record.procurementDate] || 0) + 1; });
+      return { records, suggested: records.filter(record => !record.shipmentId && days[record.procurementDate] > 1) };
+    }
+    function renderPartyLinkNotice() {
+      const { records, suggested } = linkableProcurements(), box = document.getElementById('partyLinkNotice');
+      box.classList.toggle('hidden', records.length < 2);
+      document.getElementById('partyLinkText').textContent = suggested.length
+        ? 'Aynı tarihte alınmış ama partiye bağlanmamış ' + suggested.length + ' tedarik var. Girdiğiniz nakliye, ambalaj ve maliyetler değişmeden bağlanabilir.'
+        : 'Tek başına duran ' + records.length + ' tedarik var. Birlikte geldiyse aynı partide toplayabilirsiniz.';
+    }
+    function newShipmentId(used) {
+      const base = 'ship_link_' + Date.now();
+      let id = base, i = 0;
+      while (used.has(id)) id = base + '_' + (i += 1);
+      used.add(id);
+      return id;
+    }
+    function openPartyLinkDialog() {
+      const { records, suggested } = linkableProcurements();
+      if (records.length < 2) return;
+      const days = [...new Set(records.map(record => record.procurementDate).filter(Boolean))].sort();
+      const options = [{ value: 'solo', label: 'Ayrı parti olsun' },
+        ...days.map(day => ({ value: 'day:' + day, label: fmtDate(day) + ' partisi' })),
+        ...procurementParties().filter(party => party.records.length > 1).map(party => ({ value: 'ship:' + party.key, label: 'Parti ' + party.number + ' · ' + fmtDate(party.date) }))];
+      const initial = record => suggested.includes(record) ? 'day:' + record.procurementDate : 'solo';
+      editWithDialog({
+        title: 'Tedarikleri partilere bağla',
+        intro: 'Aynı tarihliler birlikte önerildi. Birlikte gelen ürünlerde aynı partiyi seçin. Girdiğiniz nakliye, ambalaj, birim maliyet ve stoklar değişmez.',
+        submitLabel: 'Partileri oluştur',
+        fields: records.map(record => ({ key: 'party_' + record.id, type: 'select', wide: true, value: initial(record), options: () => options,
+          label: (record.batchCode ? record.batchCode + ' · ' : '') + record.product + ' · ' + fmtDate(record.procurementDate || 'Tarih yok') + ' · Nakliye ' + fmtTRY(Number(record.shipCost) || 0) + ' · Ambalaj ' + fmtTRY(Number(record.pkgCost) || 0) }))
+      }, ask => {
+        const choices = [];
+        for (const record of records) {
+          const choice = ask(record.product + ' hangi partiye bağlansın?', initial(record), 'party_' + record.id);
+          if (choice === null) return;
+          if (!options.some(option => option.value === choice)) { showToast('Geçersiz parti seçimi.'); return; }
+          choices.push(choice);
+        }
+        const previousState = structuredClone(state), used = new Set((state.procurements || []).map(record => record.shipmentId).filter(Boolean)), dayIds = {}, target = new Map();
+        records.forEach((record, i) => {
+          const choice = choices[i];
+          if (choice.startsWith('ship:')) target.set(record.id, choice.slice(5));
+          else if (choice.startsWith('day:')) target.set(record.id, dayIds[choice] = dayIds[choice] || newShipmentId(used));
+          else target.set(record.id, record.shipmentId || newShipmentId(used));
+        });
+        const touched = new Set(target.values());
+        // Elle girilmiş paylar korunur: bağlama hiçbir tutarı ve stok maliyetini değiştirmez.
+        state.procurements = state.procurements.map(record => target.has(record.id) ? { ...record, shipmentId: target.get(record.id), shipmentFreightManual: true }
+          : touched.has(record.shipmentId) && !record.shipmentFreightManual ? { ...record, shipmentFreightManual: true } : record);
+        if (!saveState()) { state = previousState; renderProcurements(); return; }
+        renderAll(); renderProcurements();
+        showToast('Partiler oluşturuldu; girdiğiniz nakliye, ambalaj ve maliyetler aynen korundu.');
+        return true;
+      });
+    }
+    function detachFromParty(id) {
+      const record = (state.procurements || []).find(item => item.id === id);
+      if (!record || shipmentRecords(record.shipmentId).length < 2) return;
+      const previousState = structuredClone(state), used = new Set(state.procurements.map(item => item.shipmentId).filter(Boolean));
+      state.procurements = state.procurements.map(item => item.id === id ? { ...item, shipmentId: newShipmentId(used), shipmentName: '', shipmentFreightManual: true } : item);
+      if (!saveState()) { state = previousState; renderProcurements(); return; }
+      renderAll(); renderProcurements();
+      showToast('Ürün partiden ayrıldı; nakliye payı ve maliyeti kendisinde kaldı.');
+    }
+
     function renderProcurements() {
       const tbody = document.getElementById('procTableBody');
       if (!tbody) return;
-      const list = state.procurements || [];
-      tbody.innerHTML = list.map(p => {
+      renderPartyLinkNotice();
+      const parties = procurementParties();
+      const recordRow = (p, open) => {
         const total = (Number(p.goodsCost) || 0) + (Number(p.shipCost) || 0) + (Number(p.pkgCost) || 0);
         // paidAmount means the amount paid directly to the raw-product supplier.
         // Logistics expenses are included in stock cost, but not in supplier debt.
@@ -5406,12 +5518,11 @@
           p.product === 'Kuru İncir A3' ? 'Kuru incir · A3' :
           p.product === 'Ceviz' ? 'Ceviz' : (p.product || 'Belirtilmemiş');
         return `
-          <tr>
+          <tr ${open ? '' : 'hidden'}>
             <td class="py-3 pr-4 font-medium">
               <div class="font-semibold tracking-wide">${escapeHtml(batchCode)}</div>
               <div class="mt-1 text-xs font-semibold text-[#536b58]">Tedarik cinsi: ${escapeHtml(procurementType)}</div>
               <div class="mt-1 text-xs font-normal text-[#69766d]">${escapeHtml(fmtDate(p.batchName || p.supplier || 'Üretici'))} · ${escapeHtml(fmtDate(p.procurementDate || '—'))}</div>
-              ${p.shipmentId ? `<div class="mt-1 text-xs font-normal text-[#69766d]">Ortak nakliyeli parti · ${shipmentRecords(p.shipmentId).length} ürün</div>` : ''}
               <details class="mt-1 text-xs font-normal">
                 <summary class="cursor-pointer text-olive-700">Parti kayıtlarını görüntüle</summary>
                 <div class="mt-2 rounded-lg bg-[#f8f7f4] border border-[#e7e5de] p-2 space-y-1">
@@ -5449,11 +5560,15 @@
             <td class="py-3 px-3 text-right ${supplierAdvance > 0 ? 'font-bold text-[#356341]' : 'text-[#8a948b]'}">${supplierAdvance > 0 ? '+' + fmtTRY(supplierAdvance) : '—'}</td>
             <td class="py-3 px-3 text-right font-semibold text-olive-800">${fmtTRY(unit)} / kg</td>
             <td class="py-3 pl-3 text-right">
-              ${p.shipmentId ? `<button type="button" data-edit-shipment="${escapeHtml(p.shipmentId)}" class="text-xs text-olive-700 hover:underline">Nakliye</button>` : ''}
+              ${shipmentRecords(p.shipmentId).length > 1 ? `<button type="button" data-detach-proc="${escapeHtml(p.id)}" class="text-xs text-olive-700 hover:underline">Ayır</button>` : ''}
               <button type="button" data-edit-proc="${escapeHtml(p.id)}" class="text-xs text-olive-700 hover:underline mr-2">Düzenle</button><button type="button" data-del-proc="${escapeHtml(p.id)}" class="text-xs text-red-700 hover:underline">Sil</button>
             </td>
           </tr>
         `;
+      };
+      tbody.innerHTML = parties.map((party, i) => {
+        const open = procPartyOpen[party.key] ?? i === 0;
+        return procurementPartyRow(party, open) + party.records.map(record => recordRow(record, open)).join('');
       }).join('') || '<tr><td colspan="11" class="py-4 text-sm text-[#60675e]">Henüz tedarik kaydı yok.</td></tr>';
     }
 
@@ -5777,7 +5892,7 @@
       const save = document.getElementById('saveProcBtn');
       if (save) save.textContent = editingProcId ? 'Alımı Güncelle' : 'Alımı Kaydet';
       document.getElementById('cancelProcEditBtn')?.classList.toggle('hidden', !editingProcId);
-      const shared = !!(state.procurements || []).find(record => record.id === editingProcId)?.shipmentId;
+      const shared = hasSharedFreight((state.procurements || []).find(record => record.id === editingProcId));
       document.getElementById('procShipCost').readOnly = shared;
       document.getElementById('procShipNote').classList.toggle('hidden', !shared);
     }
@@ -5987,7 +6102,7 @@
       const current = shipmentFreightTotal(shipmentId);
       editWithDialog({
         title: 'Partinin nakliyesini düzelt',
-        intro: records.map(record => record.product).join(', ') + '. Yeni toplam, ürünlere ağırlıklarına göre yeniden paylaştırılır. Satışı yapılmış partilerin maliyeti değiştirilemez.',
+        intro: records.map(record => record.product).join(', ') + (hasSharedFreight(records[0]) ? '' : '. Şu an her üründe elle girdiğiniz nakliye geçerli') + '. Yeni toplam, ürünlere ağırlıklarına göre yeniden paylaştırılır. Satışı yapılmış partilerin maliyeti değiştirilemez.',
         submitLabel: 'Yeniden paylaştır',
         fields: [{ key: 'ship', label: 'Toplam nakliye (₺)', type: 'number', value: current, wide: true }]
       }, ask => {
@@ -6000,6 +6115,7 @@
         const shares = HasatLogic.allocateByWeight(total, weights), previousState = structuredClone(state);
         for (let i = 0; i < records.length; i++) {
           const updated = { ...records[i], shipCost: shares[i] };
+          delete updated.shipmentFreightManual;
           if (!applyProcurementStockChange(records[i], updated)) { state = previousState; return; }
           state.procurements[state.procurements.findIndex(record => record.id === updated.id)] = updated;
         }
@@ -6088,7 +6204,7 @@
       newRecord.supplierAdvanceConfirmed = supplierAdvanceAmount > 0;
       newRecord.supplierAdvanceApplications = advanceApplications;
       newRecord.supplierAdvanceAppliedAmount = advanceAppliedAmount;
-      const sharedFreight = !!(oldRecord && oldRecord.shipmentId);
+      const sharedFreight = !!oldRecord && hasSharedFreight(oldRecord);
       const redistribute = sharedFreight && Number(oldRecord.qty) !== qty;
       const freightTotal = sharedFreight ? shipmentFreightTotal(oldRecord.shipmentId) : 0;
       if (sharedFreight) newRecord.shipCost = Number(oldRecord.shipCost) || 0;
@@ -6117,7 +6233,15 @@
       showToast(redistribute ? 'Tedarik kaydı güncellendi; partinin nakliye payları yeniden hesaplandı.' : oldRecord ? 'Tedarik kaydı güncellendi; stok partisi düzeltildi.' : 'Tedarik kaydedildi; ayrı FIFO stok partisi oluşturuldu.');
     });
 
+    document.getElementById('linkPartiesBtn').addEventListener('click', openPartyLinkDialog);
     document.getElementById('procTableBody').addEventListener('click', e => {
+      if (e.target.dataset.partyToggle) {
+        procPartyOpen[e.target.dataset.partyToggle] = e.target.getAttribute('aria-expanded') !== 'true';
+        renderProcurements();
+        document.querySelector('[data-party-toggle="' + CSS.escape(e.target.dataset.partyToggle) + '"]')?.focus();
+        return;
+      }
+      if (e.target.dataset.detachProc) { detachFromParty(e.target.dataset.detachProc); return; }
       if (e.target.dataset.editShipment) { editShipmentFreight(e.target.dataset.editShipment); return; }
       const editId = e.target.dataset.editProc;
       if (editId) {
@@ -6150,10 +6274,10 @@
       if (!target) return;
       if (getSupplierAdvanceUsed(target) > 0.005 || getSupplierAdvance(target) > 0.005) { showToast('Bu tedarik kaydında kullanılmamış veya sonraki alımlara mahsup edilmiş avans bulunuyor. Finansal alacak kaybolmaması için kaynak kayıt silinemez.'); return; }
       const previousState = structuredClone(state);
-      const freightTotal = shipmentFreightTotal(target.shipmentId);
+      const shared = hasSharedFreight(target), freightTotal = shipmentFreightTotal(target.shipmentId);
       if (!applyProcurementStockChange(target, null)) return;
       state.procurements = (state.procurements || []).filter(p => p.id !== id);
-      const siblings = shipmentRecords(target.shipmentId);
+      const siblings = shared ? shipmentRecords(target.shipmentId) : [];
       // Kalan ürünlerin hepsinden satış yapıldıysa silinen pay kimseye yüklenemez; silme yine de yapılır.
       const rebalanced = siblings.length > 0 && freightTotal > 0 && rebalanceShipmentFreight(freightTotal, siblings);
       if (!saveState()) {

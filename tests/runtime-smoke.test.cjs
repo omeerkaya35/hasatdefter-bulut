@@ -97,6 +97,7 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
   for (const callback of loadHandlers) callback();
   return {
     elements,
+    window,
     getState() { return JSON.parse(storage.get('hasatdefter_bulut_v1')); },
     getStorageItem(key) { return storage.get(key) || null; },
     getStorageKeys() { return [...storage.keys()]; },

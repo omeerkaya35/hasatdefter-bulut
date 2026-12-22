@@ -254,6 +254,31 @@ body > div[id$="Modal"] > .card, #formDialog > .card { border-radius: 18px; box-
 pre { border-color: var(--ds-line) !important; background: var(--ds-surface-sunken); }
 canvas { filter: none; }
 
+/* ---------- Customers ---------- */
+.customer-figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.customer-figure { display: grid; gap: 6px; padding: 18px 20px; border: 1px solid var(--ds-line); border-radius: 18px; background: var(--ds-surface); font-size: 12.5px; font-weight: 600; color: var(--ds-muted); }
+.customer-figure strong { font-size: 1.35rem; font-weight: 650; letter-spacing: -.03em; color: var(--ds-ink); font-variant-numeric: lining-nums tabular-nums; }
+.customer-figure.is-accent { border-color: transparent; color: #e3ecd6; background: linear-gradient(120deg, #31491f, #5b7b3a); }
+.customer-figure.is-accent strong { color: #fff; }
+.customer-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.customer-figures.hidden { display: none; }
+.customer-buttons, .customer-actions { gap: 8px; }
+.customer-buttons { display: flex; flex-wrap: wrap; }
+.customer-actions > .row-cta { margin-left: 8px; }
+.customer-name { font-weight: 650; text-align: left; color: var(--ds-ink); }
+.customer-name:hover, .customer-back:hover { text-decoration: underline; }
+.customer-back { min-height: 36px; font-size: 13px; font-weight: 600; color: var(--ds-grove); }
+#customerDebtFilter[aria-pressed="true"] { color: #fff; border-color: var(--ds-grove); background: var(--ds-grove); }
+@media (max-width: 767px) {
+  .customer-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .customer-figure { padding: 14px; }
+  .customer-figure strong { font-size: 1.1rem; }
+  .customer-buttons > .row-cta { flex: 1 1 auto; justify-content: center; min-height: 42px; }
+  /* Alacak listesi telefonda yalnız ad, borç ve süreyi gösterir. */
+  main .customer-table tbody td:is(:nth-child(2), :nth-child(3), :nth-child(6)) { display: none; }
+  .customer-name { min-height: 44px; }
+}
+
 /* ---------- Desktop shell: floating olive rail ---------- */
 @media (min-width: 1200px) {
   body { background: var(--ds-canvas); }
@@ -292,6 +317,10 @@ canvas { filter: none; }
   header nav[role="tablist"] { border: 0; background: transparent !important; width: 100%; min-width: 0; justify-content: space-between; flex-wrap: nowrap; padding: 0; }
   header .tab-btn { flex: 1 1 auto; min-height: 42px; padding: 0 8px; font-size: 12.5px; }
 }
+@media (min-width: 768px) and (max-width: 959px) {
+  header .tab-btn { padding: 0 6px; }
+  header .tab-btn .nav-icon { display: none; }
+}
 @media (max-width: 767px) {
   body { padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
   header h1 { font-size: 1.2rem; }
@@ -313,6 +342,7 @@ canvas { filter: none; }
   #navMoreBtn { flex: 1; width: auto; }
   .nav-icon { width: 21px; height: 21px; }
   header .tab-btn:not([data-primary]) { display: none; }
+  header nav.is-open { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   header nav.is-open .tab-btn { display: flex; }
   header .tab-btn[aria-selected="true"], #navMoreBtn.is-current { color: var(--ds-grove); background: var(--ds-leaf); }
   #pendingSaveBar { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }

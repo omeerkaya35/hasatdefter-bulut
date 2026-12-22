@@ -243,6 +243,68 @@
     return rows;
   }
 
+  function customerKey(name) {
+    return String(name || '').trim().toLocaleLowerCase('tr-TR');
+  }
+
+  // Uluslararası biçim (yalnız rakam) döner; tanınmayan numarada boş metin.
+  function normalizePhone(value) {
+    const text = String(value || '').trim();
+    let digits = text.replace(/\D/g, '');
+    if (text.startsWith('00')) digits = digits.slice(2);
+    else if (!text.startsWith('+')) {
+      if (digits.length === 11 && digits[0] === '0') digits = '90' + digits.slice(1);
+      else if (digits.length === 10 && digits[0] !== '0') digits = '90' + digits;
+    }
+    if (/^900\d{10}$/.test(digits)) digits = '90' + digits.slice(3);
+    if (digits.startsWith('90')) return /^90[1-9]\d{9}$/.test(digits) ? digits : '';
+    return /^[1-9]\d{7,14}$/.test(digits) ? digits : '';
+  }
+
+  // Bir müşterinin hesap özeti. Borç yalnız satışa dönüşmüş siparişlerden doğar; bekleyen
+  // teslimat ve onun ön ödemesi bakiyeye karışmaz, ayrı döner. Tutarlar kuruş olarak toplanır.
+  function buildCustomerStatement(orders = [], today = toLocalDateKey(new Date())) {
+    const cents = value => Math.round((Number(value) || 0) * 100);
+    const dayNumber = key => Date.parse(String(key).slice(0, 10) + 'T00:00:00Z') / 86400000;
+    const events = [], openOrders = [];
+    let sales = 0, collected = 0, pendingTotal = 0, advance = 0, overdue = 0, oldestDays = 0, lastDate = '';
+    for (const order of orders) {
+      if (!order) continue;
+      const total = Math.max(0, cents(order.saleTotal)), paid = cents(getOrderCollected(order));
+      const date = String(order.orderDate || order.date || order.deliveryDate || order.createdAt || '').slice(0, 10);
+      if (date > lastDate) lastDate = date;
+      if (order.delivery !== 'Teslim Edildi' && order.awaitingDelivery === true) {
+        pendingTotal += total; advance += paid;
+        continue;
+      }
+      sales += total; collected += paid;
+      events.push({ type: 'sale', date, sortDate: date, amount: total, order });
+      for (const payment of getOrderPayments(order)) {
+        events.push({ type: 'payment', date: payment.date || '', sortDate: payment.date || date, amount: cents(payment.amount), note: payment.note || '', order });
+      }
+      const remaining = total - paid;
+      if (remaining <= 0) continue;
+      const dueDate = order.paymentTerm === 'Vadeli' ? String(order.dueDate || '') : '';
+      const age = dayNumber(today) - dayNumber(order.deliveryDate || date);
+      const days = Number.isFinite(age) ? Math.max(0, Math.round(age)) : 0;
+      const isOverdue = !!dueDate && dueDate < today;
+      if (isOverdue) overdue += remaining;
+      oldestDays = Math.max(oldestDays, days);
+      openOrders.push({ order, date, dueDate, days, overdue: isOverdue, total: total / 100, collected: paid / 100, remaining: remaining / 100 });
+    }
+    let balance = 0;
+    const entries = events
+      .map((event, index) => ({ event, index }))
+      .sort((a, b) => a.event.sortDate.localeCompare(b.event.sortDate) || (a.event.type === b.event.type ? 0 : a.event.type === 'sale' ? -1 : 1) || a.index - b.index)
+      .map(({ event }) => {
+        balance += event.type === 'sale' ? event.amount : -event.amount;
+        return { type: event.type, date: event.date, amount: event.amount / 100, balance: balance / 100, note: event.note || '', order: event.order };
+      });
+    openOrders.sort((a, b) => b.days - a.days);
+    return { entries, openOrders, orderCount: orders.length, sales: sales / 100, collected: collected / 100, balance: (sales - collected) / 100,
+      pendingTotal: pendingTotal / 100, advance: advance / 100, overdue: overdue / 100, oldestDays, lastDate };
+  }
+
   // Changes the collected total of `target` and appends the difference to its ledger.
   // `previous` is the record the money was collected on so far (defaults to the target itself).
   function setOrderCollected(target, amount, meta = {}, previous = target) {
@@ -1161,6 +1223,9 @@
     getOrderCollected,
     getOrderPayments,
     setOrderCollected,
+    customerKey,
+    normalizePhone,
+    buildCustomerStatement,
     splitOrderForDelivery,
     summarizeOrderParts,
     calculateSalesFinancials,

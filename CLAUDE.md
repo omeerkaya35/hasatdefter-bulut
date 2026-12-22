@@ -46,6 +46,7 @@
    - Uygulama en fazla 12. veri şemasını açar; şema numarası artarsa eski sürümlü cihazlar veriyi reddeder.
    - Kısmi teslimat, `orderGroupId` ile bağlı ayrı kayıtlardır. Bekleyen kısım `awaitingDelivery` taşır ve ciroya girmez; satış toplamlarında `salesOrders()` kullanılır.
    - Tahsilatta toplam `collectedAmount` alanıdır, `payments` yalnızca geçmiştir; değişiklik `HasatLogic.setOrderCollected` ile yapılır.
+   - Müşteri telefonu ve adresi yalnız müşteri kaydında durur; yapay zekâ analiz dosyasına ve müşteriye giden mesajlara eklenmez. Siparişler müşteriye adıyla bağlıdır, ad değişikliği tüm bağlı kayıtları güncellemeden yapılmaz.
    - Birim maliyeti 0 TL olan tek kullanımlık ambalaj "eksik maliyet" sayılır ve net kâr gösterilmez.
    - Supabase panelinde yeni üye kaydı ve anonim giriş kapalı tutulur; bulut tabloları oturumsuz erişime kapalıdır. Yeni hesap açmadan önce RLS kuralları gözden geçirilir.
 

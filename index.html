@@ -605,6 +605,7 @@
       <nav id="mainNav" role="tablist" aria-label="Ana menü" class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#efede7]">
         <button role="tab" aria-selected="true" data-tab="overview" data-primary class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap"><i data-lucide="layout-dashboard" class="nav-icon"></i><span class="nav-long">Genel Bakış</span><span class="nav-short">Genel</span></button>
         <button role="tab" aria-selected="false" data-tab="orders" data-primary class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap"><i data-lucide="shopping-bag" class="nav-icon"></i><span class="nav-long">Siparişler ve Satışlar</span><span class="nav-short">Siparişler</span></button>
+        <button role="tab" aria-selected="false" data-tab="customers" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap"><i data-lucide="users" class="nav-icon"></i><span class="nav-long">Müşteriler</span><span class="nav-short">Müşteri</span></button>
         <button role="tab" aria-selected="false" data-tab="products" class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap"><i data-lucide="leaf" class="nav-icon"></i><span class="nav-long">Ürün Yönetimi</span><span class="nav-short">Ürünler</span></button>
         <button role="tab" aria-selected="false" data-tab="stock" data-primary class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap"><i data-lucide="package" class="nav-icon"></i><span class="nav-long">Ürün ve Ambalaj Stoku</span><span class="nav-short">Stok</span></button>
         <button role="tab" aria-selected="false" data-tab="procurement" data-primary class="tab-btn px-3.5 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap"><i data-lucide="truck" class="nav-icon"></i><span class="nav-long">Tedarik</span><span class="nav-short">Tedarik</span></button>
@@ -1273,6 +1274,25 @@
       </div>
     </section>
 
+    <!-- CUSTOMERS TAB -->
+    <section id="panel-customers" class="hidden space-y-6">
+      <div id="customerSummary" class="customer-figures">
+        <div class="customer-figure is-accent"><span>Toplam alacak</span><strong id="customerKpiReceivable">₺0,00</strong></div>
+        <div class="customer-figure"><span>Borçlu müşteri</span><strong id="customerKpiDebtors">0</strong></div>
+        <div class="customer-figure"><span>30 günü geçen alacak</span><strong id="customerKpiOld">₺0,00</strong></div>
+        <div class="customer-figure"><span>Vadesi geçen alacak</span><strong id="customerKpiOverdue">₺0,00</strong></div>
+      </div>
+      <div id="customerListCard" class="card p-5 space-y-4">
+        <div class="customer-head">
+          <div><h2>Müşteriler ve Alacaklar</h2><p class="text-xs text-[#60675e]">En yüksek borç üstte. Süre, ürünün teslim edildiği günden sayılır.</p></div>
+          <div class="customer-buttons"><button id="customerDebtFilter" type="button" class="row-cta" aria-pressed="false">Yalnız borçlular</button><button id="customerAddBtn" type="button" class="row-cta is-primary">Yeni müşteri</button></div>
+        </div>
+        <input id="customerSearch" type="search" aria-label="Müşteri ara" placeholder="Ad, telefon, bölge veya adres ara" class="w-full px-3 py-2 text-sm rounded-lg border" />
+        <div class="overflow-x-auto"><table class="w-full text-sm text-left customer-table"><thead><tr class="border-b text-xs"><th class="py-2 pr-3">Müşteri</th><th class="py-2 px-3">Son sipariş</th><th class="py-2 px-3 text-right">Toplam alışveriş</th><th class="py-2 px-3 text-right">Kalan borç</th><th class="py-2 px-3">En eski borç</th><th class="py-2 pl-3 text-right">İşlem</th></tr></thead><tbody id="customerTableBody"></tbody></table></div>
+      </div>
+      <div id="customerDetail" class="card p-5 space-y-4 hidden"></div>
+    </section>
+
     <!-- REMINDERS TAB -->
     <section id="panel-reminders" class="hidden space-y-6">
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1600,6 +1620,14 @@
       <div>
         <label class="block text-xs font-medium text-[#4b5249] mb-1">Ad Soyad / İşletme</label>
         <input id="newCustomerName" type="text" required placeholder="Örn: Ayşe Yılmaz" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+      </div>
+      <div>
+        <label for="newCustomerPhone" class="block text-xs font-medium text-[#4b5249] mb-1">Telefon (isteğe bağlı)</label>
+        <input id="newCustomerPhone" type="tel" autocomplete="off" placeholder="0532 123 45 67" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
+      </div>
+      <div>
+        <label for="newCustomerAddress" class="block text-xs font-medium text-[#4b5249] mb-1">Adres (isteğe bağlı)</label>
+        <input id="newCustomerAddress" type="text" autocomplete="off" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
       </div>
       <div>
         <label class="block text-xs font-medium text-[#4b5249] mb-1">Not / Bölge</label>
@@ -2590,7 +2618,7 @@
     }
 
     const PENDING_COLLECTIONS=[{key:'productCatalog',label:'Ürün tanımı',name:x=>x.name||x.id||'Ürün'},{key:'orders',label:'Sipariş',name:x=>x.customer||x.product||x.id||'Sipariş'},{key:'procurements',label:'Tedarik',name:x=>(x.batchCode?x.batchCode+' · ':'')+(x.product||'Alım')+' · '+(x.supplier||'Tedarikçi')},{key:'stock',label:'Stok partisi',name:x=>x.batchCode||x.name||x.id||'Stok'},{key:'stockAuditIssues',label:'Stok denetim bulgusu',name:x=>x.title||x.message||x.id||'Stok bulgusu'},{key:'legacyPackagingBalances',label:'Eski ambalaj bakiyesi',name:x=>x.name||x.package||x.id||'Ambalaj bakiyesi'},{key:'customers',label:'Müşteri',name:x=>x.name||x.id||'Müşteri'},{key:'customerGroups',label:'Müşteri grubu',name:x=>x.name||x.id||'Grup'},{key:'consignments',label:'Bayi / konsinye',name:x=>(x.partner||x.location||'Bayi')+' · '+(x.product||'Ürün')},{key:'wasteLogs',label:'Satış dışı çıkış',name:x=>(x.type||'Çıkış')+' · '+(x.product||x.personName||'Ürün')},{key:'operatingExpenses',label:'İşletme gideri',name:x=>x.name||x.id||'Gider'},{key:'packagingPurchases',label:'Ambalaj alımı',name:x=>x.name||x.id||'Ambalaj'},{key:'packageStockAdjustments',label:'Ambalaj stok hareketi',name:x=>x.name||x.package||x.id||'Ambalaj'},{key:'weeklyClosings',label:'Haftalık kapanış',name:x=>x.week||x.id||'Haftalık kapanış'},{key:'reminders',label:'Hatırlatma',name:x=>x.product||x.groupName||x.id||'Hatırlatma'},{key:'tasks',label:'Görev',name:x=>x.text||x.id||'Görev'},{key:'returnableContainerAssets',label:'İade edilebilir kap',name:x=>x.name||x.id||'Kap'}];
-    const PENDING_FIELD_LABELS={shipmentId:'Parti kimliği',shipmentName:'Parti alımı',shipmentWeightKg:'Ağırlık (kg)',shipmentFreightManual:'Nakliye payı elle girildi',customer:'Müşteri',supplier:'Tedarikçi',supplierAdvanceRecipient:'Fazla ödemenin alıcısı',supplierAdvanceConfirmed:'Fazla ödeme teyidi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Bilinçli fazla ödeme / avans',supplierAdvanceNote:'Fazla ödeme açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',payments:'Tahsilat geçmişi',orderGroupId:'Parçalı teslimat bağlantısı',awaitingDelivery:'Teslim bekliyor',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',stockQtyAdded:'Parti başlangıç miktarı',stockBatchId:'Stok parti bağlantısı',name:'Ad',amount:'Tutar',partner:'Bayi',sentQty:'Verilen miktar',soldQty:'Satılan miktar',returnedQty:'İade miktarı',paymentTerm:'Vade türü',paidAt:'Ödeme tarihi',discountPct:'İndirim oranı',pkg:'Ambalaj',pkgCount:'Ambalaj adedi',members:'Grup üyeleri',status:'Durum',region:'Bölge',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu',lines:'Sipariş kalemleri',stockMovements:'FIFO stok hareketleri',returnedStockMovements:'İade edilen FIFO hareketleri',movements:'Hareket geçmişi',pkgStock:'Ambalaj stoğu',pkgCosts:'Ambalaj birim maliyeti',listPrices:'Liste fiyatı',calc:'Maliyet hesabı',raw:'Ham ürün',pack:'Ambalaj',label:'Etiket',shipping:'Kargo',price:'Fiyat',ZeytinyağıBulk:'Zeytinyağı (toplu)',shippingCost:'Kargo gideri',deliveryDate:'Teslim tarihi',stockDeducted:'Stoktan düşüldü',saleUnitSnapshot:'Satış birimi',saleToStockFactorSnapshot:'Satış → stok katsayısı',stockUnitSnapshot:'Stok birimi',productId:'Ürün kimliği',customerId:'Müşteri kimliği',procurementId:'Tedarik kimliği',mergeWindowStart:'Birleştirme başlangıcı',mergeWindowEnd:'Birleştirme bitişi',createdAt:'Kayıt zamanı',updatedAt:'Güncelleme zamanı',archivedAt:'Arşivlenme zamanı',active:'Etkin',packages:'Ambalaj tanımları',purchaseUnit:'Alış birimi',saleUnit:'Satış birimi',stockUnit:'Stok birimi',purchaseToStockFactor:'Alış → stok katsayısı',saleToStockFactor:'Satış → stok katsayısı',quantityStep:'Miktar adımı',bulkPrice:'Toplu satış fiyatı',bulkPriceThreshold:'Toplu fiyat eşiği',batchPrefix:'Parti öneki',family:'Ürün ailesi',aliases:'Eski adlar',unit:'Birim',category:'Kategori',supplierAdvanceApplications:'Avans mahsupları',supplierAdvanceAppliedAmount:'Mahsup edilen avans',done:'Tamamlandı',text:'Görev',groupName:'Grup',periodDays:'Tekrar (gün)',nextDate:'Sonraki tarih',type:'Tür',personName:'Kişi',package:'Ambalaj',packageCount:'Ambalaj adedi',stockQty:'Stok karşılığı',total:'Toplam',costImpact:'Maliyet etkisi',productCostImpact:'Ürün maliyeti etkisi',packageCostImpact:'Ambalaj maliyeti etkisi',returnedPackageCount:'İade ambalaj adedi',packageStockDeducted:'Ambalaj stoktan düşüldü',legacyPartialCollectedAmount:'Eski kısmi tahsilat',oilKgPerLiter:'Zeytinyağı katsayısı (kg/L)',currentCustomer:'Müşterideki kişi',returnedAt:'İade tarihi',issuedAt:'Teslim tarihi',activeWeek:'Etkin hafta',dealerName:'Bayi adı',dealerSale:'Bayi satışı'};
+    const PENDING_FIELD_LABELS={phone:'Telefon',address:'Adres',shipmentId:'Parti kimliği',shipmentName:'Parti alımı',shipmentWeightKg:'Ağırlık (kg)',shipmentFreightManual:'Nakliye payı elle girildi',customer:'Müşteri',supplier:'Tedarikçi',supplierAdvanceRecipient:'Fazla ödemenin alıcısı',supplierAdvanceConfirmed:'Fazla ödeme teyidi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Bilinçli fazla ödeme / avans',supplierAdvanceNote:'Fazla ödeme açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',payments:'Tahsilat geçmişi',orderGroupId:'Parçalı teslimat bağlantısı',awaitingDelivery:'Teslim bekliyor',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',stockQtyAdded:'Parti başlangıç miktarı',stockBatchId:'Stok parti bağlantısı',name:'Ad',amount:'Tutar',partner:'Bayi',sentQty:'Verilen miktar',soldQty:'Satılan miktar',returnedQty:'İade miktarı',paymentTerm:'Vade türü',paidAt:'Ödeme tarihi',discountPct:'İndirim oranı',pkg:'Ambalaj',pkgCount:'Ambalaj adedi',members:'Grup üyeleri',status:'Durum',region:'Bölge',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu',lines:'Sipariş kalemleri',stockMovements:'FIFO stok hareketleri',returnedStockMovements:'İade edilen FIFO hareketleri',movements:'Hareket geçmişi',pkgStock:'Ambalaj stoğu',pkgCosts:'Ambalaj birim maliyeti',listPrices:'Liste fiyatı',calc:'Maliyet hesabı',raw:'Ham ürün',pack:'Ambalaj',label:'Etiket',shipping:'Kargo',price:'Fiyat',ZeytinyağıBulk:'Zeytinyağı (toplu)',shippingCost:'Kargo gideri',deliveryDate:'Teslim tarihi',stockDeducted:'Stoktan düşüldü',saleUnitSnapshot:'Satış birimi',saleToStockFactorSnapshot:'Satış → stok katsayısı',stockUnitSnapshot:'Stok birimi',productId:'Ürün kimliği',customerId:'Müşteri kimliği',procurementId:'Tedarik kimliği',mergeWindowStart:'Birleştirme başlangıcı',mergeWindowEnd:'Birleştirme bitişi',createdAt:'Kayıt zamanı',updatedAt:'Güncelleme zamanı',archivedAt:'Arşivlenme zamanı',active:'Etkin',packages:'Ambalaj tanımları',purchaseUnit:'Alış birimi',saleUnit:'Satış birimi',stockUnit:'Stok birimi',purchaseToStockFactor:'Alış → stok katsayısı',saleToStockFactor:'Satış → stok katsayısı',quantityStep:'Miktar adımı',bulkPrice:'Toplu satış fiyatı',bulkPriceThreshold:'Toplu fiyat eşiği',batchPrefix:'Parti öneki',family:'Ürün ailesi',aliases:'Eski adlar',unit:'Birim',category:'Kategori',supplierAdvanceApplications:'Avans mahsupları',supplierAdvanceAppliedAmount:'Mahsup edilen avans',done:'Tamamlandı',text:'Görev',groupName:'Grup',periodDays:'Tekrar (gün)',nextDate:'Sonraki tarih',type:'Tür',personName:'Kişi',package:'Ambalaj',packageCount:'Ambalaj adedi',stockQty:'Stok karşılığı',total:'Toplam',costImpact:'Maliyet etkisi',productCostImpact:'Ürün maliyeti etkisi',packageCostImpact:'Ambalaj maliyeti etkisi',returnedPackageCount:'İade ambalaj adedi',packageStockDeducted:'Ambalaj stoktan düşüldü',legacyPartialCollectedAmount:'Eski kısmi tahsilat',oilKgPerLiter:'Zeytinyağı katsayısı (kg/L)',currentCustomer:'Müşterideki kişi',returnedAt:'İade tarihi',issuedAt:'Teslim tarihi',activeWeek:'Etkin hafta',dealerName:'Bayi adı',dealerSale:'Bayi satışı'};
     const PENDING_MONEY_FIELDS=/cost|price|amount|total|advance|paid|debt|revenue|profit|balance/i;
     function pendingNestedArrayText(key,value){const rows=Array.isArray(value)?value:[];if(!rows.length)return 'boş';if(key==='lines')return rows.map((x,i)=>'Kalem '+(i+1)+': '+String(x.product||'Ürün')+' · '+pendingValueText('qty',x.qty)+' '+String(x.qtyUnit||(x.product==='Zeytinyağı'?'L':'kg'))+' · '+pendingValueText('unitPrice',x.unitPrice)+' / birim · '+String(x.pkg||'Ambalajsız')+' · indirim %'+pendingValueText('discountPct',x.discountPct)).join(' | ');if(key==='stockMovements'||key==='returnedStockMovements')return rows.map((x,i)=>'Parti '+(i+1)+': '+String(x.batchCode||x.name||x.stockId||x.category||'Stok')+' · '+pendingValueText('qty',x.qty)+' · '+pendingValueText('cost',x.cost)+' / birim'+(x.procurementDate?' · tedarik '+fmtDate(x.procurementDate):'')).join(' | ');if(key==='payments')return rows.map(x=>(x.date?fmtDate(x.date):'Tarihsiz')+' '+fmtTRY(x.amount)+(x.note?' ('+x.note+')':'')).join(' | ');if(key==='members')return rows.map(String).join(', ');return rows.slice(0,8).map((x,i)=>typeof x==='object'?(String(x.name||x.title||x.message||x.type||x.id||('Kayıt '+(i+1)))+' · '+Object.entries(x).filter(([k])=>k!=='id').slice(0,4).map(([k,v])=>(PENDING_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ')):String(x)).join(' | ')+(rows.length>8?' · +'+(rows.length-8)+' kayıt':'');}
     function pendingValueText(key,value){if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Evet':'Hayır';if(Array.isArray(value))return pendingNestedArrayText(key,value);if(value&&typeof value==='object')return Object.entries(value).map(([k,v])=>(PENDING_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ');if(typeof value==='number'&&PENDING_MONEY_FIELDS.test(key))return fmtTRY(value);if(typeof value==='number')return value.toLocaleString('tr-TR',{maximumFractionDigits:3});const text=fmtDate(value);return text.length>120?text.slice(0,117)+'…':text;}
@@ -2705,6 +2733,7 @@
       const panelGroups = {
         overview: ['overview'],
         orders: ['orders'],
+        customers: ['customers'],
         products: ['products'],
         stock: ['stock', 'packaging', 'non-sales'],
         procurement: ['procurement'],
@@ -2713,11 +2742,12 @@
         reports: ['smart-analysis', 'ai-report']
       };
       const visiblePanels = new Set(panelGroups[tabName] || [tabName]);
-      ['overview', 'stock', 'procurement', 'orders', 'products', 'packaging', 'calculator', 'tasks', 'reminders', 'non-sales', 'ai-report', 'cost-management', 'smart-analysis'].forEach(name => {
+      ['overview', 'stock', 'procurement', 'orders', 'customers', 'products', 'packaging', 'calculator', 'tasks', 'reminders', 'non-sales', 'ai-report', 'cost-management', 'smart-analysis'].forEach(name => {
         document.getElementById('panel-' + name).classList.toggle('hidden', !visiblePanels.has(name));
       });
       document.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
       renderCharts();
+      if (tabName === 'customers') renderCustomers();
       if (tabName === 'products') renderProductCatalog();
       if (tabName === 'procurement' || tabName === 'cost-management') renderCostManagement();
       if (tabName === 'reports') { renderAnalysisQuestions(); renderAnalyticsCenter(); renderDailySalesAnalytics(); renderAiSourceReport(); }
@@ -2783,6 +2813,7 @@
 
       document.getElementById('kpiStockValue').textContent = fmtTRY(totalStockVal);
       renderWeeklyPreview();
+      if (!document.getElementById('panel-customers')?.classList.contains('hidden')) renderCustomers();
       updateCloudUI();
       if (!document.getElementById('panel-smart-analysis')?.classList.contains('hidden')) { renderAnalyticsCenter(); renderDailySalesAnalytics(); renderAiSourceReport(); }
       const supplierDebt = (state.procurements || []).reduce((a, p) => {
@@ -3328,7 +3359,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '4.7.1',
+        appVersion: '4.8.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -4652,9 +4683,12 @@
       // Siparişler müşteriye adıyla bağlıdır; aynı adla ikinci kayıt alacakları birbirine karıştırır.
       const sameName = (state.customers || []).find(customer => String(customer.name || '').trim().toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
       if (sameName) { showToast('Bu adla kayıtlı bir müşteri var. Listeden seçin veya ayırt edici bir ad yazın.'); return; }
-      state.customers.push({ id: 'c_' + Date.now(), name, note });
+      const phone = document.getElementById('newCustomerPhone').value.trim(), address = document.getElementById('newCustomerAddress').value.trim();
+      if (phone && !HasatLogic.normalizePhone(phone)) { showToast('Telefon numarası tanınmadı. Örnek: 0532 123 45 67'); return; }
+      state.customers.push({ id: 'c_' + Date.now(), name, note, ...(phone && { phone }), ...(address && { address }) });
       saveState();
       renderCustomerSelect(name);
+      renderAll();
       e.target.reset();
       setModalOpen('customerModal', false);
       showToast('Müşteri kaydedildi.');
@@ -5336,6 +5370,178 @@
     });
 
 
+    /* ---------- Müşteriler: kart, hesap özeti, alacak listesi, WhatsApp ---------- */
+    const customerView = { selected: '', search: '', debtOnly: false };
+    const customerRecordOf = name => (state.customers || []).find(c => HasatLogic.customerKey(c.name) === HasatLogic.customerKey(name));
+
+    // Kayıtlı müşteriler ile yalnız siparişte adı geçenler birlikte listelenir; hiçbir alacak gözden kaçmaz.
+    function customerRows() {
+      const rows = new Map();
+      const add = name => {
+        const key = HasatLogic.customerKey(name) || '-';
+        if (!rows.has(key)) rows.set(key, { key, name: String(name || '').trim() || 'Müşteri belirtilmemiş', unnamed: key === '-', orders: [] });
+        return rows.get(key);
+      };
+      (state.customers || []).forEach(c => { if (HasatLogic.customerKey(c.name)) add(c.name).record = c; });
+      (state.orders || []).forEach(o => { if (o) add(o.customer).orders.push(o); });
+      return [...rows.values()].map(row => ({ ...row, statement: HasatLogic.buildCustomerStatement(row.orders) }));
+    }
+
+    const orderProductsText = o => orderLinesOf(o).map(line => {
+      const product = line.product || o.product || 'Ürün';
+      return product + ' ' + fmtNum(Number(line.qty) || 0, 2) + ' ' + (line.qtyUnit || productSaleUnit(product)) + (line.pkg ? ' (' + line.pkg + ')' : '');
+    }).join(' + ');
+
+    // Mesajı uygulama göndermez: WhatsApp metin hazır açılır, gönderme kararı kullanıcınındır.
+    function openWhatsApp(name, text) {
+      if (pendingWriteOriginal) { showToast('Önce bekleyen değişikliği kaydedin veya iptal edin; mesajda onaylanmamış tutar görünmesin.'); return; }
+      const phone = HasatLogic.normalizePhone(customerRecordOf(name)?.phone);
+      window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+      if (!phone) showToast('Bu müşterinin telefonu kayıtlı değil. WhatsApp’ta kişiyi siz seçin.');
+    }
+
+    function orderReceiptText(o) {
+      const total = Number(o.saleTotal) || 0, collected = getOrderCollected(o);
+      return ['Merhaba ' + (o.customer || '') + ',', 'Sipariş bilgileriniz (' + fmtDate(o.orderDate || (o.createdAt || '').slice(0, 10)) + '):', '',
+        ...orderLinesOf(o).map(line => {
+          const product = line.product || o.product || 'Ürün';
+          return '• ' + product + ' – ' + fmtNum(Number(line.qty) || 0, 2) + ' ' + (line.qtyUnit || productSaleUnit(product)) + (line.pkg ? ', ' + line.pkg : '');
+        }), '',
+        'Toplam: ' + fmtTRY(total), 'Ödenen: ' + fmtTRY(collected), 'Kalan: ' + fmtTRY(Math.max(0, total - collected)),
+        'Teslimat: ' + (o.delivery === 'Teslim Edildi' ? 'Teslim edildi' : 'Hazırlanıyor')].join('\n');
+    }
+
+    function customerStatementText(row) {
+      const s = row.statement, open = s.openOrders.slice(0, 10);
+      return ['Merhaba ' + row.name + ',', 'Hesap özetiniz (' + fmtDate(HasatLogic.toLocalDateKey(new Date())) + '):', '',
+        ...(open.length ? ['Ödemesi tamamlanmamış siparişler:', ...open.map(x => '• ' + fmtDate(x.date) + ' – ' + orderProductsText(x.order) + ': kalan ' + fmtTRY(x.remaining) + (x.dueDate ? ' (vade ' + fmtDate(x.dueDate) + ')' : ''))] : []),
+        ...(s.openOrders.length > open.length ? ['• ve ' + (s.openOrders.length - open.length) + ' sipariş daha'] : []), ...(open.length ? [''] : []),
+        'Toplam alışveriş: ' + fmtTRY(s.sales), 'Toplam ödeme: ' + fmtTRY(s.collected), 'Kalan borç: ' + fmtTRY(s.balance),
+        ...(s.advance > 0 ? ['Teslim edilecek sipariş için ön ödeme: ' + fmtTRY(s.advance)] : [])].join('\n');
+    }
+
+    function renderCustomers() {
+      const body = document.getElementById('customerTableBody'), detail = document.getElementById('customerDetail');
+      if (!body || !detail) return;
+      const rows = customerRows(), debtors = rows.filter(row => row.statement.balance > 0);
+      const sum = pick => debtors.reduce((total, row) => total + Math.round(pick(row.statement) * 100), 0) / 100;
+      document.getElementById('customerKpiReceivable').textContent = fmtTRY(sum(s => s.balance));
+      document.getElementById('customerKpiDebtors').textContent = String(debtors.length);
+      document.getElementById('customerKpiOld').textContent = fmtTRY(sum(s => s.openOrders.reduce((t, x) => t + (x.days > 30 ? x.remaining : 0), 0)));
+      document.getElementById('customerKpiOverdue').textContent = fmtTRY(sum(s => s.overdue));
+      document.getElementById('customerDebtFilter').setAttribute('aria-pressed', String(customerView.debtOnly));
+
+      const selected = customerView.selected && rows.find(row => row.key === customerView.selected);
+      if (!selected) customerView.selected = '';
+      for (const id of ['customerSummary', 'customerListCard']) document.getElementById(id).classList.toggle('hidden', !!selected);
+      detail.classList.toggle('hidden', !selected);
+      detail.innerHTML = selected ? customerDetailHtml(selected) : '';
+
+      const query = customerView.search.trim().toLocaleLowerCase('tr-TR'), digits = query.replace(/\D/g, '');
+      const visible = rows
+        .filter(row => (!customerView.debtOnly || row.statement.balance > 0) && (!query ||
+          [row.name, row.record?.note, row.record?.address].some(value => String(value || '').toLocaleLowerCase('tr-TR').includes(query)) ||
+          (digits.length > 2 && String(row.record?.phone || '').replace(/\D/g, '').includes(digits))))
+        .sort((a, b) => b.statement.balance - a.statement.balance || a.name.localeCompare(b.name, 'tr'));
+      body.innerHTML = visible.map(({ key, name, record, statement: s }) => `
+        <tr>
+          <td class="py-3 pr-3"><button type="button" class="customer-name" data-customer-open="${escapeHtml(key)}">${escapeHtml(name)}</button>${record?.phone || record?.note ? `<div class="text-xs text-[#60675e]">${escapeHtml([record.phone, record.note].filter(Boolean).join(' · '))}</div>` : ''}</td>
+          <td class="py-3 px-3">${s.lastDate ? escapeHtml(fmtDate(s.lastDate)) : '—'}</td>
+          <td class="py-3 px-3 text-right">${fmtTRY(s.sales)}</td>
+          <td class="py-3 px-3 text-right font-semibold">${s.balance > 0 ? fmtTRY(s.balance) : '<span class="status-badge is-done">Borcu yok</span>'}</td>
+          <td class="py-3 px-3">${s.balance > 0 ? `<span class="status-badge ${s.overdue > 0 || s.oldestDays > 30 ? 'is-due' : 'is-partial'}">${s.overdue > 0 ? 'Vadesi geçti · ' : ''}${s.oldestDays} gün</span>` : '—'}</td>
+          <td class="py-3 pl-3 text-right customer-actions"><button type="button" class="row-cta" data-customer-open="${escapeHtml(key)}">Aç</button></td>
+        </tr>`).join('') || '<tr><td colspan="6" class="py-6 text-sm text-[#60675e]">Bu aramaya uygun müşteri yok.</td></tr>';
+    }
+
+    function customerDetailHtml(row) {
+      const s = row.statement, record = row.record || {}, phone = HasatLogic.normalizePhone(record.phone);
+      const orders = row.orders.slice().sort((a, b) => String(b.orderDate || b.createdAt || '').localeCompare(String(a.orderDate || a.createdAt || '')));
+      const consignment = (state.consignments || []).some(x => HasatLogic.customerKey(x.partner) === row.key);
+      const figure = (label, value, accent) => `<div class="customer-figure${accent ? ' is-accent' : ''}"><span>${label}</span><strong>${value}</strong></div>`;
+      return `
+        <button type="button" class="customer-back" data-customer-back>← Tüm müşteriler</button>
+        <div class="customer-head">
+          <div class="min-w-0">
+            <h2>${escapeHtml(row.name)}</h2>
+            <p class="text-sm text-[#60675e]">${phone ? `<a href="tel:+${phone}">${escapeHtml(record.phone)}</a>` : 'Telefon kayıtlı değil'}${record.note ? ' · ' + escapeHtml(record.note) : ''}</p>
+            ${record.address ? `<p class="text-sm text-[#60675e]">${escapeHtml(record.address)}</p>` : ''}
+          </div>
+          <div class="customer-buttons">
+            ${!row.unnamed ? `<button type="button" class="row-cta is-primary" data-customer-statement>Hesap özetini WhatsApp’ta aç</button>
+            <button type="button" class="row-cta" data-customer-copy>Özeti kopyala</button>
+            <button type="button" class="row-cta" data-customer-order>Yeni sipariş</button>
+            <button type="button" class="row-cta" data-customer-edit>Bilgileri düzenle</button>` : ''}
+          </div>
+        </div>
+        <div class="customer-figures">
+          ${figure('Kalan borç', fmtTRY(s.balance), true)}${figure('Toplam alışveriş', fmtTRY(s.sales))}${figure('Toplam ödeme', fmtTRY(s.collected))}${figure('En eski borç', s.balance > 0 ? s.oldestDays + ' gün' : '—')}
+        </div>
+        ${s.pendingTotal > 0 ? `<p class="text-xs text-[#60675e]">Teslim bekleyen sipariş: <strong>${fmtTRY(s.pendingTotal)}</strong>${s.advance > 0 ? ' · alınan ön ödeme: <strong>' + fmtTRY(s.advance) + '</strong>' : ''}. Teslim edilene kadar borca eklenmez.</p>` : ''}
+        ${consignment ? '<p class="text-xs text-amber-700">Bu kişinin konsinye kaydı da var. Konsinye tutarları bu özete dahil değildir; Bayi Yönetimi bölümünde izlenir.</p>' : ''}
+        <h3 class="font-semibold">Siparişler</h3>
+        <div class="overflow-x-auto"><table class="w-full text-sm text-left stack-table"><thead><tr class="border-b text-xs"><th class="py-2 pr-3">Tarih</th><th class="py-2 px-3">Ürün</th><th class="py-2 px-3 text-right">Tutar</th><th class="py-2 px-3 text-right">Kalan</th><th class="py-2 px-3">Durum</th><th class="py-2 pl-3 text-right">İşlem</th></tr></thead><tbody>
+        ${orders.map(o => {
+          const remaining = Math.max(0, Math.round(((Number(o.saleTotal) || 0) - getOrderCollected(o)) * 100) / 100), delivered = o.delivery === 'Teslim Edildi';
+          return `<tr class="border-b"><td data-label="Tarih" class="py-3 pr-3 whitespace-nowrap">${escapeHtml(fmtDate(o.orderDate || (o.createdAt || '').slice(0, 10) || '—'))}</td><td data-label="Ürün" class="py-3 px-3">${escapeHtml(orderProductsText(o))}</td><td data-label="Tutar" class="py-3 px-3 text-right">${fmtTRY(o.saleTotal)}</td><td data-label="Kalan" class="py-3 px-3 text-right font-semibold">${remaining > 0 ? fmtTRY(remaining) : '—'}</td><td data-label="Durum" class="py-3 px-3"><span class="status-badge ${delivered ? 'is-done' : 'is-waiting'}">${delivered ? 'Teslim edildi' : 'Teslim bekliyor'}</span></td><td data-label="İşlem" class="py-3 pl-3 text-right customer-actions">${remaining > 0 ? `<button type="button" class="row-cta" data-customer-payment="${escapeHtml(o.id)}">Tahsilat ekle</button>` : ''}<button type="button" class="row-cta" data-customer-receipt="${escapeHtml(o.id)}">WhatsApp fişi</button></td></tr>`;
+        }).join('') || '<tr><td colspan="6" class="py-4 text-[#60675e]">Bu müşterinin siparişi yok.</td></tr>'}
+        </tbody></table></div>
+        <h3 class="font-semibold">Hesap hareketleri</h3>
+        <div class="overflow-x-auto"><table class="w-full text-sm text-left stack-table"><thead><tr class="border-b text-xs"><th class="py-2 pr-3">Tarih</th><th class="py-2 px-3">Açıklama</th><th class="py-2 px-3 text-right">Satış</th><th class="py-2 px-3 text-right">Ödeme</th><th class="py-2 pl-3 text-right">Bakiye</th></tr></thead><tbody>
+        ${s.entries.slice().reverse().map(x => `<tr class="border-b"><td data-label="Tarih" class="py-2 pr-3 whitespace-nowrap">${x.date ? escapeHtml(fmtDate(x.date)) : 'Tarihsiz'}</td><td data-label="Açıklama" class="py-2 px-3">${escapeHtml(x.type === 'sale' ? orderProductsText(x.order) : 'Tahsilat' + (x.note ? ' · ' + x.note : ''))}</td><td data-label="Satış" class="py-2 px-3 text-right">${x.type === 'sale' ? fmtTRY(x.amount) : '—'}</td><td data-label="Ödeme" class="py-2 px-3 text-right">${x.type === 'payment' ? fmtTRY(x.amount) : '—'}</td><td data-label="Bakiye" class="py-2 pl-3 text-right font-semibold">${fmtTRY(x.balance)}</td></tr>`).join('') || '<tr><td colspan="5" class="py-4 text-[#60675e]">Henüz hareket yok.</td></tr>'}
+        </tbody></table></div>`;
+    }
+
+    // Siparişler müşteriye adıyla bağlı olduğu için ad burada değiştirilmez.
+    function editCustomer(row) {
+      const record = row.record || {}, isDealer = String(record.note || '').trim() === 'Bayi';
+      editWithDialog({
+        title: 'Müşteri bilgileri', intro: row.name + ' · Bilgiler yalnız kendi hesabınızda saklanır.', submitLabel: 'Kaydet',
+        fields: [{ key: 'phone', type: 'tel', required: false, label: 'Telefon', value: record.phone || '' },
+          ...(isDealer ? [] : [{ key: 'note', required: false, label: 'Not / Bölge', value: record.note || '' }]),
+          { key: 'address', wide: true, required: false, label: 'Adres', value: record.address || '' }]
+      }, ask => {
+        const phone = ask('Telefon', record.phone || '', 'phone');
+        const note = isDealer ? record.note : ask('Not / Bölge', record.note || '', 'note');
+        const address = ask('Adres', record.address || '', 'address');
+        if (phone === null || note === null || address === null) return false;
+        if (phone.trim() && !HasatLogic.normalizePhone(phone)) { showToast('Telefon numarası tanınmadı. Örnek: 0532 123 45 67'); return false; }
+        let target = customerRecordOf(row.name);
+        if (!target) { target = { id: 'c_' + Date.now(), name: row.name }; state.customers.push(target); }
+        Object.assign(target, { phone: phone.trim(), note: note.trim(), address: address.trim() });
+        if (!saveState()) return false;
+        renderCustomerSelect(document.getElementById('orderCustomer').value);
+        renderAll();
+        return true;
+      });
+    }
+
+    document.getElementById('customerSearch').addEventListener('input', e => { customerView.search = e.target.value; renderCustomers(); });
+    document.getElementById('customerDebtFilter').addEventListener('click', () => { customerView.debtOnly = !customerView.debtOnly; renderCustomers(); });
+    document.getElementById('customerAddBtn').addEventListener('click', () => setModalOpen('customerModal', true));
+    document.getElementById('panel-customers').addEventListener('click', e => {
+      const data = e.target.closest('button')?.dataset;
+      if (!data) return;
+      if ('customerOpen' in data) { customerView.selected = data.customerOpen; renderCustomers(); window.scrollTo?.(0, 0); return; }
+      if ('customerBack' in data) { customerView.selected = ''; renderCustomers(); window.scrollTo?.(0, 0); return; }
+      if (data.customerPayment) { openPaymentDialog(data.customerPayment); return; }
+      if (data.customerReceipt) {
+        const order = state.orders.find(o => o.id === data.customerReceipt);
+        if (order) openWhatsApp(order.customer, orderReceiptText(order));
+        return;
+      }
+      const row = customerRows().find(item => item.key === customerView.selected);
+      if (!row) return;
+      if ('customerStatement' in data) openWhatsApp(row.name, customerStatementText(row));
+      else if ('customerCopy' in data) copyText(customerStatementText(row), 'Hesap özeti kopyalandı.', 'Hesap özeti kopyalanamadı.');
+      else if ('customerEdit' in data) editCustomer(row);
+      else if ('customerOrder' in data) {
+        if (editingOrderId) { showToast('Önce düzenlediğiniz siparişi kaydedin veya düzenlemeyi iptal edin.'); return; }
+        if (!row.record) { showToast('Önce “Bilgileri düzenle” ile bu kişiyi müşteri olarak kaydedin.'); return; }
+        switchTab('orders'); renderCustomerSelect(row.record.name); window.scrollTo?.(0, 0);
+      }
+    });
+
     function renderRemindersUI() {
       const groupSel = document.getElementById('remGroupSelect');
       const assignWrap = document.getElementById('groupAssignments');
@@ -5388,7 +5594,8 @@
               <p class="text-sm font-semibold">${escapeHtml(r.groupName || r.customer || 'Grup belirtilmemiş')} · ${escapeHtml(r.product)}</p>
               <p class="text-xs text-[#60675e]">Periyot: ${escapeHtml(r.periodDays ? r.periodDays + ' gün' : '—')} · Sonraki tarih: ${escapeHtml(fmtDate(r.nextDate || '—'))} · Kişiler: ${escapeHtml(members)}</p>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-2">
+              ${(grp?.members || []).map(name => `<button type="button" class="row-cta" data-wa-rem="${escapeHtml(r.id)}" data-wa-name="${escapeHtml(name)}">WhatsApp: ${escapeHtml(name)}</button>`).join('')}
               <button type="button" data-copy-rem="${escapeHtml(r.id)}" data-rem-msg="${escapeHtml(msg)}" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Mesaj Kopyala</button>
               <button type="button" data-del-rem="${escapeHtml(r.id)}" class="text-xs text-red-700 hover:underline">Sil</button>
             </div>
@@ -5439,6 +5646,12 @@
     });
 
     document.getElementById('reminderList').addEventListener('click', e => {
+      const wa = e.target.dataset;
+      if (wa?.waRem) {
+        const reminder = (state.reminders || []).find(r => r.id === wa.waRem);
+        if (reminder) openWhatsApp(wa.waName, 'Merhaba ' + wa.waName + ',\n' + reminder.product + ' siparişinizin tekrar zamanı yaklaştı. Yeni sipariş isterseniz bu mesaja yanıt verebilirsiniz.');
+        return;
+      }
       const overdueOrderId = e.target.dataset.overdueOrder;
       if (overdueOrderId) {
         const item = (state.orders || []).find(x => x.id === overdueOrderId);
@@ -7182,7 +7395,8 @@
             packagingCostStatus: order.delivery === 'Teslim Edildi' && order.stockDeducted === true ? 'Gerçekleşmiş tüketim' : 'Planlanan; henüz stoktan düşülmedi'
           }};
         }),
-        customers,
+        // Bu dosya dış yapay zekâ araçlarına verilebilir: telefon ve adres asla eklenmez.
+        customers: customers.map(({ phone, address, ...rest }) => rest),
         consignments,
         wasteGiftSampleRecords: wasteLogs,
         tasks: state.tasks||[],

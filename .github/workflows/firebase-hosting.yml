@@ -1,8 +1,10 @@
 name: Deploy HasatDefter to Firebase Hosting
 
+# Live deployments queue one after another and are never cancelled midway.
+# Each pull request has its own group, so a PR run cannot cancel a live deploy.
 concurrency:
-  group: hasatdefter-firebase-live
-  cancel-in-progress: true
+  group: hasatdefter-firebase-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'live' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 on:
   push:

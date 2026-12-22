@@ -11,7 +11,7 @@
     table: 'hasat_user_state',
     rpc: 'save_hasat_state',
     authStorageKey: 'hasatdefter-auth-v1',
-    deviceStorageKey: 'hasatdefter-device-v1'
+    localDirtyMarkerKey: 'hasatdefter_bulut_v1_cloud_dirty'
   });
 
   function create(options) {
@@ -34,6 +34,20 @@
     const applyState = typeof opts.applyState === 'function' ? opts.applyState : () => {};
     const onStatus = typeof opts.onStatus === 'function' ? opts.onStatus : () => {};
     const onUser = typeof opts.onUser === 'function' ? opts.onUser : () => {};
+    let dirtyStorage = opts.storage || null;
+    if (!dirtyStorage) {
+      try { if (typeof localStorage !== 'undefined') dirtyStorage = localStorage; } catch (_) {}
+    }
+    const dirtyMarkerKey = String(opts.dirtyMarkerKey || CONFIG.localDirtyMarkerKey);
+    function readDirtyMarker() {
+      try { return !!dirtyStorage && dirtyStorage.getItem(dirtyMarkerKey) === '1'; } catch (_) { return false; }
+    }
+    function writeDirtyMarker() {
+      try { if (dirtyStorage) dirtyStorage.setItem(dirtyMarkerKey, '1'); } catch (_) {}
+    }
+    function clearDirtyMarker() {
+      try { if (dirtyStorage) dirtyStorage.removeItem(dirtyMarkerKey); } catch (_) {}
+    }
     let user = null;
     let revision = 0;
     let channel = null;
@@ -44,24 +58,24 @@
     let handledUserId = null;
     let sessionInitialized = false;
     let cloudInitialized = false;
+    // Local edits remain protected across reloads until the matching cloud revision accepts them.
+    let localDirty = readDirtyMarker();
+    let localProtection = false;
+    let localChangeVersion = 0;
     // Every account transition invalidates pending reads, writes and realtime callbacks.
     let sessionEpoch = 0;
 
-    const deviceId = getOrCreateDeviceId();
+    const deviceId = createInstanceId();
 
-    function getOrCreateDeviceId() {
+    function createInstanceId() {
+      // A shared localStorage ID makes separate tabs look like the same writer.
+      // Use a unique ID per running app instance so each tab receives peer updates.
       try {
-        let id = localStorage.getItem(CONFIG.deviceStorageKey);
-        if (!id) {
-          id = (typeof crypto !== 'undefined' && crypto.randomUUID)
-            ? crypto.randomUUID()
-            : `device-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-          localStorage.setItem(CONFIG.deviceStorageKey, id);
+        if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+          return crypto.randomUUID();
         }
-        return id;
-      } catch (_) {
-        return `device-${Date.now()}`;
-      }
+      } catch (_) {}
+      return `instance-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
     }
 
     function publishStatus(state, message) {
@@ -99,11 +113,27 @@
       if (!isCurrentSession(epoch, userId)) return false;
       if (error) throw error;
 
+      // A local edit made while the cloud read was pending must not be replaced
+      // by the snapshot that just arrived. Keep the cloud read-only until the
+      // user resolves the conflict; never silently discard the local state.
+      if (localDirty || localProtection) {
+        publishStatus('conflict', 'Bu cihazda onay bekleyen veya buluta kaydedilmemiş değişiklik var. Bulut verisi yüklenmedi; yerel kayıt korundu.');
+        return false;
+      }
+
       if (data && data.payload && typeof data.payload === 'object') {
-        revision = Number(data.revision) || 0;
+        const incomingRevision = Number(data.revision) || 0;
+        // Allow a successful migration callback to schedule its normalized state
+        // for upload, but roll this back if applying the payload fails.
         cloudInitialized = true;
-        applyState(data.payload, { source: 'cloud', revision, updatedAt: data.updated_at });
+        try {
+          applyState(data.payload, { source: 'cloud', revision: incomingRevision, updatedAt: data.updated_at });
+        } catch (error) {
+          cloudInitialized = false;
+          throw error;
+        }
         if (!isCurrentSession(epoch, userId)) return false;
+        revision = incomingRevision;
         publishStatus('connected', 'Bulut verileri yüklendi.');
       } else {
         revision = 0;
@@ -134,11 +164,24 @@
             revision = incomingRevision;
             return;
           }
+          // A peer update must not overwrite edits that have not yet been
+          // accepted by the revision-checked save RPC.
+          if (localDirty || localProtection) {
+            publishStatus('conflict', 'Başka cihazda yeni kayıt var. Bu cihazdaki onay bekleyen/kaydedilmemiş değişiklikler korundu; eşitleme durduruldu.');
+            return;
+          }
           applyingRemote = true;
           try {
-            revision = incomingRevision;
-            applyState(row.payload, { source: 'realtime', revision, updatedAt: row.updated_at });
-            if (isCurrentSession(epoch, userId)) publishStatus('connected', 'Diğer cihazdaki değişiklikler alındı.');
+            applyState(row.payload, { source: 'realtime', revision: incomingRevision, updatedAt: row.updated_at });
+            if (isCurrentSession(epoch, userId)) {
+              revision = incomingRevision;
+              publishStatus('connected', 'Diğer cihazdaki değişiklikler alındı.');
+            }
+          } catch (error) {
+            if (isCurrentSession(epoch, userId)) {
+              cloudInitialized = false;
+              publishStatus('error', error.message || 'Yeni bulut verisi bu uygulama sürümüyle uyumlu değil; yerel kayıt korunuyor.');
+            }
           } finally {
             applyingRemote = false;
           }
@@ -159,6 +202,7 @@
       if (!isCurrentSession(epoch, userId)) return { skipped: true, stale: true };
       if (!cloudInitialized) throw new Error('Bulutta henüz ana kayıt yok. Eski cihaz verisi otomatik veya elle üzerine yazılamaz; önce doğru bulut yedeği belirlenmelidir.');
       if (applyingRemote) return { skipped: true };
+      const savingVersion = localChangeVersion;
       const expectedRevision = revision;
       publishStatus('syncing', 'Değişiklikler buluta aktarılıyor…');
       const payload = cleanPayload(getState());
@@ -183,7 +227,12 @@
       const saved = Array.isArray(data) ? data[0] : data;
       if (saved && saved.revision !== undefined) revision = Number(saved.revision) || revision;
       cloudInitialized = true;
-      publishStatus('connected', 'Tüm değişiklikler buluta kaydedildi.');
+      if (localChangeVersion === savingVersion) {
+        localDirty = false;
+        clearDirtyMarker();
+      }
+      publishStatus(localDirty ? 'syncing' : 'connected',
+        localDirty ? 'Yeni yerel değişiklikler sıraya alındı.' : 'Tüm değişiklikler buluta kaydedildi.');
       return saved;
     }
 
@@ -220,8 +269,21 @@
       saveTimer = null;
     }
 
+    function protectLocalChanges() {
+      if (disposed || applyingRemote) return;
+      localProtection = true;
+    }
+
+    function releaseLocalProtection() {
+      localProtection = false;
+    }
+
     function scheduleSave() {
-      if (!user || !cloudInitialized || applyingRemote || disposed) return;
+      if (applyingRemote || disposed) return;
+      localDirty = true;
+      localChangeVersion += 1;
+      writeDirtyMarker();
+      if (!user || !cloudInitialized) return;
       clearPendingSave();
       const epoch = sessionEpoch;
       const userId = user.id;
@@ -248,6 +310,8 @@
       const epoch = sessionEpoch;
       clearPendingSave();
       stopRealtime();
+      // Never discard a pending local-edit marker on sign-out or account switch.
+      // The next session must resolve it instead of overwriting the local snapshot.
       user = nextUser;
       handledUserId = nextUserId;
       revision = 0;
@@ -303,16 +367,50 @@
       if (error) throw error;
     }
 
-    async function syncNow() {
+    async function syncNow(options) {
       if (saveTimer) {
         clearTimeout(saveTimer);
         saveTimer = null;
+      }
+      const settings = options || {};
+      if (localProtection) {
+        throw new Error('Onay bekleyen bir kayıt var. Önce kayıt inceleme penceresinden onaylayın veya iptal edin.');
+      }
+      if (!user) throw new Error('Önce HasatDefter hesabıyla giriş yapın.');
+
+      // A previous failed/offline save deliberately protects the local snapshot.
+      // The regular sign-in path will not overwrite it with cloud data. A user
+      // initiated recovery sync may now fetch the latest cloud revision and
+      // upload that protected local snapshot using the revision-checked RPC.
+      if (!cloudInitialized && localDirty && settings.allowPendingLocal === true) {
+        const epoch = sessionEpoch;
+        const userId = user.id;
+        publishStatus('loading', 'Buluttaki son sürüm kontrol ediliyor; cihazdaki kayıt korunuyor…');
+        const { data, error } = await client
+          .from(CONFIG.table)
+          .select('payload,revision,updated_at')
+          .eq('user_id', userId)
+          .maybeSingle();
+        if (!isCurrentSession(epoch, userId)) return { skipped: true, stale: true };
+        if (error) throw error;
+        if (!data || !data.payload || typeof data.payload !== 'object') {
+          throw new Error('Bulutta karşılaştırılacak ana kayıt bulunamadı. Yerel veriyi korudum; otomatik üzerine yazma yapılmadı.');
+        }
+        const localSchema = Number(getState() && getState().schemaVersion) || 0;
+        const cloudSchema = Number(data.payload.schemaVersion) || 0;
+        if (cloudSchema > localSchema) {
+          throw new Error(`Bulut verisi daha yeni bir şema kullanıyor (${cloudSchema}). Yerel uygulamanın ${localSchema}. şemasıyla üzerine yazma engellendi.`);
+        }
+        revision = Number(data.revision) || 0;
+        cloudInitialized = true;
+        publishStatus('syncing', `Bulutun ${revision}. sürümü doğrulandı. Bu cihazdaki bekleyen kayıtlar yeni sürüm olarak aktarılıyor…`);
       }
       return saveNow();
     }
 
     function dispose() {
       disposed = true;
+      localProtection = false;
       sessionEpoch += 1;
       user = null;
       cloudInitialized = false;
@@ -329,9 +427,18 @@
       scheduleSave,
       syncNow,
       dispose,
+      protectLocalChanges,
+      releaseLocalProtection,
       isSignedIn: () => !!user,
       getUser: () => user,
-      getRevision: () => revision
+      getRevision: () => revision,
+      getSyncState: () => ({
+        localDirty,
+        localProtection,
+        cloudInitialized,
+        revision,
+        requiresManualRecovery: !!user && localDirty && !cloudInitialized
+      })
     };
   }
 

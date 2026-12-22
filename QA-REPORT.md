@@ -1,27 +1,64 @@
 # HasatDefter 4.2 — teknik doğrulama raporu
 
-## Kaynak ve fonksiyon testleri
+## Son otomatik doğrulama
 
-- `node scripts/validate.mjs`: başarılı. HTML içindeki gömülü JavaScript, `app-logic.js`, `cloud-sync.js` ve servis çalışanı sözdizimi kontrol edildi. 138 HTML kimliği tekil; statik kimlik referansları çözümlendi. PWA önbellek dosyaları mevcut.
-- `node --test tests/*.test.cjs`: **20 test başarılı, 0 başarısız**.
-- Uygulama testleri: yağ stok kg / satış litre dönüşümü, eski sipariş göçü, FIFO stok, ambalaj, ceviz poşet hesabı, tedarik hesapları ve düzenleme, ödeme/teslimat, JSON kurtarma, haftalık kapanış.
-- Bulut testleri: oturum açma, kullanıcıya ait kaydın indirilmesi, eski bağlantı anahtarlarının bulut yükünden ayıklanması, atomik kayıt çağrısı ve diğer cihazdan gelen Realtime güncellemesi.
+- Son ana dal dağıtımı 18 Aralık 2026 tarihinde başarılı tamamlandı; dağıtım günlüğünde 165 regresyon testi geçti, başarısız test olmadı.
+- Kaynak sözdizimi, statik kimlik kontrolleri ve PWA uygulama kabuğu doğrulaması dağıtım öncesinde çalıştırıldı.
+- Son doğrulamada HTML içinde 3 gömülü script, 258 tekil kimlik ve 9 uygulama kabuğu varlığı doğrulandı.
+- Bulut eşitleme testleri sahte istemciyle oturum değişimi, revizyon çakışması, sıralı yazma, aynı tarayıcıdaki ayrı uygulama örnekleri ve gerçek zamanlı güncelleme akışlarını kapsar; fiziksel cihazlar arası canlı tarayıcı testi ayrıca gerekir.
+- Test kapsamı sipariş/ödeme, FIFO stok hareketleri, ambalaj, tedarik, analiz, veri geri yükleme ve bulut senkronizasyonunu içerir.
+- JSON yedeğinin üst düzey `schemaVersion` alanı, gömülü normalize edilmiş durumun şema sürümüyle aynı olacak şekilde dışa aktarılır ve regresyon testinde doğrulanır.
+- Uygulamanın desteklediği şema sürümünden daha yeni yerel, yedek veya bulut verisi geriye dönük normalize edilmez; yerel yazma kilitlenir ve mevcut ham veri korunur.
+- İç içe yedek şema sürümü ile üst düzey yedek metaverisi uyuşmazsa geri yükleme reddedilir.
+- Bulut yüklemesinde veya gerçek zamanlı güncellemede veri uygulanmadan revizyon ilerletilmez; uyumsuz payload sonrasında eski yerel verinin buluta yazılması engellenir.
+- Başarılı bulut şema geçişleri, normalize edilmiş veriyi bulut kayıt kuyruğuna alabilir; payload uygulaması başarısız olursa bulut yazma yetkisi kapalı kalır.
+- Kurtarma kilidi yalnızca geçerli JSON yedeği veya uyumlu bulut verisi başarıyla uygulandığında kaldırılır.
+- Konsinye çıkışları kaynak FIFO parti hareketlerini saklar; satılmış miktar ayrıldıktan sonra kalan stok, yalnızca doğrulanmış kaynak partilerine iade edilir.
+- Tüketilmiş tedarik partilerinde miktar, maliyet bileşenleri ve tedarik tarihi kilitlenir; stok maliyetini değiştirmeyen tedarikçi/açıklama/ödeme bilgileri düzenlenebilir.
+- Tedarik formu geçersiz veya boş zorunlu miktar/maliyet alanlarını varsayılan bir değerle kaydetmez.
+- Sipariş FIFO hareketi geri yüklenirken kaynak stok partisinin ürün grubu ve kaydedilmiş tedarik kimliği doğrulanır; hareketlerin tamamı doğrulanmadan stok güncellenmez.
+- Geri yükleme öncesinde FIFO hareket miktarları sipariş kalemlerinin stok ihtiyacıyla ürün bazında mutabık olmalıdır; eksik, fazla veya belirsiz dağılımda sipariş silme/düzenleme geri alma işlemi atomik olarak reddedilir.
 
-## Supabase canlı proje kontrolleri
+## Tedarikçi borcu mutabakatı
 
-- Proje durumu `ACTIVE_HEALTHY`.
-- E-posta/şifre kullanıcısı mevcut ve e-posta doğrulanmış.
-- Kullanıcıya özel `hasat_user_state` kaydı ve 4 eski sürüm geçmişi mevcuttu; eski ortak tabloyla birleştirilerek 5. sürüm kaydı oluşturuldu.
-- `save_hasat_state` fonksiyonu `SECURITY INVOKER`, oturum UID kontrolü ve revision artışıyla oluşturuldu.
-- `hasat_user_state` tablosu Supabase Realtime yayınına eklendi.
-- Eski `hasat_state` tablosunun genel erişim politikası kaldırıldı; anon ve authenticated rollerinin tablo yetkileri iptal edildi.
-- Fonksiyonun authenticated rolü ve UID bağlamında çalışması işlem geri alınarak test edildi; test verisi kalıcılaştırılmadı.
+- Yeni tedarik kayıtlarında teyitli üretici borcu yalnızca ham ürün bedeli eksi `supplierPaidAmount` olarak hesaplanır.
+- Nakliye ve diğer doğrudan giderler stok edinim maliyetine dahildir; üretici borcuna otomatik eklenmez.
+- Eski kayıtlardaki `paidAmount` alanı genel ödeme niteliğinde olduğundan, kalan tutar `legacyUnallocatedBalance` olarak ayrı tutulur ve teyitli üretici borcuna eklenmez.
+- Analiz Merkezi KPI'ı, tedarikçi bazlı soru yanıtı ve veri denetimi aynı ödeme esasını kullanır.
+- Yeni ve eski kayıtların ödeme üst sınırları ayrı ayrı denetlenir.
+
+## Tedarik kaydı ve FIFO stok partisi mutabakatı
+
+- Açık `stockBatchId` bağlantısı bulunan tedarik kayıtları, gerçek stok partisiyle eşleştirilir.
+- Eksik parti, yinelenen parti bağlantısı, tedarik kimliği uyuşmazlığı, ürün grubu uyuşmazlığı, başlangıç miktarı farkı, imkânsız kalan stok ve birim maliyet farkı denetlenir.
+- Eski kayıtlarda açık parti bağlantısı yoksa sistem tahmini eşleştirme yapmaz; böylece geçmiş kayıtlar yanlış bir partiye zorla bağlanmaz.
+- Kısmen tüketilmiş geçerli bir partinin kalan miktarı, tedarik başlangıç miktarıyla tutarlıysa hata olarak işaretlenmez.
+
+## Supabase Auth ve RLS güvenlik incelemesi
+
+- Aktif senkronizasyon tablosu `public.hasat_user_state` için RLS açıktır. `authenticated` rolünün SELECT, INSERT ve UPDATE politikaları yalnızca `auth.uid() = user_id` koşuluyla kendi kaydına erişir; UPDATE politikası aynı sahiplik koşulunu `WITH CHECK` ile de uygular.
+- `save_hasat_state` RPC'si SECURITY INVOKER olarak çalışır, yalnızca `authenticated` rolüne EXECUTE izni vardır, `anon` rolüne açık değildir ve kullanıcı kimliğini `auth.uid()` üzerinden alır. Revizyon kilidi ve çakışma kontrolü korunur.
+- `public.hasat_state_history` için de kullanıcıya ait satırlara SELECT/INSERT politikaları vardır.
+- Eski `public.hasat_state` tablosunda RLS açık ve politika yoktur; ancak tablo izinlerinde SELECT/INSERT/UPDATE/DELETE yalnızca `postgres` rolündedir. `anon` ve `authenticated` rollerine tablo erişim izni verilmemiştir. Bu nedenle mevcut bulgu eski tabloya ait bilgilendirme niteliğindedir; mevcut uygulamanın kullandığı `hasat_user_state` tablosunun erişim kuralı değildir. Eski tabloya bu denetimde müdahale edilmedi.
+- Supabase Auth içindeki sızdırılmış parola koruması hâlâ kapalıdır. Bu ayar bu çalışma sırasında değiştirilmedi; Supabase Dashboard üzerinden ayrıca etkinleştirilmelidir. Özellik Pro ve üzeri planlarda sunulur; bu projenin plan bilgisi denetim aracının çıktısında yer almadığından uygunluk ayrıca kontrol edilmelidir.
 
 ## Tamamlanmamış canlı doğrulama
 
-- Uygulamanın gerçek tarayıcı oturumunda giriş ekranı, parola doğrulaması ve iki fiziksel cihaz arasındaki canlı senkronizasyon testi bu çalışma ortamında tamamlanamadı. İlk kullanıcı girişi ve ikinci cihaz kontrolü uygulama içinden yapılmalıdır.
-- Supabase güvenlik denetiminde bir uyarı devam ediyor: sızdırılmış/parolası ele geçirilmiş şifre koruması kapalı. Bu, Auth ayarlarından ayrıca etkinleştirilmelidir.
+- Gerçek tarayıcı oturumunda giriş, parola doğrulaması ve iki fiziksel cihaz arasındaki canlı senkronizasyon testi ayrıca yapılmalıdır.
+- Supabase güvenlik ayarlarında sızdırılmış/parolası ele geçirilmiş şifre koruması uyarısı yeniden kontrol edilmelidir.
 
 ## Veri koruma
 
-Mevcut Supabase kullanıcı verisi silinmedi. Eski ortak tablo içeriği korunarak erişimi kapatıldı. Yeni uygulama, bulut verisini yerel duruma yüklemeden önce tarayıcıdaki mevcut veriyi kurtarma anahtarına kopyalar.
+- Bu çalışmalar sırasında kullanıcı kayıtları veya Supabase verileri değiştirilmedi.
+- Kod değişiklikleri regresyon testleri ve Firebase ön izleme dağıtımından sonra ana dala alınır.
+
+
+## 2026-12-19 — User-approved record commits and supplier advance accounting
+
+- Manual data changes are staged in memory and shown in a review dialog with before/after values; local storage and cloud writes occur only after the final approval action.
+- Pending review state is protected from incoming realtime snapshots; cancellation restores the last committed application state.
+- System-generated weekly rollover is separated from user-confirmed record changes and joins an already pending draft instead of committing it.
+- Procurement records support a separately identified, explained and user-confirmed supplier advance. It is reported separately from procurement expense and supplier payable debt.
+- Supplier advance totals appear in analytics and AI source exports.
+- Regression coverage verifies confirmed overpayments and unconfirmed overpayment findings.
+- Physical browser testing across separate Android/Windows sessions remains a required release check.

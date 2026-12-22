@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const Logic=require('../app-logic.js');
-global.HasatLogic={getPackageCount:Logic.getPackageCount};
+global.HasatLogic={getPackageCount:Logic.getPackageCount,getStockCategory:Logic.getStockCategory};
 const Analytics=require('../analytics-engine.js');
 test('analytics totals reconcile delivered revenue, receipts and receivables',()=>{
  const state={orders:[
@@ -13,6 +13,35 @@ test('analytics totals reconcile delivered revenue, receipts and receivables',()
  assert.equal(d.revenue,1500);assert.equal(d.collected,1000);assert.equal(d.receivable,500);
  assert.equal(d.productCost,550);assert.equal(d.grossProfit,950);assert.equal(d.pending.length,1);
 });
+test('analytics consolidates renamed product sales by stable ID and uses sale-time conversion snapshots',()=>{
+ const state={oilKgPerLiter:0.905,productCatalog:[{
+  id:'prd_oil',name:'Yeni Hasat Yağı',aliases:['Zeytinyağı'],
+  saleUnit:'L',stockUnit:'kg',saleToStockFactor:0.905
+ }],orders:[
+  {id:'old-name',delivery:'Teslim Edildi',saleTotal:500,date:'2026-12-01',payment:'Ödendi',
+   lines:[{productId:'prd_oil',product:'Zeytinyağı',qty:5,qtyUnit:'L',saleUnitSnapshot:'L',
+    stockUnitSnapshot:'kg',saleToStockFactorSnapshot:0.91,unitPrice:100}]},
+  {id:'new-name',delivery:'Teslim Edildi',saleTotal:550,date:'2026-12-02',payment:'Ödendi',
+   lines:[{productId:'prd_oil',product:'Yeni Hasat Yağı',qty:5,qtyUnit:'L',saleUnitSnapshot:'L',
+    stockUnitSnapshot:'kg',saleToStockFactorSnapshot:0.90,unitPrice:110}]}
+ ],stock:[],procurements:[]};
+ const d=Analytics.compute(state);
+ const keys=Object.keys(d.productMap);
+ assert.deepEqual(keys,['prd_oil']);
+ assert.equal(d.productMap.prd_oil.product,'Yeni Hasat Yağı');
+ assert.equal(d.productMap.prd_oil.productId,'prd_oil');
+ assert.equal(d.productMap.prd_oil.quantity,10);
+ assert.equal(d.productMap.prd_oil.stockQuantity,9.05);
+ assert.equal(d.productMap.prd_oil.revenue,1050);
+ assert.equal(d.productMap.prd_oil.unit,'L');
+ assert.equal(d.productMap.prd_oil.unitMismatch,false);
+ const litres=Analytics.answer('Zeytinyağı kaç litre sattım?',state);
+ assert.match(litres.value,/10 L/);
+ const kilograms=Analytics.answer('Zeytinyağı kaç kg sattım?',state);
+ assert.match(kilograms.value,/9,05 kg/);
+ assert.match(kilograms.detail,/kaydedilmiş dönüşüm katsayıları/);
+});
+
 test('profit is withheld when any delivered order has incomplete FIFO or packaging cost',()=>{
  const state={orders:[{id:'1',delivery:'Teslim Edildi',saleTotal:100,stockDeducted:false,stockMovements:[],pkgCost:null}],stock:[],procurements:[]};
  const d=Analytics.compute(state);assert.equal(d.costComplete,false);assert.equal(d.grossProfit,null);assert.equal(d.incomplete,1);
@@ -451,4 +480,163 @@ test('trend aggregation applies bounded history limits and defaults unknown gran
  for(let day=1;day<=15;day++)orders.push({id:'d'+day,delivery:'Teslim Edildi',saleTotal:day,date:'2026-12-'+String(day).padStart(2,'0')});
  assert.equal(Analytics.aggregateTrend(orders,'day',{limit:5}).length,5);
  assert.equal(Analytics.aggregateTrend(orders,'unknown').length,1);
+});
+
+test('supplier debt follows the explicit supplier-payment basis and keeps legacy balances separate',()=>{
+ const state={orders:[],stock:[],procurements:[
+  {id:'new-1',supplier:'Üretici A',goodsCost:1000,shipCost:100,pkgCost:20,supplierPaidAmount:400},
+  {id:'old-1',supplier:'Üretici B',goodsCost:500,shipCost:50,pkgCost:10,paidAmount:200}
+ ]};
+ const d=Analytics.compute(state);
+ assert.equal(d.supplierDebt,600);
+ assert.equal(d.legacyUnallocatedBalance,360);
+ const result=Analytics.answer('Tedarikçi borçlarımın toplamı ne kadar?',state);
+ assert.match(result.value,/600,00/);
+ assert.match(result.detail,/Üretici A: ₺600,00/);
+ assert.match(result.detail,/Teyit edilmemiş eski kayıt bakiyesi: ₺360,00/);
+ assert.doesNotMatch(result.detail,/Üretici B: 360,00/);
+});
+test('supplier payment audit validates new and legacy payment limits separately',()=>{
+ const d=Analytics.compute({orders:[],stock:[],procurements:[
+  {id:'new-over',supplier:'Yeni',goodsCost:100,shipCost:80,pkgCost:20,supplierPaidAmount:101},
+  {id:'legacy-over',supplier:'Eski',goodsCost:100,shipCost:80,pkgCost:20,paidAmount:201}
+ ]});
+ const messages=d.audit.issues.map(x=>x.message);
+ assert.ok(messages.some(x=>x.includes('Üretici ödemesi ham ürün bedelini aşıyor')));
+ assert.ok(messages.some(x=>x.includes('Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor')));
+});
+
+test('procurement and FIFO stock batch references reconcile when a batch has been partly consumed',()=>{
+ const d=Analytics.compute({orders:[],procurements:[
+  {id:'p-1',product:'Zeytinyağı',qty:10,goodsCost:900,shipCost:100,pkgCost:0,stockBatchId:'stock_p-1',stockQtyAdded:10}
+ ],stock:[
+  {id:'stock_p-1',procurementId:'p-1',category:'Zeytinyağı',qty:6,cost:100}
+ ]});
+ const messages=d.audit.issues.map(x=>x.message);
+ assert.equal(messages.some(x=>/FIFO stok partisi|tedarik kaydı ile FIFO/i.test(x)),false);
+});
+test('audit detects broken procurement-to-stock links, quantity drift, category drift and cost drift',()=>{
+ const d=Analytics.compute({orders:[],procurements:[
+  {id:'missing',product:'Zeytinyağı',qty:5,goodsCost:450,shipCost:50,pkgCost:0,stockBatchId:'absent',stockQtyAdded:5},
+  {id:'wrong',product:'Zeytinyağı',qty:10,goodsCost:900,shipCost:100,pkgCost:0,stockBatchId:'stock_wrong',stockQtyAdded:9}
+ ],stock:[
+  {id:'stock_wrong',procurementId:'different-id',category:'Ceviz',qty:11,cost:120}
+ ]});
+ const messages=d.audit.issues.map(x=>x.message).join(' ');
+ assert.match(messages,/Tedarik kaydına bağlı FIFO stok partisi bulunamadı/);
+ assert.match(messages,/kimliği uyuşmuyor/);
+ assert.match(messages,/ürün grubu uyuşmuyor/);
+ assert.match(messages,/başlangıç miktarı uyuşmuyor/);
+ assert.match(messages,/kalan miktarı başlangıç miktarını aşıyor/);
+ assert.match(messages,/birim maliyeti tedarik kaydıyla uyuşmuyor/);
+});
+
+
+test('audit reconciles remaining FIFO batch stock with order, waste and net consignment movements',()=>{
+ const balanced=Analytics.compute({
+  orders:[{id:'o1',delivery:'Teslim Edildi',saleTotal:100,date:'2026-12-01',stockDeducted:true,
+   lines:[{product:'Zeytinyağı',qty:20,qtyUnit:'L'}],
+   stockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:18.2,cost:10}],pkgCost:0}],
+  wasteLogs:[{product:'Zeytinyağı',stockQty:1,stockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:1,cost:10}]}],
+  consignments:[{product:'Zeytinyağı',sentQty:10,returnedQty:5,
+   stockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:9.1,cost:10}],
+   returnedStockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:4.55,cost:10}]}],
+  procurements:[{id:'p1',product:'Zeytinyağı',qty:100,stockQtyAdded:100,stockBatchId:'b1',goodsCost:1000}],
+  stock:[{id:'b1',category:'Zeytinyağı',name:'Oil lot',qty:76.25,cost:10,procurementId:'p1'}]
+ });
+ assert.doesNotMatch(balanced.audit.issues.map(x=>x.message).join(' '),/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
+});
+test('audit flags an unexplained FIFO remaining-stock variance without mutating stock',()=>{
+ const state={
+  orders:[{id:'o1',delivery:'Teslim Edildi',saleTotal:100,date:'2026-12-01',stockDeducted:true,
+   lines:[{product:'Zeytinyağı',qty:10,qtyUnit:'L'}],
+   stockMovements:[{stockId:'b1',category:'Zeytinyağı',qty:9.1,cost:10}],pkgCost:0}],
+  procurements:[{id:'p1',product:'Zeytinyağı',qty:100,stockQtyAdded:100,stockBatchId:'b1',goodsCost:1000}],
+  stock:[{id:'b1',category:'Zeytinyağı',name:'Oil lot',qty:80,cost:10,procurementId:'p1'}]
+ };
+ const before=state.stock[0].qty;
+ const d=Analytics.compute(state);
+ assert.match(d.audit.issues.map(x=>x.message).join(' '),/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
+ assert.equal(state.stock[0].qty,before,'audit must be read-only');
+});
+test('audit does not infer stock movement when a legacy waste record lacks a batch ledger',()=>{
+ const d=Analytics.compute({
+  wasteLogs:[{product:'Zeytinyağı',qty:1,qtyUnit:'kg',stockQty:1,stockMovements:[]}],
+  procurements:[{id:'p1',product:'Zeytinyağı',qty:100,stockQtyAdded:100,stockBatchId:'b1',goodsCost:1000}],
+  stock:[{id:'b1',category:'Zeytinyağı',name:'Oil lot',qty:98,cost:10,procurementId:'p1'}]
+ });
+ assert.doesNotMatch(d.audit.issues.map(x=>x.message).join(' '),/FIFO parti bakiyesi kayıtlı stok çıkışlarıyla uyuşmuyor/);
+});
+
+
+test('confirmed supplier advance is tracked separately from supplier debt and procurement cost',()=>{
+ const state={orders:[],stock:[],procurements:[{
+  id:'p-overpaid',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:530,
+  goodsCost:74200,shipCost:3800,pkgCost:7800,paidAmount:87000,
+  supplierPaidAmount:74200,supplierAdvanceAmount:1200,
+  supplierAdvanceRecipient:'Mehmet Kaya',
+  supplierAdvanceNote:'Kullanıcı tarafından bilinçli fazla ödeme olarak teyit edildi.',
+  supplierAdvanceConfirmed:true
+ }]};
+ const d=Analytics.compute(state);
+ const messages=d.audit.issues.map(x=>x.message).join(' ');
+ assert.equal(d.supplierDebt,0);
+ assert.equal(d.supplierAdvanceTotal,1200);
+ assert.doesNotMatch(messages,/Tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor/);
+ assert.doesNotMatch(messages,/Kayıtlı fazla ödeme ile teyitli tedarikçi avansı uyuşmuyor/);
+ const answer=Analytics.answer('Tedarikçi avanslarımın toplamı ne kadar?',state);
+ assert.equal(answer.status,'ok');
+ assert.match(answer.value,/1\.200/);
+ assert.match(answer.detail,/Mehmet Kaya/);
+});
+test('unconfirmed procurement overpayment remains an audit finding',()=>{
+ const d=Analytics.compute({orders:[],stock:[],procurements:[{
+  id:'p-unconfirmed',supplier:'Tedarikçi A',product:'Zeytinyağı',qty:10,
+  goodsCost:1000,shipCost:100,pkgCost:0,paidAmount:1200,
+  supplierPaidAmount:0
+ }]});
+ assert.match(d.audit.issues.map(x=>x.message).join(' '),/Kayıtlı fazla ödeme ile teyitli tedarikçi avansı uyuşmuyor/);
+});
+
+
+test('confirmed Mehmet Kaya overpayment remains separate from procurement cost and supplier debt',()=>{
+ const state={orders:[],stock:[],procurements:[{
+  id:'p_1797211435143',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:530,
+  goodsCost:74200,shipCost:3800,pkgCost:7800,paidAmount:87000,
+  supplierPaidAmount:74200,supplierAdvanceAmount:1200,
+  supplierAdvanceRecipient:'Mehmet Kaya',
+  supplierAdvanceNote:'Kullanıcının bilgisi ve açık iradesiyle yapılan 1.200,00 TL bilinçli fazla ödeme.',
+  supplierAdvanceConfirmed:true
+ }]};
+ const d=Analytics.compute(state);
+ assert.equal(d.procurementSpend,85800);
+ assert.equal(d.supplierDebt,0);
+ assert.equal(d.supplierAdvanceTotal,1200);
+ assert.equal(d.legacyUnallocatedBalance,0);
+ assert.equal(state.procurements[0].paidAmount,87000,'historic total cash payment must remain unchanged');
+ assert.equal(state.procurements[0].goodsCost+state.procurements[0].shipCost+state.procurements[0].pkgCost+state.procurements[0].supplierAdvanceAmount,87000);
+});
+
+test('supplier advance offsets the next supplier payable but does not reduce procurement spend or add a stock-cost discount',()=>{
+ const state={orders:[],stock:[],procurements:[
+  {id:'advance-source',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:10,goodsCost:10000,shipCost:100,pkgCost:50,supplierPaidAmount:10000,supplierAdvanceAmount:5000,supplierAdvanceRecipient:'Mehmet Kaya',supplierAdvanceConfirmed:true},
+  {id:'next-procurement',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:10,goodsCost:12000,shipCost:70,pkgCost:0,supplierPaidAmount:2000,supplierAdvanceAppliedAmount:5000,supplierAdvanceApplications:[{sourceProcurementId:'advance-source',amount:5000,supplier:'Mehmet Kaya'}]}
+ ]};
+ const d=Analytics.compute(state); const messages=d.audit.issues.map(x=>x.message).join(' ');
+ assert.equal(d.procurementSpend,22220,'advance must not reduce raw or logistics acquisition cost');
+ assert.equal(d.supplierDebt,5000,'new supplier debt must be reduced by cash paid and advance applied');
+ assert.equal(d.supplierAdvanceTotal,0,'source credit must be reduced by the applied amount');
+ assert.equal(d.supplierAdvanceAppliedTotal,5000);
+ assert.doesNotMatch(messages,/avans.+kaynağı bulunamadı|ham ürün bedelini aşıyor|kaynak bakiyesinden fazla kullanılmış/i);
+});
+
+test('audit detects advance overuse and cross-supplier application',()=>{
+ const d=Analytics.compute({orders:[],stock:[],procurements:[
+  {id:'single-source',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:1000,supplierAdvanceAmount:1000,supplierAdvanceRecipient:'Mehmet Kaya',supplierAdvanceConfirmed:true},
+  {id:'first-use',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:0,supplierAdvanceAppliedAmount:800,supplierAdvanceApplications:[{sourceProcurementId:'single-source',amount:800}]},
+  {id:'wrong-use',supplier:'Başka Tedarikçi',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:0,supplierAdvanceAppliedAmount:500,supplierAdvanceApplications:[{sourceProcurementId:'single-source',amount:500}]}
+ ]});
+ const messages=d.audit.issues.map(x=>x.message).join(' ');
+ assert.match(messages,/farklı tedarikçiye mahsup edilmiş/);
+ assert.match(messages,/kaynak bakiyesinden fazla kullanılmış/);
 });

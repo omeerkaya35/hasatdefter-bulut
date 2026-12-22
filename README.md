@@ -9,7 +9,8 @@ HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, am
 - Kuru incir ve ceviz miktarları kg, fiyatları TL/kg'dır.
 - Ceviz için manuel ambalaj seçimi yoktur; poşet sayısı ağırlığa göre otomatik hesaplanır.
 - Kuru incirde 500 g, 1 kg ve 2 kg sızdırmaz kaplar bulunur.
-- Ödeme durumu iki seçenektir: `Ödendi` / `Ödenmedi`. Eski kısmi ödeme tutarları geçmiş raporlarda korunur.
+- Sipariş ödeme durumu `Ödendi` / `Ödenmedi` / `Kısmen Ödendi` olarak izlenir; kısmi tahsilat tutarı ayrıca saklanır.
+- Tedarikçi ödemelerinde yeni kayıtlar ham ürün bedeline yapılan ödemeyi `supplierPaidAmount` alanında izler. Nakliye ve ambalaj giderleri üretici borcuna dahil edilmez. Eski kayıtların ödeme dağılımı teyit edilmediğinden kalan bakiyeleri ayrı gösterilir.
 - Her yeni sipariş tek ürün içindir. Önceki sürümden kalan çok ürünlü siparişler geçmiş kayıt olarak korunur.
 
 ## Bulut senkronizasyonu

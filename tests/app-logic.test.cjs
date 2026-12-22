@@ -34,6 +34,10 @@ test('ambalaj adetleri ürün ve gerçek miktara göre hesaplanır', () => {
   assert.equal(Logic.getPackageCount('Zeytinyağı', 5, '5L Teneke'), 1);
   assert.equal(Logic.getOilPkgCapacity('3L Teneke'), 3);
   assert.equal(Logic.getPackageCount('Zeytinyağı', 6, '3L Teneke'), 2);
+  assert.equal(Logic.getPackageCount('Zeytinyağı', 80, '80L İade Bidon'), 1);
+  assert.equal(Logic.getPackageCount('Zeytinyağı', 160, '80L İade Bidon'), 2);
+  assert.equal(Logic.getOilPkgCapacity('80L İade Bidon'), 80);
+  assert.equal(Logic.isReturnableContainer('80L İade Bidon'), true);
   assert.equal(Logic.getPackageCount('Zeytinyağı', 5, '750 ml Cam Şişe'), 7);
   assert.equal(Logic.getPackageCount('Kuru İncir Duble Premium', 1.2, '1 kg Sızdırmaz Kap'), 2);
   assert.equal(Logic.getPackageCount('Ceviz', 4.5, ''), 0);
@@ -99,20 +103,23 @@ test('tarihi bulunmayan eski stok yeni tarihli tedarikten önce tüketilir', () 
   assert.deepEqual(movements.map(x => [x.stockId, x.qty]), [['legacy', 2], ['new', 1]]);
 });
 
-test('tedarik parti numarası ürün ve yıl bazında ardışık ve benzersiz üretilir', () => {
+test('tedarik parti numarası ürün ailesine göre ardışık üretilir; incir çeşitleri ortak dizi kullanır', () => {
   const records = [
-    { product: 'Zeytinyağı', batchCode: 'ZY-2026-001' },
-    { product: 'Zeytinyağı', batchCode: 'ZY-2026-003' },
-    { product: 'Kuru İncir A3', batchCode: 'INC-A3-2026-001' }
+    { product: 'Zeytinyağı', batchCode: 'ZY01' },
+    { product: 'Zeytinyağı', batchCode: 'ZY03' },
+    { product: 'Kuru İncir A3', batchCode: 'İNC01' },
+    { product: 'Kuru İncir Duble Premium', batchCode: 'İNC02' },
+    { product: 'Ceviz', batchCode: 'CVZ01' }
   ];
-  assert.equal(Logic.getProcurementBatchCode(records, 'Zeytinyağı', '2026-12-16'), 'ZY-2026-004');
-  assert.equal(Logic.getProcurementBatchCode(records, 'Zeytinyağı', '2027-01-02'), 'ZY-2027-001');
-  assert.equal(Logic.getProcurementBatchCode(records, 'Kuru İncir A3', '2026-12-16'), 'INC-A3-2026-002');
+  assert.equal(Logic.getProcurementBatchCode(records, 'Zeytinyağı'), 'ZY04');
+  assert.equal(Logic.getProcurementBatchCode(records, 'Kuru İncir A3'), 'İNC03');
+  assert.equal(Logic.getProcurementBatchCode(records, 'Kuru İncir Duble Premium'), 'İNC03');
+  assert.equal(Logic.getProcurementBatchCode(records, 'Ceviz'), 'CVZ02');
   assert.equal(Logic.getProcurementBatchCode([
+    { product: 'Zeytinyağı', batchCode: 'ZY01' },
     { product: 'Zeytinyağı', procurementDate: '2026-12-01' }
-  ], 'Zeytinyağı', '2026-12-16'), 'ZY-2026-002');
+  ], 'Zeytinyağı'), 'ZY03');
 });
-
 test('yetersiz stokta FIFO hareketi hiçbir partiyi değiştirmez', () => {
   const stock = [{ id: 'b1', name: 'Parti', category: 'Ceviz', qty: 2, cost: 100 }];
   const before = structuredClone(stock);
@@ -120,9 +127,9 @@ test('yetersiz stokta FIFO hareketi hiçbir partiyi değiştirmez', () => {
   assert.deepEqual(stock, before);
 });
 
-test('kısmi ödeme geçmişi yeni iki durumlu ödeme sistemine çevrilir', () => {
+test('kısmi ödeme geçmişi üç durumlu ödeme sisteminde korunur', () => {
   assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 1000), 'Ödendi');
-  assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 350), 'Ödenmedi');
+  assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 350), 'Kısmen Ödendi');
   assert.equal(Logic.normalizePayment('Ödenmedi', 1000, 1000), 'Ödenmedi');
 });
 
@@ -134,12 +141,96 @@ test('ISO hafta hesabı yıl geçişlerini doğru ele alır', () => {
   assert.equal(Logic.addISOWeeks('2026-W51', 1), '2026-W52');
 });
 
-test('eski kısmi tahsilat tutarı geçmiş raporlarda korunur', () => {
+test('kısmi ödeme tutarı tahsilata eklenir ve durum doğru normalize edilir', () => {
+  assert.equal(Logic.getOrderCollected({ payment: 'Kısmen Ödendi', saleTotal: 1000, collectedAmount: 350 }), 350);
+  assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 350), 'Kısmen Ödendi');
+  assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 1000), 'Ödendi');
+  assert.equal(Logic.normalizePayment('Kısmen Ödendi', 1000, 0), 'Ödenmedi');
   assert.equal(Logic.getOrderCollected({ payment: 'Ödenmedi', saleTotal: 1000, legacyPartialCollectedAmount: 350 }), 350);
   assert.equal(Logic.getOrderCollected({ payment: 'Ödendi', saleTotal: 1000, legacyPartialCollectedAmount: 350 }), 1000);
   assert.equal(Logic.getOrderCollected({ payment: 'Ödenmedi', saleTotal: 1000 }), 0);
 });
 
+
+test('ürün kârlılığı sabit ürün kimliğiyle eski ve yeni adları tek satırda toplar', () => {
+  const catalog = [{
+    id: 'prd_oil', name: 'Yeni Hasat Yağı', aliases: ['Zeytinyağı'],
+    saleUnit: 'L', saleToStockFactor: 0.905
+  }];
+  const orders = [
+    {
+      id: 'old-name', delivery: 'Teslim Edildi', saleTotal: 500, pkgCost: 0,
+      lines: [{
+        productId: 'prd_oil', product: 'Zeytinyağı', qty: 5, qtyUnit: 'L',
+        saleToStockFactorSnapshot: 0.91, saleUnitSnapshot: 'L',
+        unitPrice: 100, pkg: 'Ambalajsız', pkgCount: 0,
+        packageIsPackagingSnapshot: false, packageReturnableSnapshot: false,
+        pkgCostSnapshot: 0
+      }],
+      stockMovements: [{ productId: 'prd_oil', product: 'Zeytinyağı', qty: 4.55, cost: 200 }]
+    },
+    {
+      id: 'new-name', delivery: 'Teslim Edildi', saleTotal: 550, pkgCost: 0,
+      lines: [{
+        productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 5, qtyUnit: 'L',
+        saleToStockFactorSnapshot: 0.9, saleUnitSnapshot: 'L',
+        unitPrice: 110, pkg: 'Ambalajsız', pkgCount: 0,
+        packageIsPackagingSnapshot: false, packageReturnableSnapshot: false,
+        pkgCostSnapshot: 0
+      }],
+      stockMovements: [{ productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 4.5, cost: 300 }]
+    }
+  ];
+  const rows = Logic.aggregateProductProfitability(orders, [], [], {}, catalog);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].productId, 'prd_oil');
+  assert.equal(rows[0].product, 'Yeni Hasat Yağı');
+  assert.equal(rows[0].saleUnit, 'L');
+  assert.equal(rows[0].quantity, 10);
+  assert.equal(rows[0].revenue, 1050);
+  assert.equal(rows[0].productCost, 2260);
+  assert.equal(rows[0].profit, -1210);
+});
+
+test('satış stok miktarı tarihsel dönüşüm katsayısı görüntüsünü kullanır', () => {
+  assert.equal(Logic.orderLineStockQty({
+    product: 'Yeni Ürün', qty: 4, saleToStockFactorSnapshot: 0.75
+  }), 3);
+});
+
+test('satış toplamları katalog kimliğiyle eski ve yeni ürün adlarını tek grupta toplar', () => {
+  const catalog = [{
+    id: 'prd_oil', name: 'Yeni Hasat Yağı', aliases: ['Zeytinyağı'], saleUnit: 'L'
+  }];
+  const rows = Logic.aggregateSalesByProduct([
+    { saleTotal: 500, lines: [{
+      productId: 'prd_oil', product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', unitPrice: 100
+    }] },
+    { saleTotal: 550, lines: [{
+      productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 5, qtyUnit: 'L', unitPrice: 110
+    }] }
+  ], catalog);
+  assert.deepEqual(Object.keys(rows), ['prd_oil']);
+  assert.equal(rows.prd_oil.product, 'Yeni Hasat Yağı');
+  assert.equal(rows.prd_oil.productId, 'prd_oil');
+  assert.equal(rows.prd_oil.quantity, 10);
+  assert.equal(rows.prd_oil.revenue, 1050);
+});
+
+test('renamed product waste edits recover stock from the recorded sale conversion snapshot', () => {
+  assert.equal(Logic.getWasteStockQty({
+    productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 4,
+    qtyUnit: 'L', saleToStockFactorSnapshot: 0.905
+  }), 3.62);
+  assert.equal(Logic.getWasteStockQty({
+    productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 4,
+    qtyUnit: 'L', saleToStockFactorSnapshot: 0.905, stockQty: 3.5
+  }), 3.5, 'an explicit stock-quantity ledger remains authoritative');
+  assert.equal(Logic.getWasteStockQty({
+    productId: 'prd_oil', product: 'Yeni Hasat Yağı', qty: 1,
+    qtyUnit: 'kg', saleToStockFactorSnapshot: 0.905
+  }), 1, 'legacy kg-entered exits already use the stock unit and must not be converted again');
+});
 
 test('ürün cirosunda gerçekleşen birim fiyat kullanılır, indirim ikinci kez düşülmez', () => {
   const rows = Logic.aggregateSalesByProduct([{
@@ -164,9 +255,10 @@ test('aynı müşterinin üç günlük siparişleri ödeme durumları farklı ol
   const grouped = Logic.mergeHistoricalOrders(orders, 3);
   assert.equal(grouped.length, 1);
   assert.equal(grouped[0].saleTotal, 3880);
-  assert.equal(grouped[0].payment, 'Ödenmedi');
+  assert.equal(grouped[0].payment, 'Kısmen Ödendi');
+  assert.equal(grouped[0].collectedAmount, 2280);
   assert.equal(Logic.getOrderCollected(grouped[0]), 2280);
-  assert.equal(grouped[0].legacyPartialCollectedAmount, 2280);
+  assert.equal(grouped[0].legacyPartialCollectedAmount, undefined);
   assert.equal(grouped[0].lines.length, 2);
   assert.equal(grouped[0].stockMovements.length, 2);
   assert.equal(grouped[0].pkgCost, 42);
@@ -212,6 +304,39 @@ test('tek satırlı siparişte gerçekleşen birim fiyat ile sipariş toplamı u
 });
 
 
+test('ürün tanımından gelen tekrar kullanılabilir ambalaj satış maliyetine eklenmez', () => {
+  const order = {
+    product: 'Çam Balı', saleTotal: 1000, pkgCost: 0,
+    lines: [{
+      product: 'Çam Balı', qty: 12, pkg: 'İade Kasası',
+      packageIsPackagingSnapshot: true, packageReturnableSnapshot: true,
+      pkgCostSnapshot: 0
+    }]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), true);
+});
+
+test('katalogda ambalaj olmadığı kaydedilmiş satışa sonradan ambalaj maliyeti uydurulmaz', () => {
+  const order = {
+    product: 'Yeni Ürün', saleTotal: 1000, pkgCost: 0,
+    lines: [{
+      product: 'Yeni Ürün', qty: 4, pkg: 'Ambalajsız',
+      packageIsPackagingSnapshot: false, packageReturnableSnapshot: false,
+      pkgCostSnapshot: 0
+    }]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), true);
+});
+
+test('80L iade bidonu tek kullanımlık ambalaj maliyeti sayılmaz', () => {
+  const order = {
+    product: 'Zeytinyağı', qty: 80, qtyUnit: 'L', pkg: '80L İade Bidon',
+    pkgCost: 0,
+    lines: [{ product: 'Zeytinyağı', qty: 80, qtyUnit: 'L', pkg: '80L İade Bidon', pkgCostSnapshot: 0 }]
+  };
+  assert.equal(Logic.hasRecordedPackageCost(order), true);
+});
+
 test('ambalaj kullanıldığı halde kayıtlı ambalaj maliyeti sıfırsa net kâr kesinleştirilmez', () => {
   const order = {
     id: 'zero-package-cost', orderDate: '2026-12-08', delivery: 'Teslim Edildi',
@@ -228,6 +353,29 @@ test('ambalaj kullanıldığı halde kayıtlı ambalaj maliyeti sıfırsa net k�
   assert.equal(Logic.aggregateDailySales([order])[0].salesProfit, null);
 });
 
+
+test('FIFO stock matching prefers immutable product IDs and accepts renamed historical aliases', () => {
+  const stock = [
+    { id: 'new-name', productId: 'prd_fig_duble', category: 'Kuru İncir Duble Premium', name: 'İNC01' },
+    { id: 'a3', productId: 'prd_fig_a3', category: 'Kuru İncir A3', name: 'İNC02' },
+    { id: 'legacy', category: 'Kuru İncir Duble Premium', name: 'Eski parti' }
+  ];
+  const renamedPremium = { id: 'prd_fig_duble', name: 'Kuru İncir Seçkin', aliases: ['Kuru İncir Duble Premium'] };
+  assert.deepEqual(Logic.stockMatches(stock, renamedPremium).map(row => row.id), ['new-name', 'legacy']);
+  assert.deepEqual(Logic.stockMatches(stock, { id: 'prd_fig_a3', name: 'A3 Premium Değil', aliases: ['Kuru İncir A3'] }).map(row => row.id), ['a3']);
+  assert.deepEqual(Logic.stockMatches(stock, { id: 'prd_fig_duble', name: 'Kuru İncir Seçkin' }).map(row => row.id), ['new-name']);
+});
+
+test('FIFO movement snapshots retain immutable product identity', () => {
+  const stock = [
+    { id: 'oil-batch', productId: 'prd_oil', name: 'ZY01', category: 'Zeytinyağı', qty: 10, cost: 200 }
+  ];
+  const movements = [];
+  assert.equal(Logic.applyFifoStockDelta(stock, { id: 'prd_oil', name: 'Yeni Yağ Adı', aliases: ['Zeytinyağı'] }, 2, -1, movements), true);
+  assert.equal(movements[0].productId, 'prd_oil');
+  assert.equal(movements[0].qty, 2);
+  assert.equal(stock[0].qty, 8);
+});
 
 test('A3 ve Duble Premium ayrı stok havuzlarıdır', () => {
   const batches = [
@@ -528,4 +676,50 @@ test('delivered multi-product sales aggregate reconciles product rows to order r
  assert.equal(rows['Kuru İncir A3'].quantity,1);
  assert.equal(Logic.aggregateSalesByProduct(delivered.length)['Zeytinyağı'],undefined,
   'passing an order count instead of delivered order rows must not silently create chart data');
+});
+
+
+
+test('consignment movement split consumes sold stock FIFO and restores remaining lots', () => {
+  const original = [
+    { stockId: 'batch-a', procurementId: 'proc-a', category: 'Zeytinyağı', qty: 6, cost: 100 },
+    { stockId: 'batch-b', procurementId: 'proc-b', category: 'Zeytinyağı', qty: 4, cost: 120 }
+  ];
+  const afterSold = Logic.splitStockMovements(original, 6);
+  assert.deepEqual(afterSold.taken.map(row => row.stockId), ['batch-a']);
+  assert.deepEqual(afterSold.remaining.map(row => [row.stockId, row.qty]), [['batch-b', 4]]);
+  const returned = Logic.splitStockMovements(afterSold.remaining, 2, true);
+  assert.deepEqual(returned.taken.map(row => row.stockId), ['batch-b']);
+  assert.equal(returned.taken[0].cost, 120);
+  assert.equal(returned.remaining[0].qty, 2);
+  assert.equal(original[0].qty, 6, 'source movement ledger must not be mutated');
+});
+
+test('consignment movement split can reverse the newest outstanding batches first', () => {
+  const original = [
+    { stockId: 'batch-a', qty: 6, cost: 100 },
+    { stockId: 'batch-b', qty: 4, cost: 120 }
+  ];
+  const split = Logic.splitStockMovements(original, 2, true);
+  assert.deepEqual(split.taken.map(row => [row.stockId, row.qty]), [['batch-b', 2]]);
+  assert.deepEqual(split.remaining.map(row => [row.stockId, row.qty]), [['batch-a', 6], ['batch-b', 2]]);
+});
+
+test('subtracting returned movement quantities preserves unrelated source lots', () => {
+  const source = [
+    { stockId: 'batch-a', qty: 6, cost: 100 },
+    { stockId: 'batch-b', qty: 4, cost: 120 }
+  ];
+  const remaining = Logic.subtractStockMovements(source, [{ stockId: 'batch-b', qty: 3 }]);
+  assert.deepEqual(remaining.map(row => [row.stockId, row.qty]), [['batch-a', 6], ['batch-b', 1]]);
+  assert.equal(Logic.subtractStockMovements(source, [{ stockId: 'missing', qty: 1 }]), null);
+});
+
+test('consignment movement split rejects invalid or excessive quantities', () => {
+  assert.equal(Logic.splitStockMovements([], 1), null);
+  assert.equal(Logic.splitStockMovements([{ stockId: 'a', qty: 1 }], 1.001), null);
+  assert.equal(Logic.splitStockMovements([{ stockId: '', qty: 1 }], 0.5), null);
+  assert.deepEqual(Logic.splitStockMovements([{ stockId: 'a', qty: 1 }], 0), {
+    taken: [], remaining: [{ stockId: 'a', qty: 1 }]
+  });
 });

@@ -1,4 +1,4 @@
-# HasatDefter 4.3 — teknik doğrulama raporu
+# HasatDefter 4.4 — teknik doğrulama raporu
 
 ## Son otomatik doğrulama
 
@@ -72,3 +72,8 @@
 - Konsinye ve satış dışı çıkış düzeltmeleri art arda açılan soru kutuları yerine tek pencerede yapılır.
 - CDN bağımlılıkları kaldırıldı, içerik güvenlik politikası zorunlu kipe alındı.
 - Gerçek hesapla giriş ve iki fiziksel cihaz arasındaki eşitleme bu çalışmada denenmedi.
+
+## 4.4 — Parti alımı
+
+- Ortak nakliyenin kiloya göre dağılımı, kuruş yuvarlaması, boş ve eksik satırlar, tedarikçi avansının tek mahsubu ve nakliye düzeltmesi testlerle doğrulandı.
+- Satışı yapılmış bir parti içeren alımda nakliye değiştirilemez; geçmiş satışların maliyeti korunur.

@@ -958,6 +958,21 @@
     return true;
   }
 
+  // Ortak gideri ağırlığa göre kuruşuna kadar böler; yuvarlama artığı en büyük kesirli paylara gider.
+  function allocateByWeight(total, weights) {
+    const list = (Array.isArray(weights) ? weights : []).map(value => Math.max(0, Number(value) || 0));
+    const sum = list.reduce((a, b) => a + b, 0);
+    const cents = Math.round(Math.max(0, Number(total) || 0) * 100);
+    if (!(sum > 0) || !cents) return list.map(() => 0);
+    const exact = list.map(value => cents * value / sum);
+    const shares = exact.map(Math.floor);
+    const order = exact.map((value, index) => ({ index, rest: value - Math.floor(value) }))
+      .filter(item => list[item.index] > 0).sort((a, b) => b.rest - a.rest || a.index - b.index);
+    const missing = cents - shares.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < missing; i += 1) shares[order[i % order.length].index] += 1;
+    return shares.map(value => value / 100);
+  }
+
   return Object.freeze({
     DEFAULT_OIL_KG_PER_LITRE,
     OIL_PACKAGE_CAPACITIES,
@@ -992,6 +1007,7 @@
     applyFifoStockDelta,
     splitStockMovements,
     subtractStockMovements,
-    getProcurementBatchCode
+    getProcurementBatchCode,
+    allocateByWeight
   });
 });

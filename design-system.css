@@ -150,7 +150,7 @@ input::placeholder, textarea::placeholder { color: #98a294; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--ds-grove); }
 label { color: var(--ds-ink-soft); }
 #orderForm, #procForm, #wasteForm, #consForm, #costPackageForm, #operatingExpenseForm, #customerForm,
-#reminderForm, #taskForm, #pkgAddForm, #groupForm, #productForm {
+#reminderForm, #taskForm, #pkgAddForm, #groupForm, #productForm, #shipmentForm {
   border-radius: var(--ds-radius);
   background: var(--ds-surface-sunken);
   border: 1px solid var(--ds-line);
@@ -292,3 +292,5 @@ canvas { filter: none; }
   body { background: #fff; }
   .card { box-shadow: none; border-color: #ccc; break-inside: avoid; }
 }
+
+#showShipmentBtn[aria-pressed="true"], #showSingleProcBtn[aria-pressed="true"] { color: #fff; background: var(--ds-grove); border-color: var(--ds-grove); }

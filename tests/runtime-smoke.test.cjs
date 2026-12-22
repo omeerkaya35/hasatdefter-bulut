@@ -2601,3 +2601,80 @@ test('ödeme durumu üç değerle süzülür ve grafikte ayrı gösterilir', () 
   for (const status of ['Ödendi', 'Kısmen Ödendi', 'Ödenmedi']) assert.ok(filter.includes(`value="${status}"`));
   assert.match(html, /const statuses = \['Ödendi', 'Kısmen Ödendi', 'Ödenmedi'\]/);
 });
+
+test('ortak gider ağırlığa göre bölünür ve payların toplamı kuruşuna kadar tutar', () => {
+  assert.deepEqual([...HasatLogic.allocateByWeight(3000, [300, 60, 40])], [2250, 450, 300]);
+  const shares = HasatLogic.allocateByWeight(100, [1, 1, 1]);
+  assert.equal(Math.round(shares.reduce((a, b) => a + b, 0) * 100), 10000);
+  assert.deepEqual([...HasatLogic.allocateByWeight(0, [1, 2])], [0, 0]);
+  assert.deepEqual([...HasatLogic.allocateByWeight(50, [0, 5])], [0, 50]);
+});
+
+function fillShipment(harness, rows, ship) {
+  const lines = harness.el('shipmentLines');
+  rows.forEach((row, index) => Object.entries(row).forEach(([key, value]) =>
+    lines.handlers.input({ target: { value: String(value), dataset: { shipLine: String(index), shipField: key } } })));
+  harness.el('shipmentShipCost').value = String(ship);
+  harness.el('shipmentDate').value = '2026-12-20';
+  harness.el('shipmentForm').handlers.submit({ preventDefault() {}, target: harness.el('shipmentForm') });
+}
+const SHIPMENT_ROWS = [
+  { product: 'Zeytinyağı', qty: 300, unitPrice: 285, pkgCost: 900, supplier: 'Ayvalık', paid: 50000 },
+  { product: 'Kuru İncir Duble Premium', qty: 60, goodsCost: 27600, pkgCost: 300, supplier: 'Aydın' },
+  { product: 'Ceviz', qty: 40, goodsCost: 15600, pkgCost: 100, supplier: 'Kaman' }
+];
+
+test('parti alımı: ortak nakliye kiloya göre paylaşılır, her ürün kendi stok partisine birim maliyetiyle girer', () => {
+  const harness = createHarness({ stock: [], procurements: [], orders: [] });
+  fillShipment(harness, SHIPMENT_ROWS, 3000);
+  const state = harness.getState();
+  assert.equal(state.procurements.length, 3, harness.el('toast').textContent);
+  assert.equal(new Set(state.procurements.map(p => p.shipmentId)).size, 1);
+  assert.equal(new Set(state.procurements.map(p => p.id)).size, 3);
+  const cost = product => state.stock.find(s => s.category === product).cost;
+  assert.equal(cost('Zeytinyağı'), 295.5);
+  assert.equal(cost('Kuru İncir Duble Premium'), 472.5);
+  assert.equal(cost('Ceviz'), 400);
+  const oil = state.procurements.find(p => p.product === 'Zeytinyağı');
+  assert.equal(oil.goodsCost, 85500);
+  assert.equal(oil.shipCost, 2250);
+  assert.equal(oil.supplierPaidAmount, 50000);
+});
+
+test('parti alımı: boş satır atlanır, eksik satırda hiçbir kayıt oluşmaz', () => {
+  const partial = createHarness({ stock: [], procurements: [], orders: [] });
+  fillShipment(partial, [SHIPMENT_ROWS[0]], 1000);
+  assert.equal(partial.getState().procurements.length, 1);
+  assert.equal(partial.getState().procurements[0].shipCost, 1000);
+  const broken = createHarness({ stock: [], procurements: [], orders: [] });
+  fillShipment(broken, [SHIPMENT_ROWS[0], { product: 'Ceviz', qty: 40 }], 1000);
+  assert.equal((broken.getState().procurements || []).length, 0);
+  assert.match(broken.el('toast').textContent, /Ceviz: ürün bedelini/);
+});
+
+test('parti alımı: eski tedarikçi avansı aynı üreticinin iki ürününe toplamda bir kez mahsup edilir', () => {
+  const harness = createHarness({ orders: [], stock: [], procurements: [{ id: 'src', supplier: 'Aydın', product: 'Ceviz', qty: 1, goodsCost: 100, shipCost: 0, pkgCost: 0,
+    supplierPaidAmount: 100, supplierAdvanceAmount: 1500, supplierAdvanceRecipient: 'Aydın', supplierAdvanceConfirmed: true, supplierAdvanceNote: 'avans', procurementDate: '2026-12-01' }] });
+  fillShipment(harness, [{ product: 'Kuru İncir Duble Premium', qty: 2, goodsCost: 1000, supplier: 'Aydın' }, { product: 'Kuru İncir A3', qty: 2, goodsCost: 1000, supplier: 'Aydın' }], 0);
+  const added = harness.getState().procurements.filter(p => p.shipmentId);
+  assert.equal(added.length, 2, harness.el('toast').textContent);
+  assert.equal(added.reduce((sum, p) => sum + p.supplierAdvanceAppliedAmount, 0), 1500);
+});
+
+test('partinin nakliyesi düzeltilince paylar yeniden hesaplanır; satış yapılmışsa hiçbir kayıt değişmez', () => {
+  const harness = createHarness({ stock: [], procurements: [], orders: [] });
+  fillShipment(harness, SHIPMENT_ROWS, 3000);
+  const shipmentId = harness.getState().procurements[0].shipmentId;
+  harness.setPromptResponses(['4000']);
+  harness.el('procTableBody').handlers.click({ target: { dataset: { editShipment: shipmentId } } });
+  const state = harness.getState();
+  assert.deepEqual(state.procurements.map(p => p.shipCost).sort((a, b) => a - b), [400, 600, 3000]);
+  assert.equal(state.stock.find(s => s.category === 'Ceviz').cost, 402.5);
+
+  state.stock.find(s => s.category === 'Ceviz').qty -= 1;
+  const sold = createHarness(state);
+  sold.setPromptResponses(['8000']);
+  sold.el('procTableBody').handlers.click({ target: { dataset: { editShipment: shipmentId } } });
+  assert.deepEqual(sold.getState().procurements.map(p => p.shipCost).sort((a, b) => a - b), [400, 600, 3000]);
+  assert.match(sold.el('toast').textContent, /kilitlendi/);
+});

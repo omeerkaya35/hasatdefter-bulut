@@ -11,6 +11,7 @@
 
   const OIL_PACKAGE_CAPACITIES = Object.freeze({
     '750 ml Cam Şişe': 0.75,
+    '1L Cam Şişe': 1,
     '1L PET Şişe': 1,
     '3L PET Şişe': 3,
     '3L Teneke': 3,
@@ -226,6 +227,165 @@
     return 'Ödenmedi';
   }
 
+  const roundMoney = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+  const roundQty = value => Math.round((Number(value) + Number.EPSILON) * 1000) / 1000;
+
+  // Payment history. getOrderCollected stays the single source of truth for totals; the
+  // ledger only explains it. Any amount the ledger cannot explain (records older than
+  // 4.6, or an edit made by an older app version) is shown as an undated receipt.
+  function getOrderPayments(order) {
+    const rows = (Array.isArray(order && order.payments) ? order.payments : [])
+      .filter(item => item && Number.isFinite(Number(item.amount)) && Number(item.amount) !== 0)
+      .map(item => ({ ...item, amount: roundMoney(item.amount) }));
+    const gap = roundMoney(getOrderCollected(order) - rows.reduce((sum, item) => sum + item.amount, 0));
+    if (gap > 0.004) rows.unshift({ id: 'pay_opening_' + String(order && order.id || ''), date: '', amount: gap, note: 'Önceki tahsilat' });
+    else if (gap < -0.004) rows.push({ id: 'pay_adjust_' + String(order && order.id || ''), date: '', amount: gap, note: 'Tahsilat düzeltmesi' });
+    return rows;
+  }
+
+  // Changes the collected total of `target` and appends the difference to its ledger.
+  // `previous` is the record the money was collected on so far (defaults to the target itself).
+  function setOrderCollected(target, amount, meta = {}, previous = target) {
+    const rows = previous ? getOrderPayments(previous) : [];
+    const before = previous ? getOrderCollected(previous) : 0;
+    const total = Math.max(0, Number(target.saleTotal) || 0);
+    const next = roundMoney(Math.min(total, Math.max(0, Number(amount) || 0)));
+    const delta = roundMoney(next - before);
+    if (Math.abs(delta) > 0.004) {
+      rows.push({
+        id: meta.id || ('pay_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)),
+        date: meta.date || toLocalDateKey(new Date()),
+        amount: delta,
+        note: String(meta.note || (delta < 0 ? 'Tahsilat düzeltmesi' : '')).slice(0, 100)
+      });
+    }
+    if (rows.length) target.payments = rows; else delete target.payments;
+    target.collectedAmount = next;
+    target.payment = next + 0.005 >= total ? 'Ödendi' : (next > 0 ? 'Kısmen Ödendi' : 'Ödenmedi');
+    delete target.legacyPartialCollectedAmount;
+    return target;
+  }
+
+  // Assigns receipts, oldest first, to the delivered part until `firstAmount` is covered.
+  function splitPayments(payments, firstAmount) {
+    const rows = [];
+    for (const item of payments) {
+      if (item.amount >= 0) { rows.push({ ...item }); continue; }
+      let refund = -item.amount;
+      for (let i = rows.length - 1; i >= 0 && refund > 0.004; i -= 1) {
+        const used = Math.min(rows[i].amount, refund);
+        rows[i].amount = roundMoney(rows[i].amount - used);
+        refund = roundMoney(refund - used);
+      }
+    }
+    const first = [], second = [];
+    let need = roundMoney(firstAmount);
+    for (const item of rows) {
+      const taken = roundMoney(Math.min(item.amount, need));
+      const left = roundMoney(item.amount - taken);
+      need = roundMoney(need - taken);
+      if (taken > 0) first.push({ ...item, amount: taken });
+      if (left > 0) second.push({ ...item, id: taken > 0 ? item.id + '_k' : item.id, amount: left });
+    }
+    return { first, second };
+  }
+
+  /*
+   * Partial delivery. The order is split into two linked, ordinary records:
+   * the part handed over now ("Teslim Edildi") and the rest ("Teslim Edilmedi").
+   * Revenue, FIFO and profit code therefore keeps seeing only the two known states.
+   * The caller deducts stock for `delivered`; quantities, totals and receipts always add up.
+   */
+  function splitOrderForDelivery(order, quantities, options = {}) {
+    const source = order || {};
+    const lines = Array.isArray(source.lines) && source.lines.length ? source.lines : [source];
+    const now = lines.map((line, index) => {
+      const total = roundQty(line.qty), qty = roundQty(quantities && quantities[index]);
+      if (!Number.isFinite(qty) || qty < 0 || qty > total) {
+        throw new Error('Teslim edilen miktar sıfır ile kalan miktar arasında olmalıdır.');
+      }
+      return qty;
+    });
+    if (!now.some(qty => qty > 0)) throw new Error('En az bir ürün için teslim edilen miktarı girin.');
+    const rest = lines.map((line, index) => roundQty(roundQty(line.qty) - now[index]));
+    const take = parts => lines.map((line, index) => {
+      const qty = parts[index];
+      if (!(qty > 0)) return null;
+      const next = lines[index] === source
+        ? { product: source.product, productId: source.productId, qtyUnit: source.qtyUnit, pkg: source.pkg, unitPrice: source.unitPrice }
+        : { ...line };
+      const full = Math.abs(qty - roundQty(line.qty)) < 0.0005;
+      if (Number(line.effectiveQty) > 0) next.effectiveQty = full ? line.effectiveQty : roundQty(line.effectiveQty * qty / line.qty);
+      next.qty = qty;
+      const pack = typeof options.packageFor === 'function' ? options.packageFor(next, qty) : null;
+      if (pack) { next.pkgCount = pack.count; next.pkgCostSnapshot = roundMoney(pack.cost); }
+      return next;
+    }).filter(Boolean);
+    const packageCost = rows => roundMoney(rows.reduce((sum, line) => sum + Math.max(0, Number(line.pkgCostSnapshot) || 0), 0));
+    const deliveredLines = take(now);
+    const delivered = {
+      ...source, lines: deliveredLines, delivery: 'Teslim Edildi',
+      deliveryDate: options.deliveryDate || toLocalDateKey(new Date()),
+      stockDeducted: false, pkgCost: packageCost(deliveredLines)
+    };
+    delete delivered.stockMovements;
+    delete delivered.awaitingDelivery;
+    applyOrderHeaderSummary(delivered);
+    if (!rest.some(qty => qty > 0)) return { delivered, remaining: null };
+    if (!options.remainingId) throw new Error('Kalan teslimat için kayıt kimliği üretilemedi.');
+
+    const valueOf = parts => lines.reduce((sum, line, index) => sum + parts[index] * Math.max(0, Number(line.unitPrice) || 0), 0);
+    const amountOf = parts => parts.reduce((sum, qty) => sum + qty, 0);
+    const read = valueOf(lines.map(line => roundQty(line.qty))) > 0 ? valueOf : amountOf;
+    const total = roundMoney(Math.max(0, Number(source.saleTotal) || 0));
+    delivered.saleTotal = roundMoney(total * read(now) / (read(now) + read(rest)));
+    const remainingLines = take(rest);
+    const remaining = {
+      ...source, id: options.remainingId, lines: remainingLines, delivery: 'Teslim Edilmedi', deliveryDate: '', awaitingDelivery: true,
+      stockDeducted: false, saleTotal: roundMoney(total - delivered.saleTotal),
+      // The recorded freight belongs to the shipment that has actually left.
+      shippingCost: 0, pkgCost: packageCost(remainingLines)
+    };
+    for (const key of ['stockMovements', 'mergedOrderIds', 'mergedOrderRecords', 'costExceptions']) delete remaining[key];
+    applyOrderHeaderSummary(remaining);
+    delivered.orderGroupId = remaining.orderGroupId = source.orderGroupId || source.id;
+    const receipts = splitPayments(getOrderPayments(source), Math.min(getOrderCollected(source), delivered.saleTotal));
+    for (const [part, rows] of [[delivered, receipts.first], [remaining, receipts.second]]) {
+      delete part.payments; delete part.legacyPartialCollectedAmount;
+      const collected = roundMoney(rows.reduce((sum, item) => sum + item.amount, 0));
+      if (rows.length) part.payments = rows;
+      part.collectedAmount = collected;
+      part.payment = normalizePayment(collected > 0 ? 'Kısmen Ödendi' : 'Ödenmedi', part.saleTotal, collected);
+    }
+    return { delivered, remaining };
+  }
+
+  // Delivery and payment progress of the linked parts of one customer order.
+  function summarizeOrderParts(parts = []) {
+    const products = new Map();
+    let total = 0, collected = 0, pending = 0;
+    for (const order of parts) {
+      const done = order.delivery === 'Teslim Edildi';
+      total += Math.max(0, Number(order.saleTotal) || 0);
+      collected += getOrderCollected(order);
+      if (!done) pending += 1;
+      for (const line of (Array.isArray(order.lines) && order.lines.length ? order.lines : [order])) {
+        const name = line.product || order.product || '-';
+        const unit = line.qtyUnit || (name === 'Zeytinyağı' ? 'L' : 'kg');
+        const key = (line.productId || name) + '|' + unit;
+        const row = products.get(key) || { product: name, unit, total: 0, delivered: 0 };
+        const qty = Math.max(0, Number(line.qty) || 0);
+        row.total = roundQty(row.total + qty);
+        if (done) row.delivered = roundQty(row.delivered + qty);
+        products.set(key, row);
+      }
+    }
+    return {
+      products: [...products.values()], pendingParts: pending, total: roundMoney(total),
+      collected: roundMoney(collected), receivable: roundMoney(Math.max(0, total - collected))
+    };
+  }
+
   function stockMatches(stock, product) {
     const descriptor = product && typeof product === 'object' ? product : null;
     const productId = String(descriptor && (descriptor.id || descriptor.productId) || '').trim();
@@ -392,6 +552,8 @@
     const netProfit = costDataComplete ? revenue - totalCost : null;
     const undeliveredValue = pending.reduce((sum, order) =>
       sum + Math.max(0, Number(order && order.saleTotal) || 0), 0);
+    // Money received before the goods left: not revenue, and not yet a collection on revenue.
+    const advanceCollected = pending.reduce((sum, order) => sum + getOrderCollected(order), 0);
     const receivable = Math.max(0, revenue - collected);
 
     return {
@@ -412,6 +574,7 @@
       collected,
       receivable,
       undeliveredValue,
+      advanceCollected,
       incompleteCostOrders,
       costDataComplete
     };
@@ -996,6 +1159,10 @@
     getIstanbulDateTime,
     addISOWeeks,
     getOrderCollected,
+    getOrderPayments,
+    setOrderCollected,
+    splitOrderForDelivery,
+    summarizeOrderParts,
     calculateSalesFinancials,
     aggregateProductProfitability,
     isReturnableContainer,

@@ -204,6 +204,17 @@
         (Array.isArray(p.aliases) && p.aliases.some(a => a.toLocaleLowerCase('tr-TR') === key)))) || null;
   }
 
+  // Adds a built-in package to a product that keeps its own package list. Products without
+  // a list use the app's default options, and an existing package of that name is left alone.
+  function ensurePackage(products, productId, input) {
+    return (Array.isArray(products) ? products : []).map(p => {
+      if (!p || p.id !== productId || !Array.isArray(p.packages) || !p.packages.length) return p;
+      const key = clean(input.name).toLocaleLowerCase('tr-TR');
+      if (p.packages.some(x => x.id === input.id || clean(x.name).toLocaleLowerCase('tr-TR') === key)) return p;
+      return normalizeProduct({ ...p, packages: [...p.packages, { ...input }] });
+    });
+  }
+
   function findPackage(product, packageName, options) {
     const p = normalizeProduct(product);
     const name = clean(packageName);
@@ -328,7 +339,7 @@
 
   return Object.freeze({
     LEGACY_PRODUCTS, normalizeProduct, seedCatalog, validateCatalog, createProduct,
-    renameProduct, updateProduct, archiveProduct, findProduct, findPackage,
+    renameProduct, updateProduct, archiveProduct, findProduct, findPackage, ensurePackage,
     convertQuantityUnit, packageCount, toStockQuantity, attachProductIds
   });
 });

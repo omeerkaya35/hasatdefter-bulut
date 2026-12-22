@@ -1,4 +1,4 @@
-# HasatDefter 4.5 — Bulut senkronizasyonlu sürüm
+# HasatDefter 4.7 — Bulut senkronizasyonlu sürüm
 
 HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, ambalaj ve kârlılık takibi yapan tek sayfalı bir web uygulamasıdır. Uygulama yerel çalışmayı sürdürür; HasatDefter hesabıyla giriş yapıldığında veriler Supabase üzerinde kullanıcıya özel olarak saklanır ve diğer cihazlarla canlı eşitlenir.
 
@@ -10,6 +10,9 @@ HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, am
 - Ceviz için manuel ambalaj seçimi yoktur; poşet sayısı ağırlığa göre otomatik hesaplanır.
 - Kuru incirde 500 g, 1 kg ve 2 kg sızdırmaz kaplar bulunur.
 - Sipariş ödeme durumu `Ödendi` / `Ödenmedi` / `Kısmen Ödendi` olarak izlenir; kısmi tahsilat tutarı ayrıca saklanır.
+- Her tahsilat tarih, tutar ve notla `payments` geçmişine yazılır; `collectedAmount` toplam olarak kalır. 4.6 öncesi tahsilatlar "Önceki tahsilat" olarak görünür.
+- Teslimat `Tamamı` / `Bir kısmı` / `Henüz teslim edilmedi` olarak girilir. Kısmi teslimatta sipariş, `orderGroupId` ile bağlı iki kayda ayrılır: teslim edilen kısım stoktan düşer ve ciroya girer, kalan kısım bekler. Ciro ve alacak yalnızca teslim edilmiş kayıtlardan hesaplanır ve sipariş tarihine yazılır.
+- Zeytinyağında `1L Cam Şişe` ambalajı bulunur; maliyeti ve stoğu 0 ile başlar, kullanmadan önce Ambalaj ekranından girilmelidir.
 - Tek nakliyeyle gelen birden çok ürün **Parti alımı** formundan girilir. Ortak nakliye ağırlığa (kg) göre paylaştırılır; her ürün kendi ambalaj gideri ve nakliye payıyla ayrı bir FIFO stok partisi olur. Bir ürünün miktarı düzeltilir veya ürün partiden silinirse toplam nakliye korunup paylar otomatik yeniden hesaplanır; satışı yapılmış ürünlerin payı sabit kalır. Nakliye toplamı sonradan değişirse tablodaki `Nakliye` düğmesi payları yeniden hesaplar.
 - Tedarik partileri tarihe göre Parti 1, 2, 3… diye numaralanır; numara saklanmaz, eski tarihli kayıt girilince yeniden hesaplanır. Eski kayıtlar `Partilere bağla` ile gruplanır: nakliye, ambalaj ve maliyetler değişmez (`shipmentFreightManual`), otomatik paylaşım ancak `Partiyi düzelt` düğmesiyle istenirse başlar.
 - `Partiyi düzelt` düğmesi tedarik tarihi, alış miktarı, alış bedeli, nakliye ve ambalajı satışı yapılmış partide de düzeltir; alış bedeli üretici borcuna da yansır ve ödenen tutarın altına inemez: stok partisinin, o partiden yapılmış satışların, konsinyelerin ve fire/hediye çıkışlarının kayıtlı maliyeti birlikte düzeltilir, geçmiş kâr buna göre değişir. Satılan miktarlar değişmez; alış miktarı satılanın altına inemez ve fark kalan stoğa işlenir. Tarih değişince parti numaraları ve sonraki satışların FIFO sırası değişir; geçmiş çıkışların partisi değişmez.

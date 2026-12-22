@@ -1,0 +1,55 @@
+# HasatDefter — Çalışma Kuralları
+
+1. Proje Dili ve İletişim:
+   - Her zaman Türkçe yanıt ver; açıklamaları sade, net ve anlaşılır tut.
+   - Teknik bir değişiklik yapmadan önce hangi dosyaları neden değiştireceğini kısaca özetle.
+
+2. Uygulama Yapısı ve Mimari:
+   - HasatDefter'in dosya organizasyonunu ve her dosyanın (index.html, app-logic.js, cloud-sync.js, product-catalog.js, analytics-engine.js, design-system.css, manifest.webmanifest, service-worker.js, firestore.rules vb.) görevini belgeleyerek sabit referans hâline getir.
+   - Dosya referansı:
+     - `index.html`: Tüm ekranlar, formlar ve arayüz betiği; durum (state), kayıt onayı, veri göçü (`normalizeState`) buradadır.
+     - `app-logic.js`: Saf hesaplama: birim dönüşümü, FIFO, tahsilat geçmişi, kısmi teslimat bölme, finansal toplamlar.
+     - `product-catalog.js`: Ürün ve ambalaj tanımları, birim dönüşümü, kayıtları kalıcı ürün kimliğine bağlama.
+     - `analytics-engine.js`: Analiz Merkezi hesapları, veri denetimi ve soru yanıtları.
+     - `cloud-sync.js`: Supabase oturumu, revizyon kontrollü kayıt, canlı eşitleme ve çakışma koruması.
+     - `design-system.css`: Görünümün son sözü; renk, yerleşim ve mobil kurallar.
+     - `manifest.webmanifest`: PWA adı, renkleri ve simgeleri.
+     - `service-worker.js`: Çevrimdışı önbellek (`CACHE_NAME`, `APP_SHELL`).
+     - `firestore.rules`, `firebase.json`, `.firebaserc`: Firebase kuralları, barındırma ve içerik güvenlik politikası (CSP).
+     - `vendor/`: `npm run build` ile üretilen kütüphane, simge, yazı tipi ve Tailwind dosyaları; elle düzenlenmez.
+     - `scripts/`: `build.mjs` derler, `validate.mjs` doğrular, `csp.mjs` CSP özetlerini hesaplar.
+     - `tests/`: Node.js regresyon testleri.
+     - `.github/workflows/firebase-hosting.yml`: `main` dalını test edip canlıya yayınlar.
+
+3. Sabit İş Mantığı ve Birim/Hesaplama Hassasiyeti:
+   - Zeytinyağı (1L cam şişe, 1L plastik şişe, 3L plastik şişe, 3L teneke, 5L teneke), kuru incir (0.5 kg, 1 kg, 2 kg) ve ceviz ambalaj/stok mantığını koru.
+   - Stok düşümü, maliyet, kâr ve kısmi teslimat/ödeme hesaplarında ondalık yuvarlama (kuruş) ve birim düşüm hatalarına izin verme.
+
+4. Mobil Uyumlu Tasarım (PWA) ve Önbellek Kuralı:
+   - Mobil uyumlu (PWA) arayüzü, mevcut zeytin yeşili tasarımı ve manifest.webmanifest yapısını bozma.
+   - Arayüz veya JS dosyalarında değişiklik yaptığında eski önbelleğin takılı kalmaması için service-worker.js önbellek sürüm numarasını (CACHE_NAME/version) kontrol edip güncelle.
+
+5. Veri Güvenliği ve Bulut Senkronizasyonu:
+   - cloud-sync.js veri şemasını geriye dönük uyumlu tut; mevcut kullanıcı, satış ve stok kayıtlarını sıfırlayacak veya ezecek değişiklikler yapma.
+   - Kullanıcı açıkça onaylamadan firestore.rules güvenlik kurallarını gevşetme.
+
+6. Çalışma Prensibi ve Kod Kalitesi:
+   - Gereksiz yeni dosya oluşturma; tüm dosyayı baştan yazmak yerine sadece ilgili satırları güncelle.
+   - Kod değişikliği sonrasında tests/ ve scripts/ altındaki mevcut testleri/kontrolleri çalıştırarak hata olmadığını doğrula.
+   - Önemli her güncellemeden sonra ne değiştiğini kısaca özetle ve yedekleme için Git commit öner.
+
+7. Ek Bulgular ve Kritik Notlar:
+   - Tarama sırasında fark ettiğin kritik dosya, bağımlılık veya potansiyel riskleri mantığıyla birlikte bu bölüme belgeleyip koru.
+   - Bulut verisi Supabase'dedir (`hasat_user_state`); uygulama Firestore kullanmaz, Firebase yalnızca barındırma içindir. Veri güvenliği Supabase RLS kurallarına bağlıdır.
+   - `index.html` içindeki betik değişince `npm run build` şarttır; CSP özeti eski kalırsa canlı uygulama açılmaz.
+   - `main` dalına gönderilen kod testlerden geçince otomatik canlıya çıkar.
+   - Uygulama en fazla 12. veri şemasını açar; şema numarası artarsa eski sürümlü cihazlar veriyi reddeder.
+   - Kısmi teslimat, `orderGroupId` ile bağlı ayrı kayıtlardır. Bekleyen kısım `awaitingDelivery` taşır ve ciroya girmez; satış toplamlarında `salesOrders()` kullanılır.
+   - Tahsilatta toplam `collectedAmount` alanıdır, `payments` yalnızca geçmiştir; değişiklik `HasatLogic.setOrderCollected` ile yapılır.
+   - Birim maliyeti 0 TL olan tek kullanımlık ambalaj "eksik maliyet" sayılır ve net kâr gösterilmez.
+   - Supabase panelinde yeni üye kaydı ve anonim giriş kapalı tutulur; bulut tabloları oturumsuz erişime kapalıdır. Yeni hesap açmadan önce RLS kuralları gözden geçirilir.
+
+8. Odaklı Hata Yakalama (Token Dostu):
+   - Bir değişiklik yaparken tüm projeyi baştan sona okuma; yalnızca değiştirdiğin fonksiyonun doğrudan etkilediği dosya ve satırları kontrol et.
+   - Bu sırada doğrudan ilgili bir mantık hatası, kırılma riski veya eski kayıt uyumsuzluğu görürsen kodu hemen değiştirme; yanıtının sonunda "Dikkatimi Çeken Riskler" başlığı altında en fazla 3 kısa madde hâlinde bildir.
+   - Otomatik doğrulamayı token harcamadan tests/ altındaki Node.js testlerini çalıştırarak yap.

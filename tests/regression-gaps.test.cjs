@@ -158,7 +158,13 @@ test('tasarım sistemi dosyası yüklenir, önbelleğe alınır ve masaüstü me
   assert.ok(html.indexOf('design-system.css') > html.lastIndexOf('</style>'), 'tasarım dosyası satır içi stillerden sonra yüklenmeli');
   assert.ok(worker.includes("'./design-system.css'"), 'tasarım dosyası çevrimdışı açılış için önbelleğe alınmalı');
   // Header'daki backdrop-filter, fixed konumlu menüyü 50px'lik kutuya hapsediyordu.
-  assert.match(css, /@media \(min-width: 1367px\)[\s\S]*?header \{[^}]*backdrop-filter: none/);
+  // Kural her genişlikte geçerli olmalı: telefondaki alt menü de fixed konumludur.
+  assert.match(css.slice(0, css.indexOf('@media (min-width')), /header\.sticky \{[^}]*[^-]backdrop-filter: none !important/);
+  // Sipariş formu açılır bölümden sonra erken kapanmamalı.
+  const card = html.slice(html.indexOf('Liste fiyatları ve çevrim'), html.indexOf('id="orderLinesContainer"'));
+  const fold = card.slice(0, card.indexOf('</details>'));
+  assert.equal((fold.match(/<\/div>/g) || []).length, (fold.match(/<div/g) || []).length, 'açılır bölümün div etiketleri dengeli');
+  assert.doesNotMatch(card.slice(card.indexOf('</details>')), /^<\/details>\s*<\/div>/);
 });
 
 test('tüm sekme panelleri <main> içinde yer alır (dışarıda kalan paneller masaüstü menünün altında kalıyordu)', () => {

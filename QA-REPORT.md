@@ -76,4 +76,4 @@
 ## 4.4 — Parti alımı
 
 - Ortak nakliyenin kiloya göre dağılımı, kuruş yuvarlaması, boş ve eksik satırlar, tedarikçi avansının tek mahsubu ve nakliye düzeltmesi testlerle doğrulandı.
-- Satışı yapılmış bir parti içeren alımda nakliye değiştirilemez; geçmiş satışların maliyeti korunur.
+- Satışı yapılmış partide nakliye düzeltmesi 4.5.1 ile açıldı; satış, konsinye ve fire maliyetlerinin birlikte güncellendiği testlerle doğrulandı.

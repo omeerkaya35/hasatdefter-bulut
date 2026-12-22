@@ -1,0 +1,265 @@
+/*
+ * HasatDefter design system — "hasat defteri" (harvest ledger).
+ *
+ * Loaded after the inline <style> block in index.html, so this file is the final word on look and feel.
+ * It changes presentation only: no element, id, class or script is touched.
+ *
+ * Direction
+ *  - One memorable element: a deep olive-grove navigation rail with an oil-gold marker on the active section.
+ *  - Everything else stays quiet: paper-toned canvas, hairline-bordered surfaces, no hover lift, no gradient washes.
+ *  - Type: Fraunces (soft serif) for titles and ledger figures, Inter for interface text and tables.
+ *  - Colour: grove green is the interface, oil gold marks focus and the active place, fig plum and walnut are reserved for data.
+ */
+
+:root {
+  --ds-canvas: #eceee4;
+  --ds-surface: #fdfdf9;
+  --ds-surface-sunken: #f4f5ed;
+  --ds-line: #dfe2d4;
+  --ds-line-strong: #c9ceba;
+  --ds-ink: #1d281f;
+  --ds-ink-soft: #3a4a3d;
+  --ds-muted: #6b776b;
+  --ds-grove: #2d4a2e;
+  --ds-grove-deep: #1b2c1e;
+  --ds-grove-mid: #3f6139;
+  --ds-leaf: #e6ecdc;
+  --ds-oil: #c79a2b;
+  --ds-oil-soft: #f6ecd0;
+  --ds-fig: #6a3f5c;
+  --ds-walnut: #8a6240;
+  --ds-rail: #1b2c1e;
+  --ds-rail-ink: #b8c7b3;
+  --ds-radius-sm: 8px;
+  --ds-radius: 12px;
+  --ds-radius-lg: 16px;
+  --ds-shadow-1: 0 1px 2px rgba(29, 40, 31, .05);
+  --ds-shadow-2: 0 10px 30px -18px rgba(29, 40, 31, .28);
+  --ds-display: 'Fraunces', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --ds-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --hd-ink: var(--ds-ink);
+  --hd-muted: var(--ds-muted);
+  --hd-forest: var(--ds-grove);
+  --hd-line: var(--ds-line);
+}
+
+/* ---------- Base ---------- */
+body {
+  font-family: var(--ds-ui);
+  color: var(--ds-ink);
+  background: var(--ds-canvas);
+  font-feature-settings: 'cv11', 'ss01';
+}
+h1, h2, h3, h4 { color: var(--ds-ink); }
+h1, .card h2, .card h3.font-semibold, .card h3.text-base, .card h3.text-lg {
+  font-family: var(--ds-display);
+  font-optical-sizing: auto;
+  font-weight: 600;
+  letter-spacing: -.012em;
+}
+.card h2 { font-size: 1.1875rem; line-height: 1.3; padding-left: 0; }
+.card h2::before { content: none; }
+.card h3 { letter-spacing: -.01em; }
+::selection { color: #fff; background: var(--ds-grove-mid); }
+:focus-visible { outline: 3px solid rgba(199, 154, 43, .55); outline-offset: 2px; }
+.text-\[\#60675e\], .text-\[\#4b5249\] { color: var(--ds-muted) !important; }
+
+/* ---------- Top bar ---------- */
+header {
+  background: rgba(253, 253, 249, .94) !important;
+  border-color: var(--ds-line) !important;
+  box-shadow: none;
+}
+header .w-9.h-9 {
+  width: 40px; height: 40px; border-radius: 12px;
+  color: #f1dc9a;
+  background: linear-gradient(150deg, #3f6139, var(--ds-grove-deep));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 6px 14px -8px rgba(27, 44, 30, .7);
+}
+header h1 { font-size: 1.25rem; letter-spacing: -.02em; }
+#syncBadge { background: var(--ds-leaf); color: var(--ds-grove); }
+#openCloudBtn { border-color: var(--ds-line-strong); background: var(--ds-surface); }
+#openCloudBtn:hover { background: var(--ds-surface-sunken); }
+
+/* ---------- Navigation (tablet and phone: a calm pill strip) ---------- */
+header nav[role="tablist"] {
+  background: var(--ds-surface-sunken);
+  border: 1px solid var(--ds-line);
+  border-radius: 14px;
+}
+.tab-btn { color: var(--ds-muted); font-weight: 600; border-radius: 10px; }
+.tab-btn[aria-selected="false"] { color: var(--ds-muted); }
+.tab-btn[aria-selected="false"]:hover { color: var(--ds-grove); background: var(--ds-surface); }
+.tab-btn[aria-selected="true"] {
+  color: #fff;
+  background: var(--ds-grove);
+  box-shadow: inset 0 -2px 0 var(--ds-oil), 0 4px 10px -6px rgba(27, 44, 30, .7);
+}
+
+/* ---------- Surfaces ---------- */
+.card {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-1);
+  transition: none;
+}
+.card:hover { border-color: var(--ds-line); box-shadow: var(--ds-shadow-1); transform: none; }
+.bg-\[\#f8f7f4\] { background-color: var(--ds-surface-sunken) !important; }
+.border-\[\#e7e5de\], .border-\[\#dcd9cf\] { border-color: var(--ds-line) !important; }
+.bg-olive-50 { background-color: var(--ds-surface-sunken) !important; }
+.bg-olive-100 { background-color: var(--ds-leaf) !important; }
+.text-olive-700, .text-olive-800 { color: var(--ds-grove) !important; }
+.text-amberwarm-600 { color: #9a6f12 !important; }
+
+/* ---------- Ledger figures ---------- */
+[id^="kpi"] { font-family: var(--ds-ui); color: var(--ds-ink-soft); font-variant-numeric: lining-nums tabular-nums; }
+[id^="kpi"].text-2xl {
+  font-family: var(--ds-display);
+  font-weight: 600;
+  letter-spacing: -.02em;
+  color: var(--ds-ink);
+  font-size: clamp(1.6rem, 2vw, 2rem);
+  line-height: 1.15;
+}
+#panel-overview > .grid:first-child > .card { border-top: 1px solid var(--ds-line); }
+#panel-overview > .grid:first-child > .card:nth-child(n) { border-top-color: var(--ds-line); }
+
+/* ---------- Forms ---------- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea {
+  color: var(--ds-ink);
+  background-color: #fff;
+  border: 1px solid var(--ds-line-strong);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: none;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):hover, select:hover, textarea:hover {
+  border-color: #aab39a; background-color: #fff;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus, select:focus, textarea:focus {
+  border-color: var(--ds-grove-mid);
+  box-shadow: 0 0 0 3px rgba(199, 154, 43, .28);
+}
+input:disabled, select:disabled, textarea:disabled { background-color: var(--ds-surface-sunken); color: var(--ds-muted); }
+input::placeholder, textarea::placeholder { color: #98a294; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--ds-grove); }
+label { color: var(--ds-ink-soft); }
+#orderForm, #procForm, #wasteForm, #consForm, #costPackageForm, #operatingExpenseForm, #customerForm,
+#reminderForm, #taskForm, #pkgAddForm {
+  border-radius: var(--ds-radius);
+  background: var(--ds-surface-sunken);
+  border: 1px solid var(--ds-line);
+  box-shadow: none;
+}
+#orderForm::before, #procForm::before, #wasteForm::before, #consForm::before, #costPackageForm::before,
+#operatingExpenseForm::before, #customerForm::before, #reminderForm::before, #taskForm::before, #pkgAddForm::before {
+  content: none;
+  display: none;
+}
+
+/* ---------- Buttons ---------- */
+button { font-family: var(--ds-ui); }
+button.bg-olive-800, #orderForm button[type='submit'], #procForm button[type='submit'] {
+  background: var(--ds-grove) !important;
+  color: #fff;
+  border-radius: 10px;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .16), 0 1px 2px rgba(27, 44, 30, .3);
+}
+button.bg-olive-800:hover, #orderForm button[type='submit']:hover, #procForm button[type='submit']:hover {
+  background: var(--ds-grove-mid) !important; filter: none;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .16), 0 6px 14px -8px rgba(27, 44, 30, .6);
+}
+button.bg-amberwarm-600 { background: #a9780f !important; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .16); }
+button.border, label.cursor-pointer {
+  border-color: var(--ds-line-strong);
+  background-color: var(--ds-surface);
+  border-radius: 10px;
+}
+button.border:hover, label.cursor-pointer:hover { border-color: #aab39a; background-color: var(--ds-surface-sunken); }
+button:active { transform: translateY(1px); }
+
+/* ---------- Tables ---------- */
+table thead th {
+  background: var(--ds-surface-sunken);
+  color: var(--ds-muted);
+  border-bottom: 1px solid var(--ds-line-strong);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+table tbody td { border-bottom: 1px solid #eceee3; }
+table tbody tr:hover { background: #f8f9f2; }
+.overflow-x-auto { scrollbar-color: var(--ds-line-strong) transparent; }
+
+/* ---------- Overlays ---------- */
+body > div[id$="Modal"] { background: rgba(20, 32, 22, .55) !important; backdrop-filter: blur(4px); }
+body > div[id$="Modal"] > .card { border-radius: 18px; box-shadow: 0 30px 80px -30px rgba(10, 20, 12, .6); }
+#toast {
+  background: var(--ds-grove-deep);
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-left: 3px solid var(--ds-oil);
+  border-radius: 10px;
+}
+pre { border-color: var(--ds-line) !important; background: var(--ds-surface-sunken); }
+canvas { filter: none; }
+
+/* ---------- Desktop shell: grove rail ---------- */
+@media (min-width: 1367px) {
+  body { background: var(--ds-canvas); }
+  /* A backdrop-filter on the header makes it the containing block of the fixed rail below it,
+     which collapsed the rail to a 50px box and hid every section except the first. */
+  header { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--ds-surface) !important; }
+  header > div:first-child { background: var(--ds-surface); border-bottom: 1px solid var(--ds-line); }
+  header > div:nth-child(2) {
+    background: var(--ds-rail);
+    border-right: 0;
+    box-shadow: none;
+    width: 248px;
+    padding: 20px 12px 28px;
+  }
+  header > div:nth-child(2)::before { content: none; }
+  header nav[role="tablist"] { gap: 2px; background: transparent; border: 0; border-radius: 0; padding: 0; }
+  header .tab-btn {
+    position: relative;
+    min-height: 44px;
+    padding: 0 14px 0 18px;
+    border-radius: 10px;
+    color: var(--ds-rail-ink);
+    font-size: 13.5px;
+    font-weight: 550;
+    background: transparent;
+    box-shadow: none;
+  }
+  header .tab-btn[aria-selected="false"] { color: var(--ds-rail-ink); }
+  header .tab-btn[aria-selected="false"]:hover { color: #fff; background: rgba(255, 255, 255, .07); }
+  header .tab-btn[aria-selected="true"] {
+    color: #fff;
+    background: rgba(255, 255, 255, .1);
+    box-shadow: none;
+  }
+  header .tab-btn[aria-selected="true"]::before {
+    content: "";
+    position: absolute; left: 4px; top: 11px; bottom: 11px;
+    width: 3px; border-radius: 3px;
+    background: var(--ds-oil);
+  }
+  main { margin-left: 248px !important; }
+  .card:hover { transform: none; }
+}
+
+/* ---------- Tablet and phone ---------- */
+@media (max-width: 1366px) {
+  header nav[role="tablist"] { background: var(--ds-surface-sunken) !important; border-color: var(--ds-line) !important; }
+}
+@media (max-width: 640px) {
+  .card { border-radius: 14px; }
+  header h1 { font-size: 1.125rem; }
+  main { padding-left: 12px; padding-right: 12px; }
+}
+
+@media print {
+  header, #toast { display: none !important; }
+  body { background: #fff; }
+  .card { box-shadow: none; border-color: #ccc; break-inside: avoid; }
+}

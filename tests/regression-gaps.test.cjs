@@ -139,13 +139,24 @@ test('index.html: kayıt kimlikleri data-* özniteliklerine ham yazılmaz', () =
   assert.deepEqual(hits, [], `Ham kimlik öznitelikleri: ${hits.join(' | ')}`);
 });
 
-test('firebase.json: tüm JavaScript dosyaları no-cache ile sunulur', () => {
+test('firebase.json: tüm JavaScript ve CSS dosyaları no-cache ile sunulur', () => {
   const config = JSON.parse(fs.readFileSync(path.join(root, 'firebase.json'), 'utf8'));
   const rules = config.hosting.headers;
-  const jsRule = rules.find(rule => rule.source === '**/*.js');
-  assert.ok(jsRule, 'JS için genel bir önbellek kuralı olmalı');
+  const jsRule = rules.find(rule => rule.source === '**/*.@(js|css)');
+  assert.ok(jsRule, 'JS ve CSS için genel bir önbellek kuralı olmalı');
   assert.ok(jsRule.headers.some(h => h.key === 'Cache-Control' && h.value === 'no-cache'));
   const appScripts = fs.readdirSync(root).filter(name => name.endsWith('.js'));
   assert.ok(appScripts.includes('analytics-engine.js'));
   assert.ok(!config.hosting.ignore.includes('analytics-engine.js'));
+});
+
+test('tasarım sistemi dosyası yüklenir, önbelleğe alınır ve masaüstü menüsünü bozan backdrop-filter kuralını içerir', () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const worker = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'design-system.css'), 'utf8');
+  assert.match(html, /<link rel="stylesheet" href="\.\/design-system\.css" \/>/);
+  assert.ok(html.indexOf('design-system.css') > html.lastIndexOf('</style>'), 'tasarım dosyası satır içi stillerden sonra yüklenmeli');
+  assert.ok(worker.includes("'./design-system.css'"), 'tasarım dosyası çevrimdışı açılış için önbelleğe alınmalı');
+  // Header'daki backdrop-filter, fixed konumlu menüyü 50px'lik kutuya hapsediyordu.
+  assert.match(css, /@media \(min-width: 1367px\)[\s\S]*?header \{[^}]*backdrop-filter: none/);
 });

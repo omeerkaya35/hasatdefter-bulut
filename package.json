@@ -1,6 +1,6 @@
 {
   "name": "hasatdefter",
-  "version": "4.5.3",
+  "version": "4.5.4",
   "private": true,
   "description": "HasatDefter: stok, tedarik, siparis ve karlilik takibi (tek sayfalik PWA).",
   "engines": {

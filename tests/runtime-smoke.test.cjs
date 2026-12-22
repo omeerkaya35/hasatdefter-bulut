@@ -2665,7 +2665,7 @@ test('partinin nakliyesi düzeltilince paylar yeniden hesaplanır', () => {
   const harness = createHarness({ stock: [], procurements: [], orders: [] });
   fillShipment(harness, SHIPMENT_ROWS, 3000);
   const shipmentId = harness.getState().procurements[0].shipmentId;
-  harness.setPromptResponses(['weight', '4000']);
+  harness.setPromptResponses(['weight', '4000', ...harness.getState().procurements.filter(p => p.shipmentId).map(p => String(p.pkgCost || 0))]);
   harness.el('procTableBody').handlers.click({ target: { dataset: { editShipment: shipmentId } } });
   const state = harness.getState();
   assert.deepEqual(state.procurements.map(p => p.shipCost).sort((a, b) => a - b), [400, 600, 3000]);
@@ -2776,7 +2776,7 @@ test('elle girilmiş nakliyeler "Nakliye" ile istenirse kiloya göre bölünür'
   harness.setPromptResponses(['solo', 'day:2026-10-23', 'day:2026-10-23']);
   harness.el('linkPartiesBtn').handlers.click();
   const shipmentId = harness.getState().procurements.find(p => p.id === 'o1').shipmentId;
-  harness.setPromptResponses(['weight', '1700']);
+  harness.setPromptResponses(['weight', '1700', ...harness.getState().procurements.filter(p => p.shipmentId === shipmentId).map(p => String(p.pkgCost))]);
   harness.el('procTableBody').handlers.click({ target: { dataset: { editShipment: shipmentId } } });
   const state = harness.getState(), of = id => state.procurements.find(p => p.id === id);
   assert.equal(of('o1').shipCost, 1500);
@@ -2799,7 +2799,7 @@ const SOLD_PARTY = () => ({
 
 test('satışı yapılmış partide nakliye düzeltilince stok, satış, konsinye ve fire maliyeti birlikte güncellenir', () => {
   const harness = createHarness(SOLD_PARTY());
-  harness.setPromptResponses(['each', '1500', '800']);
+  harness.setPromptResponses(['each', '1500', '800', '0', '0']);
   harness.el('procTableBody').handlers.click({ target: { dataset: { editShipment: 'ship_x' } } });
   const state = harness.getState();
   assert.equal(state.procurements.find(p => p.id === 'o2').shipCost, 800, harness.el('toast').textContent);
@@ -2819,14 +2819,14 @@ test('satışı yapılmış partide nakliye düzeltilince stok, satış, konsiny
 test('satışı yapılmış partide toplam nakliye kiloya göre bölünür; geri alınca maliyetler ilk haline döner', () => {
   const harness = createHarness(SOLD_PARTY());
   const edit = values => { harness.setPromptResponses(values); harness.el('procTableBody').handlers.click({ target: { dataset: { editShipment: 'ship_x' } } }); };
-  edit(['weight', '3400']);
+  edit(['weight', '3400', '0', '0']);
   let state = harness.getState();
   assert.deepEqual(state.procurements.map(p => p.shipCost), [3000, 400]);
   assert.equal(state.stock.find(s => s.id === 'so1').cost, 295);
   assert.equal(state.orders[0].stockMovements[0].cost, 400);
-  edit(['each', '1500', '1000']);
+  edit(['each', '1500', '1000', '0', '0']);
   assert.equal(harness.getState().orders[0].stockMovements[0].cost, 415);
-  edit(['each', '1500', '400']);
+  edit(['each', '1500', '400', '0', '0']);
   state = harness.getState();
   assert.equal(state.orders[0].stockMovements[0].cost, 400);
   assert.equal(state.wasteLogs[0].costImpact, 800);
@@ -2839,9 +2839,39 @@ test('stok partisi bulunamayan üründe nakliye düzeltmesi hiçbir kaydı deği
   seed.stock.pop();
   const harness = createHarness(seed);
   const before = harness.getState();
-  harness.setPromptResponses(['each', '1700', '800']);
+  harness.setPromptResponses(['each', '1700', '800', '0', '0']);
   harness.el('procTableBody').handlers.click({ target: { dataset: { editShipment: 'ship_x' } } });
   assert.deepEqual(harness.getState().procurements, before.procurements);
   assert.deepEqual(harness.getState().stock, before.stock);
   assert.match(harness.el('toast').textContent, /bağlantısı bulunamadığı/);
+});
+
+test('satışı yapılmış partide ambalaj düzeltilince maliyetler güncellenir, nakliye payları değişmez', () => {
+  const seed = SOLD_PARTY();
+  seed.procurements.forEach(p => { delete p.shipmentFreightManual; });
+  const harness = createHarness(seed);
+  harness.setPromptResponses(['weight', '1900', '0', '200']);
+  harness.el('procTableBody').handlers.click({ target: { dataset: { editShipment: 'ship_x' } } });
+  const state = harness.getState(), of = id => state.procurements.find(p => p.id === id);
+  assert.equal(of('o2').pkgCost, 200, harness.el('toast').textContent);
+  assert.deepEqual([of('o1').shipCost, of('o2').shipCost, of('o1').pkgCost], [1500, 400, 0]);
+  assert.equal(state.stock.find(s => s.id === 'so2').cost, 405);
+  assert.equal(state.stock.find(s => s.id === 'so2').qty, 30);
+  assert.equal(state.stock.find(s => s.id === 'so1').cost, 290);
+  assert.equal(state.orders[0].stockMovements[0].cost, 405);
+  assert.equal(state.orders[0].saleTotal, 3450);
+  assert.equal(state.consignments[0].stockMovements[0].cost, 405);
+  assert.equal(state.wasteLogs[0].costImpact, 810);
+});
+
+test('nakliye ve ambalaj birlikte düzeltilebilir; negatif ambalaj hiçbir kaydı değiştirmez', () => {
+  const harness = createHarness(SOLD_PARTY());
+  const edit = values => { harness.setPromptResponses(values); harness.el('procTableBody').handlers.click({ target: { dataset: { editShipment: 'ship_x' } } }); };
+  edit(['each', '1500', '800', '300', '200']);
+  let state = harness.getState();
+  assert.deepEqual(state.stock.map(s => s.cost), [291, 415]);
+  assert.equal(state.orders[0].stockMovements[0].cost, 415);
+  edit(['each', '1500', '800', '300', '-5']);
+  assert.deepEqual(harness.getState().procurements, state.procurements);
+  assert.match(harness.el('toast').textContent, /Ambalaj sıfır/);
 });

@@ -3894,7 +3894,13 @@
       const status = document.getElementById('orderPayment').value;
       const wrap = document.getElementById('orderPartialPaymentWrap');
       const label = document.getElementById('orderCollectedLabel');
-      if (wrap) wrap.classList.toggle('hidden', status !== 'Kısmen Ödendi');
+      const collectedInput = document.getElementById('orderCollectedAmount');
+      const isPartial = status === 'Kısmen Ödendi';
+      if (wrap) wrap.classList.toggle('hidden', !isPartial);
+      // A hidden control still takes part in native form validation. Its default value 0 is below
+      // min=0.01, which made browsers silently refuse to save any order that was not partially paid.
+      // Disabled controls are exempt, so the field is only validated while it is actually shown.
+      if (collectedInput) collectedInput.disabled = !isPartial;
       if (label) label.textContent = editingOrderId
         ? 'Siparişin Toplam Tahsilatı (₺)'
         : 'Bu Kayıtta Tahsil Edilen (₺)';

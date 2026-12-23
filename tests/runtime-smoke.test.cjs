@@ -2613,6 +2613,13 @@ test('ödeme durumu üç değerle süzülür; gecikmiş alacak analizde ayrı g�
   for (const part of ['Tahsil edildi', 'Bekliyor', 'Vadesi geçti']) assert.ok(html.includes(`['${part}'`));
 });
 
+test('onay çubuğu ve bildirim alt menünün ölçülen yüksekliğine bağlıdır', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'design-system.css'), 'utf8');
+  assert.match(css, /#pendingSaveBar \{ bottom: var\(--dock-h,/);
+  assert.match(css, /#toast \{ right: 14px; left: 14px; bottom: calc\(var\(--dock-h,.*var\(--save-bar-h/);
+  assert.match(html, /setProperty\('--dock-h',nav\.offsetHeight/);
+});
+
 test('ortak gider ağırlığa göre bölünür ve payların toplamı kuruşuna kadar tutar', () => {
   assert.deepEqual([...HasatLogic.allocateByWeight(3000, [300, 60, 40])], [2250, 450, 300]);
   const shares = HasatLogic.allocateByWeight(100, [1, 1, 1]);
@@ -3134,4 +3141,36 @@ test('birleştirme reddedilirse iki ayrı sipariş kalır; önceki sipariş, tar
   assert.deepEqual(state.orders.find(o => o.id === first.id), first);
   assert.deepEqual(state.orders.map(o => o.orderDate).sort(), ['2026-12-14', '2026-12-15', '2026-12-15']);
   assert.equal(state.stock[0].qty, 36.35);
+});
+
+test('kart ayrıntı penceresi metin satırlarını ayırır, stok toplamı dökümle ve kartla aynıdır', () => {
+  const part = (from, to) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
+  const source = part('function fmtTRY(val)', '// Türkçe klavyede') + part('function detailRow(row)', 'function detailNode(row)') + part('function dashboardDetailRows(key)', 'function showOrderDashboardDetail');
+  const build = state => new Function('state', 'HasatLogic', source + 'return { detailRow, dashboardDetailRows, fmtTRY };')(state, HasatLogic);
+  const state = {
+    stock: [{ id: 'a', name: 'ZY01', category: 'Zeytinyağı', qty: 10, cost: 200 }, { id: 'b', name: 'ZY02', category: 'Zeytinyağı', qty: 5, cost: 210.5 }, { id: 'c', name: 'ESKİ', category: 'Ceviz', qty: 0, cost: 400 }],
+    pkgStock: { 'Teneke': 4, 'Şişe': 7, 'Kutu': 0 }, pkgCosts: { 'Teneke': 145 }, orders: [], minStockThreshold: 0, pkgAlertThreshold: 5, tasks: []
+  };
+  const { detailRow, dashboardDetailRows, fmtTRY } = build(state);
+  assert.deepEqual(detailRow('Ciro: ₺500,00'), { label: 'Ciro', value: '₺500,00' });
+  assert.deepEqual(detailRow('Ürünler:'), { section: 'Ürünler' });
+  assert.deepEqual(detailRow('2026-12-10 · Ayşe · ₺500,00'), { label: 'Ayşe', sub: '10.12.2026', value: '₺500,00' });
+  assert.deepEqual(detailRow('2026-12-10 · ₺500,00 · kâr ₺90,00'), { label: '10.12.2026', sub: 'kâr ₺90,00', value: '₺500,00' });
+  assert.deepEqual(detailRow('ZY01 · 10 kg × ₺2,00 = ₺20,00'), { label: 'ZY01', sub: '10 kg × ₺2,00', value: '₺20,00' });
+  assert.deepEqual(detailRow('• 10.12.2026 · Satış · Ayşe · 5 kg'), { label: 'Satış', sub: '10.12.2026 · Ayşe', value: '5 kg' });
+  assert.deepEqual(detailRow('1. [KRİTİK] Tutar · eksik: kayıt'), { text: '1. [KRİTİK] Tutar · eksik: kayıt' });
+  const rows = dashboardDetailRows('stockValue');
+  assert.equal(rows[0].hero, fmtTRY(2000 + 1052.5 + 580));
+  const oil = rows.find(row => row.label === 'Zeytinyağı'), packages = rows.find(row => row.label === 'Ambalaj stoğu');
+  assert.equal(oil.value, fmtTRY(3052.5));
+  assert.equal(oil.items.length, 2);
+  assert.equal(packages.value, fmtTRY(580));
+  assert.match(packages.items.find(item => item.label === 'Şişe').sub, /maliyeti girilmemiş/);
+  assert.ok(!rows.some(row => row.label === 'Ceviz'), 'stoğu biten parti listeyi uzatmaz');
+  const low = dashboardDetailRows('lowStock');
+  assert.equal(low[0].hero, '3');
+  assert.equal(low.find(row => row.items).items[0].label, 'ESKİ');
+  const profit = dashboardDetailRows('netProfit');
+  assert.equal(profit.at(-1).label, 'Net kâr');
+  assert.equal(profit.at(-1).value, profit[0].hero);
 });

@@ -52,6 +52,7 @@
    - Hasat yılı, asit, dolum ve son tüketim tarihi yalnız tedarik kaydında durur. Belge başlığı (işletme adı) cihazda saklanır, buluta gitmez.
    - Analiz Merkezi'ndeki hazır sorular ve yanıtları yalnız `analytics-engine.js` içindeki `LIBRARY` listesinden gelir; ekranda ayrı soru listesi tutulmaz. Raporlar da yalnız `HasatAnalytics.report` satırlarını kullanır; ekran, PDF ve Excel için ayrı hesap yazılmaz, telefon ve adres eklenmez. Dönem tahsilatı ödemenin alındığı güne göre sayılır, ciroya yalnız teslim edilen siparişler girer.
    - Haftalık raporda "bu siparişlerden tahsil edilen" ile "bu hafta alınan ödemeler" ayrı rakamlardır. Kapanmış haftalar yeniden hesaplanmaz.
+   - Kart ayrıntı pencerelerinin hepsi `openDashboardDetail` ile açılır; satırlar `detailRow` ile tek görünüme çevrilir, ayrı pencere tasarımı yazılmaz. Stok değeri kartı ile penceresindeki toplam aynı olmalıdır.
    - Barındırma `/index.html` adresini `/` adresine yönlendirir; çevrimdışı sayfa bu yüzden yalnız `./` adıyla önbelleğe alınır.
    - Parti hamaliyesi `handlingCost` alanındadır ve `shipCost` tutarının içindedir; maliyete ikinci kez eklenmez. Nakliyenin kendisi `freightOf`, hamaliye `handlingOf` ile okunur, ikisi birlikte `withFreight` ile yazılır.
    - Üreticiye fazla ödeme iki türlüdür: avans (`supplierAdvanceAmount`) sonraki alımdan düşülür; ek ödeme (`supplierExtraAmount`, `supplierExtraStatus`) hiçbir borca, maliyete ve kâra katılmaz. Yakınlık bilgisi programa yazılmaz.

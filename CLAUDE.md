@@ -47,6 +47,8 @@
    - Kısmi teslimat, `orderGroupId` ile bağlı ayrı kayıtlardır. Bekleyen kısım `awaitingDelivery` taşır ve ciroya girmez; satış toplamlarında `salesOrders()` kullanılır.
    - Tahsilatta toplam `collectedAmount` alanıdır, `payments` yalnızca geçmiştir; değişiklik `HasatLogic.setOrderCollected` ile yapılır.
    - Müşteri telefonu ve adresi yalnız müşteri kaydında durur; yapay zekâ analiz dosyasına ve müşteriye giden mesajlara eklenmez. Siparişler müşteriye adıyla bağlıdır, ad değişikliği tüm bağlı kayıtları güncellemeden yapılmaz.
+   - Müşteri iadesi `HasatLogic.splitOrderForReturn` ile işlenir: sipariş satırı, FIFO hareketi, ambalaj, tutar ve tahsilat birlikte azalır. Satılamayan ürünün hareketi siparişten fire kaydına taşınır; stok ikinci kez düşülmez. İade geçmişi `customerReturns` alanındadır.
+   - Hasat yılı, asit, dolum ve son tüketim tarihi yalnız tedarik kaydında durur. Belge başlığı (işletme adı) cihazda saklanır, buluta gitmez.
    - Birim maliyeti 0 TL olan tek kullanımlık ambalaj "eksik maliyet" sayılır ve net kâr gösterilmez.
    - Supabase panelinde yeni üye kaydı ve anonim giriş kapalı tutulur; bulut tabloları oturumsuz erişime kapalıdır. Yeni hesap açmadan önce RLS kuralları gözden geçirilir.
 

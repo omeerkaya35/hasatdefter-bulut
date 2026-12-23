@@ -391,6 +391,27 @@ canvas { filter: none; }
   main .overflow-x-auto:has(> .stack-table) { border: 0 !important; overflow: visible !important; }
 }
 
+/* Yazdırılan belge ekranda görünmez; belge yazdırılırken uygulama ekranı gizlenir. */
+#printSheet { display: none; }
+@media print {
+  body.is-printing > *:not(#printSheet) { display: none !important; }
+  body.is-printing #printSheet { display: block; color: #1d2a1f; font-size: 11pt; }
+  #printSheet .print-head { display: flex; justify-content: space-between; gap: 24px; padding-bottom: 12px; border-bottom: 2px solid #4d6335; }
+  #printSheet .print-head span { display: block; color: #555; font-size: 9.5pt; }
+  #printSheet .print-head > div:first-child strong { font-size: 15pt; }
+  #printSheet .print-head > div:last-child { text-align: right; }
+  #printSheet h1 { font-size: 13pt; font-weight: 650; }
+  #printSheet p { margin: 14px 0; }
+  #printSheet table { width: 100%; border-collapse: collapse; }
+  #printSheet th, #printSheet td { padding: 7px 6px; border-bottom: 1px solid #ccc; text-align: left; vertical-align: top; }
+  #printSheet :is(th, td):nth-child(n+3) { text-align: right; white-space: nowrap; }
+  #printSheet tr { break-inside: avoid; }
+  #printSheet dl { width: 260px; margin: 16px 0 0 auto; }
+  #printSheet dl div { display: flex; justify-content: space-between; padding: 4px 6px; }
+  #printSheet dl div:last-child { border-top: 1px solid #1d2a1f; font-weight: 700; }
+  #printSheet .print-note { margin-top: 32px; color: #555; font-size: 9pt; }
+}
+
 @media print {
   header, #toast { display: none !important; }
   body { background: #fff; }
@@ -412,6 +433,8 @@ main .card.p-5 { padding: 24px; }
   main .card.p-5 { padding: 18px; }
   .row-actions { min-width: 0; }
   .row-actions > .row-cta { margin: 0; }
+  main .stack-table #orderTableBody .row-actions { gap: 2px 10px; }
+  main .stack-table #orderTableBody .row-actions > button:not(.row-cta) { margin: 0; }
   .row-details:not([open]) > summary { margin-left: auto; }
   #orderTableBody td > .row-cta { padding: 0 14px; }
   .order-part > td:first-child { padding-left: 0 !important; box-shadow: none; }

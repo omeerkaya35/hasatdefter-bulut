@@ -358,6 +358,107 @@
    * Revenue, FIFO and profit code therefore keeps seeing only the two known states.
    * The caller deducts stock for `delivered`; quantities, totals and receipts always add up.
    */
+  // Müşteri iadesi: teslim edilmiş siparişten iade edilen kısmı ayırır. Tutar, FIFO maliyeti, ambalaj ve
+  // tahsilat birlikte azalır; kalan sipariş her zaman kendi stok hareketleriyle uyuşur. Tam iadede kept null döner.
+  function splitOrderForReturn(order, quantities, options = {}) {
+    const source = order || {}, lines = Array.isArray(source.lines) ? source.lines : [];
+    const stockQtyOf = options.stockQtyOf || (line => orderLineStockQty(line));
+    const packageCountOf = options.packageCountOf || (() => 0);
+    const keyOf = row => String((row && (row.productId || row.product)) || '');
+    const back = lines.map((line, index) => {
+      const qty = roundQty(quantities && quantities[index]);
+      if (!Number.isFinite(qty) || qty < 0 || qty > roundQty(line.qty)) throw new Error('İade miktarı sıfır ile teslim edilen miktar arasında olmalıdır.');
+      return qty;
+    });
+    if (!back.some(qty => qty > 0)) throw new Error('En az bir ürün için iade miktarını girin.');
+    const rest = lines.map((line, index) => roundQty(roundQty(line.qty) - back[index]));
+    const full = !rest.some(qty => qty > 0);
+
+    const hasCount = line => line.pkgCount !== null && line.pkgCount !== undefined && line.pkgCount !== '' && Number(line.pkgCount) >= 0;
+    const counts = lines.map((line, index) => {
+      const total = hasCount(line) ? Number(line.pkgCount) : packageCountOf(line, Number(line.qty) || 0);
+      const kept = rest[index] > 0 ? Math.min(total, packageCountOf(line, rest[index])) : 0;
+      return { total, kept, back: total - kept };
+    });
+    const packageCost = roundMoney(Math.max(0, Number(source.pkgCost) || 0));
+    const snapshots = lines.every(line => line.pkgCostSnapshot !== null && line.pkgCostSnapshot !== undefined && line.pkgCostSnapshot !== '' && Number(line.pkgCostSnapshot) >= 0);
+    const countSum = counts.reduce((sum, item) => sum + item.total, 0);
+    const lineCosts = lines.map((line, index) => snapshots ? Number(line.pkgCostSnapshot) : (countSum > 0 ? packageCost * counts[index].total / countSum : 0));
+    const backCosts = lineCosts.map((cost, index) => !(back[index] > 0) ? 0 : (!(rest[index] > 0) ? roundMoney(cost)
+      : (counts[index].total > 0 ? roundMoney(cost * counts[index].back / counts[index].total) : 0)));
+
+    const movements = Array.isArray(source.stockMovements) ? source.stockMovements : [];
+    const products = [...new Set(lines.map(keyOf))];
+    const productOf = movement => products.length === 1 ? products[0]
+      : products.find(key => key && key === String(movement.productId || '')) ||
+        keyOf(lines.find(line => [movement.product, movement.category, movement.name].includes(line.product)));
+    const takenByLine = lines.map(() => []), keptMovements = [];
+    const mismatch = 'Siparişin stok hareketleri ürün miktarlarıyla uyuşmuyor. Stok güvenliği için iade kaydedilmedi.';
+    if (movements.some(movement => !products.includes(productOf(movement)))) throw new Error(mismatch);
+    for (const key of products) {
+      const own = lines.map((line, index) => index).filter(index => keyOf(lines[index]) === key);
+      const rows = movements.filter(movement => productOf(movement) === key);
+      const moved = rows.reduce((sum, row) => sum + (Number(row.qty) || 0), 0);
+      if (Math.abs(moved - own.reduce((sum, index) => sum + stockQtyOf(lines[index]), 0)) > 0.002) throw new Error(mismatch);
+      const returned = own.filter(index => back[index] > 0);
+      if (!returned.length) { keptMovements.push(...rows); continue; }
+      // Kalan miktar esas alınır: peş peşe iadelerde yuvarlama farkı birikmez.
+      const keptQty = roundQty(own.reduce((sum, index) => sum + (rest[index] > 0 ? stockQtyOf({ ...lines[index], qty: rest[index] }) : 0), 0));
+      const split = splitStockMovements(rows, roundQty(moved - keptQty), true);
+      if (!split) throw new Error(mismatch);
+      keptMovements.push(...split.remaining);
+      let pool = split.taken;
+      returned.forEach((index, order) => {
+        if (order === returned.length - 1) { takenByLine[index] = pool; return; }
+        const part = splitStockMovements(pool, roundQty(stockQtyOf({ ...lines[index], qty: back[index] })));
+        if (!part) throw new Error(mismatch);
+        takenByLine[index] = part.taken; pool = part.remaining;
+      });
+    }
+
+    const valueOf = parts => lines.reduce((sum, line, index) => sum + parts[index] * Math.max(0, Number(line.unitPrice) || 0), 0);
+    const amountOf = parts => parts.reduce((sum, qty) => sum + qty, 0);
+    const read = valueOf(back) + valueOf(rest) > 0 ? valueOf : amountOf;
+    const total = roundMoney(Math.max(0, Number(source.saleTotal) || 0));
+    const amount = full ? total : roundMoney(total * read(back) / (read(back) + read(rest)));
+    const collected = roundMoney(getOrderCollected(source));
+    const returnedLines = lines.map((line, index) => ({ line, qty: back[index], packageCount: counts[index].back,
+      packageCost: backCosts[index], stockMovements: takenByLine[index] })).filter(item => item.qty > 0);
+    if (full) return { kept: null, returnedLines, amount, refund: collected };
+
+    const keptLines = lines.map((line, index) => {
+      if (!(rest[index] > 0)) return null;
+      if (!(back[index] > 0)) return { ...line };
+      const next = { ...line, qty: rest[index] };
+      if (Number(line.effectiveQty) > 0) next.effectiveQty = roundQty(line.effectiveQty * rest[index] / line.qty);
+      if (hasCount(line)) next.pkgCount = counts[index].kept;
+      if (snapshots) next.pkgCostSnapshot = roundMoney(lineCosts[index] - backCosts[index]);
+      return next;
+    }).filter(Boolean);
+    const kept = { ...source, lines: keptLines, stockMovements: keptMovements, saleTotal: roundMoney(total - amount) };
+    if (source.pkgCost !== null && source.pkgCost !== undefined && source.pkgCost !== '') {
+      kept.pkgCost = roundMoney(Math.max(0, packageCost - backCosts.reduce((sum, cost) => sum + cost, 0)));
+    }
+    applyOrderHeaderSummary(kept);
+    const nextCollected = Math.min(collected, kept.saleTotal);
+    setOrderCollected(kept, nextCollected, { date: options.date, note: 'Ürün iadesi: para geri ödendi' }, source);
+    return { kept, returnedLines, amount, refund: roundMoney(collected - nextCollected) };
+  }
+
+  // Bir stok partisinin nereye gittiği: teslim edilen siparişler, konsinye (iadeler düşülmüş) ve satış dışı çıkışlar.
+  function traceBatch(records, batchId) {
+    const id = String(batchId || ''), rows = [];
+    const qtyOf = movements => (Array.isArray(movements) ? movements : []).reduce((sum, row) =>
+      sum + (row && String(row.stockId || '') === id ? Math.max(0, Number(row.qty) || 0) : 0), 0);
+    const add = (type, record, date, name, qty) => {
+      if (id && qty > 0.0005) rows.push({ type, id: record.id, date: String(date || '').slice(0, 10), name: String(name || '').trim(), qty: roundQty(qty) });
+    };
+    for (const o of (records && records.orders) || []) if (o) add('Satış', o, o.deliveryDate || o.orderDate || o.createdAt, o.customer, qtyOf(o.stockMovements));
+    for (const c of (records && records.consignments) || []) if (c) add('Konsinye', c, c.date, c.partner || c.location, qtyOf(c.stockMovements) - qtyOf(c.returnedStockMovements));
+    for (const w of (records && records.wasteLogs) || []) if (w) add(w.type || 'Çıkış', w, w.date, w.personName, qtyOf(w.stockMovements));
+    return rows.sort((a, b) => b.date.localeCompare(a.date));
+  }
+
   function splitOrderForDelivery(order, quantities, options = {}) {
     const source = order || {};
     const lines = Array.isArray(source.lines) && source.lines.length ? source.lines : [source];
@@ -1227,6 +1328,8 @@
     normalizePhone,
     buildCustomerStatement,
     splitOrderForDelivery,
+    splitOrderForReturn,
+    traceBatch,
     summarizeOrderParts,
     calculateSalesFinancials,
     aggregateProductProfitability,

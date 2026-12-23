@@ -1,4 +1,4 @@
-# HasatDefter 4.8 — yayın ve bulut kurulumu
+# HasatDefter 4.9 — yayın ve bulut kurulumu
 
 ## Mevcut kurulum
 

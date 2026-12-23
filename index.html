@@ -619,6 +619,17 @@
 
   <!-- Main Content -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- TODAY -->
+    <section id="panel-today" class="card p-5 space-y-4">
+      <h2>Bugün</h2>
+      <div class="today-grid">
+        <div><h3>Teslim edilecek <span id="todayDeliveryCount">0</span></h3><ul id="todayDeliveries"></ul></div>
+        <div><h3>Tahsil edilecek <span id="todayReceivable">₺0,00</span></h3><ul id="todayReceivables"></ul></div>
+        <div><h3>Azalan stok <span id="todayStockCount">0</span></h3><ul id="todayStock"></ul></div>
+      </div>
+      <div id="todayBackup" class="today-backup hidden"><span id="todayBackupText"></span><button id="todayBackupBtn" type="button" class="row-cta">Yedek indir</button></div>
+    </section>
+
     <!-- OVERVIEW TAB -->
     <section id="panel-overview" class="space-y-6">
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
@@ -832,7 +843,7 @@
       <div class="card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-semibold">Hasat AI Danışman (Canlı Veri Analizi)</h2>
+            <h2 class="text-base font-semibold">Akıllı Danışman</h2>
             <p class="text-xs text-[#60675e]">Stok, borç, tahsilat, fiyat/indirim önerisi ve soru-cevap motoru</p>
           </div>
           <div class="flex items-center gap-2">
@@ -1079,8 +1090,8 @@
       <div class="card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-semibold">Sipariş Kaydı &amp; Otomatik Ambalaj Hesabı</h2>
-            <p class="text-xs text-[#60675e]">Aynı müşterinin 3 günlük siparişleri, ürün ve ambalaj kalemleri korunarak tek siparişte birleştirilir. Zeytinyağı litre, incir ve ceviz kilogram olarak kaydedilir.</p>
+            <h2 class="text-base font-semibold">Sipariş Kaydı</h2>
+            <p class="order-intro text-xs text-[#60675e]">Aynı müşterinin 3 günlük siparişleri, ürün ve ambalaj kalemleri korunarak tek siparişte birleştirilir. Zeytinyağı litre, incir ve ceviz kilogram olarak kaydedilir.</p>
           </div>
           <select id="orderPeriodFilter" class="px-3 py-1.5 text-xs font-medium rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
             <option value="all">Tüm Dönem</option>
@@ -1090,19 +1101,76 @@
         </div>
 
         <form id="orderForm" class="space-y-4 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
             <div>
               <div class="flex items-center justify-between mb-1">
-                <label class="block text-xs font-medium text-[#4b5249]">Müşteri</label>
+                <label for="orderCustomer" class="block text-xs font-medium text-[#4b5249]">Müşteri</label>
                 <button id="addCustomerBtn" type="button" class="text-[11px] font-semibold text-olive-700 hover:underline">+ Yeni</button>
               </div>
               <select id="orderCustomer" required class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
+              <div id="orderRepeat" class="order-repeat hidden"><span id="orderRepeatText"></span><button id="orderRepeatBtn" type="button" class="row-cta">Tekrarla</button></div>
             </div>
+          </div>
+
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-[#4b5249]">Sipariş Ürünü</span>
+            </div>
+            <div id="orderLinesContainer" class="space-y-2"></div>
+            <div class="flex justify-start"><button id="addOrderLineBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-olive-200 text-olive-800 bg-white hover:bg-olive-50">+ Ürün / ambalaj ekle</button></div>
+            <div class="flex justify-end text-sm font-semibold text-olive-800">
+              <span>Ürünler Toplamı: <span id="orderLinesTotal">₺0</span></span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="orderDeliveryMode" class="block text-xs font-medium text-[#4b5249] mb-1">Teslimat</label>
+              <select id="orderDeliveryMode" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+                <option value="full">Tamamı teslim edildi</option>
+                <option value="partial">Bir kısmı teslim edildi</option>
+                <option value="none">Henüz teslim edilmedi</option>
+              </select>
+              <p id="orderDeliveryHint" class="text-[11px] text-[#69766d] mt-1"></p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Ödeme Durumu</label>
+              <select id="orderPayment" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
+                <option value="Ödenmedi">Ödenmedi</option>
+                <option value="Kısmen Ödendi">Kısmen Ödendi</option>
+                <option value="Ödendi">Ödendi</option>
+              </select>
+              <div id="orderPartialPaymentWrap" class="hidden mt-2">
+                <label id="orderCollectedLabel" for="orderCollectedAmount" class="block text-xs font-medium text-[#4b5249] mb-1">Tahsil Edilen Tutar (₺)</label>
+                <input id="orderCollectedAmount" type="number" min="0.01" step="0.01" value="0" inputmode="decimal" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+                <p class="text-[11px] text-[#69766d] mt-1">Kısmi tahsilat tutarını girin. Kalan alacak otomatik hesaplanır.</p>
+              </div>
+            </div>
+          </div>
+
+
+          <details id="orderExtras" class="fold">
+            <summary>Diğer bilgiler <span id="orderExtrasSummary">Not, kargo ve tarihler</span></summary>
+            <div class="fold-body"><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label class="block text-xs font-medium text-[#4b5249] mb-1">Sipariş Notu (en fazla 100 karakter)</label>
               <input id="orderNote" type="text" maxlength="100" placeholder="Kısa teslim veya ambalaj notu..." class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
             </div>
-          </div>
+            <div>
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Kargo Gideri (₺)</label>
+              <input id="orderShipping" type="number" step="5" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#4b5249] mb-1">Sipariş Tarihi</label>
+              <input id="orderDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+            </div>
+            <div>
+              <label for="orderDeliveryDate" class="block text-xs font-medium text-[#4b5249] mb-1">Teslim Tarihi</label>
+              <input id="orderDeliveryDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+            </div>
+            </div></div>
+          </details>
 
           <details class="fold">
             <summary>Liste fiyatları ve çevrim katsayısı <span>Zeytinyağı litre, diğer ürünler kg başına</span></summary>
@@ -1138,55 +1206,6 @@
             </div>
             </div>
           </details>
-
-          <div class="space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[#4b5249]">Sipariş Ürünü</span>
-            </div>
-            <div id="orderLinesContainer" class="space-y-2"></div>
-            <div class="flex justify-start"><button id="addOrderLineBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-olive-200 text-olive-800 bg-white hover:bg-olive-50">+ Ürün / ambalaj ekle</button></div>
-            <div class="flex justify-end text-sm font-semibold text-olive-800">
-              <span>Ürünler Toplamı: <span id="orderLinesTotal">₺0</span></span>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div>
-              <label for="orderDeliveryMode" class="block text-xs font-medium text-[#4b5249] mb-1">Teslimat</label>
-              <select id="orderDeliveryMode" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
-                <option value="full">Tamamı teslim edildi</option>
-                <option value="partial">Bir kısmı teslim edildi</option>
-                <option value="none">Henüz teslim edilmedi</option>
-              </select>
-              <p id="orderDeliveryHint" class="text-[11px] text-[#69766d] mt-1"></p>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Ödeme Durumu</label>
-              <select id="orderPayment" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
-                <option value="Ödenmedi">Ödenmedi</option>
-                <option value="Kısmen Ödendi">Kısmen Ödendi</option>
-                <option value="Ödendi">Ödendi</option>
-              </select>
-              <div id="orderPartialPaymentWrap" class="hidden mt-2">
-                <label id="orderCollectedLabel" for="orderCollectedAmount" class="block text-xs font-medium text-[#4b5249] mb-1">Tahsil Edilen Tutar (₺)</label>
-                <input id="orderCollectedAmount" type="number" min="0.01" step="0.01" value="0" inputmode="decimal" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-                <p class="text-[11px] text-[#69766d] mt-1">Kısmi tahsilat tutarını girin. Kalan alacak otomatik hesaplanır.</p>
-              </div>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Kargo Gideri (₺)</label>
-              <input id="orderShipping" type="number" step="5" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Sipariş Tarihi</label>
-              <input id="orderDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-            </div>
-            <div>
-              <label for="orderDeliveryDate" class="block text-xs font-medium text-[#4b5249] mb-1">Teslim Tarihi</label>
-              <input id="orderDeliveryDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
-            </div>
-          </div>
-
 
           <button type="submit" id="saveOrderBtn" class="w-full sm:w-auto px-6 py-2.5 text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700 transition">Sipariş Ekle</button>
           <button type="button" id="cancelOrderEditBtn" class="hidden w-full sm:w-auto px-5 py-2.5 text-sm font-medium rounded-xl border border-[#dcd9cf]">Vazgeç</button>
@@ -1521,7 +1540,7 @@
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div class="max-w-3xl">
             <p class="text-xs font-semibold uppercase tracking-widest text-olive-700">HasatDefter · Yönetim verisi</p>
-            <h2 class="text-xl font-bold mt-1">Yapay Zekâ Analiz Raporu</h2>
+            <h2 class="text-xl font-bold mt-1">Yapay Zekâ için Veri Dosyası</h2>
             <p class="text-sm text-[#60675e] mt-2">İşletmenin satış, tahsilat, maliyet, stok, tedarik, müşteri ve operasyon kayıtlarını tek dosyada derler. Rapor indirildikten sonra ChatGPT sohbetine yüklenerek kapsamlı analiz yaptırılabilir.</p>
           </div>
           <button id="downloadAiSourceReportBtn" type="button" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-olive-800 text-white text-sm font-semibold hover:bg-olive-700">
@@ -2731,7 +2750,7 @@
       document.getElementById('pageDate').textContent = new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
       document.getElementById('navMoreBtn').classList.toggle('is-current', !!activeTab && !activeTab.hasAttribute?.('data-primary'));
       const panelGroups = {
-        overview: ['overview'],
+        overview: ['today', 'overview'],
         orders: ['orders'],
         customers: ['customers'],
         products: ['products'],
@@ -2742,7 +2761,7 @@
         reports: ['smart-analysis', 'ai-report']
       };
       const visiblePanels = new Set(panelGroups[tabName] || [tabName]);
-      ['overview', 'stock', 'procurement', 'orders', 'customers', 'products', 'packaging', 'calculator', 'tasks', 'reminders', 'non-sales', 'ai-report', 'cost-management', 'smart-analysis'].forEach(name => {
+      ['today', 'overview', 'stock', 'procurement', 'orders', 'customers', 'products', 'packaging', 'calculator', 'tasks', 'reminders', 'non-sales', 'ai-report', 'cost-management', 'smart-analysis'].forEach(name => {
         document.getElementById('panel-' + name).classList.toggle('hidden', !visiblePanels.has(name));
       });
       document.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
@@ -2813,6 +2832,7 @@
 
       document.getElementById('kpiStockValue').textContent = fmtTRY(totalStockVal);
       renderWeeklyPreview();
+      renderToday();
       if (!document.getElementById('panel-customers')?.classList.contains('hidden')) renderCustomers();
       updateCloudUI();
       if (!document.getElementById('panel-smart-analysis')?.classList.contains('hidden')) { renderAnalyticsCenter(); renderDailySalesAnalytics(); renderAiSourceReport(); }
@@ -3356,10 +3376,41 @@
       return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
+    // Yedek tarihi cihaza özgüdür (dosya o cihaza iner); iş kaydına ve buluta yazılmaz.
+    const BACKUP_DATE_KEY = 'hasatdefter_last_backup';
+    function renderToday() {
+      const fill = (id, items, empty) => {
+        const extra = items.length - 4;
+        document.getElementById(id).innerHTML = items.slice(0, 4).map(item => '<li><div><strong>' + escapeHtml(item.title) + '</strong><small>' + escapeHtml(item.note) + '</small></div>' +
+          '<button type="button" class="row-cta" data-today="' + item.action + '" data-today-id="' + escapeHtml(item.id) + '" aria-label="' + escapeHtml(item.title + ': ' + item.label) + '">' + item.label + '</button></li>').join('') +
+          (extra > 0 ? '<li class="is-more">ve ' + extra + ' kayıt daha</li>' : '') || '<li class="is-empty">' + empty + '</li>';
+      };
+      const waiting = (state.orders || []).filter(o => o && o.delivery !== 'Teslim Edildi').sort((a, b) => String(a.orderDate || '').localeCompare(String(b.orderDate || '')));
+      document.getElementById('todayDeliveryCount').textContent = String(waiting.length);
+      fill('todayDeliveries', waiting.map(o => ({ id: o.id, action: 'deliver', label: 'Teslim et', title: o.customer || 'Müşteri belirtilmemiş', note: orderProductsText(o) })), 'Bekleyen teslimat yok.');
+
+      const debtors = customerRows().filter(row => row.statement.balance > 0).sort((a, b) => b.statement.overdue - a.statement.overdue || b.statement.balance - a.statement.balance);
+      document.getElementById('todayReceivable').textContent = fmtTRY(debtors.reduce((sum, row) => sum + Math.round(row.statement.balance * 100), 0) / 100);
+      fill('todayReceivables', debtors.map(row => ({ id: row.key, action: 'customer', label: 'Aç', title: row.name, note: fmtTRY(row.statement.balance) + ' · ' + (row.statement.overdue > 0 ? 'vadesi geçti' : row.statement.oldestDays + ' gün') })), 'Açık alacak yok.');
+
+      const low = [
+        ...state.stock.filter(item => (Number(item.qty) || 0) <= (Number(state.minStockThreshold) || 0)).map(item => ({ title: item.name || item.category || 'Ürün', note: fmtNum(item.qty, 3) + ' ' + (item.unit || 'kg') + ' kaldı' })),
+        ...Object.entries(state.pkgStock || {}).filter(([, qty]) => (Number(qty) || 0) <= (Number(state.pkgAlertThreshold) || 0)).map(([name, qty]) => ({ title: name, note: fmtNum(qty, 0) + ' adet kaldı' }))
+      ];
+      document.getElementById('todayStockCount').textContent = String(low.length);
+      fill('todayStock', low.map(item => ({ ...item, id: '', action: 'stock', label: 'Stok' })), 'Stoklar yeterli.');
+
+      let last = '';
+      try { last = localStorage.getItem(BACKUP_DATE_KEY) || ''; } catch (_) {}
+      const days = last ? Math.round((Date.parse(HasatLogic.toLocalDateKey(new Date())) - Date.parse(last)) / 86400000) : NaN;
+      document.getElementById('todayBackup').classList.toggle('hidden', !(state.orders || []).length || days < 30);
+      document.getElementById('todayBackupText').textContent = Number.isFinite(days) ? 'Bu cihazdaki son yedek ' + days + ' gün önce alındı.' : 'Bu cihazda henüz yedek alınmamış görünüyor.';
+    }
+
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '4.8.0',
+        appVersion: '4.9.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -3370,6 +3421,8 @@
       a.href = url;
       a.download = `hasatdefter-yedek-${HasatLogic.toLocalDateKey(new Date())}.json`;
       a.click();
+      try { localStorage.setItem(BACKUP_DATE_KEY, HasatLogic.toLocalDateKey(new Date())); } catch (_) {}
+      renderToday();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('HasatDefter yedeği indirildi. Dosyayı güvenli bir yerde saklayın.');
     }
@@ -3404,6 +3457,13 @@
     });
     document.getElementById('navMoreBtn').addEventListener('click', () => {
       setNavOpen(document.getElementById('navMoreBtn').getAttribute('aria-expanded') !== 'true');
+    });
+    document.getElementById('todayBackupBtn').addEventListener('click', exportJSON);
+    document.getElementById('panel-today').addEventListener('click', event => {
+      const data = event.target.closest('button')?.dataset;
+      if (data?.today === 'deliver') openDeliveryDialog(data.todayId);
+      else if (data?.today === 'stock') { switchTab('stock'); window.scrollTo?.(0, 0); }
+      else if (data?.today === 'customer') { customerView.selected = data.todayId; switchTab('customers'); window.scrollTo?.(0, 0); }
     });
     document.getElementById('newOrderBtn').addEventListener('click', () => {
       switchTab('orders');
@@ -4237,6 +4297,52 @@
         ? list.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}${c.note ? ' (' + escapeHtml(c.note) + ')' : ''}</option>`).join('')
         : '<option value="" disabled>Henüz müşteri yok — önce “+ Yeni” ile ekleyin</option>');
       sel.value = selectedName && list.some(c => c.name === selectedName) ? selectedName : '';
+      renderOrderRepeat();
+    }
+
+    // Seçili müşterinin son siparişi. Parçalı teslimat tek sipariş sayılır, aynı kalemler birleşir.
+    function lastOrderLines(customer) {
+      const key = HasatLogic.customerKey(customer), dateOf = o => String(o.orderDate || o.createdAt || '').slice(0, 10);
+      const last = key ? (state.orders || []).filter(o => o && HasatLogic.customerKey(o.customer) === key).reduce((best, o) => !best || dateOf(o) > dateOf(best) ? o : best, null) : null;
+      if (!last) return null;
+      const lines = new Map();
+      orderParts(last).forEach(part => orderLinesOf(part).forEach(line => {
+        const product = line.product || part.product, id = [line.productId || product, line.pkg || '', line.unitPrice].join('|');
+        const row = lines.get(id) || { product, productId: line.productId, pkg: line.pkg || '', unitPrice: Number(line.unitPrice), qty: 0 };
+        row.qty = Number((row.qty + (Number(line.qty) || 0)).toFixed(3));
+        lines.set(id, row);
+      }));
+      return { date: dateOf(last), lines: [...lines.values()].filter(line => line.qty > 0) };
+    }
+    function renderOrderRepeat() {
+      const last = editingOrderId ? null : lastOrderLines(document.getElementById('orderCustomer').value);
+      document.getElementById('orderRepeat').classList.toggle('hidden', !last || !last.lines.length);
+      if (last) document.getElementById('orderRepeatText').textContent = 'Son sipariş ' + fmtDate(last.date) + ': ' + last.lines.map(line => line.product + ' ' + fmtNum(line.qty, 3) + ' ' + productSaleUnit(line.product) + (line.pkg ? ' (' + line.pkg + ')' : '')).join(' + ');
+    }
+    function repeatLastOrder() {
+      const last = lastOrderLines(document.getElementById('orderCustomer').value);
+      if (!last || editingOrderId) return;
+      const next = [];
+      let changed = false;
+      for (const line of last.lines) {
+        const definition = productCatalogEntry(line.productId || line.product);
+        if (!definition || definition.active === false) { changed = true; continue; }
+        const names = productPackageNames(definition.name), pkg = names.includes(line.pkg) ? line.pkg : (names[0] || '');
+        if (pkg !== line.pkg) changed = true;
+        const listUnit = getOrderListUnitPrice(definition.name, pkg, line.qty), unitPrice = pkg === line.pkg && Number.isFinite(line.unitPrice) ? line.unitPrice : listUnit;
+        next.push({ product: definition.name, productId: definition.id, qty: line.qty, qtyUnit: definition.saleUnit, pkg, unitPrice, listUnitPriceSnapshot: listUnit,
+          discountPct: listUnit > 0 ? Math.max(0, Math.min(99, (listUnit - unitPrice) / listUnit * 100)) : 0, pkgCostSnapshot: calcOrderPkgCost(definition.name, line.qty, pkg).totalPkg });
+      }
+      if (!next.length) { showToast('Son siparişteki ürünler artık katalogda yok.'); return; }
+      draftOrderLines = next;
+      renderDraftOrderLines();
+      updateDraftOrderTotals();
+      showToast(changed ? 'Son sipariş dolduruldu; değişen ürün veya ambalajı kontrol edin.' : 'Son sipariş, o günkü fiyatlarla dolduruldu. Fiyatı kontrol edin.');
+    }
+    function renderOrderExtras() {
+      const value = id => document.getElementById(id).value, shipping = Number(value('orderShipping')) || 0;
+      document.getElementById('orderExtrasSummary').textContent = ['Sipariş ' + fmtDate(value('orderDate') || HasatLogic.toLocalDateKey(new Date())),
+        value('orderDeliveryDate') ? 'teslim ' + fmtDate(value('orderDeliveryDate')) : '', shipping > 0 ? 'kargo ' + fmtTRY(shipping) : '', value('orderNote') ? 'not var' : ''].filter(Boolean).join(' · ');
     }
 
     function computeOrderNetProfit(order) {
@@ -4939,7 +5045,13 @@
       const save = document.getElementById('saveOrderBtn');
       if (save) save.textContent = editingOrderId ? 'Siparişi Güncelle' : 'Sipariş Ekle';
       document.getElementById('cancelOrderEditBtn')?.classList.toggle('hidden', !editingOrderId);
+      document.getElementById('orderExtras').open = !!editingOrderId;
+      renderOrderRepeat();
     }
+    document.getElementById('orderCustomer').addEventListener('change', renderOrderRepeat);
+    document.getElementById('orderRepeatBtn').addEventListener('click', repeatLastOrder);
+    window.addEventListener('load', renderOrderExtras);
+    document.getElementById('orderExtras').addEventListener('change', renderOrderExtras);
     function resetOrderForm() {
       document.getElementById('orderNote').value = '';
       document.getElementById('orderCustomer').value = '';
@@ -4952,6 +5064,8 @@
       document.getElementById('orderShipping').value = '0';
       document.getElementById('orderDate').value = HasatLogic.toLocalDateKey(new Date());
       document.getElementById('orderDeliveryDate').value = '';
+      renderOrderRepeat();
+      renderOrderExtras();
     }
     document.getElementById('cancelOrderEditBtn')?.addEventListener('click', () => {
       setOrderEditMode(null);
@@ -5344,6 +5458,7 @@
         document.getElementById('orderShipping').value = String(o.shippingCost || 0);
         document.getElementById('orderDate').value = o.orderDate || (o.createdAt || '').slice(0, 10);
         document.getElementById('orderDeliveryDate').value = o.deliveryDate || '';
+        renderOrderExtras();
         document.getElementById('orderDeliveryMode').value = o.delivery === 'Teslim Edildi' ? 'full' : 'none';
         syncOrderDeliveryForm();
         switchTab('orders');

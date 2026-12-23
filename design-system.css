@@ -279,6 +279,21 @@ canvas { filter: none; }
   .customer-name { min-height: 44px; }
 }
 
+/* ---------- Today ---------- */
+.today-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.today-grid h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--ds-line); font-size: 13px; font-weight: 600; color: var(--ds-muted); }
+.today-grid h3 span { font-family: var(--ds-ui); font-size: 1.05rem; font-weight: 650; color: var(--ds-ink); font-variant-numeric: lining-nums tabular-nums; }
+.today-grid li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; }
+.today-grid li > div { min-width: 0; }
+.today-grid li strong { display: block; font-size: 13.5px; font-weight: 600; }
+.today-grid li small { display: block; font-size: 12px; color: var(--ds-muted); }
+.today-grid li .row-cta { flex: none; }
+.today-grid .is-empty, .today-grid .is-more { font-size: 12.5px; color: var(--ds-muted); }
+.today-backup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 14px; font-size: 13px; color: #7a5608; background: var(--ds-oil-soft); }
+.today-backup.hidden, .order-repeat.hidden { display: none; }
+.order-repeat { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 8px; padding: 8px 8px 8px 14px; border-radius: 13px; font-size: 12.5px; color: var(--ds-grove); background: var(--ds-leaf); }
+@media (max-width: 1023px) { .today-grid { grid-template-columns: 1fr; gap: 16px; } }
+
 /* ---------- Desktop shell: floating olive rail ---------- */
 @media (min-width: 1200px) {
   body { background: var(--ds-canvas); }
@@ -401,4 +416,27 @@ main .card.p-5 { padding: 24px; }
   #orderTableBody td > .row-cta { padding: 0 14px; }
   .order-part > td:first-child { padding-left: 0 !important; box-shadow: none; }
   main .stack-table tbody tr.order-part { margin-left: 12px; }
+}
+
+/* Telefonda sipariş: başlıksız, tek bakışta okunan kısa kart. */
+@media (max-width: 767px) {
+  main .stack-table #orderTableBody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 12px 14px; }
+  main .stack-table #orderTableBody td { display: block; padding: 2px 0 !important; border: 0; text-align: left; }
+  main .stack-table #orderTableBody td[data-label]:not([data-label=""])::before { content: none; }
+  main .stack-table #orderTableBody td > * { text-align: inherit; }
+  main .stack-table #orderTableBody td > input[type="date"] { display: none; }
+  .order-intro { display: none; }
+  #orderLinesContainer > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #orderLinesContainer > div > :is(:first-child, label) { grid-column: 1 / -1; }
+  main .stack-table #orderTableBody td:nth-child(1) { grid-area: 1 / 1; font-size: 15px; font-weight: 650; }
+  main .stack-table #orderTableBody td:nth-child(6) { grid-area: 1 / 2 / span 3; text-align: right; }
+  main .stack-table #orderTableBody td:nth-child(2) { grid-area: 2 / 1; }
+  main .stack-table #orderTableBody td:nth-child(3) { grid-area: 3 / 1; }
+  main .stack-table #orderTableBody td:nth-child(4) { grid-area: 4 / 1 / auto / span 2; font-size: 13px; }
+  main .stack-table #orderTableBody td:nth-child(5) { grid-area: 5 / 1; }
+  main .stack-table #orderTableBody td:nth-child(7) { grid-area: 5 / 2; align-self: end; text-align: right; }
+  main .stack-table #orderTableBody td:nth-child(7)[data-label]::before { content: "Net kâr"; display: block; font-size: 11px; font-weight: 500; text-align: right; color: var(--ds-muted); }
+  main .stack-table #orderTableBody td:nth-child(8) { display: flex; grid-area: 6 / 1 / auto / span 2; justify-content: flex-end; margin-top: 6px; padding-top: 6px !important; border-top: 1px solid var(--ds-line); }
+  main .stack-table #orderTableBody .order-group-row td:is(:nth-child(4), :nth-child(7)) { display: none; }
+  main .stack-table #orderTableBody td[colspan] { grid-area: 1 / 1 / auto / span 2; font-size: 13px; font-weight: 400; }
 }

@@ -423,7 +423,7 @@ main .card.p-5 { padding: 24px; }
   main .stack-table #orderTableBody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 12px 14px; }
   main .stack-table #orderTableBody td { display: block; padding: 2px 0 !important; border: 0; text-align: left; }
   main .stack-table #orderTableBody td[data-label]:not([data-label=""])::before { content: none; }
-  main .stack-table #orderTableBody td > * { text-align: inherit; }
+  main .stack-table #orderTableBody td > * { justify-self: auto; text-align: inherit; }
   main .stack-table #orderTableBody td > input[type="date"] { display: none; }
   .order-intro { display: none; }
   #orderLinesContainer > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -122,8 +122,8 @@ test('uygulama: tam iade siparişi kaldırır, kargo gideri kaybolmaz, müşteri
   assert.deepEqual([s.operatingExpenses.at(-1).amount, s.customerReturns[0].refund], [90, 8000]);
 });
 
-test('uygulama: ambalaj bölen iade ve izsiz eski sipariş kayıt değiştirmez', () => {
-  for (const [extra, qty] of [[{}, '3'], [{ stockMovements: undefined }, '5'], [{}, '25'], [{}, '0']]) {
+test('uygulama: ambalaj bölen, fazla veya sıfır iade kayıt değiştirmez', () => {
+  for (const [extra, qty] of [[{}, '3'], [{}, '25'], [{}, '0']]) {
     const h = createHarness(seed({ orders: [order(extra)] }), NOW), before = JSON.stringify(h.getState());
     returnGoods(h, qty, 'stock');
     assert.equal(JSON.stringify(h.getState()), before, JSON.stringify(extra) + qty);
@@ -139,8 +139,82 @@ test('uygulama: iade sonrası sipariş silinince stok eksiksiz geri gelir', () =
   assert.equal(totals(h.getState()).pack, 44);
 });
 
+const undo = h => h.el('orderReturnsList').handlers.click({ target: { dataset: { undoReturn: h.getState().customerReturns[0].id } } });
+// Eksik alanlar ilk kayıtta tamamlandığı için karşılaştırma kaydedilmiş bir durumdan başlar.
+const settled = state => { const h = createHarness(state, NOW); h.setPromptResponses(['2026', '', '', '']); h.el('procTableBody').handlers.click({ target: { dataset: { batchInfo: 'p1' }, closest: () => null } }); return h; };
+// Geri alma sonrası iade öncesiyle karşılaştırılan bütün iş kayıtları.
+const books = h => { const s = h.getState(); return JSON.parse(JSON.stringify([s.orders.map(o => [o.id, o.saleTotal, o.pkgCost, o.pkgCount, o.payment, o.collectedAmount, o.qty, o.lines.map(l => [l.qty, l.pkgCount, l.pkgCostSnapshot]), o.stockMovements]), s.stock.map(b => [b.id, b.qty]), s.pkgStock, s.wasteLogs, s.operatingExpenses, s.customerReturns || []])); };
+
+test('uygulama: her tür iade geri alınınca bütün kayıtlar birebir eski hâline döner', () => {
+  for (const [qty, target] of [['5', 'stock'], ['5', 'waste'], ['20', 'stock'], ['20', 'waste']]) {
+    const h = settled(seed()), before = books(h);
+    returnGoods(h, qty, target);
+    assert.notDeepEqual(books(h), before);
+    undo(h);
+    assert.deepEqual(books(h), before, qty + ' ' + target);
+  }
+});
+
+test('uygulama: peş peşe iadeler yalnız sondan başa geri alınır', () => {
+  const h = settled(seed()), before = books(h);
+  returnGoods(h, '5', 'stock');
+  const middle = books(h);
+  returnGoods(h, '5', 'waste');
+  const both = books(h);
+  h.el('orderReturnsList').handlers.click({ target: { dataset: { undoReturn: h.getState().customerReturns[1].id } } });
+  assert.deepEqual(books(h), both, 'eski iade önce geri alınamaz');
+  undo(h); assert.deepEqual(books(h), middle);
+  undo(h); assert.deepEqual(books(h), before);
+});
+
+test('uygulama: iadeden sonra ürün satıldıysa veya sipariş silindiyse geri alma hiçbir şeyi değiştirmez', () => {
+  returnTo(seed(), h => { h.el('orderTableBody').handlers.click({ target: { closest: () => ({ dataset: { delOrder: 'o1' } }) } }); });
+  const low = settled(seed());
+  returnGoods(low, '5', 'stock');
+  const sold = low.getState(); sold.stock.find(b => b.id === 'b2').qty = 1;
+  const h = settled(sold), before = books(h);
+  undo(h); assert.deepEqual(books(h), before);
+});
+function returnTo(state, action) {
+  const h = settled(state);
+  returnGoods(h, '5', 'stock'); action(h);
+  const before = books(h); undo(h); assert.deepEqual(books(h), before);
+}
+
+test('uygulama: iadeden sonra alınan ödeme geri almada korunur', () => {
+  const first = settled(seed({ orders: [order({ payment: 'Ödenmedi', collectedAmount: 0 })] }));
+  returnGoods(first, '5', 'stock');
+  const s = first.getState(); Logic.setOrderCollected(s.orders[0], 1500, { id: 'yeni', date: '2026-12-23' });
+  const h = settled(s); undo(h);
+  const o = h.getState().orders[0];
+  assert.deepEqual([o.saleTotal, o.collectedAmount, o.payment, o.payments.map(p => [p.id, p.amount])], [8000, 1500, 'Kısmen Ödendi', [['yeni', 1500]]]);
+});
+
+test('uygulama: parti izi olmayan eski siparişte ürün seçilen partiye döner ve geri alınabilir', () => {
+  for (const target of ['stock', 'waste']) {
+    const h = settled(seed({ orders: [order({ stockMovements: undefined })] })), before = books(h);
+    h.setPromptResponses(['5', target, '2026-12-23', '', 'b2']);
+    h.el('orderTableBody').handlers.click({ target: { closest: () => ({ dataset: { returnOrder: 'o1' } }) } });
+    const s = h.getState();
+    near(s.stock.find(b => b.id === 'b2').qty, target === 'stock' ? 54.58 : 50);
+    near(s.stock.find(b => b.id === 'b1').qty, 30);
+    assert.equal(s.orders[0].saleTotal, 6000);
+    if (target === 'waste') assert.equal(s.wasteLogs[0].stockMovements[0].stockId, 'b2');
+    undo(h); assert.deepEqual(books(h), before);
+  }
+});
+
+test('uygulama: stoktan hiç düşülmemiş eski siparişte iade stoğu şişirmez', () => {
+  const h = settled(seed({ orders: [order({ stockMovements: undefined, stockDeducted: false })] })), before = books(h);
+  returnGoods(h, '5', 'stock');
+  near(totals(h.getState()).stock, 80);
+  assert.equal(totals(h.getState()).pack, 40);
+  assert.equal(h.getState().orders[0].saleTotal, 6000);
+  undo(h); assert.deepEqual(books(h), before);
+});
+
 test('uygulama: parti bilgisi stok ve maliyeti değiştirmez; geçersiz değer reddedilir', () => {
-  const h = createHarness(seed(), NOW), info = (...answers) => { h.setPromptResponses(answers); h.el('procTableBody').handlers.click({ target: { dataset: { batchInfo: 'p1' }, closest: () => null } }); };
+  const h = settled(seed()), info = (...answers) => { h.setPromptResponses(answers); h.el('procTableBody').handlers.click({ target: { dataset: { batchInfo: 'p1' }, closest: () => null } }); };
   const stockOf = () => h.getState().stock.map(b => [b.id, b.qty, b.cost]), stock = stockOf();
   info('2026', '0,4', '2026-12-01', '2027-01-10');
   const p = h.getState().procurements[0];

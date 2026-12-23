@@ -391,6 +391,11 @@ canvas { filter: none; }
   main .overflow-x-auto:has(> .stack-table) { border: 0 !important; overflow: visible !important; }
 }
 
+/* Siparişler sayfasındaki iade geçmişi. */
+.return-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ds-line); }
+.return-list li:last-child { border-bottom: 0; }
+.return-list small { display: block; color: var(--ds-muted); font-size: 12px; }
+
 /* Yazdırılan belge ekranda görünmez; belge yazdırılırken uygulama ekranı gizlenir. */
 #printSheet { display: none; }
 @media print {

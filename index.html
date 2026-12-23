@@ -1236,6 +1236,7 @@
             <tbody id="orderTableBody" class="divide-y divide-[#efede7]"></tbody>
           </table>
         </div>
+        <details id="orderReturns" class="fold hidden"><summary>Ürün iadeleri <span id="orderReturnsCount"></span></summary><ul id="orderReturnsList" class="fold-body return-list"></ul></details>
       </div>
 
       <div class="card p-5 space-y-4">
@@ -4624,32 +4625,48 @@
       order.deliveryDate = '';
       commitOrderChange(previousState, 'Teslimat geri alındı; ürün ve ambalaj stoğa döndü.');
     }
-    const returnText = item => fmtDate(item.date) + ' · ' + item.summary + ' · ' + fmtTRY(item.amount) + (item.refund > 0 ? ' (geri ödenen ' + fmtTRY(item.refund) + ')' : '') + (item.resellable ? ' · stoğa döndü' : ' · fireye yazıldı') + (item.reason ? ' · ' + item.reason : '');
+    const returnText = item => fmtDate(item.date) + ' · ' + item.summary + ' · ' + fmtTRY(item.amount) + (item.refund > 0 ? ' (geri ödenen ' + fmtTRY(item.refund) + ')' : '') + (item.stockChanged === false ? ' · stok değişmedi' : item.resellable ? ' · stoğa döndü' : ' · fireye yazıldı') + (item.reason ? ' · ' + item.reason : '');
     // Müşteri iadesi: satılabilir ürün aynı partiye ve ambalaj stoğuna döner, satılamayan ürün fire kaydı olur.
     function openReturnDialog(orderId) {
       const order = state.orders.find(item => item.id === orderId);
       if (!order || order.delivery !== 'Teslim Edildi') return;
       if (pendingWriteOriginal) { showToast('Önce bekleyen değişikliği kaydedin veya iptal edin.'); return; }
       if (hasOutstandingReturnableContainersForOrder(order)) { showToast('Bu siparişin iade bidonu müşteride görünüyor. Önce “Bidon iade alındı” kaydını yapın.'); return; }
-      if (!order.stockDeducted || !(order.stockMovements || []).length) { showToast('Bu eski siparişte stok partisi izi yok; iade otomatik işlenemez. Siparişi düzenleyerek miktarı azaltın.'); return; }
-      const lines = orderLinesOf(order), today = HasatLogic.toLocalDateKey(new Date());
+      const lines = orderLinesOf(order), untraced = [];
+      // Deneme hesabı: hangi ürünlerin parti izi yoksa partisi kullanıcıya sorulur.
+      try {
+        HasatLogic.splitOrderForReturn(order, lines.map(line => line.qty), { stockQtyOf: orderLineStockQty, untracedMovement: (line, qty) => { untraced.push(line); return { stockId: 'deneme', qty }; } });
+      } catch (error) { showToast(error.message); return; }
+      const askBatch = order.stockDeducted === true ? untraced : [];
+      const batchesOf = line => getStockMatches(line.productId || line.product || order.product);
+      const noBatch = askBatch.find(line => !batchesOf(line).length);
+      if (noBatch) { showToast((noBatch.product || order.product) + ' için iadenin bağlanacağı stok partisi yok. Önce bu ürünün tedarik kaydını ekleyin.'); return; }
+      const today = HasatLogic.toLocalDateKey(new Date());
       const labelOf = line => (line.product || order.product) + (line.pkg ? ' · ' + line.pkg : '') + ' — iade edilen (' + (line.qtyUnit || productSaleUnit(line.product || order.product)) + ', en çok ' + fmtNum(line.qty, 3) + ')';
       editWithDialog({
-        title: 'Müşteriden iade al', intro: (order.customer || 'Müşteri') + ' · İade tutarı önce bu siparişin borcundan düşer. Fazla ödenen kısım müşteriye geri verilmiş olarak kaydedilir.', submitLabel: 'İadeyi hazırla',
+        title: 'Müşteriden iade al', intro: (order.customer || 'Müşteri') + ' · İade tutarı önce bu siparişin borcundan düşer. Fazla ödenen kısım müşteriye geri verilmiş olarak kaydedilir.' + (askBatch.length ? ' Bu eski siparişte parti kaydı yok; ürünün hangi partiden olduğunu seçin.' : '') + (order.stockDeducted === true ? '' : ' Bu eski sipariş stoktan hiç düşülmemiş; iadede de stok değişmez.'), submitLabel: 'İadeyi hazırla',
         fields: [...lines.map((line, i) => ({ key: 'qty' + i, type: 'number', wide: true, label: labelOf(line), value: 0 })),
           { key: 'target', type: 'select', wide: true, label: 'Ürünün durumu', value: 'stock', options: () => [{ value: 'stock', label: 'Satılabilir, stoğa geri koy' }, { value: 'waste', label: 'Satılamaz, fireye yaz' }] },
+          ...askBatch.map((line, i) => ({ key: 'batch' + i, type: 'select', wide: true, label: (line.product || order.product) + ' hangi partiden?', value: '', options: () => batchesOf(line).map(batch => ({ value: batch.id, label: (batch.batchCode || batch.name || 'Parti') + ' · kalan ' + fmtNum(batch.qty, 3) + ' ' + (batch.unit || 'kg') })) })),
           { key: 'date', type: 'date', label: 'İade tarihi', value: today }, { key: 'reason', required: false, label: 'Neden (isteğe bağlı)', value: '' }]
       }, ask => {
         const quantities = lines.map((line, i) => { const value = ask(labelOf(line), '0', 'qty' + i); return value === null || value === '' ? NaN : Number(value); });
         const target = ask('Ürünün durumu (stock / waste)', 'stock', 'target'), date = ask('İade tarihi', today, 'date'), reason = ask('Neden', '', 'reason');
         if (target === null || date === null || reason === null) return false;
-        return returnOrderItems(orderId, quantities, { resellable: target !== 'waste', date: date || today, reason: reason.trim().slice(0, 100) });
+        const batches = new Map();
+        for (const [i, line] of askBatch.entries()) {
+          const options = batchesOf(line), id = ask('Parti', options[0].id, 'batch' + i), batch = options.find(item => item.id === id);
+          if (!batch) { showToast('Ürünün stok partisini seçin.'); return false; }
+          batches.set(line.productId || line.product, batch.id);
+        }
+        return returnOrderItems(orderId, quantities, { resellable: target !== 'waste', date: date || today, reason: reason.trim().slice(0, 100), batches });
       });
     }
 
-    function returnOrderItems(orderId, quantities, { resellable, date, reason }) {
+    function returnOrderItems(orderId, quantities, { resellable, date, reason, batches = new Map() }) {
       const index = state.orders.findIndex(item => item.id === orderId), order = state.orders[index];
-      if (!order || order.stockDeducted !== true) return false;
+      if (!order || order.delivery !== 'Teslim Edildi') return false;
+      const tracked = order.stockDeducted === true;
       const lines = orderLinesOf(order), countOf = (line, qty) => calcOrderPkgCost(line.product || order.product, qty, line.pkg).count;
       const problem = deliveryQuantityProblem(lines, quantities).replace(/teslim edilen miktar/g, 'iade miktarı');
       if (problem) { showToast(problem); return false; }
@@ -4657,12 +4674,20 @@
         countOf(line, quantities[i]) + countOf(line, Number(line.qty) - quantities[i]) !== countOf(line, line.qty));
       if (broken) { showToast((broken.product || 'Ürün') + ' için iade miktarı tam ambalaj olmalıdır (' + broken.pkg + ').'); return false; }
       let parts;
-      try { parts = HasatLogic.splitOrderForReturn(order, quantities, { date, stockQtyOf: orderLineStockQty, packageCountOf: countOf }); }
+      const untracedMovement = (line, qty) => {
+        if (!tracked) return { stockId: 'stok-dışı', qty, cost: 0 };
+        const batch = state.stock.find(item => item.id === batches.get(line.productId || line.product));
+        return batch ? { stockId: batch.id, productId: batch.productId || line.productId || null, name: batch.name, category: batch.category, cost: Number(batch.cost) || 0, qty,
+          procurementId: batch.procurementId || null, batchCode: batch.batchCode || null, batchName: batch.batchName || batch.name || null, procurementDate: batch.procurementDate || null, supplier: batch.supplier || null } : null;
+      };
+      try { parts = HasatLogic.splitOrderForReturn(order, quantities, { date, stockQtyOf: orderLineStockQty, packageCountOf: countOf, untracedMovement }); }
       catch (error) { showToast(error.message); return false; }
 
-      const previousState = structuredClone(state), stamp = Date.now();
+      const previousState = structuredClone(state), stamp = Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       const fail = message => { state = previousState; showToast(message); return false; };
-      if (resellable && !restoreOrderStockMovements(parts.returnedLines.flatMap(item => item.stockMovements))) return fail('İade edilen ürünün stok partisi doğrulanamadı; hiçbir kayıt değişmedi.');
+      const restored = tracked && resellable ? parts.returnedLines.flatMap(item => item.stockMovements) : [];
+      const undo = { order: structuredClone(order), index, restored: structuredClone(restored), packages: [], wasteLogs: [], expenseId: '', kept: null };
+      if (restored.length && !restoreOrderStockMovements(restored)) return fail('İade edilen ürünün stok partisi doğrulanamadı; hiçbir kayıt değişmedi.');
       const summary = [];
       parts.returnedLines.forEach((item, i) => {
         const { line, qty } = item, product = line.product || order.product, unit = line.qtyUnit || productSaleUnit(product);
@@ -4672,8 +4697,9 @@
         const isPackaging = !!line.pkg && line.pkg !== 'Ambalajsız' && (line.packageIsPackagingSnapshot === undefined ? !(pack && pack.isPackaging === false) : line.packageIsPackagingSnapshot === true);
         const count = isPackaging && !returnable ? item.packageCount : 0;
         summary.push(product + ' ' + fmtNum(qty, 3) + ' ' + unit + (line.pkg ? ' (' + line.pkg + ')' : ''));
+        if (!tracked) return;
         if (resellable) {
-          if (count > 0) state.pkgStock[line.pkg] = (Number(state.pkgStock[line.pkg]) || 0) + count;
+          if (count > 0) { state.pkgStock[line.pkg] = (Number(state.pkgStock[line.pkg]) || 0) + count; undo.packages.push([line.pkg, count]); }
           return;
         }
         // Stok zaten satışta düşmüştü; çıkış hareketi siparişten fire kaydına taşınır, stok ikinci kez düşmez.
@@ -4688,18 +4714,65 @@
           costImpact: Number((productCost + item.packageCost).toFixed(2)), productCostImpact: Number(productCost.toFixed(2)), packageCostImpact: item.packageCost,
           stockMovements: item.stockMovements.map(row => ({ ...row }))
         });
+        undo.wasteLogs.push({ id: state.wasteLogs[0].id, mark: wasteMark(state.wasteLogs[0]) });
       });
       const shipping = Number(order.shippingCost) || 0;
       // Tüm sipariş iade edilirse satış kalkar, ama ödenmiş kargo gerçek bir giderdir ve kaybolmaz.
       if (!parts.kept && shipping > 0) {
         state.operatingExpenses = state.operatingExpenses || [];
-        state.operatingExpenses.push({ id: 'expense_' + stamp, date, name: 'İade edilen siparişin kargosu', amount: shipping, note: order.customer || '' });
+        undo.expenseId = 'expense_' + stamp;
+        state.operatingExpenses.push({ id: undo.expenseId, date, name: 'İade edilen siparişin kargosu', amount: shipping, note: order.customer || '' });
       }
+      if (parts.kept) undo.kept = { mark: orderMark(parts.kept), paymentIds: (parts.kept.payments || []).map(row => row.id) };
       state.customerReturns = Array.isArray(state.customerReturns) ? state.customerReturns : [];
-      state.customerReturns.unshift({ id: 'ret_' + stamp, orderId, orderDate: order.orderDate || '', date, customer: order.customer || '', summary: summary.join(' + '), amount: parts.amount, refund: parts.refund, resellable, reason });
+      state.customerReturns.unshift({ id: 'ret_' + stamp, orderId, orderDate: order.orderDate || '', date, customer: order.customer || '', summary: summary.join(' + '), amount: parts.amount, refund: parts.refund, resellable, stockChanged: tracked, full: !parts.kept, reason, undo });
       state.orders.splice(index, 1, ...(parts.kept ? [parts.kept] : []));
-      return commitOrderChange(previousState, 'İade: ' + fmtTRY(parts.amount) + ' satıştan düştü' + (parts.refund > 0 ? '; müşteriye geri ödenen ' + fmtTRY(parts.refund) : '') + (resellable ? '. Ürün stoğa döndü.' : '. Ürün fireye yazıldı.'));
+      return commitOrderChange(previousState, 'İade: ' + fmtTRY(parts.amount) + ' satıştan düştü' + (parts.refund > 0 ? '; müşteriye geri ödenen ' + fmtTRY(parts.refund) : '') + (!tracked ? '. Stok değişmedi.' : resellable ? '. Ürün stoğa döndü.' : '. Ürün fireye yazıldı.'));
     }
+
+    // İadeyi geri alma: iade edilen miktar, tutar, ambalaj ve fire kaydı birebir eski hâline döner.
+    // İadeden sonra ilgili kayıt değiştiyse tahmin yürütülmez, işlem durur.
+    const movementMark = rows => (rows || []).reduce((map, row) => ({ ...map, [row.stockId]: Number(((map[row.stockId] || 0) + Number(row.qty)).toFixed(3)) }), {});
+    const orderMark = o => JSON.stringify([o.delivery, Number(o.saleTotal), orderLinesOf(o).map(line => [line.product, line.pkg || '', Number(line.qty)]), Object.entries(movementMark(o.stockMovements)).sort()]);
+    const wasteMark = w => JSON.stringify([w.product, Number(w.qty), Number(w.packageCount), Object.entries(movementMark(w.stockMovements)).sort()]);
+    function undoReturn(returnId) {
+      if (pendingWriteOriginal) { showToast('Önce bekleyen değişikliği kaydedin veya iptal edin.'); return false; }
+      const record = (state.customerReturns || []).find(item => item.id === returnId), undo = record && record.undo;
+      if (!undo) return false;
+      const stop = message => { showToast('İade geri alınamadı: ' + message + ' Hiçbir kayıt değişmedi.'); return false; };
+      const index = state.orders.findIndex(item => item.id === record.orderId), current = state.orders[index];
+      if (undo.kept ? !current || orderMark(current) !== undo.kept.mark : current) return stop('sipariş iadeden sonra değişmiş. Aynı siparişte daha yeni bir iade varsa önce onu geri alın.');
+      const needs = Object.entries(movementMark(undo.restored));
+      if (needs.some(([id, qty]) => !(Number((state.stock.find(item => item.id === id) || {}).qty) + 0.0005 >= qty))) return stop('stoğa dönen ürün yeniden satılmış veya partisi değişmiş.');
+      const packs = undo.packages.reduce((map, [name, count]) => ({ ...map, [name]: (map[name] || 0) + count }), {});
+      if (Object.entries(packs).some(([name, count]) => !(Number(state.pkgStock[name]) >= count))) return stop('stoğa dönen ambalaj yeniden kullanılmış.');
+      const logs = undo.wasteLogs.map(item => ({ ...item, log: (state.wasteLogs || []).find(log => log.id === item.id) }));
+      if (logs.some(item => !item.log || wasteMark(item.log) !== item.mark)) return stop('iadenin fire kaydı sonradan düzenlenmiş.');
+
+      const previousState = structuredClone(state), restored = structuredClone(undo.order);
+      for (const [id, qty] of needs) { const batch = state.stock.find(item => item.id === id); batch.qty = Math.max(0, Number((Number(batch.qty) - qty).toFixed(3))); }
+      for (const [name, count] of Object.entries(packs)) state.pkgStock[name] -= count;
+      state.wasteLogs = (state.wasteLogs || []).filter(log => !undo.wasteLogs.some(item => item.id === log.id));
+      if (undo.expenseId) state.operatingExpenses = (state.operatingExpenses || []).filter(item => item.id !== undo.expenseId);
+      if (current) {
+        // İadeden sonra yazılan not, tarih ve tahsilatlar korunur.
+        for (const key of ['customer', 'note', 'shippingCost', 'orderDate', 'deliveryDate', 'paymentTerm', 'dueDate']) if (key in current) restored[key] = current[key];
+        for (const row of HasatLogic.getOrderPayments(current).filter(row => !undo.kept.paymentIds.includes(row.id))) {
+          HasatLogic.setOrderCollected(restored, getOrderCollected(restored) + Number(row.amount), row);
+        }
+        state.orders[index] = restored;
+      } else state.orders.splice(Math.min(undo.index, state.orders.length), 0, restored);
+      state.customerReturns = state.customerReturns.filter(item => item.id !== returnId);
+      return commitOrderChange(previousState, 'İade geri alındı; sipariş, tahsilat ve stok iade öncesine döndü.');
+    }
+    function renderOrderReturns() {
+      const rows = state.customerReturns || [];
+      document.getElementById('orderReturns').classList.toggle('hidden', !rows.length);
+      document.getElementById('orderReturnsCount').textContent = rows.length + ' kayıt';
+      document.getElementById('orderReturnsList').innerHTML = rows.map(item => '<li><div><strong>' + escapeHtml(item.customer || 'Müşteri belirtilmemiş') + '</strong><small>' + escapeHtml((item.full ? 'Siparişin tamamı · ' : '') + returnText(item)) + '</small></div>' +
+        (item.undo ? '<button type="button" class="row-cta" data-undo-return="' + escapeHtml(item.id) + '">Geri al</button>' : '') + '</li>').join('');
+    }
+    document.getElementById('orderReturnsList').addEventListener('click', e => { if (e.target.dataset.undoReturn) undoReturn(e.target.dataset.undoReturn); });
 
     function openPaymentDialog(orderId) {
       const order = state.orders.find(item => item.id === orderId);
@@ -4827,6 +4900,7 @@
         `;
       };
       tbody.innerHTML = orderSections.map(section => (section.parts ? orderGroupRow(section) : '') + section.rows.map(orderRow).join('')).join('') || '<tr><td colspan="9" class="py-4 text-sm text-[#60675e]">Bu dönemde sipariş yok.</td></tr>';
+      renderOrderReturns();
       renderAnalyticsSummary();
     }
 
@@ -6918,6 +6992,7 @@
         movement.cost = unpriced || known.some(value => Math.abs(value - old) < 0.0051) ? after : Number(Math.max(0, old + change).toFixed(4));
         return delta + (movement.cost - old) * (Number(movement.qty) || 0);
       }, 0);
+      for (const item of state.customerReturns || []) if (item.undo) reprice(item.undo.order.stockMovements);
       const touches = item => (item.stockMovements || []).some(movement => movement && String(movement.stockId || '') === batchId);
       for (const order of state.orders || []) if (touches(order)) { effect.records.add(order.id); effect.cost += reprice(order.stockMovements); }
       for (const item of state.consignments || []) if (touches(item)) { effect.records.add(item.id); reprice(item.stockMovements); reprice(item.returnedStockMovements); }
@@ -6955,6 +7030,7 @@
         }
         if (touched && itemDate && String(itemDate).slice(0, 10) < date) effect.early.add(item.id);
       };
+      for (const item of state.customerReturns || []) if (item.undo) apply(item, item.undo.order.stockMovements);
       for (const order of state.orders || []) apply(order, order.stockMovements, order.orderDate);
       for (const item of state.consignments || []) { apply(item, item.stockMovements, item.date); apply(item, item.returnedStockMovements); }
       for (const item of state.wasteLogs || []) apply(item, item.stockMovements, item.date);
@@ -7711,7 +7787,7 @@
         customers: customers.map(({ phone, address, ...rest }) => rest),
         consignments,
         wasteGiftSampleRecords: wasteLogs,
-        customerReturns: state.customerReturns || [],
+        customerReturns: (state.customerReturns || []).map(({ undo, ...rest }) => rest),
         tasks: state.tasks||[],
         reminders: state.reminders||[],
         weeklyClosings: state.weeklyClosings||[],

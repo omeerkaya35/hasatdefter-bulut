@@ -399,13 +399,19 @@
       const own = lines.map((line, index) => index).filter(index => keyOf(lines[index]) === key);
       const rows = movements.filter(movement => productOf(movement) === key);
       const moved = rows.reduce((sum, row) => sum + (Number(row.qty) || 0), 0);
-      if (Math.abs(moved - own.reduce((sum, index) => sum + stockQtyOf(lines[index]), 0)) > 0.002) throw new Error(mismatch);
+      const missing = roundQty(own.reduce((sum, index) => sum + stockQtyOf(lines[index]), 0) - moved);
+      if (missing < -0.002) throw new Error(mismatch);
       const returned = own.filter(index => back[index] > 0);
       if (!returned.length) { keptMovements.push(...rows); continue; }
       // Kalan miktar esas alınır: peş peşe iadelerde yuvarlama farkı birikmez.
       const keptQty = roundQty(own.reduce((sum, index) => sum + (rest[index] > 0 ? stockQtyOf({ ...lines[index], qty: rest[index] }) : 0), 0));
-      const split = splitStockMovements(rows, roundQty(moved - keptQty), true);
+      // Eski kayıtta izi olmayan miktar için parti uydurulmaz; çağıran, kullanıcının seçtiği partiyi verir.
+      const untraced = missing > 0.002 ? roundQty(Math.min(missing, moved + missing - keptQty)) : 0;
+      const manual = untraced > 0 && options.untracedMovement ? options.untracedMovement(lines[returned[0]], untraced) : null;
+      if (untraced > 0 && !manual) throw new Error(mismatch);
+      const split = splitStockMovements(rows, roundQty(missing > 0.002 ? moved + missing - keptQty - untraced : moved - keptQty), true);
       if (!split) throw new Error(mismatch);
+      if (manual) split.taken.push(manual);
       keptMovements.push(...split.remaining);
       let pool = split.taken;
       returned.forEach((index, order) => {

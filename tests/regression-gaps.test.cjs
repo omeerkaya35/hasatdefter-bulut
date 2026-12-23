@@ -181,3 +181,10 @@ test('tüm sekme panelleri <main> içinde yer alır (dışarıda kalan paneller 
     assert.ok(match.index > mainStart && match.index < mainEnd, `${match[1]} <main> dışında kalmış`);
   }
 });
+
+test('tablet menüsü ile masaüstü menüsü hiçbir ekran genişliğinde aynı anda açılmaz', () => {
+  const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+  const page = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), css = fs.readFileSync(path.join(root, 'design-system.css'), 'utf8');
+  const tablet = page.match(/Tablet navigation[\s\S]*?max-width:\s*(\d+)px/), desktop = css.match(/Desktop shell[\s\S]*?min-width:\s*(\d+)px/);
+  assert.ok(Number(tablet[1]) < Number(desktop[1]), tablet[1] + ' < ' + desktop[1]);
+});

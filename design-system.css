@@ -327,6 +327,30 @@ canvas { filter: none; }
   .card:hover { transform: none; }
 }
 
+/* Laptop: 1366 piksel ve yakını ekranlarda menü daralır, tablolar kesilmeden sığar. */
+@media (min-width: 1200px) and (max-width: 1439px) {
+  header.sticky > div:first-child { padding: 0 24px 0 256px; }
+  header.sticky > div:nth-child(2) { left: 12px; width: 224px; padding-inline: 10px; }
+  header .tab-btn { gap: 10px; padding: 0 12px; font-size: 13px; }
+  .brand { left: 28px; width: 190px; }
+  main { margin-left: 236px !important; padding: 8px 24px 48px 20px !important; }
+  main .card.p-5 { padding: 20px; }
+}
+@media (min-width: 768px) and (max-width: 1439px) {
+  #orderTableBody td, table:has(> #orderTableBody) th { padding-left: 7px !important; padding-right: 7px !important; }
+  #orderTableBody .row-actions { min-width: 150px; }
+}
+@media (min-width: 768px) and (max-width: 1279px) { #orderTableBody .row-actions { min-width: 110px; } }
+/* Özet kartlarındaki büyük rakamlar ekran genişliğiyle orantılıdır, karttan taşmaz. */
+@media (min-width: 1200px) { #panel-overview .card > .text-2xl { font-size: clamp(1.05rem, 1.35vw, 1.5rem); } }
+/* Alçak pencere: menünün tamamı görünür, daha da alçalırsa menü kendi içinde kayar. */
+@media (min-width: 1200px) and (max-height: 700px) {
+  header.sticky > div:first-child { min-height: 68px; }
+  header.sticky > div:nth-child(2) { top: 12px; bottom: 12px; padding-top: 80px; padding-bottom: 12px; overflow-y: auto; }
+  .brand { top: 26px; }
+  header .tab-btn { min-height: 42px; }
+}
+
 /* ---------- Tablet and phone ---------- */
 @media (max-width: 1199px) {
   header nav[role="tablist"] { border: 0; background: transparent !important; width: 100%; min-width: 0; justify-content: space-between; flex-wrap: nowrap; padding: 0; }

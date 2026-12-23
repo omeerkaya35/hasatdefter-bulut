@@ -527,7 +527,7 @@
     @media (prefers-reduced-motion: reduce) { #orderForm *, #procForm *, #wasteForm *, #consForm * { transition:none!important; } }
   
     /* Tablet navigation: keep every primary section reachable on touch screens. */
-    @media (min-width:641px) and (max-width:1366px) {
+    @media (min-width:641px) and (max-width:1199px) {
       header { overflow:visible; }
       header > div:nth-child(2) {
         display:block !important; visibility:visible !important; opacity:1 !important;
@@ -3434,7 +3434,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.0.0',
+        appVersion: '5.0.1',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))

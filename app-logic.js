@@ -23,7 +23,8 @@
   const FIG_PACKAGE_CAPACITIES = Object.freeze({
     '500g Sızdırmaz Kap': 0.5,
     '1 kg Sızdırmaz Kap': 1,
-    '2 kg Sızdırmaz Kap': 2
+    '2 kg Sızdırmaz Kap': 2,
+    'Poşet': 5
   });
 
   function positiveNumber(value, fallback = 0) {
@@ -1319,7 +1320,101 @@
     return shares.map(value => value / 100);
   }
 
+  function averagePackageCost(stockQty, stockCost, qty, unitPrice) {
+    const total = stockQty + qty;
+    return total > 0 ? Number(((stockQty * stockCost + qty * unitPrice) / total).toFixed(4)) : stockCost;
+  }
+
+  // Ambalaj alımı düzeltilince ortalama birim maliyet, o alımdan bugüne aynı sırayla yeniden yürütülür.
+  // next null ise alım silinir. Alım öncesi durumu kayıtlı olmayan eski alımlarda durum, bugünkü stok ve
+  // maliyetten geriye doğru bulunur (movedSince: alımdan sonra stoktan net çıkan adet). Arada elle
+  // yazılmış bir maliyet varsa o korunur ve kept true döner.
+  function revisePackagePurchase({ purchases, id, next, stock, cost, movedSince }) {
+    const rows = (Array.isArray(purchases) ? purchases : []), index = rows.findIndex(row => row.id === id);
+    if (index < 0) throw new Error('Ambalaj alımı bulunamadı.');
+    const number = value => Number(value) || 0, same = (a, b) => Math.abs(a - b) <= 0.0002;
+    const steps = [];
+    let current = number(cost), later = 0;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i], qty = number(row.qty), price = number(row.unitPrice);
+      if (Number.isFinite(row.beforeQty) && Number.isFinite(row.beforeCost)) {
+        steps[i] = { known: true, beforeQty: row.beforeQty, beforeCost: row.beforeCost, after: averagePackageCost(row.beforeQty, row.beforeCost, qty, price) };
+      } else {
+        const beforeQty = Math.max(0, number(stock) + number(movedSince && movedSince(row)) - later - qty);
+        const beforeCost = beforeQty > 0 ? (current * (beforeQty + qty) - qty * price) / beforeQty : 0;
+        steps[i] = { known: beforeQty > 0 ? beforeCost >= -0.0002 : same(current, price), beforeQty, beforeCost: Math.max(0, beforeCost), after: current };
+      }
+      current = steps[i].beforeCost; later += qty;
+    }
+    const target = rows[index], step = steps[index], qtyChange = (next ? number(next.qty) : 0) - number(target.qty);
+    const result = { stock: number(stock) + qtyChange, cost: number(cost), kept: true, changes: [], snapshots: [] };
+    if (!step.known) return result;
+    let oldCost = step.after;
+    let newCost = next ? averagePackageCost(step.beforeQty, step.beforeCost, number(next.qty), number(next.unitPrice)) : step.beforeCost;
+    if (!(newCost > 0)) return result; // Tek alım silinince dayanak kalmaz; eldeki maliyet durur.
+    if (next) result.snapshots.push({ id, beforeQty: step.beforeQty, beforeCost: step.beforeCost });
+    result.changes.push({ date: String(target.date || '').slice(0, 10), from: oldCost, to: newCost });
+    for (let i = index + 1; i < rows.length; i++) {
+      if (!steps[i].known || !same(steps[i].beforeCost, oldCost)) return result;
+      const row = rows[i], beforeQty = Math.max(0, steps[i].beforeQty + qtyChange), beforeCost = newCost;
+      oldCost = steps[i].after;
+      newCost = averagePackageCost(beforeQty, beforeCost, number(row.qty), number(row.unitPrice));
+      result.snapshots.push({ id: row.id, beforeQty, beforeCost });
+      result.changes.push({ date: String(row.date || '').slice(0, 10), from: oldCost, to: newCost });
+    }
+    if (same(number(cost), oldCost)) { result.cost = Number(newCost.toFixed(4)); result.kept = false; }
+    return result;
+  }
+
+  // Ambalajın birim maliyeti düzeltilince kayıtlı kullanımlara işler. unitOf(tarih, eski tutar, adet) yeni
+  // birim maliyeti, değişmeyecekse null verir. Satır tutarı ile sipariş toplamı birlikte değişir.
+  function repricePackageUse(records, name, unitOf, countOf) {
+    const result = { orders: 0, waste: 0, skipped: 0, difference: 0 };
+    const recorded = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
+    const fix = order => {
+      const lines = Array.isArray(order.lines) ? order.lines : [];
+      let difference = 0, skipped = false;
+      for (const line of lines) {
+        if (line.pkg !== name || line.packageReturnableSnapshot === true || line.packageIsPackagingSnapshot === false || isReturnableContainer(name)) continue;
+        const count = recorded(line.pkgCount) ? Number(line.pkgCount) : (countOf ? countOf(line) : 0);
+        const old = recorded(line.pkgCostSnapshot) ? Number(line.pkgCostSnapshot) : (lines.length === 1 && recorded(order.pkgCost) ? Number(order.pkgCost) : null);
+        if (!(count > 0)) continue;
+        if (old === null) { skipped = true; continue; }
+        const unit = unitOf(String(order.orderDate || order.deliveryDate || order.createdAt || '').slice(0, 10), old, count);
+        if (unit === null || unit === undefined) continue;
+        const value = roundMoney(count * unit);
+        if (Math.abs(value - old) < 0.005) continue;
+        line.pkgCostSnapshot = value;
+        difference += value - old;
+      }
+      if (Math.abs(difference) >= 0.005) order.pkgCost = roundMoney(Math.max(0, (Number(order.pkgCost) || 0) + difference));
+      return { difference, skipped };
+    };
+    for (const order of (records && records.orders) || []) {
+      const done = fix(order);
+      if (Math.abs(done.difference) >= 0.005) { result.orders += 1; result.difference += done.difference; }
+      if (done.skipped) result.skipped += 1;
+    }
+    for (const item of (records && records.customerReturns) || []) if (item.undo && item.undo.order) fix(item.undo.order);
+    for (const log of (records && records.wasteLogs) || []) {
+      const count = Number(log.packageCount) || 0;
+      if (log.package !== name || !(count > 0) || log.packageReturnableSnapshot === true || !recorded(log.packageCostImpact)) continue;
+      const old = Number(log.packageCostImpact), unit = unitOf(String(log.date || '').slice(0, 10), old, count);
+      if (unit === null || unit === undefined) continue;
+      const value = roundMoney(count * unit);
+      if (Math.abs(value - old) < 0.005) continue;
+      log.packageCostImpact = value;
+      log.costImpact = roundMoney(Math.max(0, (Number(log.costImpact) || 0) + value - old));
+      result.waste += 1; result.difference += value - old;
+    }
+    result.difference = roundMoney(result.difference);
+    return result;
+  }
+
   return Object.freeze({
+    averagePackageCost,
+    revisePackagePurchase,
+    repricePackageUse,
     DEFAULT_OIL_KG_PER_LITRE,
     OIL_PACKAGE_CAPACITIES,
     FIG_PACKAGE_CAPACITIES,

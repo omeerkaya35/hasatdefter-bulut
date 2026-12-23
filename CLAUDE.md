@@ -22,7 +22,7 @@
      - `.github/workflows/firebase-hosting.yml`: `main` dalını test edip canlıya yayınlar.
 
 3. Sabit İş Mantığı ve Birim/Hesaplama Hassasiyeti:
-   - Zeytinyağı (1L cam şişe, 1L plastik şişe, 3L plastik şişe, 3L teneke, 5L teneke), kuru incir (0.5 kg, 1 kg, 2 kg) ve ceviz ambalaj/stok mantığını koru.
+   - Zeytinyağı (1L cam şişe, 1L plastik şişe, 3L plastik şişe, 3L teneke, 5L teneke), kuru incir (0.5 kg, 1 kg, 2 kg kap ve poşet) ve ceviz ambalaj/stok mantığını koru.
    - Stok düşümü, maliyet, kâr ve kısmi teslimat/ödeme hesaplarında ondalık yuvarlama (kuruş) ve birim düşüm hatalarına izin verme.
 
 4. Mobil Uyumlu Tasarım (PWA) ve Önbellek Kuralı:
@@ -56,6 +56,7 @@
    - Barındırma `/index.html` adresini `/` adresine yönlendirir; çevrimdışı sayfa bu yüzden yalnız `./` adıyla önbelleğe alınır.
    - Parti hamaliyesi `handlingCost` alanındadır ve `shipCost` tutarının içindedir; maliyete ikinci kez eklenmez. Nakliyenin kendisi `freightOf`, hamaliye `handlingOf` ile okunur, ikisi birlikte `withFreight` ile yazılır.
    - Üreticiye fazla ödeme iki türlüdür: avans (`supplierAdvanceAmount`) sonraki alımdan düşülür; ek ödeme (`supplierExtraAmount`, `supplierExtraStatus`) hiçbir borca, maliyete ve kâra katılmaz. Yakınlık bilgisi programa yazılmaz.
+   - Ambalaj alımı `beforeQty`/`beforeCost` ile alım öncesi durumu saklar; düzeltme ve silme `HasatLogic.revisePackagePurchase` ile ortalamayı yeniden yürütür, elle yazılmış maliyeti ezmez. Eski siparişe yansıtma yalnız kullanıcı seçerse `repricePackageUse` ile yapılır; satırdaki `pkgCostSnapshot` ile siparişteki `pkgCost` birlikte değişir. Ambalaj adı bağlı tüm kayıtlarla birlikte `renamePackage` ile değişir; hazır ambalajların adı sabittir.
    - Birim maliyeti 0 TL olan tek kullanımlık ambalaj "eksik maliyet" sayılır ve net kâr gösterilmez.
    - Supabase panelinde yeni üye kaydı ve anonim giriş kapalı tutulur; bulut tabloları oturumsuz erişime kapalıdır. Yeni hesap açmadan önce RLS kuralları gözden geçirilir.
 

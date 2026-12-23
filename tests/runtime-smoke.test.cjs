@@ -3174,3 +3174,174 @@ test('kart ayrıntı penceresi metin satırlarını ayırır, stok toplamı dök
   assert.equal(profit.at(-1).label, 'Net kâr');
   assert.equal(profit.at(-1).value, profit[0].hero);
 });
+
+test('incirde poşet cevizdeki gibi sayılır: 5 kg için bir poşet, maliyet ve stok ambalaj listesinden', () => {
+  const seed = () => ({
+    stock: [{ id: 'fig', name: 'İncir', category: 'Kuru İncir A3', productId: 'prd_fig_a3', qty: 40, cost: 500 }],
+    pkgStock: { Poşet: 20 }, pkgCosts: { Poşet: 9 }, orders: [], procurements: [], consignments: [], wasteLogs: []
+  });
+  for (const [kg, bags] of [['1.5', 1], ['5', 1], ['5.5', 2], ['12', 3]]) {
+    const harness = createHarness(seed()), lines = harness.el('orderLinesContainer').handlers;
+    lines.change({ target: { value: 'Kuru İncir A3', dataset: { lineIdx: '0', lineField: 'product' } } });
+    assert.match(harness.el('orderLinesContainer').innerHTML, /<option value="Poşet"/);
+    lines.change({ target: { value: 'Poşet', dataset: { lineIdx: '0', lineField: 'pkg' } } });
+    lines.input({ target: { value: kg, dataset: { lineIdx: '0', lineField: 'qty' } } });
+    harness.el('orderCustomer').value = 'Deneme';
+    harness.el('orderDelivery').value = 'Teslim Edildi';
+    harness.el('orderForm').handlers.submit({ preventDefault() {} });
+    const state = harness.getState();
+    assert.equal(state.orders[0].pkgCount, bags, kg + ' kg');
+    assert.equal(state.orders[0].pkgCost, bags * 9);
+    assert.equal(state.pkgStock.Poşet, 20 - bags);
+    assert.equal(state.stock[0].qty, 40 - Number(kg));
+  }
+
+  const gift = createHarness(seed());
+  gift.el('wasteType').value = 'Hediye';
+  gift.el('wasteProduct').value = 'Kuru İncir A3';
+  gift.el('wasteProduct').handlers.change();
+  gift.el('wastePackage').value = 'Poşet';
+  gift.el('wastePackage').handlers.change();
+  assert.equal(gift.el('wasteQty').readOnly, false);
+  gift.el('wasteName').value = 'Ahmet';
+  gift.el('wasteQty').value = '6';
+  gift.el('wasteQty').handlers.input();
+  assert.equal(gift.el('wastePackageCount').value, '2');
+  gift.el('wasteForm').handlers.submit({ preventDefault() {} });
+  assert.equal(gift.getState().wasteLogs[0].costImpact, 3018);
+  assert.equal(gift.getState().pkgStock.Poşet, 18);
+
+  const dealer = createHarness(seed());
+  dealer.el('consPartner').value = 'Bayi';
+  dealer.el('consProduct').value = 'Kuru İncir A3';
+  dealer.el('consPackage').value = 'Poşet';
+  dealer.el('consPackage').handlers.change();
+  assert.equal(dealer.el('consQty').readOnly, false);
+  dealer.el('consQty').value = '7';
+  dealer.el('consQty').handlers.input();
+  assert.equal(dealer.el('consPackageCount').value, '2');
+  dealer.el('consUnitPrice').value = '600';
+  dealer.el('consPaymentTerm').value = 'Peşin';
+  dealer.el('consPayment').value = 'Ödenmedi';
+  dealer.el('consDate').value = '2026-12-14';
+  dealer.el('consForm').handlers.submit({ preventDefault() {}, target: dealer.el('consForm') });
+  let sent = dealer.getState().consignments[0];
+  assert.deepEqual([sent.sentQty, sent.packageCount, dealer.getState().pkgStock.Poşet], [7, 2, 18]);
+  // Düzeltme: Poşet, miktar 4 kg → tek poşet; biri stoğa döner.
+  dealer.setPromptResponses(['Bayi', '2026-12-14', '4', '4', '0', '600', '1', '1']);
+  dealer.el('consList').handlers.click({ target: { closest: s => s === '[data-cons-edit]' ? { dataset: { consEdit: sent.id } } : null } });
+  sent = dealer.getState().consignments[0];
+  assert.deepEqual([sent.sentQty, sent.packageCount, dealer.getState().pkgStock.Poşet, dealer.getState().stock[0].qty], [4, 1, 19, 36]);
+});
+
+test('kendi ambalaj listesi olan incire poşet bir kez eklenir, kaldırılınca geri gelmez', () => {
+  const own = [{ id: 'prd_fig_a3', name: 'Kuru İncir A3', family: 'fig', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg', price: 620, packages: [{ id: 'k1', name: '1 kg Sızdırmaz Kap', capacity: 1, unit: 'kg', cost: 34 }] }];
+  const names = extra => {
+    const harness = createHarness({ stock: [], orders: [], procurements: [], productCatalog: own, ...extra });
+    harness.el('orderLinesContainer').handlers.change({ target: { value: 'Kuru İncir A3', dataset: { lineIdx: '0', lineField: 'product' } } });
+    return harness.el('orderLinesContainer').innerHTML;
+  };
+  assert.match(names({}), /<option value="Poşet"/);
+  assert.doesNotMatch(names({ figBagPackageAdded: true }), /<option value="Poşet"/);
+});
+
+// Ambalaj düzeltme: 100 adet × 10 TL stok üstüne 100 adet × 20 TL alım → ortalama 15 TL; 50 L satışta 10 teneke.
+function packageHarness({ legacy = false, extra = {} } = {}) {
+  const state = {
+    stock: [{ id: 'oil', name: 'Yağ', category: 'Zeytinyağı', qty: 500, cost: 200 }], customers: [], procurements: [], orders: [], wasteLogs: [],
+    pkgStock: { '5L Teneke': 100 }, pkgCosts: { '5L Teneke': 10 }, ...extra
+  };
+  let harness = createHarness(state);
+  harness.el('costPackageName').value = '5L Teneke';
+  harness.el('costPackageDate').value = '2026-12-01';
+  harness.el('costPackageQty').value = '100';
+  harness.el('costPackageUnitPrice').value = '20';
+  harness.el('costPackageForm').handlers.submit({ preventDefault() {} });
+  harness.el('orderLinesContainer').handlers.change({ target: { value: '5L Teneke', dataset: { lineIdx: '0', lineField: 'pkg' } } });
+  harness.el('orderLinesContainer').handlers.input({ target: { value: '50', dataset: { lineIdx: '0', lineField: 'qty' } } });
+  harness.el('orderCustomer').value = 'Deneme';
+  harness.el('orderDelivery').value = 'Teslim Edildi';
+  harness.el('orderDate').value = '2026-12-05';
+  harness.el('orderDeliveryDate').value = '2026-12-05';
+  harness.el('orderForm').handlers.submit({ preventDefault() {} });
+  if (legacy) {
+    const saved = harness.getState();
+    saved.packagingPurchases.forEach(row => { delete row.beforeQty; delete row.beforeCost; });
+    harness = createHarness(saved);
+  }
+  const id = harness.getState().packagingPurchases[0].id;
+  const click = (host, dataset) => harness.el(host).handlers.click({ target: { closest: () => ({ dataset }) } });
+  return {
+    harness, id,
+    edit(answers) { harness.setPromptResponses(answers); click('costPackageHistory', { editPackageBuy: id }); return harness.getState(); },
+    remove(answers) { harness.setPromptResponses(answers); click('costPackageHistory', { delPackageBuy: id }); return harness.getState(); },
+    card(name, answers) { harness.setPromptResponses(answers); click('pkgCostGrid', { editPackage: name }); return harness.getState(); },
+    slot: name => String(Object.keys(harness.getState().pkgCosts).indexOf(name) + 1)
+  };
+}
+
+test('ambalaj alımı düzeltilince stok, ortalama maliyet ve seçilirse sipariş maliyeti birlikte değişir', () => {
+  for (const legacy of [false, true]) {
+    const app = packageHarness({ legacy });
+    let state = app.harness.getState();
+    assert.deepEqual([state.pkgStock['5L Teneke'], state.pkgCosts['5L Teneke'], state.orders[0].pkgCost], [190, 15, 150]);
+    state = app.edit([app.slot('5L Teneke'), '2026-12-01', '100', '12', '1']);
+    assert.deepEqual([state.pkgStock['5L Teneke'], state.pkgCosts['5L Teneke'], state.orders[0].pkgCost, state.orders[0].lines[0].pkgCostSnapshot], [190, 11, 110, 110]);
+    assert.equal(state.packagingPurchases[0].total, 1200);
+    // Adet de düzelir; siparişe yansıtma istenmezse sipariş aynı kalır.
+    state = app.edit([app.slot('5L Teneke'), '2026-12-02', '300', '20', '2']);
+    assert.deepEqual([state.pkgStock['5L Teneke'], state.pkgCosts['5L Teneke'], state.orders[0].pkgCost, state.packagingPurchases[0].date], [390, 17.5, 110, '2026-12-02']);
+  }
+});
+
+test('ambalaj alımı silinir, başka ambalaja taşınır; kullanılmış adet ve elle yazılmış maliyet korunur', () => {
+  const removed = packageHarness().remove(['1']);
+  assert.deepEqual([removed.packagingPurchases.length, removed.pkgStock['5L Teneke'], removed.pkgCosts['5L Teneke'], removed.orders[0].pkgCost], [0, 90, 10, 100]);
+
+  const moving = packageHarness({ extra: { pkgStock: { '5L Teneke': 100, '3L Teneke': 0 }, pkgCosts: { '5L Teneke': 10, '3L Teneke': 9 } } });
+  const moved = moving.edit([moving.slot('3L Teneke'), '2026-12-01', '100', '20', '1']);
+  assert.deepEqual([moved.pkgStock['5L Teneke'], moved.pkgCosts['5L Teneke'], moved.pkgStock['3L Teneke'], moved.pkgCosts['3L Teneke'], moved.orders[0].pkgCost], [90, 10, 100, 20, 100]);
+
+  const used = packageHarness({ extra: { pkgStock: { '5L Teneke': 0 } } }), before = used.harness.getState();
+  assert.deepEqual(used.remove(['1']), before);
+  assert.deepEqual(used.edit([used.slot('5L Teneke'), '2026-12-01', '9', '20', '1']), before);
+  assert.deepEqual(used.edit([used.slot('5L Teneke'), '2026-12-01', '2.5', '20', '1']), before);
+  assert.match(used.harness.el('toast').textContent, /tam sayı/);
+
+  const manual = packageHarness();
+  manual.card('5L Teneke', ['30', '190', '1']);
+  const kept = manual.edit([manual.slot('5L Teneke'), '2026-12-01', '100', '12', '1']);
+  assert.equal(kept.pkgCosts['5L Teneke'], 30);
+  assert.equal(kept.orders[0].pkgCost, 110);
+});
+
+test('ambalaj kartı: maliyet seçilen tarihten veya tüm siparişlere yansır, stok düzeltmesi iz bırakır', () => {
+  const app = packageHarness();
+  let state = app.card('5L Teneke', ['25', '150', '2', '2026-12-06']);
+  assert.deepEqual([state.pkgCosts['5L Teneke'], state.pkgStock['5L Teneke'], state.orders[0].pkgCost], [25, 150, 150]);
+  assert.equal(state.packageStockAdjustments.at(-1).delta, -40);
+  state = app.card('5L Teneke', ['25', '150', '2', '2026-12-05']);
+  assert.equal(state.orders[0].pkgCost, 250);
+  state = app.card('5L Teneke', ['18,5', '150', '3']);
+  assert.deepEqual([state.orders[0].pkgCost, state.orders[0].lines[0].pkgCostSnapshot], [185, 185]);
+  assert.equal(HasatLogic.calculateSalesFinancials(state.orders).packageCost, 185);
+  assert.deepEqual(app.card('5L Teneke', ['-1', '150', '3']), state);
+});
+
+test('sonradan eklenen ambalajın adı bağlı tüm kayıtlarda birlikte değişir, var olan ada çevrilemez', () => {
+  const app = packageHarness({ extra: {
+    pkgStock: { '5L Teneke': 100, 'Hediye Kutusu': 20 }, pkgCosts: { '5L Teneke': 10, 'Hediye Kutusu': 30 },
+    productCatalog: [{ id: 'prd_fig_a3', name: 'Kuru İncir A3', family: 'fig', price: 620, packages: [{ id: 'k1', name: 'Hediye Kutusu', capacity: 1, unit: 'kg', cost: 30 }] }],
+    orders: [{ id: 'g1', customer: 'Ayşe', delivery: 'Teslim Edilmedi', payment: 'Ödenmedi', orderDate: '2026-11-01', saleTotal: 620, pkgCost: 30,
+      lines: [{ product: 'Kuru İncir A3', productId: 'prd_fig_a3', qty: 1, qtyUnit: 'kg', pkg: 'Hediye Kutusu', pkgCount: 1, unitPrice: 620, pkgCostSnapshot: 30 }] }]
+  } });
+  let state = app.card('Hediye Kutusu', ['5l teneke', '30', '20', '1']);
+  assert.ok('Hediye Kutusu' in state.pkgCosts);
+  state = app.card('Hediye Kutusu', ['Karton Kutu', '32', '20', '3']);
+  assert.ok(!('Hediye Kutusu' in state.pkgCosts) && !('Hediye Kutusu' in state.pkgStock));
+  assert.deepEqual([state.pkgCosts['Karton Kutu'], state.pkgStock['Karton Kutu']], [32, 20]);
+  const order = state.orders.find(item => item.id === 'g1');
+  assert.deepEqual([order.lines[0].pkg, order.pkgCost], ['Karton Kutu', 32]);
+  assert.ok(state.productCatalog.find(item => item.id === 'prd_fig_a3').packages.some(item => item.name === 'Karton Kutu'));
+  assert.ok(!JSON.stringify(state).includes('Hediye Kutusu'));
+});

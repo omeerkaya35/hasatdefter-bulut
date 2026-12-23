@@ -1,4 +1,4 @@
-# HasatDefter 5.4 — Bulut senkronizasyonlu sürüm
+# HasatDefter 5.5 — Bulut senkronizasyonlu sürüm
 
 HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, ambalaj ve kârlılık takibi yapan tek sayfalı bir web uygulamasıdır. Uygulama yerel çalışmayı sürdürür; HasatDefter hesabıyla giriş yapıldığında veriler Supabase üzerinde kullanıcıya özel olarak saklanır ve diğer cihazlarla canlı eşitlenir.
 
@@ -8,7 +8,8 @@ HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, am
 - Zeytinyağı sipariş miktarı **litre (L)**, satış fiyatı **TL/L** olarak girilir. Teslim sırasında litre, ayarlanabilir `kg/L` katsayısıyla kilograma çevrilerek stoktan düşülür. Varsayılan katsayı `0.910 kg/L`'dir.
 - Kuru incir ve ceviz miktarları kg, fiyatları TL/kg'dır.
 - Ceviz için manuel ambalaj seçimi yoktur; poşet sayısı ağırlığa göre otomatik hesaplanır.
-- Kuru incirde 500 g, 1 kg ve 2 kg sızdırmaz kaplar bulunur.
+- Kuru incirde 500 g, 1 kg ve 2 kg sızdırmaz kaplar ile poşet bulunur; poşet sayısı cevizdeki gibi ağırlığa göre (5 kg'a kadar bir adet) hesaplanır.
+- Ambalaj alımları düzenlenir veya silinir; stok ve ortalama maliyet yeniden hesaplanır, istenirse eski siparişlerin ambalaj maliyeti de düzelir.
 - Sipariş ödeme durumu `Ödendi` / `Ödenmedi` / `Kısmen Ödendi` olarak izlenir; kısmi tahsilat tutarı ayrıca saklanır.
 - Her tahsilat tarih, tutar ve notla `payments` geçmişine yazılır; `collectedAmount` toplam olarak kalır. 4.6 öncesi tahsilatlar "Önceki tahsilat" olarak görünür.
 - Teslimat `Tamamı` / `Bir kısmı` / `Henüz teslim edilmedi` olarak girilir. Kısmi teslimatta sipariş, `orderGroupId` ile bağlı iki kayda ayrılır: teslim edilen kısım stoktan düşer ve ciroya girer, kalan kısım bekler. Ciro ve alacak yalnızca teslim edilmiş kayıtlardan hesaplanır ve sipariş tarihine yazılır.

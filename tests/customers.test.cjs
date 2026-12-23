@@ -291,3 +291,16 @@ test('sipariş listesi 50’şer gösterilir; arama ve toplamlar gizli kayıtlar
   assert.equal(ids().length, 51, 'süzgeç değişince liste baştan başlar');
   assert.equal(hidden(), false);
 });
+
+test('yapay zekâ dosyasının kendisi: ödeme türü yazar, telefon ve adres içermez, kayıtları değiştirmez', async () => {
+  const base = reportSeed();
+  base.procurements.push({ id: 'eski', supplier: 'Üretici B', product: 'Ceviz', qty: 5, goodsCost: 1000, shipCost: 50, pkgCost: 0, paidAmount: 1050, procurementDate: '2026-10-01' });
+  const h = createHarness(base, NOW), before = h.getState();
+  h.setAnalyticsEngine(require('../analytics-engine.js'));
+  h.el('downloadAiSourceReportBtn').handlers.click({ target: h.el('downloadAiSourceReportBtn') });
+  const text = await h.getCreatedBlobs().at(-1).text();
+  assert.match(text, /"id": ?"t1"[\s\S]*?"paymentBasis": ?"raw-product-only"/);
+  assert.match(text, /"id": ?"eski"[\s\S]*?"paymentBasis": ?"legacy-all-in-unverified"/);
+  assert.doesNotMatch(text, /532 123|Örnek Sokak/);
+  assert.deepEqual(h.getState(), before);
+});

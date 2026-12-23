@@ -37,6 +37,8 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
     reset() { this.value = ''; },
     requestSubmit() { if (this.handlers.submit) this.handlers.submit({ preventDefault() {}, target: this }); },
     click() {},
+    appendChild() {},
+    remove() {},
     scrollIntoView() {},
     closest(selector) { return selector === 'button' ? this : null; }
   });

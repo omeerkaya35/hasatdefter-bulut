@@ -3006,7 +3006,6 @@
       const supplierDebt = (state.procurements || []).reduce((a, p) => {
         return a + getSupplierPayable(p);
       }, 0);
-      const wasteLoss = (state.wasteLogs || []).reduce((a, w) => a + (Number(w.costImpact) || 0), 0);
       const legacyProcurementBalance = (state.procurements || []).reduce((sum, p) => sum + getLegacyUnallocatedBalance(p), 0);
       const supplierAdvanceTotal = (state.procurements || []).reduce((sum, p) => sum + getSupplierAdvance(p), 0);
       document.getElementById('kpiStockMeta').textContent = `${state.stock.length} kayıt · Üretici borcu: ${fmtTRY(supplierDebt)} · Tedarikçi avansı: ${fmtTRY(supplierAdvanceTotal)} · Eski kayıt bakiyesi: ${fmtTRY(legacyProcurementBalance)}`;
@@ -3025,10 +3024,7 @@
         : 'Maliyet kayıtlarını tamamlayın';
       document.getElementById('kpiOpenTasks').textContent = String(openTasks.length);
       const totalRevenue = salesOrders().reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
-      const collected = salesOrders().reduce((a, o) => {
-        const s = Number(o.saleTotal) || 0;
-        return a + getOrderCollected(o);
-      }, 0);
+      const collected = salesOrders().reduce((a, o) => a + getOrderCollected(o), 0);
       const remainingReceivable = Math.max(0, totalRevenue - collected);
       document.getElementById('kpiRevenue').textContent = fmtTRY(totalRevenue);
       document.getElementById('kpiCollected').textContent = `Tahsilat: ${fmtTRY(collected)} · Kalan: ${fmtTRY(remainingReceivable)}`;
@@ -3373,7 +3369,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.3.1',
+        appVersion: '5.3.2',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -3634,13 +3630,6 @@
       'Kuru İncir Duble Premium': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap'],
       'Kuru İncir A3': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap']
     };
-
-    function getWalnutBagText(kg) {
-      const n = Math.max(0, Number(kg) || 0);
-      const count = HasatLogic.getWalnutBagCount(n);
-      const rule = n <= 5 ? '5 kg’a kadar kuralı' : (n <= 10 ? '5–10 kg kuralı' : '10 kg üzeri kuralı');
-      return `${count} poşet (${rule})`;
-    }
 
     function syncOrderPackagingUI() { renderDraftOrderLines(); }
 
@@ -4407,12 +4396,6 @@
       return { revenue, net: productCostComplete ? revenue - productCost - packageCost - shippingShare : null, discountPct, selectedQty, productCostComplete };
     }
 
-
-    function syncOrderFromListAndPct() { renderDraftOrderLines(); }
-
-    function syncOrderFromUnitPrice() { renderDraftOrderLines(); }
-
-    function updateDiscountPreview() { renderDraftOrderLines(); }
 
     function renderAnalyticsSummary() {
       const oilKg = state.stock.filter(s => s.category === 'Zeytinyağı').reduce((a, s) => a + (Number(s.qty) || 0), 0);
@@ -5577,7 +5560,6 @@
       if (copyId) {
         const o = state.orders.find(x => x.id === copyId);
         if (!o) return;
-        const orderUnit = o.product === 'Zeytinyağı' ? 'L' : 'kg';
         const detail = orderLinesOf(o).map(line => `${line.product || o.product} (${line.qty} ${line.qtyUnit || ((line.product || o.product) === 'Zeytinyağı' ? 'L' : 'kg')}, ${line.pkg || 'ambalajsız'})`).join(' + ');
         const text = `HasatDefter Fişi — ${o.customer} | ${detail} | Tutar: ${fmtTRY(o.saleTotal)} | Teslim: ${o.delivery} | Ödeme: ${o.payment} | Tahsil: ${fmtTRY(getOrderCollected(o))} | Kalan: ${fmtTRY(Math.max(0, (Number(o.saleTotal) || 0) - getOrderCollected(o)))}`;
         copyText(text, 'Sipariş fişi panoya kopyalandı.', 'Fiş kopyalanamadı.');
@@ -7702,7 +7684,9 @@
         inventoryAudit: { stockIssues: state.stockAuditIssues || [], legacyPackagingBalances: state.legacyPackagingBalances || [] },
         currentStock: stock,
         packaging: { quantities: state.pkgStock||{}, unitCosts: state.pkgCosts||{}, alertThreshold: state.pkgAlertThreshold },
-        procurements,
+        // Eski kayıtta ödenen tutar nakliye ve ambalajı da kapsar; dosyayı okuyan ikisini karıştırmasın.
+        procurements: procurements.map(p => ({ ...p,
+          paymentBasis: Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? 'raw-product-only' : 'legacy-all-in-unverified' })),
         packagingPurchases: Array.isArray(state.packagingPurchases) ? state.packagingPurchases : [],
         operatingExpenses,
         salesFinancials,
@@ -7905,71 +7889,6 @@
     document.getElementById('analyticsTrendGranularity').addEventListener('change',renderAnalyticsCenter);
     document.getElementById('analysisQuestionSearch').addEventListener('input',renderAnalysisQuestions);
     document.getElementById('aiTargetMargin').addEventListener('input', renderAiAdvisor);
-
-    function buildAiAdvisorContext() {
-      const orders = (state.orders || []).slice(-100).map(o => ({
-        date: o.date || o.orderDate || '',
-        customer: o.customer || '',
-        product: o.product || '',
-        qty: Number(o.qty) || 0,
-        qtyUnit: o.qtyUnit || '',
-        saleTotal: Number(o.saleTotal) || 0,
-        payment: o.payment || 'Ödenmedi',
-        delivery: o.delivery || o.deliveryStatus || '',
-        discountPct: Number(o.discountPct) || 0,
-        lines: Array.isArray(o.lines) ? o.lines.slice(0, 12).map(l => ({
-          product: l.product || '', qty: Number(l.qty) || 0, qtyUnit: l.qtyUnit || '',
-          pkg: l.pkg || '', unitPrice: Number(l.unitPrice) || 0,
-          total: Number(l.total) || 0
-        })) : []
-      }));
-      const procurements = (state.procurements || []).slice(-100).map(p => ({
-        date: p.procurementDate || p.date || p.orderDate || '', supplier: p.supplier || '', product: p.product || '',
-        qty: Number(p.qty) || 0, unitPrice: Number(p.unitPrice) || 0,
-        goodsCost: Number(p.goodsCost) || 0, shipCost: Number(p.shipCost) || 0,
-        pkgCost: Number(p.pkgCost) || 0, paidAmount: Number(p.paidAmount) || 0,
-        supplierPaidAmount: Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? Number(p.supplierPaidAmount) || 0 : null,
-        supplierAdvanceAmount: getSupplierAdvance(p),
-        supplierAdvanceRecipient: p.supplierAdvanceRecipient || '',
-        supplierAdvanceNote: p.supplierAdvanceNote || '',
-        supplierAdvanceConfirmed: p.supplierAdvanceConfirmed === true,
-        legacyUnallocatedBalance: getLegacyUnallocatedBalance(p),
-        paymentBasis: Object.prototype.hasOwnProperty.call(p, 'supplierPaidAmount') ? 'raw-product-only' : 'legacy-all-in-unverified',
-        dueDate: p.dueDate || ''
-      }));
-      const customers = (state.customers || []).map(c => ({
-        name: c.name || '', note: c.note || ''
-      }));
-      const stock = (state.stock || []).map(s => ({
-        name: s.name || '', qty: Number(s.qty) || 0, unit: s.unit || '',
-        cost: Number(s.cost) || 0, date: s.date || ''
-      }));
-      const consignments = (state.consignments || []).slice(-60).map(c => ({
-        partner: c.partner || c.location || '', date: c.date || '', product: c.product || '',
-        sentQty: Number(c.sentQty) || 0, soldQty: Number(c.soldQty) || 0,
-        returnedQty: Number(c.returnedQty) || 0, unitPrice: Number(c.unitPrice) || 0,
-        payment: c.payment || 'Ödenmedi'
-      }));
-      const wasteLogs = (state.wasteLogs || []).slice(-60).map(w => ({
-        type: w.type || '', product: w.product || '', qty: Number(w.qty) || 0,
-        costImpact: Number(w.costImpact) || 0
-      }));
-      return {
-        currency: 'TRY',
-        oilKgPerLiter: Number(state.oilKgPerLiter) || DEFAULT_OIL_KG_PER_LITRE,
-        listPrices: state.listPrices || {},
-        packagingStock: state.pkgStock || {},
-        packagingCosts: state.pkgCosts || {},
-        stockThreshold: Number(state.minStockThreshold) || 0,
-        packagingThreshold: Number(state.pkgAlertThreshold) || 0,
-        stock, orders, procurements, customers, consignments, wasteLogs,
-        counts: {
-          orders: (state.orders || []).length,
-          procurements: (state.procurements || []).length,
-          customers: (state.customers || []).length
-        }
-      };
-    }
 
     const CONS_PACKAGE_CAPACITY = {
       '750 ml Cam Şişe': 0.75, '1L Cam Şişe': 1, '1L PET Şişe': 1, '3L PET Şişe': 3,

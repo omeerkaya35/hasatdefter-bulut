@@ -72,7 +72,7 @@ test('consignment analysis reconciles sent, sold, returned and remaining quantit
  const sent=Analytics.answer('Konsinye olarak verdiğim ürünlerin toplam miktarı nedir?',state);
  const sold=Analytics.answer('Konsinye satışlardan elde ettiğim gelir ne kadar?',state);
  const remaining=Analytics.answer('Henüz geri dönmeyen konsinye ürünler hangileri?',state);
- assert.match(sent.value,/30/);assert.match(sold.value,/4\.200/);assert.match(remaining.value,/14/);
+ assert.match(sent.value,/Zeytinyağı: 20 L\nCeviz: 10 kg/);assert.match(sold.value,/4\.200/);assert.match(remaining.value,/Bayi A · Zeytinyağı: 9 L\nBayi B · Ceviz: 5 kg/);
 });
 test('consignment cost is not fabricated without FIFO lot linkage',()=>{
  const state={consignments:[{product:'Zeytinyağı',sentQty:20,soldQty:10,returnedQty:0,unitPrice:400}],orders:[],stock:[],procurements:[]};
@@ -343,7 +343,7 @@ test('natural-language resolver maps Turkish business phrasing to auditable metr
  assert.equal(result.intent,'product_revenue');
  assert.ok(result.confidence>=0.9);
  assert.match(result.value,/Zeytinyağı/);
- assert.match(result.formula,/gerçekleşen satış/);
+ assert.match(result.formula,/satırların payına göre/);
  assert.equal(result.engineVersion,'2.0.0');
 });
 test('natural-language resolver tolerates a minor Turkish business-term typo without guessing',()=>{

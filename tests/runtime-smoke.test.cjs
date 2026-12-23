@@ -788,6 +788,7 @@ test('smart analysis separates paid sales from unpaid customer balances and aggr
       { id: 'partial-legacy', customer: 'Veli', product: 'Ceviz', saleTotal: 1000, payment: 'Ödenmedi', legacyPartialCollectedAmount: 400, delivery: 'Teslim Edildi' }
     ]
   });
+  harness.setAnalyticsEngine(require('../analytics-engine.js'));
   const answer = harness.el('analysisAnswer');
   const wrapper = { querySelector() { return answer; } };
   const ask = (question) => {
@@ -797,7 +798,7 @@ test('smart analysis separates paid sales from unpaid customer balances and aggr
     };
     button.closest = () => button;
     harness.el('analysisQuestionGroups').handlers.click({ target: button });
-    return answer.textContent;
+    return answer.innerHTML;
   };
 
   const debt = ask('Hangi müşterilerin ödenmemiş borcu var?');
@@ -815,19 +816,21 @@ test('smart analysis separates paid sales from unpaid customer balances and aggr
   assert.match(sales, /1\.000/); // Undelivered order is excluded from realized sales.
 });
 
-test('smart analysis refuses to invent an answer for an unverified question', () => {
+test('smart analysis refuses to invent an answer for an unsupported question', () => {
   const harness = createHarness({
     stock: [], procurements: [],
     orders: [{ id: 'one', customer: 'Ali', product: 'Ceviz', saleTotal: 1000, payment: 'Ödendi' }]
   });
+  harness.setAnalyticsEngine(require('../analytics-engine.js'));
   const answer = harness.el('analysisAnswer');
   const button = {
-    dataset: { analysisQuestion: 'Yeni müşterilerden elde ettiğim ciro ne kadar?' },
+    dataset: { analysisQuestion: 'Yarın hava nasıl olacak?' },
     parentElement: { querySelector() { return answer; } }
   };
   button.closest = () => button;
   harness.el('analysisQuestionGroups').handlers.click({ target: button });
-  assert.match(answer.textContent, /henüz çapraz doğrulanmadı/i);
+  assert.match(answer.innerHTML, /henüz yanıtlayamıyorum/);
+  assert.doesNotMatch(answer.innerHTML, /₺/);
 });
 
 
@@ -839,21 +842,22 @@ test('smart analysis exact routes calculate period sales, supplier debt, packagi
       { id: 'p1', supplier: 'Tedarikçi A', product: 'Zeytinyağı', qty: 10, goodsCost: 2000, shipCost: 100, pkgCost: 50, supplierPaidAmount: 1000 }
     ],
     orders: [
-      { id: 'paid', customer: 'Ali', product: 'Zeytinyağı', qty: 2, saleTotal: 1000, payment: 'Ödendi', orderDate: '2026-12-14', lines: [{ product: 'Zeytinyağı', qty: 2, unitPrice: 500 }] },
-      { id: 'unpaid', customer: 'Veli', product: 'Ceviz', qty: 1, saleTotal: 500, payment: 'Ödenmedi', orderDate: '2026-12-14', lines: [{ product: 'Ceviz', qty: 1, unitPrice: 500 }] }
+      { id: 'paid', customer: 'Ali', product: 'Zeytinyağı', qty: 2, saleTotal: 1000, payment: 'Ödendi', delivery: 'Teslim Edildi', orderDate: '2026-12-14', lines: [{ product: 'Zeytinyağı', qty: 2, unitPrice: 500 }] },
+      { id: 'unpaid', customer: 'Veli', product: 'Ceviz', qty: 1, saleTotal: 500, payment: 'Ödenmedi', delivery: 'Teslim Edildi', orderDate: '2026-12-14', lines: [{ product: 'Ceviz', qty: 1, unitPrice: 500 }] }
     ]
   });
+  harness.setAnalyticsEngine(require('../analytics-engine.js'));
   const answer = harness.el('analysisAnswer');
   const ask = (question) => {
     const button = { dataset: { analysisQuestion: question }, parentElement: { querySelector() { return answer; } } };
     button.closest = () => button;
     harness.el('analysisQuestionGroups').handlers.click({ target: button });
-    return answer.textContent;
+    return answer.innerHTML;
   };
   assert.match(ask('Tedarikçi borçlarımın toplamı ne kadar?'), /₺1\.000/);
   assert.match(ask('Ambalaj stoklarımın toplam mali değeri nedir?'), /₺41\.930/);
   assert.match(ask('Satışlarımın ne kadarı tahsil edilmiş durumda?'), /%66,7/);
-  assert.match(ask('Ürün bazında toplam satış cirom nedir?'), /Zeytinyağı: ₺1\.000/);
+  assert.match(ask('Ürün bazında toplam satış cirom nedir?'), /<span>Zeytinyağı<\/span><strong>₺1\.000/);
 });
 
 
@@ -865,6 +869,7 @@ test('legacy procurement payments are excluded from confirmed supplier debt and 
         goodsCost: 2000, shipCost: 100, pkgCost: 50, paidAmount: 1000 }
     ]
   });
+  harness.setAnalyticsEngine(require('../analytics-engine.js'));
   const answer = harness.el('analysisAnswer');
   const button = {
     dataset: { analysisQuestion: 'Tedarikçi borçlarımın toplamı ne kadar?' },
@@ -872,8 +877,8 @@ test('legacy procurement payments are excluded from confirmed supplier debt and 
   };
   button.closest = () => button;
   harness.el('analysisQuestionGroups').handlers.click({ target: button });
-  assert.match(answer.textContent, /Teyitli açık üretici borcunuz ₺0,00/);
-  assert.match(answer.textContent, /Eski kayıtlarda ödeme dağılımı doğrulanmamış bakiye ₺1\.150,00/);
+  assert.match(answer.innerHTML, /an-answer-value">₺0,00/);
+  assert.match(answer.innerHTML, /Teyit edilmemiş eski kayıt bakiyesi<\/span><strong>₺1\.150,00/);
 });
 
 
@@ -1077,13 +1082,13 @@ test('ürün analizinde karma ürünlü eski siparişin cirosu ve kârı ürünl
       { id: 'walnut', name: 'Ceviz', category: 'Ceviz', qty: 9, cost: 20 }
     ],
     orders: [{
-      id: 'mixed', saleTotal: 300, shippingCost: 30, stockDeducted: true,
+      id: 'mixed', delivery: 'Teslim Edildi', pkgCost: 34, saleTotal: 300, shippingCost: 30, stockDeducted: true,
       lines: [
         { product: 'Zeytinyağı', qty: 1, qtyUnit: 'L', unitPrice: 200, listUnitPriceSnapshot: 200, pkg: '1L PET Şişe' },
         { product: 'Ceviz', qty: 1, unitPrice: 100, listUnitPriceSnapshot: 100, pkg: '' }
       ],
       stockMovements: [
-        { stockId: 'oil', category: 'Zeytinyağı', qty: 1, cost: 50 },
+        { stockId: 'oil', category: 'Zeytinyağı', qty: 0.91, cost: 50 },
         { stockId: 'walnut', category: 'Ceviz', qty: 1, cost: 20 }
       ]
     }],
@@ -1094,7 +1099,7 @@ test('ürün analizinde karma ürünlü eski siparişin cirosu ve kârı ürünl
   assert.match(report, /Ceviz/);
   assert.match(report, /₺200/);
   assert.match(report, /₺100/);
-  assert.match(report, /₺104/);
+  assert.match(report, /₺108,50/); // 200 − 45,50 ürün − 26 ambalaj − 20 kargo
   assert.match(report, /₺62/);
 });
 
@@ -2413,10 +2418,10 @@ test('analysis catalog falls through to the verified analytics engine for suppor
     preventDefault() {},
     currentTarget: harness.el('analyticsAskForm')
   });
-  const answer = harness.el('analysisAnswer').textContent;
+  const answer = harness.el('analysisAnswer').innerHTML;
   assert.match(answer, /Zeytinyağı/);
-  assert.doesNotMatch(answer, /hesaplama yöntemi henüz çapraz doğrulanmadı/i);
-  assert.match(answer, /Durum: Doğrulanmış/);
+  assert.match(answer, /₺2\.000/);
+  assert.doesNotMatch(answer, /yanıtlayamıyorum|Veri eksik/);
 });
 
 
@@ -2597,10 +2602,10 @@ test('ekrana kaçışlı satır sonu yazılmaz ve başlık sabit menüyü hapsed
   assert.doesNotMatch(html, /<header class="[^"]*backdrop-blur/);
 });
 
-test('ödeme durumu üç değerle süzülür ve grafikte ayrı gösterilir', () => {
+test('ödeme durumu üç değerle süzülür; gecikmiş alacak analizde ayrı gösterilir', () => {
   const filter = html.match(/<select id="orderPaymentFilter"[\s\S]*?<\/select>/)[0];
   for (const status of ['Ödendi', 'Kısmen Ödendi', 'Ödenmedi']) assert.ok(filter.includes(`value="${status}"`));
-  assert.match(html, /const statuses = \['Ödendi', 'Kısmen Ödendi', 'Ödenmedi'\]/);
+  for (const part of ['Tahsil edildi', 'Bekliyor', 'Vadesi geçti']) assert.ok(html.includes(`['${part}'`));
 });
 
 test('ortak gider ağırlığa göre bölünür ve payların toplamı kuruşuna kadar tutar', () => {

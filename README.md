@@ -1,4 +1,4 @@
-# HasatDefter 4.9 — Bulut senkronizasyonlu sürüm
+# HasatDefter 5.0 — Bulut senkronizasyonlu sürüm
 
 HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, ambalaj ve kârlılık takibi yapan tek sayfalı bir web uygulamasıdır. Uygulama yerel çalışmayı sürdürür; HasatDefter hesabıyla giriş yapıldığında veriler Supabase üzerinde kullanıcıya özel olarak saklanır ve diğer cihazlarla canlı eşitlenir.
 

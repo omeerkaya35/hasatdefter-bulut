@@ -3369,7 +3369,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.3.2',
+        appVersion: '5.3.3',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -6223,11 +6223,13 @@
       const days = [...new Set(records.map(record => record.procurementDate).filter(Boolean))].sort();
       const options = [{ value: 'solo', label: 'Ayrı parti olsun' },
         ...days.map(day => ({ value: 'day:' + day, label: fmtDate(day) + ' partisi' })),
+        // Tarihi boş veya farklı kayıtlar da birlikte gelmiş olabilir; yeni parti tarihe bağlı değildir.
+        ...Array.from({ length: Math.floor(records.length / 2) }, (_, i) => ({ value: 'new:' + (i + 1), label: 'Yeni parti ' + (i + 1) })),
         ...procurementParties().filter(party => party.records.length > 1).map(party => ({ value: 'ship:' + party.key, label: 'Parti ' + party.number + ' · ' + fmtDate(party.date) }))];
       const initial = record => suggested.includes(record) ? 'day:' + record.procurementDate : 'solo';
       editWithDialog({
         title: 'Tedarikleri partilere bağla',
-        intro: 'Aynı tarihliler birlikte önerildi. Birlikte gelen ürünlerde aynı partiyi seçin. Girdiğiniz nakliye, ambalaj, birim maliyet ve stoklar değişmez.',
+        intro: (suggested.length ? 'Aynı tarihliler birlikte önerildi. ' : '') + 'Birlikte gelen ürünlerin hepsinde aynı seçeneği seçin (örneğin “Yeni parti 1”). Girdiğiniz nakliye, ambalaj, birim maliyet ve stoklar değişmez.',
         submitLabel: 'Partileri oluştur',
         fields: records.map(record => ({ key: 'party_' + record.id, type: 'select', wide: true, value: initial(record), options: () => options,
           label: (record.batchCode ? record.batchCode + ' · ' : '') + record.product + ' · ' + fmtDate(record.procurementDate || 'Tarih yok') + ' · Nakliye ' + fmtTRY(Number(record.shipCost) || 0) + ' · Ambalaj ' + fmtTRY(Number(record.pkgCost) || 0) }))
@@ -6239,11 +6241,13 @@
           if (!options.some(option => option.value === choice)) { showToast('Geçersiz parti seçimi.'); return; }
           choices.push(choice);
         }
+        const lonely = choices.find(choice => choice.startsWith('new:') && choices.filter(other => other === choice).length < 2);
+        if (lonely) { showToast('Yeni parti ' + lonely.slice(4) + ' için en az iki ürün seçin.'); return; }
         const previousState = structuredClone(state), used = new Set((state.procurements || []).map(record => record.shipmentId).filter(Boolean)), dayIds = {}, target = new Map();
         records.forEach((record, i) => {
           const choice = choices[i];
           if (choice.startsWith('ship:')) target.set(record.id, choice.slice(5));
-          else if (choice.startsWith('day:')) target.set(record.id, dayIds[choice] = dayIds[choice] || newShipmentId(used));
+          else if (choice.startsWith('day:') || choice.startsWith('new:')) target.set(record.id, dayIds[choice] = dayIds[choice] || newShipmentId(used));
           else target.set(record.id, record.shipmentId || newShipmentId(used));
         });
         const touched = new Set(target.values());

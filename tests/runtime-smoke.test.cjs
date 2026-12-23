@@ -2762,6 +2762,28 @@ test('tedarik partileri tarihe göre numaralanır; eski kayıtlar tutarları de�
   assert.deepEqual(after.stock, before.stock);
 });
 
+test('tarihi boş tedarikler "Yeni parti" seçeneğiyle birleştirilir; tutar ve stok değişmez', () => {
+  const seed = OLD_PROCUREMENTS();
+  seed.procurements.forEach(p => { delete p.procurementDate; });
+  const harness = createHarness(seed), before = harness.getState();
+  assert.match(harness.el('partyLinkText').textContent, /Tek başına duran 3 tedarik/);
+  harness.setPromptResponses(['new:1', 'solo', 'solo']);
+  harness.el('linkPartiesBtn').handlers.click();
+  assert.match(harness.el('toast').textContent, /en az iki ürün/);
+  assert.deepEqual(harness.getState().procurements, before.procurements);
+  harness.setPromptResponses(['solo', 'new:1', 'new:1']);
+  harness.el('linkPartiesBtn').handlers.click();
+  const after = harness.getState(), of = id => after.procurements.find(p => p.id === id);
+  assert.ok(of('o1').shipmentId, harness.el('toast').textContent);
+  assert.equal(of('o1').shipmentId, of('o2').shipmentId);
+  assert.notEqual(of('n1').shipmentId, of('o1').shipmentId);
+  for (const p of after.procurements) {
+    const { shipmentId, shipmentFreightManual, ...rest } = p, { shipmentId: a, shipmentFreightManual: b, ...old } = before.procurements.find(x => x.id === p.id);
+    assert.deepEqual(rest, old);
+  }
+  assert.deepEqual(after.stock, before.stock);
+});
+
 test('bağlanan eski partide miktar değişince elle girilen nakliye korunur; ürün partiden ayrılabilir', () => {
   const harness = createHarness(OLD_PROCUREMENTS());
   harness.setPromptResponses(['solo', 'day:2026-10-23', 'day:2026-10-23']);

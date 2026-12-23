@@ -1,10 +1,9 @@
 'use strict';
 
 const CACHE_PREFIX = 'hasatdefter-';
-const CACHE_NAME = `${CACHE_PREFIX}app-v5.1.0`;
+const CACHE_NAME = `${CACHE_PREFIX}app-v5.1.1`;
 const APP_SHELL = [
   './',
-  './index.html',
   './design-system.css',
   './vendor/tailwind.css',
   './vendor/fonts.css',
@@ -55,17 +54,18 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   // Keep the app document current when online; use the last good copy offline.
+  // The page is stored under './': hosting redirects /index.html, and browsers refuse redirected copies here.
   if (request.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {
     event.respondWith(
       fetch(request)
         .then(response => {
           if (response && response.ok) {
             const copy = response.clone();
-            return caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy)).then(() => response);
+            return caches.open(CACHE_NAME).then(cache => cache.put('./', copy)).then(() => response);
           }
           return response;
         })
-        .catch(() => caches.match('./index.html').then(cached => cached || caches.match('./')))
+        .catch(() => caches.match('./'))
     );
     return;
   }

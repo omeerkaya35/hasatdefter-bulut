@@ -243,6 +243,20 @@
     return rows;
   }
 
+  // Alınan paraların toplamı; tarihi olmayan eski ödemede sipariş tarihi esas alınır.
+  function sumReceipts(orders, matchesDay) {
+    let cents = 0;
+    for (const order of Array.isArray(orders) ? orders : []) {
+      if (!order) continue;
+      const fallback = String(order.orderDate || order.deliveryDate || order.date || order.createdAt || '').slice(0, 10);
+      for (const row of getOrderPayments(order)) {
+        const day = String(row.date || '').slice(0, 10) || fallback;
+        if (day && matchesDay(day)) cents += Math.round(row.amount * 100);
+      }
+    }
+    return cents / 100;
+  }
+
   function customerKey(name) {
     return String(name || '').trim().toLocaleLowerCase('tr-TR');
   }
@@ -273,7 +287,7 @@
       const total = Math.max(0, cents(order.saleTotal)), paid = cents(getOrderCollected(order));
       const date = String(order.orderDate || order.date || order.deliveryDate || order.createdAt || '').slice(0, 10);
       if (date > lastDate) lastDate = date;
-      if (order.delivery !== 'Teslim Edildi' && order.awaitingDelivery === true) {
+      if (order.delivery !== 'Teslim Edildi') {
         pendingTotal += total; advance += paid;
         continue;
       }
@@ -1329,6 +1343,7 @@
     addISOWeeks,
     getOrderCollected,
     getOrderPayments,
+    sumReceipts,
     setOrderCollected,
     customerKey,
     normalizePhone,

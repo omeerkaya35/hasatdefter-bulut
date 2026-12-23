@@ -188,3 +188,32 @@ test('tablet menüsü ile masaüstü menüsü hiçbir ekran genişliğinde aynı
   const tablet = page.match(/Tablet navigation[\s\S]*?max-width:\s*(\d+)px/), desktop = css.match(/Desktop shell[\s\S]*?min-width:\s*(\d+)px/);
   assert.ok(Number(tablet[1]) < Number(desktop[1]), tablet[1] + ' < ' + desktop[1]);
 });
+
+test('çevrimdışı açılış: sayfa ve dosyalar önbellekten gelir, yönlendirilmiş kopya kullanılmaz, bulut trafiğine dokunulmaz', async () => {
+  const vm = require('node:vm'), base = 'https://ornek.test/', handlers = {}, store = new Map();
+  let online = true;
+  const key = request => new URL(typeof request === 'string' ? request : request.url, base).href;
+  const response = (url, body) => ({ ok: true, redirected: url.endsWith('/index.html'), body, clone() { return this; } });
+  const fetch = async request => { if (!online) throw new Error('internet yok'); return response(key(request), 'ag:' + key(request)); };
+  const bucket = name => store.get(name) || store.set(name, new Map()).get(name);
+  const caches = {
+    open: async name => ({ addAll: async list => { for (const item of list) bucket(name).set(key(item), await fetch(item)); }, put: async (item, value) => { bucket(name).set(key(item), value); } }),
+    match: async item => { for (const cache of store.values()) if (cache.has(key(item))) return cache.get(key(item)); },
+    keys: async () => [...store.keys()], delete: async name => store.delete(name)
+  };
+  store.set('hasatdefter-eski', new Map()); store.set('baska-uygulama', new Map());
+  const self = { location: { origin: new URL(base).origin }, addEventListener: (type, run) => { handlers[type] = run; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8'), { self, caches, fetch, URL, Promise });
+  const run = async type => { let work; handlers[type]({ waitUntil: promise => { work = promise; } }); await work; };
+  const get = (url, mode = 'no-cors') => { let answer; handlers.fetch({ request: { url: new URL(url, base).href, method: 'GET', mode }, respondWith: value => { answer = value; } }); return answer; };
+  await run('install'); await run('activate');
+  assert.ok(!store.has('hasatdefter-eski') && store.has('baska-uygulama'), 'yalnız kendi eski önbelleğini siler');
+  online = false;
+  for (const url of ['./', './index.html']) {
+    const page = await get(url, 'navigate');
+    assert.ok(page && !page.redirected, url + ' internetsiz açılmalı');
+  }
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  for (const [, file] of html.matchAll(/(?:src|href)="(\.\/[^"]+\.(?:js|css))"/g)) assert.ok(await get(file), file + ' önbellekte olmalı');
+  assert.equal(get('https://bulut.test/rest/v1/kayit'), undefined);
+});

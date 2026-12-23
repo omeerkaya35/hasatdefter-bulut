@@ -98,3 +98,95 @@ test('telefon ve adres yapay zekâ analiz dosyasına yazılmaz', () => {
   assert.match(html, /customers: customers\.map\(\(\{ phone, address, \.\.\.rest \}\) => rest\)/);
   assert.doesNotMatch(html, /^\s+customers,\r?\n\s+consignments,\r?\n\s+wasteGift/m);
 });
+
+test('tek satış kuralı: teslim edilmeyen sipariş işaretsiz de olsa hiçbir ekranda ciroya ve borca girmez', () => {
+  const base = seed();
+  // İlki eski kayıttır; ikincisi listeden "Teslim Edilmedi"ye çevrilen siparişin durumudur. İkisi de işaret taşımaz.
+  base.orders.push(order('o4', 'Ege Şarküteri', 10, 400, { delivery: 'Teslim Edilmedi', stockDeducted: false }));
+  const h = createHarness(base, NOW), analytics = require('../analytics-engine.js').compute(h.getState());
+  assert.equal(analytics.revenue, 7500);
+  assert.match(h.el('kpiRevenue').textContent, /7\.500,00/);
+  assert.match(h.el('kpiCollected').textContent, /Kalan: ₺4\.000,00/);
+  const s = Logic.buildCustomerStatement(h.getState().orders);
+  assert.equal(s.balance, analytics.receivable);
+  assert.equal(s.pendingTotal, 4000);
+});
+
+test('haftalık rapor: siparişten tahsil edilen ile o hafta alınan para ayrıdır, kapanmış hafta değişmez', () => {
+  const closed = { week: '2026-W50', revenue: 111, collected: 22, receivable: 89, orderCount: 1, autoClosed: true };
+  const h = createHarness(seed({ activeWeek: '2026-W51', weeklyClosings: [closed], orders: [
+    order('eski', 'Ayşe Yılmaz', 10, 400, { payment: 'Kısmen Ödendi', collectedAmount: 1500, payments: [{ id: 'a', date: '2026-12-15', amount: 500 }, { id: 'b', date: '2026-12-22', amount: 1000 }] }),
+    order('yeni', 'Ege Şarküteri', 5, 400, { orderDate: '2026-12-21', payment: 'Kısmen Ödendi', collectedAmount: 300, payments: [{ id: 'c', date: '2026-12-21', amount: 300 }] }),
+    order('on', 'Ege Şarküteri', 5, 400, { delivery: 'Teslim Edilmedi', awaitingDelivery: true, orderDate: '2026-12-21', payment: 'Kısmen Ödendi', collectedAmount: 200, payments: [{ id: 'd', date: '2026-12-22', amount: 200 }] })
+  ] }), NOW);
+  const text = h.el('weekReceiptPreview').textContent;
+  assert.match(text, /Ciro: ₺2\.000,00 \| Bu siparişlerden tahsil edilen: ₺300,00 \| Kalan: ₺1\.700,00/);
+  assert.match(text, /Bu hafta alınan ödemeler[^:]*: ₺1\.500,00/);
+  const [first, second] = h.getState().weeklyClosings;
+  assert.deepEqual(first, closed);
+  assert.equal(second.week, '2026-W51');
+  assert.equal(second.cashReceived, 500);
+  // Analiz Merkezi aynı günlerde aynı parayı bulur.
+  const answer = require('../analytics-engine.js').comparison(h.getState(), { period: 'month', today: NOW });
+  assert.equal(answer.cash.total, Logic.sumReceipts(h.getState().orders, day => day.startsWith('2026-12')));
+});
+
+test('yazdırma: sipariş, hesap özeti ve teklif doğru tutarları, güvenli metni ve yalnız gerekli bilgiyi içerir', () => {
+  const base = seed();
+  base.orders[0].customer = base.customers[0].name = 'Ayşe <b>Yılmaz</b>';
+  const h = createHarness(base, NOW), sheet = () => h.el('printSheet').innerHTML;
+  const print = (action, answers = ['Örnek Çiftlik', '']) => { h.setPromptResponses(answers); action(); return sheet(); };
+  const orderDoc = print(() => h.el('orderTableBody').handlers.click({ target: { dataset: { printOrder: 'o1' }, closest() { return this; } } }));
+  for (const part of [/Sipariş özeti/, /Örnek Çiftlik/, /₺4\.000,00/, /₺1\.500,00/, /₺2\.500,00/, /fatura yerine geçmez/, /Ayşe &lt;b&gt;/]) assert.match(orderDoc, part);
+  open(h, 'Ayşe <b>Yılmaz</b>');
+  const statement = print(() => click(h, { customerPrint: '' }));
+  assert.match(statement, /Hesap özeti/);
+  assert.match(statement, /Kalan borç[\s\S]*₺2\.500,00/);
+  for (const doc of [orderDoc, statement]) assert.doesNotMatch(doc, /532|Örnek Sokak|<b>Yılmaz/);
+  const before = sheet();
+  print(() => click(h, { customerPrint: '' }), ['', '']);
+  assert.equal(sheet(), before, 'işletme adı boşsa belge hazırlanmaz');
+  h.el('orderTableBody').handlers.click({ target: { dataset: { editOrder: 'o2' }, closest() { return this; } } });
+  const quote = print(() => h.el('printQuoteBtn').handlers.click(), ['Örnek Çiftlik', '', '2026-12-30']);
+  assert.match(quote, /Fiyat teklifi/);
+  assert.match(quote, /₺2\.000,00/);
+  assert.match(quote, /30\.12\.2026/);
+});
+
+test('ürün düzenleme kimliği ve geçmişi korur; geçersiz tanım hiçbir şeyi değiştirmez', () => {
+  const Catalog = require('../product-catalog.js');
+  const past = order('ceviz', 'Ege Şarküteri', 2, 690, { product: 'Ceviz', lines: [{ product: 'Ceviz', productId: 'prd_walnut', qty: 2, qtyUnit: 'kg', unitPrice: 690 }] });
+  const h = createHarness(seed({ orders: [past], productCatalog: Catalog.seedCatalog([]) }), NOW), walnut = () => h.getState().productCatalog.find(p => p.id === 'prd_walnut');
+  const edit = () => h.el('productCatalogRows').handlers.click({ target: { closest: s => s === '[data-product-edit]' ? { dataset: { productEdit: 'prd_walnut' } } : null } });
+  const submit = () => h.el('productForm').handlers.submit({ preventDefault() {} });
+  const original = walnut();
+  edit();
+  assert.equal(h.el('productName').value, original.name);
+  assert.deepEqual(JSON.parse(h.el('productPackages').value), original.packages);
+  h.el('productQuantityStep').value = '0';
+  submit();
+  assert.deepEqual(walnut(), original);
+  edit();
+  h.el('productName').value = 'Yerli Ceviz'; h.el('productPrice').value = '720';
+  submit();
+  assert.equal(walnut().name, 'Yerli Ceviz');
+  assert.equal(walnut().price, 720);
+  assert.ok(walnut().aliases.includes(original.name));
+  const [sold] = h.getState().orders;
+  assert.deepEqual([sold.saleTotal, sold.lines[0].product, sold.lines[0].qty, sold.lines[0].unitPrice], [1380, 'Ceviz', 2, 690]);
+  assert.equal(h.el('productId').value, '');
+});
+
+test('onay penceresi: kapatmak taslağı korur, iptal etmek önceki kaydı aynen geri getirir', () => {
+  const h = createHarness(seed(), NOW, { autoConfirmSaves: false }), before = h.getState();
+  const change = value => h.el('orderTableBody').handlers.change({ target: { value, dataset: { orderCollected: 'o3' }, closest: () => null, matches: () => true } });
+  change('400');
+  assert.deepEqual(h.getState(), before, 'onaydan önce kayıt yazılmaz');
+  h.el('reviewPendingSaveBtn').handlers.click();
+  h.el('closePendingSaveReviewBtn').handlers.click();
+  assert.match(h.el('kpiCollected').textContent, /3\.900,00/, 'taslak ekranda kalır');
+  h.el('discardPendingSaveBtn').handlers.click();
+  assert.deepEqual(h.getState(), before);
+  assert.match(h.el('kpiCollected').textContent, /3\.500,00/);
+  assert.match(h.el('toast').textContent, /iptal edildi/);
+});

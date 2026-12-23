@@ -49,6 +49,7 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
     addEventListener() {},
     querySelectorAll() { return []; },
     querySelector() { return null; },
+    body: makeElement('body'), title: '',
     createElement(tag) { return makeElement(tag); }
   };
   const loadHandlers = [];
@@ -632,8 +633,8 @@ test('weekly close follows Istanbul time, closes elapsed weeks automatically and
     activeWeek: '2026-W50', weekReceiptPrinted: true, weeklyClosings: [],
     stock: [], procurements: [], customers: [],
     orders: [
-      { id: 'this-week', customer: 'A', product: 'Ceviz', qty: 1, saleTotal: 1000, payment: 'Ödenmedi', orderDate: '2026-12-14' },
-      { id: 'last-week', customer: 'B', product: 'Ceviz', qty: 1, saleTotal: 5000, payment: 'Ödendi', orderDate: '2026-12-07' }
+      { id: 'this-week', customer: 'A', product: 'Ceviz', qty: 1, saleTotal: 1000, payment: 'Ödenmedi', delivery: 'Teslim Edildi', orderDate: '2026-12-14' },
+      { id: 'last-week', customer: 'B', product: 'Ceviz', qty: 1, saleTotal: 5000, payment: 'Ödendi', delivery: 'Teslim Edildi', orderDate: '2026-12-07' }
     ]
   }, now);
   const state = harness.getState();
@@ -645,7 +646,7 @@ test('weekly close follows Istanbul time, closes elapsed weeks automatically and
   assert.equal(state.weeklyClosings[0].orderCount, 1);
   const preview = harness.el('weekReceiptPreview').textContent;
   assert.match(preview, /Hafta: 2026-W51/);
-  assert.match(preview, /Sipariş Adedi: 1/);
+  assert.match(preview, /Teslim edilen sipariş: 1/);
   assert.match(preview, /Ciro: ₺1\.000/);
   assert.equal(harness.el('nextWeekBtn').handlers.click, undefined);
   harness.el('printWeekReceiptBtn').handlers.click();

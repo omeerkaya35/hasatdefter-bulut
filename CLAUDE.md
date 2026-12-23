@@ -44,12 +44,14 @@
    - `index.html` içindeki betik değişince `npm run build` şarttır; CSP özeti eski kalırsa canlı uygulama açılmaz.
    - `main` dalına gönderilen kod testlerden geçince otomatik canlıya çıkar.
    - Uygulama en fazla 12. veri şemasını açar; şema numarası artarsa eski sürümlü cihazlar veriyi reddeder.
-   - Kısmi teslimat, `orderGroupId` ile bağlı ayrı kayıtlardır. Bekleyen kısım `awaitingDelivery` taşır ve ciroya girmez; satış toplamlarında `salesOrders()` kullanılır.
+   - Kısmi teslimat, `orderGroupId` ile bağlı ayrı kayıtlardır. Teslim edilmeyen hiçbir sipariş ciroya ve alacağa girmez; satış toplamlarında `salesOrders()` kullanılır.
    - Tahsilatta toplam `collectedAmount` alanıdır, `payments` yalnızca geçmiştir; değişiklik `HasatLogic.setOrderCollected` ile yapılır.
    - Müşteri telefonu ve adresi yalnız müşteri kaydında durur; yapay zekâ analiz dosyasına ve müşteriye giden mesajlara eklenmez. Siparişler müşteriye adıyla bağlıdır, ad değişikliği tüm bağlı kayıtları güncellemeden yapılmaz.
    - Müşteri iadesi `HasatLogic.splitOrderForReturn` ile işlenir: sipariş satırı, FIFO hareketi, ambalaj, tutar ve tahsilat birlikte azalır. Satılamayan ürünün hareketi siparişten fire kaydına taşınır; stok ikinci kez düşülmez. İade geçmişi `customerReturns` alanındadır; `undo` parçası geri alma içindir ve yapay zekâ dosyasına eklenmez. İlgili kayıt sonradan değiştiyse geri alma durur.
    - Hasat yılı, asit, dolum ve son tüketim tarihi yalnız tedarik kaydında durur. Belge başlığı (işletme adı) cihazda saklanır, buluta gitmez.
    - Analiz Merkezi'ndeki hazır sorular ve yanıtları yalnız `analytics-engine.js` içindeki `LIBRARY` listesinden gelir; ekranda ayrı soru listesi tutulmaz. Dönem tahsilatı ödemenin alındığı güne göre sayılır, ciroya yalnız teslim edilen siparişler girer.
+   - Haftalık raporda "bu siparişlerden tahsil edilen" ile "bu hafta alınan ödemeler" ayrı rakamlardır. Kapanmış haftalar yeniden hesaplanmaz.
+   - Barındırma `/index.html` adresini `/` adresine yönlendirir; çevrimdışı sayfa bu yüzden yalnız `./` adıyla önbelleğe alınır.
    - Birim maliyeti 0 TL olan tek kullanımlık ambalaj "eksik maliyet" sayılır ve net kâr gösterilmez.
    - Supabase panelinde yeni üye kaydı ve anonim giriş kapalı tutulur; bulut tabloları oturumsuz erişime kapalıdır. Yeni hesap açmadan önce RLS kuralları gözden geçirilir.
 

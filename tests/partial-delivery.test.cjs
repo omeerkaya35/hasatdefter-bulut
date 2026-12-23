@@ -207,11 +207,11 @@ test('1L cam şişe maliyeti sonradan girilince yalnız eksik satırlar tamamlan
 test('haftalık rapor önizlemesi sipariş ve tahsilat değişince hemen yenilenir', () => {
   const h = createHarness(seed(), new Date('2026-12-16T09:00:00Z'));
   const preview = () => h.el('weekReceiptPreview').textContent;
-  assert.match(preview(), /Sipariş Adedi: 0/);
+  assert.match(preview(), /Teslim edilen sipariş: 0/);
   createPartial(h);
-  assert.match(preview(), /Sipariş Adedi: 1/);
-  assert.match(preview(), /Ciro: ₺2\.000,00 \| Tahsilat: ₺0,00/);
+  assert.match(preview(), /Teslim edilen sipariş: 1/);
+  assert.match(preview(), /Ciro: ₺2\.000,00 \| Bu siparişlerden tahsil edilen: ₺0,00/);
   const id = h.getState().orders.find(o => o.delivery === 'Teslim Edildi').id;
   h.el('orderTableBody').handlers.change({ target: { value: '750', dataset: { orderCollected: id }, closest: () => null, matches: () => true } });
-  assert.match(preview(), /Tahsilat: ₺750,00 \| Kalan: ₺1\.250,00/);
+  assert.match(preview(), /tahsil edilen: ₺750,00 \| Kalan: ₺1\.250,00/);
 });

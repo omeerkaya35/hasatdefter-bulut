@@ -3323,7 +3323,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.1.0',
+        appVersion: '5.1.1',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -3830,10 +3830,9 @@
       });
     }
 
-    // Teslim bekliyor olarak kaydedilen kısım, teslim edilene kadar satış toplamlarına girmez.
-    // Teslim durumu eksik eski kayıtlar bu işareti taşımaz; geçmiş toplamları değişmez.
+    // Satış, ürün teslim edilince doğar; bütün ekranlar ciro ve alacakta bu tek kuralı kullanır.
     function salesOrders() {
-      return (state.orders || []).filter(order => order && (order.delivery === 'Teslim Edildi' || order.awaitingDelivery !== true));
+      return (state.orders || []).filter(order => order && order.delivery === 'Teslim Edildi');
     }
 
     function orderLinesOf(order) {
@@ -4380,7 +4379,7 @@
       ].filter(Boolean))];
       tbody.innerHTML = prods.map(p => {
         const listP = Number((state.listPrices || {})[p]) || 0;
-        const pOrders = inAnalysisPeriod(salesOrders().filter(o => o.delivery === 'Teslim Edildi')).filter(o => orderLinesOf(o).some(line => line.product === p));
+        const pOrders = inAnalysisPeriod(salesOrders()).filter(o => orderLinesOf(o).some(line => line.product === p));
         const metrics = pOrders.map(o => getOrderProductMetrics(o, p));
         const rev = metrics.reduce((sum, item) => sum + item.revenue, 0);
         const avgDisc = metrics.length
@@ -4418,7 +4417,7 @@
     function orderQuantityValue(o,product=''){return orderLinesOf(o).filter(l=>!product||(l.product||o.product)===product).reduce((s,l)=>s+(Number(l.qty)||0),0);}
     function getVisibleOrders(){const q=orderViewState.search.trim().toLocaleLowerCase('tr');const rows=filterOrdersByPeriod(state.orders).filter(o=>{if(o.dealerSale)return false;const lines=orderLinesOf(o),s=[o.customer,o.note,...lines.map(l=>l.product)].join(' ').toLocaleLowerCase('tr');return(!q||s.includes(q))&&(!orderViewState.product||lines.some(l=>(l.product||o.product)===orderViewState.product))&&(!orderViewState.delivery||o.delivery===orderViewState.delivery)&&(!orderViewState.payment||o.payment===orderViewState.payment)&&(!orderViewState.product||((orderViewState.minQuantity===''||orderQuantityValue(o,orderViewState.product)>=Number(orderViewState.minQuantity))&&(orderViewState.maxQuantity===''||orderQuantityValue(o,orderViewState.product)<=Number(orderViewState.maxQuantity))));});const k=orderViewState.sort,d=orderViewState.direction==='asc'?1:-1;rows.sort((a,b)=>{let x,y;if(k==='customer'){x=String(a.customer||'');y=String(b.customer||'');}else if(k==='amount'){x=Number(a.saleTotal)||0;y=Number(b.saleTotal)||0;}else if(k==='product'){x=orderLinesOf(a).map(l=>l.product||a.product||'').sort((u,v)=>u.localeCompare(v,'tr'))[0]||'';y=orderLinesOf(b).map(l=>l.product||b.product||'').sort((u,v)=>u.localeCompare(v,'tr'))[0]||'';}else if(k==='quantity'){x=orderQuantityValue(a,orderViewState.product);y=orderQuantityValue(b,orderViewState.product);}else if(k==='profit'){x=computeOrderNetProfit(a).net;y=computeOrderNetProfit(b).net;}else{x=orderDateValue(a);y=orderDateValue(b);}return(typeof x==='string'?x.localeCompare(y,'tr'):x-y)*d;});return rows;}
     function bindOrderViewControls(){const ids={orderSearchFilter:'search',orderProductFilter:'product',orderDeliveryFilter:'delivery',orderPaymentFilter:'payment',orderSortField:'sort',orderSortDirection:'direction',orderMinQuantityFilter:'minQuantity',orderMaxQuantityFilter:'maxQuantity'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(!e||e.dataset.sortBound)return;e.dataset.sortBound='1';['input','change'].forEach(t=>e.addEventListener(t,()=>{orderViewState[k]=e.value;renderOrders();}));});const reset=document.getElementById('resetOrderView');if(reset&&!reset.dataset.sortBound){reset.dataset.sortBound='1';reset.addEventListener('click',()=>{orderViewState={search:'',product:'',delivery:'',payment:'',minQuantity:'',maxQuantity:'',sort:'date',direction:'desc'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.value=orderViewState[k];});renderOrders();});}}
-    function customerAnalyticsRows(){const sold=inAnalysisPeriod(salesOrders().filter(o=>o.delivery==='Teslim Edildi'));return(state.customers||[]).filter(c=>String(c.note||'').trim()!=='Bayi').map(c=>{const key=HasatLogic.customerKey(c.name),os=sold.filter(o=>HasatLogic.customerKey(o.customer)===key&&!o.dealerSale),revenue=os.reduce((s,o)=>s+(Number(o.saleTotal)||0),0),collected=os.reduce((s,o)=>s+getOrderCollected(o),0),discount=os.length?os.reduce((s,o)=>s+computeOrderNetProfit(o).discountPct,0)/os.length:0,groups=(state.customerGroups||[]).filter(g=>(g.members||[]).includes(c.name)).map(g=>g.name);return{name:c.name,note:String(c.note||c.region||'').trim(),groups,orders:os.length,revenue,collected,receivable:Math.max(0,revenue-collected),discount};});}
+    function customerAnalyticsRows(){const sold=inAnalysisPeriod(salesOrders());return(state.customers||[]).filter(c=>String(c.note||'').trim()!=='Bayi').map(c=>{const key=HasatLogic.customerKey(c.name),os=sold.filter(o=>HasatLogic.customerKey(o.customer)===key&&!o.dealerSale),revenue=os.reduce((s,o)=>s+(Number(o.saleTotal)||0),0),collected=os.reduce((s,o)=>s+getOrderCollected(o),0),discount=os.length?os.reduce((s,o)=>s+computeOrderNetProfit(o).discountPct,0)/os.length:0,groups=(state.customerGroups||[]).filter(g=>(g.members||[]).includes(c.name)).map(g=>g.name);return{name:c.name,note:String(c.note||c.region||'').trim(),groups,orders:os.length,revenue,collected,receivable:Math.max(0,revenue-collected),discount};});}
     function bindCustomerAnalyticsControls(){const ids={customerAnalyticsSearch:'search',customerAnalyticsFilter:'filter',customerAnalyticsGroupFilter:'group',customerAnalyticsSort:'sort',customerAnalyticsDirection:'direction'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(!e||e.dataset.sortBound)return;e.dataset.sortBound='1';['input','change'].forEach(t=>e.addEventListener(t,()=>{customerViewState[k]=e.value;renderWasteAndCrm();}));});}
     function orderParts(order) {
       return order.orderGroupId ? state.orders.filter(item => item.orderGroupId === order.orderGroupId) : [order];
@@ -5938,9 +5937,9 @@
       });
     }
 
-    function getOrdersForActiveWeek() {
-      const currentWeek = HasatLogic.getISOWeekKey(new Date());
-      return getOrdersForWeek(currentWeek);
+    // Hafta içinde kasaya giren para: siparişin haftasına değil, ödemenin gününe bakılır.
+    function cashReceivedInWeek(weekKey) {
+      return HasatLogic.sumReceipts(state.orders, day => HasatLogic.getISOWeekKey(day) === weekKey);
     }
 
     // Hafta kapanışı siparişlerden türetilen bir sistem kaydıdır: kullanıcıdan onay istemez ve bulut
@@ -5978,6 +5977,7 @@
           state.weeklyClosings.push({
             week: cursor, revenue, collected,
             receivable: Math.max(0, revenue - collected),
+            cashReceived: cashReceivedInWeek(cursor),
             orderCount: weeklyOrders.length,
             autoClosed: true, forced: false,
             closedAt: new Date().toISOString()
@@ -6012,8 +6012,9 @@
         'HASATDEFTER — HAFTALIK RAPOR',
         `Hafta: ${currentWeek}`,
         `Dönem: ${fmtDate(HasatLogic.toLocalDateKey(new Date()))} itibarıyla devam ediyor`,
-        `Sipariş Adedi: ${weeklyOrders.length}`,
-        `Ciro: ${fmtTRY(rev)} | Tahsilat: ${fmtTRY(col)} | Kalan: ${fmtTRY(rem)}`,
+        `Teslim edilen sipariş: ${weeklyOrders.length}`,
+        `Ciro: ${fmtTRY(rev)} | Bu siparişlerden tahsil edilen: ${fmtTRY(col)} | Kalan: ${fmtTRY(rem)}`,
+        `Bu hafta alınan ödemeler (eski borçlar ve ön ödemeler dahil): ${fmtTRY(cashReceivedInWeek(currentWeek))}`,
         'Kapanış: Pazar 23.59 (Europe/Istanbul) · Otomatik'
       ].join('\n');
     }

@@ -410,7 +410,7 @@ function priorityList(c){
  const rows=c.saleCost().filter(x=>x.price>0&&x.price<x.cost);
  rows.forEach(x=>add(85,x.name+' maliyetinin altında fiyatlı','Fiyat '+money(x.price)+', maliyet '+money(x.cost)+' / '+x.unit+'.','products'));
  const soon=c.done.filter(o=>c.open(o)>0.01&&!late.includes(o)),soonSum=M(soon.reduce((s,o)=>s+c.open(o),0));
- if(soonSum>0)add(50,'Açık alacak: '+money(soonSum),soon.length+' siparişte tahsilat bekleniyor.','customers');
+ if(soonSum>0)add(50,'Vadesi geçmemiş alacak: '+money(soonSum),soon.length+' siparişte tahsilat bekleniyor.','customers');
  const pk=Object.entries(c.state.pkgStock||{}).filter(([k,v])=>N(v)<=N(c.state.pkgAlertThreshold)&&c.done.some(o=>lines(o).some(l=>l.pkg===k)));
  if(pk.length)add(55,'Azalan ambalaj: '+pk.map(([k])=>k).slice(0,3).join(', '),pk.map(([k,v])=>k+' '+num(v)+' adet').slice(0,3).join(', '),'stock');
  const debt=c.compute(null).supplierDebt;

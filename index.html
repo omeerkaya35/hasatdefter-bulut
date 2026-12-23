@@ -945,7 +945,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-base font-semibold">Sipariş Kaydı</h2>
-            <p class="order-intro text-xs text-[#60675e]">Aynı müşterinin 3 günlük siparişleri, ürün ve ambalaj kalemleri korunarak tek siparişte birleştirilir. Zeytinyağı litre, incir ve ceviz kilogram olarak kaydedilir.</p>
+            <p class="order-intro text-xs text-[#60675e]">Müşterinin aynı gün veya bir gün önce siparişi varsa birleştirmek isteyip istemediğiniz sorulur. Zeytinyağı litre, incir ve ceviz kilogram olarak kaydedilir.</p>
           </div>
           <select id="orderPeriodFilter" class="px-3 py-1.5 text-xs font-medium rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
             <option value="all">Tüm Dönem</option>
@@ -1564,6 +1564,7 @@
       <div id="formDialogFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       <div class="flex justify-end gap-2">
         <button id="formDialogCancel" type="button" class="px-4 py-2 text-sm font-medium rounded-xl border border-[#dcd9cf]">Vazgeç</button>
+        <button id="formDialogAlternate" type="button" class="hidden px-4 py-2 text-sm font-medium rounded-xl border border-olive-200 text-olive-800"></button>
         <button id="formDialogSubmit" type="submit" class="px-4 py-2 text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">Kaydet</button>
       </div>
     </form>
@@ -2823,6 +2824,8 @@
       document.getElementById('formDialogTitle').textContent=spec.title;
       document.getElementById('formDialogIntro').textContent=spec.intro||'';
       document.getElementById('formDialogSubmit').textContent=spec.submitLabel||'Kaydet';
+      const alternate=document.getElementById('formDialogAlternate');
+      alternate.classList.toggle('hidden',!spec.alternate);alternate.textContent=spec.alternate?spec.alternate.label:'';
       renderFormDialogFields(Object.fromEntries(spec.fields.map(field=>[field.key,String(field.value??'')])));
       setModalOpen('formDialog',true);
     }
@@ -2843,6 +2846,7 @@
       event.preventDefault();
       if(formDialogSpec&&formDialogSpec.onSubmit(formDialogValues())===true)setModalOpen('formDialog',false);
     });
+    document.getElementById('formDialogAlternate')?.addEventListener('click',()=>formDialogSpec?.alternate?.run());
     document.getElementById('formDialogClose')?.addEventListener('click',()=>setModalOpen('formDialog',false));
     document.getElementById('formDialogCancel')?.addEventListener('click',()=>setModalOpen('formDialog',false));
     function computeCalc() {
@@ -3323,7 +3327,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.1.1',
+        appVersion: '5.2.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -5136,8 +5140,27 @@
       resetOrderForm();
       showToast('Düzenleme bırakıldı; sipariş değişmedi.');
     });
+    // Yakın tarihli sipariş sorusunun yanıtı; yalnız hemen ardından gelen kayıtta bir kez kullanılır.
+    let orderMergeAnswer = null;
+    function askOrderMerge(recent, sameDay) {
+      const day = fmtDate(recent.orderDate || (recent.createdAt || '').slice(0, 10));
+      const answer = merge => {
+        setModalOpen('formDialog', false);
+        orderMergeAnswer = { id: recent.id, merge };
+        document.getElementById('orderForm').requestSubmit();
+        return true;
+      };
+      const intro = recent.customer + ' için ' + (sameDay ? 'aynı gün' : 'bir gün önce') + ' (' + day + ') ' + fmtTRY(Number(recent.saleTotal) || 0) +
+        ' tutarında sipariş var: ' + orderProductsText(recent) + '. Birleştirirseniz yeni ürünler o siparişe eklenir ve satış ' + day + ' tarihinde görünür.';
+      if (typeof HTMLElement === 'undefined') { answer(confirm(intro)); return; }
+      openFormDialog({ title: 'Önceki siparişe eklensin mi?', intro, submitLabel: 'Ayrı kaydet', fields: [], onSubmit: () => answer(false),
+        alternate: { label: 'Birleştir', run: () => answer(true) } });
+    }
+
     document.getElementById('orderForm').addEventListener('submit', e => {
       e.preventDefault();
+      const mergeAnswer = orderMergeAnswer;
+      orderMergeAnswer = null;
       const customer = (document.getElementById('orderCustomer').value || '').trim();
       if (!customer) {
         showToast('Siparişi kaydetmeden önce müşteri seçin.');
@@ -5254,20 +5277,21 @@
       };
       // Bekleyen veya parçalı siparişler birleştirilmez; yoksa teslimat ilerlemesi karışırdı.
       if (!oldOrder && deliveryMode === 'full') {
+        // Birleştirme yalnız kullanıcı isterse yapılır; aynı gün, yoksa bir gün önceki sipariş önerilir.
         const newDay = dateOrdinal(orderDate);
-        if (Number.isFinite(newDay)) {
-          mergeIndex = state.orders.findIndex(item => {
-            const incomingDealer = !!(dealerDirectSaleMeta && dealerDirectSaleMeta.dealerSale);
-            if (incomingDealer ? (!item.dealerSale || String(item.dealerName || '').trim().toLocaleLowerCase('tr-TR') !== normalizedCustomer) : !!item.dealerSale) return false;
-            if (String(item.customer || '').trim().toLocaleLowerCase('tr-TR') !== normalizedCustomer) return false;
-            if (item.delivery !== delivery || item.orderGroupId) return false;
-            if (!!item.stockDeducted !== (delivery === 'Teslim Edildi')) return false;
-            const start = dateOrdinal(item.mergeWindowStart || item.orderDate || (item.createdAt || '').slice(0, 10));
-            const end = dateOrdinal(item.mergeWindowEnd || item.orderDate || (item.createdAt || '').slice(0, 10));
-            return Number.isFinite(start) && Number.isFinite(end) &&
-              Math.max(end, newDay) - Math.min(start, newDay) <= 3;
-          });
-          if (mergeIndex >= 0) oldOrder = state.orders[mergeIndex];
+        const incomingDealer = !!(dealerDirectSaleMeta && dealerDirectSaleMeta.dealerSale);
+        const findRecent = daysAgo => state.orders.findIndex(item => {
+          if (incomingDealer ? (!item.dealerSale || String(item.dealerName || '').trim().toLocaleLowerCase('tr-TR') !== normalizedCustomer) : !!item.dealerSale) return false;
+          if (String(item.customer || '').trim().toLocaleLowerCase('tr-TR') !== normalizedCustomer) return false;
+          if (item.delivery !== delivery || item.orderGroupId) return false;
+          if (!!item.stockDeducted !== (delivery === 'Teslim Edildi')) return false;
+          return newDay - dateOrdinal(item.orderDate || (item.createdAt || '').slice(0, 10)) === daysAgo;
+        });
+        const sameDay = findRecent(0), recentIndex = sameDay >= 0 ? sameDay : findRecent(1);
+        if (recentIndex >= 0) {
+          const recent = state.orders[recentIndex];
+          if (!mergeAnswer || mergeAnswer.id !== recent.id) { askOrderMerge(recent, sameDay >= 0); return; }
+          if (mergeAnswer.merge) { mergeIndex = recentIndex; oldOrder = recent; }
         }
       }
       const previousState = structuredClone(state);
@@ -5390,7 +5414,7 @@
       showToast(remainingOrder ? 'Teslim edilen kısım stoktan düşüldü; kalan kısım bekleyen teslimat olarak kaydedildi.'
         : deliveryMode === 'none' ? 'Sipariş, teslim bekliyor olarak kaydedildi; stok düşülmedi.'
         : !oldOrder ? (wasDealerSale ? 'Bayi net satışı sipariş olarak kaydedildi.' : 'Sipariş kaydedildi; stok güncellendi.')
-        : mergeIndex >= 0 ? (wasDealerSale ? 'Bayi net satışı, bayinin son 3 gündeki siparişine eklendi.' : 'Kalemler, müşterinin son 3 gündeki siparişine eklendi.')
+        : mergeIndex >= 0 ? (wasDealerSale ? 'Bayi net satışı, bayinin önceki siparişine eklendi.' : 'Kalemler, müşterinin önceki siparişine eklendi.')
         : 'Sipariş güncellendi.');
     });
 

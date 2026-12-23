@@ -1,4 +1,4 @@
-# HasatDefter 5.1 — Bulut senkronizasyonlu sürüm
+# HasatDefter 5.2 — Bulut senkronizasyonlu sürüm
 
 HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, ambalaj ve kârlılık takibi yapan tek sayfalı bir web uygulamasıdır. Uygulama yerel çalışmayı sürdürür; HasatDefter hesabıyla giriş yapıldığında veriler Supabase üzerinde kullanıcıya özel olarak saklanır ve diğer cihazlarla canlı eşitlenir.
 
@@ -17,7 +17,7 @@ HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, am
 - Tedarik partileri tarihe göre Parti 1, 2, 3… diye numaralanır; numara saklanmaz, eski tarihli kayıt girilince yeniden hesaplanır. Eski kayıtlar `Partilere bağla` ile gruplanır: nakliye, ambalaj ve maliyetler değişmez (`shipmentFreightManual`), otomatik paylaşım ancak `Partiyi düzelt` düğmesiyle istenirse başlar.
 - `Partiyi düzelt` düğmesi tedarik tarihi, alış miktarı, alış bedeli, nakliye ve ambalajı satışı yapılmış partide de düzeltir; alış bedeli üretici borcuna da yansır ve ödenen tutarın altına inemez: stok partisinin, o partiden yapılmış satışların, konsinyelerin ve fire/hediye çıkışlarının kayıtlı maliyeti birlikte düzeltilir, geçmiş kâr buna göre değişir. Satılan miktarlar değişmez; alış miktarı satılanın altına inemez ve fark kalan stoğa işlenir. Tarih değişince parti numaraları ve sonraki satışların FIFO sırası değişir; geçmiş çıkışların partisi değişmez.
 - Tedarikçi ödemelerinde yeni kayıtlar ham ürün bedeline yapılan ödemeyi `supplierPaidAmount` alanında izler. Nakliye ve ambalaj giderleri üretici borcuna dahil edilmez. Eski kayıtların ödeme dağılımı teyit edilmediğinden kalan bakiyeleri ayrı gösterilir.
-- Bir sipariş birden çok ürün ve ambalaj kalemi içerebilir. Aynı müşterinin 3 gün içindeki siparişleri kalemleri korunarak birleştirilir.
+- Bir sipariş birden çok ürün ve ambalaj kalemi içerebilir. Müşterinin aynı gün veya bir gün önce teslim edilmiş siparişi varsa birleştirme sorulur; onaylanmadan birleştirilmez.
 - Ekranda sayı, yüzde ve tarihler Türkçe yazılır (`%28,6`, `210,4 kg`, `10.12.2026`); kayıtlarda ISO tarih ve ondalık nokta kullanılır.
 
 ## Bulut senkronizasyonu

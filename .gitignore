@@ -4,3 +4,4 @@ Thumbs.db
 *.log
 .firebase/
 *.patch
+.claude/settings.local.json

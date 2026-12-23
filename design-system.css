@@ -463,7 +463,13 @@ canvas { filter: none; }
 /* Tedarik partisi başlığı, altındaki ürün satırlarından ayrışır. */
 tr[hidden] { display: none !important; }
 table tbody tr.party-row, table tbody tr.party-row:hover { background: var(--ds-leaf); }
-@media (max-width: 767px) { main .stack-table tbody tr.party-row { background: var(--ds-leaf); } }
+.party-item > td:first-child { padding-left: 28px !important; box-shadow: inset 3px 0 0 var(--ds-line); }
+[data-party-toggle] { min-height: 40px; }
+@media (max-width: 767px) {
+  main .stack-table tbody tr.party-row { background: var(--ds-leaf); }
+  main .stack-table tbody tr.party-item { margin-left: 12px; }
+  .party-item > td:first-child { padding-left: 0 !important; box-shadow: none; }
+}
 
 /* Onay penceresinin kayıt düğmesi arayüz yeşilini kullanır; silme kırmızı kalır. */
 .bg-\[\#264a31\] { background-color: var(--ds-grove) !important; }

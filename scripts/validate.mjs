@@ -140,7 +140,10 @@ assert.match(html, /supplierAdvanceAppliedAmount/, 'Procurement must retain the 
 assert.match(html, /function buildSupplierAdvanceApplications/, 'Supplier advances must be applied by supplier and source balance');
 assert.match(html, /getSupplierAdvanceUsed/, 'Advance sources used by later procurements must remain protected');
 assert.match(html, /id="procAdvanceAppliedPreview"/, 'Procurement must preview the automatic advance offset');
-assert.match(html, /Sonraki Alıma Devredecek Fazla Ödeme \/ Avans/, 'New intentional overpayment must be labeled as a future advance');
+assert.match(html, /Üreticiye Fazla Verilen \(₺\)/, 'New intentional overpayment must have its own labeled field');
+for (const choice of ['Sonraki alımdan düş (avans)', 'Karar vermedim, geri isteyebilirim', 'Geri istemiyorum']) {
+  assert.ok(html.includes('>' + choice + '</option>'), 'Overpayment choice must remain available: ' + choice);
+}
 assert.match(analytics, /supplierAdvanceAppliedTotal/, 'Analytics must report applied supplier advances separately');
 assert.match(analytics, /advanceUseMap/, 'Analytics must reconcile advance usage against source balances');
 assert.match(analytics, /farklı tedarikçiye mahsup edilmiş/, 'Audit must detect cross-supplier advance applications');

@@ -682,5 +682,89 @@ function explain(question,state={},opts={}){
  };
 }
 
-return Object.freeze({compute,answer,audit,filterPeriod,aggregateTrend,resolveIntent,explain,questionGroups,priorities,pricing,comparison,stockByProduct,periodRange,version:'3.0.0'});
+// ---------------------------------------------------------------------------
+// Raporlar: ekran, PDF ve Excel aynı satırları kullanır; toplamlar compute() ile aynı hesaptan gelir.
+// Sütun türleri: text, date, money, qty, int. Boş değer null'dır, 0 yazılmaz.
+// ---------------------------------------------------------------------------
+const REPORT_TYPES=[['ozet','Dönem özeti'],['satis','Satış dökümü'],['tahsilat','Tahsilat ve alacak'],['stok','Stok ve parti'],['tedarik','Tedarik ve gider']];
+const reportRange=(from,to)=>{
+ const start=DATE_RE.test(from||'')?from:'',end=DATE_RE.test(to||'')?to:'';
+ return start||end?{start:start||'0000-01-01',end:end||'9999-12-31'}:null;
+};
+function report(state,opts={}){
+ const type=REPORT_TYPES.some(x=>x[0]===opts.type)?opts.type:'ozet',from=opts.from||'',to=opts.to||'';
+ const range=reportRange(from,to),todayKey=localDateKey(opts.today||new Date()),d=compute(state,{range,skipAudit:true});
+ const sections=[],notes=[],add=(heading,columns,rows,total)=>sections.push({heading,columns:columns.map(([label,kind='text'])=>({label,kind})),rows,total:total||null});
+ const done=(totals)=>({type,title:REPORT_TYPES.find(x=>x[0]===type)[1],period:!range?'Tüm zamanlar':(from?trDate(from):'Başlangıç')+' – '+(to?trDate(to):trDate(todayKey)),totals,sections,notes});
+ const undated=(rows,dateOf,name)=>{const n=range?A(rows).filter(x=>!dateOf(x)).length:0;if(n)notes.push(n+' '+name+' tarihsiz olduğu için bu aralığa alınmadı.');};
+ const byDate=(a,b)=>String(a[0]).localeCompare(String(b[0])),sum=(rows,i)=>M(rows.reduce((s,r)=>s+N(r[i]),0)),who=o=>String(o.customer||'').trim()||'Belirtilmemiş';
+ undated(type==='ozet'||type==='satis'?d.allDelivered:[],date,'teslim edilmiş sipariş');
+
+ if(type==='ozet'){
+  const cash=cashIn(d.orders,range);
+  if(!d.costComplete)notes.push(d.incomplete+' siparişin maliyeti eksik; kâr hesaplanamadı.');
+  else if(d.netProfit===null)notes.push('Tarihsiz fire veya hediye kaydı var; net kâr hesaplanamadı.');
+  if(cash.undated>0)notes.push(money(cash.undated)+' tutarındaki eski ödemenin tarihi yok; sipariş tarihi esas alındı.');
+  add('Gelir ve gider',[['Kalem'],['Tutar','money']],[['Ciro',d.revenue],['Ürün maliyeti',-d.productCost],['Ambalaj',-d.packagingCost],['Satış kargosu',-d.shippingCost],['Brüt kâr',d.grossProfit],['İşletme giderleri',-d.expenseTotal],['Fire, hediye, numune',-d.wasteCost]].map(r=>[r[0],r[1]===null?null:r[1]+0]),['Net kâr',d.netProfit]);
+  add('Ürünlere göre satış',[['Ürün'],['Miktar','qty'],['Birim'],['Ciro','money']],Object.values(d.productMap).sort((a,b)=>b.revenue-a.revenue).flatMap(p=>{const units=Object.entries(p.quantityByUnit);return units.map(([unit,qty],i)=>[p.product,qty,unit,i===0?p.revenue:null]);}),['Toplam',null,'',d.revenue]);
+  const months=new Map();d.selected.forEach(o=>{const key=date(o).slice(0,7)||'',row=months.get(key)||[key?monthLabel(key):'Tarihsiz',[],0];row[1].push(o);row[2]+=N(o.saleTotal);months.set(key,row);});
+  add('Aylara göre satış',[['Ay'],['Sipariş','int'],['Ciro','money']],[...months.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([,r])=>[r[0],orderCount(r[1]),M(r[2])]),['Toplam',orderCount(d.selected),d.revenue]);
+  return done([['Ciro',d.revenue,'money'],['Net kâr',d.netProfit,'money'],['Dönemde alınan ödemeler',cash.total,'money'],['Bu satışlardan açık alacak',d.receivable,'money']]);
+ }
+
+ if(type==='satis'){
+  const rows=[];
+  d.selected.slice().sort((a,b)=>date(a).localeCompare(date(b))).forEach(o=>{
+   const ls=lines(o),total=Math.round(N(o.saleTotal)*100),weights=ls.map(l=>Math.max(0,N(l.qty)*N(l.unitPrice))),all=weights.reduce((s,x)=>s+x,0);let left=total;
+   // Satır tutarları sipariş toplamına kuruşu kuruşuna eşittir; yuvarlama farkı son satırda kalır.
+   ls.forEach((l,i)=>{const share=i===ls.length-1?left:Math.round(total*(all>0?weights[i]/all:1/ls.length));left-=share;const name=l.product||o.product||'Ürün';
+    rows.push([date(o),who(o),name,l.pkg||'',N(l.qty),String(l.saleUnitSnapshot||l.qtyUnit||o.qtyUnit||(product(name)==='Zeytinyağı'?'L':'kg')),share/100]);});
+  });
+  add('Teslim edilen satışlar',[['Tarih','date'],['Müşteri'],['Ürün'],['Ambalaj'],['Miktar','qty'],['Birim'],['Tutar','money']],rows,['Toplam','','','',null,'',d.revenue]);
+  const waiting=d.pending.filter(o=>inRange(date(o),range));
+  if(waiting.length)notes.push('Teslim bekleyen '+orderCount(waiting)+' sipariş ('+money(waiting.reduce((s,o)=>s+N(o.saleTotal),0))+') satış sayılmadığı için listede yok.');
+  return done([['Sipariş',orderCount(d.selected),'int'],['Ciro',d.revenue,'money'],['Bu satışlardan tahsil edilen',d.collected,'money'],['Açık alacak',d.receivable,'money']]);
+ }
+
+ if(type==='tahsilat'){
+  const cash=cashIn(d.orders,range),paidRows=[],openRows=[],people=new Map();
+  d.orders.forEach(o=>paymentRows(o).forEach(p=>{const has=DATE_RE.test(String(p.date||'').slice(0,10)),key=has?String(p.date).slice(0,10):date(o);if(inRange(key,range))paidRows.push([key,who(o),[has?'':'Tarihsiz; sipariş günü yazıldı',delivered(o)?'':'Ön ödeme',has?p.note||'':''].filter(Boolean).join(' · '),N(p.amount)]);}));
+  add('Alınan ödemeler',[['Tarih','date'],['Müşteri'],['Açıklama'],['Tutar','money']],paidRows.sort(byDate),['Toplam','','',cash.total]);
+  const now=compute(state,{range:null,skipAudit:true});
+  now.allDelivered.forEach(o=>{const left=M(N(o.saleTotal)-paid(o));if(!(left>0))return;const day=String(o.deliveryDate||date(o)).slice(0,10),due=o.paymentTerm==='Vadeli'?String(o.dueDate||'').slice(0,10):'',key=customerId(who(o)),p=people.get(key)||[who(o),0,0,0];
+   const age=DATE_RE.test(day)?Math.max(0,dayNo(todayKey)-dayNo(day)):null;p[1]++;p[2]=Math.max(p[2],N(age));p[3]=M(p[3]+left);people.set(key,p);openRows.push([who(o),date(o),due,age,N(o.saleTotal),M(paid(o)),left]);});
+  add('Müşterilere göre açık alacak (bugünkü durum)',[['Müşteri'],['Açık sipariş','int'],['En eski (gün)','int'],['Kalan','money']],[...people.values()].sort((a,b)=>b[3]-a[3]),['Toplam',openRows.length,null,now.receivable]);
+  add('Açık siparişler (bugünkü durum)',[['Müşteri'],['Sipariş','date'],['Vade','date'],['Gün','int'],['Tutar','money'],['Ödenen','money'],['Kalan','money']],openRows.sort((a,b)=>N(b[3])-N(a[3])),['Toplam','','',null,sum(openRows,4),sum(openRows,5),now.receivable]);
+  const late=M(openRows.filter(r=>r[2]&&r[2]<todayKey).reduce((s,r)=>s+r[6],0));
+  return done([['Dönemde alınan ödemeler',cash.total,'money'],['Bugünkü açık alacak',now.receivable,'money'],['Vadesi geçen',late,'money'],['Borçlu müşteri',people.size,'int']]);
+ }
+
+ if(type==='stok'){
+  const lots=d.stock.filter(s=>s.qty>0.0005),names=new Map(),exits=[];
+  d.stock.forEach(s=>names.set(String(s.id),[s.name||s.batchCode||s.category,s.unit||'kg']));
+  [...d.orders,...d.consignments,...A(state.wasteLogs)].forEach(x=>A(x&&x.stockMovements).forEach(m=>{const id=String(m&&m.stockId||'');if(id&&!names.has(id))names.set(id,[m.name||m.category||'Silinmiş parti','kg']);}));
+  const records={orders:d.orders,consignments:d.consignments,wasteLogs:A(state.wasteLogs)};
+  if(typeof L.traceBatch==='function')names.forEach(([name,unit],id)=>L.traceBatch(records,id).filter(r=>inRange(r.date,range)).forEach(r=>exits.push([r.date,name,r.type,r.name,r.qty,unit])));
+  add('Eldeki ürün (bugünkü durum)',[['Parti'],['Ürün'],['Kalan','qty'],['Birim'],['Birim maliyet','money'],['Değer','money']],lots.map(s=>[s.name||s.batchCode||'',s.category||'',s.qty,s.unit||'kg',N(s.cost),s.value]).sort((a,b)=>a[1].localeCompare(b[1],'tr')||a[0].localeCompare(b[0],'tr')),['Toplam','',null,'',null,d.stockValue]);
+  add('Eldeki ambalaj (bugünkü durum)',[['Ambalaj'],['Adet','int'],['Birim maliyet','money'],['Değer','money']],Object.keys(d.pkgStock).filter(k=>N(d.pkgStock[k])!==0).sort((a,b)=>a.localeCompare(b,'tr')).map(k=>[k,N(d.pkgStock[k]),N(d.pkgCosts[k]),M(N(d.pkgStock[k])*N(d.pkgCosts[k]))]),['Toplam',null,null,d.packageValue]);
+  add('Partilerden çıkışlar',[['Tarih','date'],['Parti'],['Tür'],['Kime'],['Miktar','qty'],['Birim']],exits.sort(byDate));
+  return done([['Ürün stoku',d.stockValue,'money'],['Ambalaj stoku',d.packageValue,'money'],['Toplam stok değeri',M(d.stockValue+d.packageValue),'money'],['Stoktaki parti',lots.length,'int']]);
+ }
+
+ const buyDate=p=>String(p.procurementDate||p.date||'').slice(0,10),bought=d.procurements.filter(p=>inRange(buyDate(p),range)),packs=A(state.packagingPurchases).filter(p=>inRange(date(p),range));
+ undated(d.procurements,buyDate,'tedarik kaydı');undated(state.operatingExpenses,date,'gider kaydı');undated(state.wasteLogs,date,'fire veya hediye kaydı');
+ const buys=bought.map(p=>[buyDate(p),p.supplier||'Belirtilmemiş',p.product||'',N(p.qty),p.purchaseUnitSnapshot||p.qtyUnit||'kg',N(p.goodsCost),N(p.shipCost),N(p.pkgCost),M(N(p.goodsCost)+N(p.shipCost)+N(p.pkgCost))]).sort(byDate);
+ add('Üreticiden alımlar',[['Tarih','date'],['Üretici'],['Ürün'],['Miktar','qty'],['Birim'],['Ürün bedeli','money'],['Nakliye','money'],['Ambalaj','money'],['Toplam','money']],buys,['Toplam','','',null,'',sum(buys,5),sum(buys,6),sum(buys,7),sum(buys,8)]);
+ const debts=d.procurements.map(p=>[p.supplier||'Belirtilmemiş',buyDate(p),p.product||'',N(p.goodsCost),M(N(p.supplierPaidAmount)+appliedAdvance(p)),Object.prototype.hasOwnProperty.call(p,'supplierPaidAmount')?M(Math.max(0,N(p.goodsCost)-N(p.supplierPaidAmount)-appliedAdvance(p))):0]).filter(r=>r[5]>0).sort((a,b)=>b[5]-a[5]);
+ add('Üreticilere borç (bugünkü durum)',[['Üretici'],['Alım','date'],['Ürün'],['Ürün bedeli','money'],['Ödenen','money'],['Kalan','money']],debts,['Toplam','','',sum(debts,3),sum(debts,4),d.supplierDebt]);
+ if(d.legacyUnallocatedBalance>0)notes.push('Eski tedarik kayıtlarında '+money(d.legacyUnallocatedBalance)+' ayrıştırılmamış bakiye var; borca eklenmedi.');
+ if(d.supplierAdvanceTotal>0)notes.push('Üreticilerde '+money(d.supplierAdvanceTotal)+' kullanılmamış avans var.');
+ const packRows=packs.map(p=>[date(p),p.name||'',N(p.qty),N(p.unitPrice),M(N(p.total)||N(p.qty)*N(p.unitPrice))]).sort(byDate),costs=d.expenses.map(x=>[date(x),x.name||'',x.note||'',N(x.amount)]).sort(byDate);
+ add('Ambalaj alımları',[['Tarih','date'],['Ambalaj'],['Adet','int'],['Birim fiyat','money'],['Tutar','money']],packRows,['Toplam','',null,null,sum(packRows,4)]);
+ add('İşletme giderleri',[['Tarih','date'],['Gider'],['Not'],['Tutar','money']],costs,['Toplam','','',d.expenseTotal]);
+ add('Fire, hediye, numune',[['Tarih','date'],['Tür'],['Ürün'],['Maliyet','money']],d.waste.map(w=>[date(w),w.type||'',w.product||w.package||'',N(w.costImpact)]).sort(byDate),['Toplam','','',d.wasteCost]);
+ return done([['Üreticiden alım',sum(buys,8),'money'],['Ambalaj alımı',sum(packRows,4),'money'],['İşletme gideri',d.expenseTotal,'money'],['Bugünkü üretici borcu',d.supplierDebt,'money']]);
+}
+
+return Object.freeze({compute,report,reportTypes:REPORT_TYPES,answer,audit,filterPeriod,aggregateTrend,resolveIntent,explain,questionGroups,priorities,pricing,comparison,stockByProduct,periodRange,version:'3.0.0'});
 });

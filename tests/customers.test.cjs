@@ -4,6 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Logic = require('../app-logic.js');
+globalThis.HasatLogic = Logic; // Uygulamadaki gibi: analiz motoru ödeme geçmişini buradan okur.
 
 // Uygulama düzeneği runtime-smoke testindekiyle aynıdır; testleri iki kez çalıştırmamak için yalnız düzenek alınır.
 const smoke = fs.readFileSync(path.join(__dirname, 'runtime-smoke.test.cjs'), 'utf8');
@@ -189,4 +190,76 @@ test('onay penceresi: kapatmak taslağı korur, iptal etmek önceki kaydı aynen
   assert.deepEqual(h.getState(), before);
   assert.match(h.el('kpiCollected').textContent, /3\.500,00/);
   assert.match(h.el('toast').textContent, /iptal edildi/);
+});
+
+const reportSeed = () => seed({
+  stock: [{ id: 'b1', name: 'ZY01', category: 'Zeytinyağı', qty: 50, unit: 'kg', cost: 200 }], pkgStock: { '5L Teneke': 4 }, pkgCosts: { '5L Teneke': 100 },
+  procurements: [{ id: 't1', supplier: 'Üretici A', product: 'Zeytinyağı', qty: 60, goodsCost: 12000, shipCost: 300, pkgCost: 0, supplierPaidAmount: 9000, procurementDate: '2026-11-20', stockBatchId: 'b1', stockQtyAdded: 60 }],
+  operatingExpenses: [{ id: 'g1', date: '2026-12-10', name: 'Elektrik', amount: 250.5 }, { id: 'g2', date: '2026-11-10', name: 'Telefon', amount: 100 }],
+  orders: [
+    order('o1', 'Ayşe Yılmaz', 10, 400, { payment: 'Kısmen Ödendi', collectedAmount: 1500, payments: [{ id: 'p1', date: '2026-12-05', amount: 1500 }], pkgCost: 200, stockMovements: [{ stockId: 'b1', name: 'ZY01', category: 'Zeytinyağı', qty: 9.1, cost: 200 }] }),
+    order('o2', 'Ege Şarküteri', 5, 400, { orderDate: '2026-11-25', deliveryDate: '2026-11-25', payment: 'Ödendi', collectedAmount: 2000, payments: [{ id: 'p2', date: '2026-12-02', amount: 2000 }] }),
+    // İndirimli, iki ürünlü sipariş: satırlar toplamı 1.000,01 TL'ye kuruşu kuruşuna bölünmeli.
+    order('o3', '=Formül', 1, 1, { saleTotal: 1000.01, lines: [line(1, 100), line(1, 100), line(1, 100)] }),
+    order('o4', 'Ege Şarküteri', 5, 400, { delivery: 'Teslim Edilmedi', awaitingDelivery: true, stockDeducted: false })
+  ]
+});
+
+test('raporlar: satır toplamları Analiz Merkezi ile aynıdır, tarih aralığı ve bekleyen sipariş doğru işlenir', () => {
+  const Analytics = require('../analytics-engine.js'), state = createHarness(reportSeed(), NOW).getState();
+  const get = (type, from, to) => Analytics.report(state, { type, from, to, today: NOW });
+  const sum = (section, column) => Math.round(section.rows.reduce((total, row) => total + (row[column] || 0), 0) * 100) / 100;
+  for (const [from, to] of [['', ''], ['2026-12-01', '2026-12-31'], ['2026-11-01', '2026-11-30']]) {
+    const d = Analytics.compute(state, { range: from ? { start: from, end: to } : null });
+    const [sales] = get('satis', from, to).sections;
+    assert.equal(sum(sales, 6), d.revenue);
+    assert.equal(sum(get('ozet', from, to).sections[1], 3), d.revenue);
+    for (const [type] of Analytics.reportTypes) for (const s of get(type, from, to).sections) {
+      for (const row of [...s.rows, ...(s.total ? [s.total] : [])]) assert.equal(row.length, s.columns.length, type + ' / ' + s.heading);
+      s.columns.forEach((c, i) => { if (c.kind === 'money' && s.total && s.total[i] !== null && !/Gelir/.test(s.heading)) assert.equal(sum(s, i), s.total[i], type + ' / ' + s.heading + ' / ' + c.label); });
+    }
+  }
+  const december = get('satis', '2026-12-01', '2026-12-31');
+  assert.equal(december.period, '01.12.2026 – 31.12.2026');
+  assert.deepEqual(december.sections[0].rows.filter(r => r[1] === '=Formül').map(r => r[6]), [333.34, 333.34, 333.33]);
+  assert.match(december.notes.join(' '), /Teslim bekleyen 1 sipariş/);
+  const cash = get('tahsilat', '2026-12-01', '2026-12-31');
+  assert.equal(cash.totals[0][1], 3500);
+  assert.equal(cash.totals[1][1], 3500.01, 'açık alacak seçilen aralıktan bağımsız, bugünkü durumdur');
+  const supply = get('tedarik', '2026-12-01', '2026-12-31');
+  assert.equal(supply.sections[0].rows.length, 0);
+  assert.equal(supply.totals.find(x => /borcu/.test(x[0]))[1], 3000);
+  assert.equal(supply.totals.find(x => /gideri/.test(x[0]))[1], 250.5);
+  assert.deepEqual(get('stok').sections[2].rows, [['2026-12-01', 'ZY01', 'Satış', 'Ayşe Yılmaz', 9.1, 'kg']]);
+  assert.equal(get('ozet').totals[1][1], null, 'maliyeti eksik sipariş varken net kâr uydurulmaz');
+});
+
+test('rapor ekranı, PDF ve Excel aynı rakamı verir; telefon, adres ve formül sızmaz', async () => {
+  const h = createHarness(reportSeed(), NOW);
+  h.setAnalyticsEngine(require('../analytics-engine.js'));
+  const fire = (id, type) => h.el(id).handlers[type]({ target: h.el(id), preventDefault() {} });
+  h.window.setAnalysisView?.('rapor');
+  for (const [type] of require('../analytics-engine.js').reportTypes) {
+    h.el('reportType').value = type; h.el('reportFrom').value = '2026-12-01'; h.el('reportTo').value = '2026-12-31';
+    h.setPromptResponses(['Örnek Çiftlik', '']);
+    fire('reportPrintBtn', 'click');
+    const sheet = h.el('printSheet').innerHTML;
+    assert.match(sheet, /Dönem: 01\.12\.2026 – 31\.12\.2026/);
+    assert.doesNotMatch(sheet, /532|Örnek Sokak|Sayın|undefined|NaN/);
+    fire('reportCsvBtn', 'click');
+    const csv = await h.getCreatedBlobs().at(-1).text();
+    assert.doesNotMatch(csv, /532|Örnek Sokak|undefined|NaN/);
+    if (type === 'satis') {
+      assert.match(sheet, /₺5\.000,01/);
+      assert.match(csv, /"Toplam";"";"";"";"";"";"5000,01"/);
+      assert.match(csv, /"'=Formül"/);
+    }
+  }
+  const files = h.getCreatedBlobs().length;
+  h.el('reportFrom').value = '2027-01-01';
+  fire('reportCsvBtn', 'click');
+  assert.equal(h.getCreatedBlobs().length, files);
+  assert.match(h.el('toast').textContent, /bitişten sonra/);
+  fire('reportLastMonth', 'click');
+  assert.deepEqual([h.el('reportFrom').value, h.el('reportTo').value], ['2026-11-01', '2026-11-30']);
 });

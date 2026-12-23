@@ -1458,21 +1458,28 @@
   </div>
 
   <div data-analysis-view="rapor" class="an-stack av-off">
-    <div class="an-grid">
-      <div class="card an-card">
-        <div class="an-head"><div><h3>Yönetici raporu</h3><p>Seçilen dönemin kısa özeti</p></div><button id="copyExecReportBtn" type="button" class="an-button">Raporu kopyala</button></div>
-        <div id="execReportGrid" class="an-lines"></div>
+    <div class="card an-card">
+      <div class="an-head"><div><h3>Raporlar</h3><p id="reportPeriod"></p></div><div class="an-controls"><button id="reportPrintBtn" type="button" class="an-button">Yazdır / PDF</button><button id="reportCsvBtn" type="button" class="an-button is-quiet">Excel’e aktar</button><button id="reportCopyBtn" type="button" class="an-button is-quiet">Özeti kopyala</button></div></div>
+      <div class="rp-filters">
+        <label for="reportType">Rapor<select id="reportType"><option value="ozet">Dönem özeti</option><option value="satis">Satış dökümü</option><option value="tahsilat">Tahsilat ve alacak</option><option value="stok">Stok ve parti</option><option value="tedarik">Tedarik ve gider</option></select></label>
+        <label for="reportFrom">Başlangıç<input id="reportFrom" type="date" /></label>
+        <label for="reportTo">Bitiş<input id="reportTo" type="date" /></label>
+        <button id="reportLastMonth" type="button" class="an-button is-quiet">Geçen ay</button>
       </div>
+      <p class="an-note">Üstteki dönem seçimi tarihleri doldurur. Farklı bir aralık için tarihleri değiştirin; boş bırakırsanız bütün kayıtlar gelir.</p>
+      <div id="reportBody" class="rp-body"></div>
+    </div>
+    <div class="an-grid">
       <div class="card an-card">
         <div class="an-head"><div><h3>Kayıt kontrolü</h3><p id="analyticsHealthText"></p></div><span id="analyticsAuditBadge" class="an-badge">0 bulgu</span></div>
         <div id="analyticsHealthBanner" class="an-health"><strong id="analyticsHealthTitle">Kontroller hazırlanıyor</strong><span id="analyticsHealthCounts"></span></div>
         <div id="analyticsAuditRows"></div>
       </div>
-    </div>
     <div class="card an-card">
       <div class="an-head"><div><h3>Yapay zekâ için veri dosyası</h3><p>Kayıtlarınızı tek dosyada toplar. Dosyayı ChatGPT gibi bir sohbete yükleyip ayrıntılı analiz isteyebilirsiniz.</p></div><button id="downloadAiSourceReportBtn" type="button" class="an-button">Dosyayı indir</button></div>
       <p class="an-note">Dosyada müşteri ve tedarikçi adları bulunur, telefon ve adres bulunmaz. Yalnızca güvendiğiniz yerlerle paylaşın. Uygulama bu dosyayı kendiliğinden hiçbir yere göndermez.</p>
       <p id="aiReportGeneratedAt" class="an-note"></p>
+    </div>
     </div>
   </div>
 </section>
@@ -2271,18 +2278,56 @@
       document.getElementById('analyticsHealthCounts').innerHTML=[['high','kritik'],['medium','uyarı']].filter(x=>a.counts[x[0]]).map(x=>'<button type="button" data-analytics-audit-severity="'+x[0]+'">'+a.counts[x[0]]+' '+x[1]+'</button>').join('');
       document.getElementById('analyticsAuditBadge').textContent=a.issues.length+' bulgu';
       document.getElementById('analyticsAuditRows').innerHTML=(a.issues.length?'<ul class="an-todo">'+a.issues.slice(0,6).map((x,i)=>'<li><button type="button" data-analytics-audit-index="'+i+'"><span><small class="'+(x.severity==='high'?'is-high':'is-medium')+'">'+(x.severity==='high'?'Kritik':'Uyarı')+'</small><strong>'+escapeHtml(x.message)+'</strong></span><span class="an-go" aria-hidden="true">›</span></button></li>').join('')+'</ul>':'')+(a.issues.length>6?'<button type="button" class="an-link" data-analytics-audit-all>Tüm '+a.issues.length+' bulguyu gör</button>':'');
-      renderExecutiveReport();renderAiSourceReport();
+      renderReport();renderAiSourceReport();
     }
-    function renderExecutiveReport(){
-      const grid=document.getElementById('execReportGrid');if(!grid||!window.HasatAnalytics||analysisView!=='rapor')return;
-      const d=window.HasatAnalytics.compute(state,{period:analysisPeriod(),skipAudit:true}),label=document.querySelector('#analysisPeriod option:checked')?.textContent||'Tüm zamanlar',jobs=window.HasatAnalytics.priorities(state).slice(0,3);
-      const rows=[['Dönem',label],['Ciro',fmtTRY(d.revenue)],['Brüt kâr',d.grossProfit===null?'Maliyet eksik':fmtTRY(d.grossProfit)+(d.grossMargin!==null?' ('+fmtPct(d.grossMargin,1)+')':'')],['Net kâr',d.netProfit===null?'Hesaplanamadı':fmtTRY(d.netProfit)],['Tahsilat oranı',d.revenue>0?fmtPct(d.collectionRate,1):'—'],['Açık alacak',fmtTRY(d.receivable)],['Tedarikçi borcu',fmtTRY(d.supplierDebt)],['Stok değeri (ürün + ambalaj)',fmtTRY(d.stockValue+d.packageValue)],...jobs.map((x,i)=>['Öncelik '+(i+1),x.title])];
-      grid.innerHTML=rows.map(r=>'<div class="an-line"><span>'+escapeHtml(r[0])+'</span><strong>'+escapeHtml(r[1])+'</strong></div>').join('');
+    // Raporlar: satırlar HasatAnalytics.report'tan gelir; ekran, PDF ve Excel aynı veriyi gösterir.
+    const REPORT_SCREEN_ROWS=40;
+    const reportCell=(value,kind)=>value===null||value===undefined||value===''?(kind==='text'?'':'—'):kind==='money'?fmtTRY(value):kind==='qty'?fmtNum(value,3):kind==='int'?fmtNum(value,0):kind==='date'?fmtDate(value):String(value);
+    const reportNumeric=kind=>['money','qty','int'].includes(kind);
+    function currentReport(){
+      const value=id=>document.getElementById(id)?.value||'',from=value('reportFrom'),to=value('reportTo');
+      if(!window.HasatAnalytics||(from&&to&&from>to))return null;
+      return window.HasatAnalytics.report(state,{type:value('reportType')||'ozet',from,to});
     }
-    document.getElementById('copyExecReportBtn').addEventListener('click',()=>{
-      const text=Array.from(document.querySelectorAll('#execReportGrid .an-line')).map(row=>row.children[0].textContent+': '+row.children[1].textContent).join('\n');
-      copyText('HasatDefter yönetici raporu\n'+text,'Yönetici raporu kopyalandı.');
-    });
+    function reportTables(report,limit){
+      const row=(cells,columns,tag)=>'<tr>'+cells.map((c,i)=>'<'+tag+(reportNumeric(columns[i].kind)?' class="is-num"':'')+'>'+escapeHtml(reportCell(c,columns[i].kind))+'</'+tag+'>').join('')+'</tr>';
+      return report.sections.map(s=>'<section class="rp-section"><h4>'+escapeHtml(s.heading)+'</h4>'+(!s.rows.length?'<p class="an-none">Kayıt yok.</p>':
+        '<div class="overflow-x-auto"><table class="rp-table"><thead><tr>'+s.columns.map(c=>'<th'+(reportNumeric(c.kind)?' class="is-num"':'')+'>'+escapeHtml(c.label)+'</th>').join('')+'</tr></thead><tbody>'+s.rows.slice(0,limit).map(r=>row(r,s.columns,'td')).join('')+
+        (s.total?row(s.total.map((c,i)=>c===null?'':c),s.columns.map((c,i)=>!s.total[i]&&s.total[i]!==0&&i<s.total.length-1?{kind:'text'}:c),'td').replace('<tr>','<tr class="rp-total">'):'')+'</tbody></table></div>'+
+        (s.rows.length>limit?'<p class="an-note">İlk '+limit+' satır gösteriliyor. '+fmtNum(s.rows.length,0)+' satırın tamamı PDF ve Excel’de yer alır.</p>':''))+'</section>').join('');
+    }
+    const reportTotals=report=>report.totals.map(([label,value,kind])=>[label,value===null?'Hesaplanamadı':reportCell(value,kind)]);
+    function renderReport(){
+      const host=document.getElementById('reportBody');if(!host||analysisView!=='rapor')return;
+      const report=currentReport();
+      document.getElementById('reportPeriod').textContent=report?report.period:'';
+      if(!report){host.innerHTML='<p class="an-note is-warn">Başlangıç tarihi bitişten sonra olamaz.</p>';return;}
+      host.innerHTML='<div class="rp-totals">'+reportTotals(report).map(([label,value])=>'<div><span>'+escapeHtml(label)+'</span><strong>'+escapeHtml(value)+'</strong></div>').join('')+'</div>'+
+        report.notes.map(n=>'<p class="an-note is-warn">'+escapeHtml(n)+'</p>').join('')+reportTables(report,REPORT_SCREEN_ROWS);
+    }
+    function reportForOutput(){
+      if(printBlocked())return null;
+      const report=currentReport();if(!report)showToast('Başlangıç tarihi bitişten sonra olamaz.');
+      return report;
+    }
+    function setReportRange(range){
+      document.getElementById('reportFrom').value=range?range.start:'';document.getElementById('reportTo').value=range?range.end:'';
+      renderReport();
+    }
+    function bindReportControls(){
+      ['reportType','reportFrom','reportTo'].forEach(id=>document.getElementById(id).addEventListener('change',renderReport));
+      document.getElementById('reportLastMonth').addEventListener('click',()=>{const now=new Date(),key=HasatLogic.toLocalDateKey;setReportRange({start:key(new Date(now.getFullYear(),now.getMonth()-1,1)),end:key(new Date(now.getFullYear(),now.getMonth(),0))});});
+      document.getElementById('reportPrintBtn').addEventListener('click',()=>{const report=reportForOutput();if(report)printDocument(report.title,'',()=>'<div class="print-report">'+printTotals(reportTotals(report))+report.notes.map(n=>'<p>'+escapeHtml(n)+'</p>').join('')+reportTables(report,Infinity)+'</div>',[],'Dönem: '+report.period);});
+      document.getElementById('reportCsvBtn').addEventListener('click',()=>{
+        const report=reportForOutput();if(!report)return;
+        const decimal=(v,digits)=>String(Number((Number(v)||0).toFixed(digits))).replace('.',','),cell=(v,kind)=>v===null||v===undefined||v===''?'':reportNumeric(kind)?decimal(v,kind==='money'?2:3):kind==='date'?fmtDate(v):v;
+        const rows=[['HasatDefter · '+report.title],['Dönem',report.period],...report.totals.map(([label,v,kind])=>[label,v===null?'Hesaplanamadı':cell(v,kind)]),...report.notes.map(n=>['Not',n])];
+        report.sections.forEach(s=>rows.push([],[s.heading],s.columns.map(c=>c.label),...[...s.rows,...(s.total?[s.total]:[])].map(r=>r.map((v,i)=>cell(v,s.columns[i].kind)))));
+        downloadCsv('hasatdefter-'+report.type+'-raporu-'+HasatLogic.toLocalDateKey(new Date())+'.csv',rows);
+        showToast('Rapor Excel dosyası olarak indirildi.');
+      });
+      document.getElementById('reportCopyBtn').addEventListener('click',()=>{const report=reportForOutput();if(report)copyText(['HasatDefter · '+report.title,'Dönem: '+report.period,...reportTotals(report).map(x=>x.join(': ')),...report.notes].join('\n'),'Rapor özeti kopyalandı.');});
+    }
 
     const ANALYTICS_FAVORITES=['Şu anda işletmemde en acil çözmem gereken üç konu nedir?','Geçen aya göre satış cirom ne kadar değişti?','Ürün bazında brüt kârım ne kadar?','Hangi müşterilerin ödenmemiş borcu var?','Stoklarım mevcut satış hızımla kaç gün yeter?'];
     const questionButton=(q,cls)=>'<button type="button" data-analysis-question="'+escapeHtml(q)+'" class="'+cls+'" aria-expanded="false">'+escapeHtml(q)+'</button>';
@@ -2397,7 +2442,7 @@
       renderWasteAndCrm();
       renderRemindersUI();
       renderWeeklyClosing();
-      renderExecutiveReport();
+      renderReport();
       renderAiAdvisor();
       renderAiSourceReport();
       renderConsignments();
@@ -3327,7 +3372,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.2.0',
+        appVersion: '5.3.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -3348,20 +3393,23 @@
       const header = ['Ürün', 'Kategori', 'Miktar', 'Birim', 'Birim Maliyet (₺)', 'Toplam Değer (₺)'];
       const decimal = value => String(Number((Number(value) || 0).toFixed(4))).replace('.', ',');
       const rows = state.stock.map(s => [s.name, s.category, decimal(s.qty), s.unit || 'kg', decimal(s.cost), decimal((s.qty * s.cost).toFixed(2))]);
+      downloadCsv(`hasatdefter-stok-${HasatLogic.toLocalDateKey(new Date())}.csv`, [header, ...rows]);
+      showToast('CSV stok raporu indirildi.');
+    }
+    function downloadCsv(filename, rows) {
       // Türkçe Excel noktalı virgül ve ondalık virgül bekler; formül gibi başlayan metinler etkisizleştirilir.
       const cell = value => {
         const text = String(value);
         return `"${(/^[=+\-@\t\r]/.test(text) && !/^-?[\d,]+$/.test(text) ? "'" + text : text).replace(/"/g, '""')}"`;
       };
-      const csv = [header, ...rows].map(row => row.map(cell).join(';')).join('\r\n');
+      const csv = rows.map(row => row.map(cell).join(';')).join('\r\n');
       const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `hasatdefter-stok-${HasatLogic.toLocalDateKey(new Date())}.csv`;
+      a.download = filename;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      showToast('CSV stok raporu indirildi.');
     }
 
     // Event bindings
@@ -3565,7 +3613,7 @@
           renderWeeklyClosing();
           renderProcurements();
           renderWasteAndCrm();
-          renderExecutiveReport();
+          renderReport();
           renderAiAdvisor();
        renderAiSourceReport();
           renderConsignments();
@@ -5627,7 +5675,7 @@
     /* ---------- Yazdırma / PDF: sipariş özeti, fiyat teklifi, hesap özeti ---------- */
     const DOCUMENT_HEADER_KEY = 'hasatdefter_document_header';
     // Belge başlığı cihazda saklanır; iş kaydına karışmaz. Müşterinin telefonu ve adresi belgeye yazılmaz.
-    function printDocument(title, customer, build, extraFields = []) {
+    function printDocument(title, customer, build, extraFields = [], subtitle = '') {
       let header = {};
       try { header = JSON.parse(localStorage.getItem(DOCUMENT_HEADER_KEY) || '{}') || {}; } catch (_) {}
       const fields = [{ key: 'name', label: 'İşletme / satıcı adı', value: header.name || '' }, { key: 'contact', required: false, label: 'İletişim bilginiz (isteğe bağlı)', value: header.contact || '' }, ...extraFields];
@@ -5638,9 +5686,9 @@
         try { localStorage.setItem(DOCUMENT_HEADER_KEY, JSON.stringify({ name: values.name, contact: values.contact })); } catch (_) {}
         const today = fmtDate(HasatLogic.toLocalDateKey(new Date()));
         document.getElementById('printSheet').innerHTML = '<div class="print-head"><div><strong>' + escapeHtml(values.name) + '</strong>' + (values.contact ? '<span>' + escapeHtml(values.contact) + '</span>' : '') + '</div><div><h1>' + escapeHtml(title) + '</h1><span>' + escapeHtml(today) + '</span></div></div>' +
-          '<p>Sayın <strong>' + escapeHtml(customer || 'müşterimiz') + '</strong></p>' + build(values) + '<p class="print-note">Bu belge bilgilendirme amaçlıdır, fatura yerine geçmez.</p>';
+          (subtitle ? '<p>' + escapeHtml(subtitle) + '</p>' : '<p>Sayın <strong>' + escapeHtml(customer || 'müşterimiz') + '</strong></p>') + build(values) + '<p class="print-note">Bu belge bilgilendirme amaçlıdır, fatura yerine geçmez.</p>';
         const pageTitle = document.title;
-        document.title = title + ' - ' + (customer || '') + ' - ' + today;
+        document.title = [title, customer, today].filter(Boolean).join(' - ');
         document.body.classList.add('is-printing');
         // Telefonda baskı önizlemesi geç hazırlanır; ekran, kullanıcı uygulamaya dönünce eski hâline alınır.
         window.addEventListener('pointerdown', () => { document.body.classList.remove('is-printing'); document.title = pageTitle; }, { once: true });
@@ -7518,7 +7566,7 @@
       renderOrders();
       renderProcurements();
       renderConsignments();
-      renderExecutiveReport();
+      renderReport();
       renderAiAdvisor();
       renderAiSourceReport();
       showToast('Satış dışı çıkış düzeltildi; stok, FIFO maliyeti ve analizler güncellendi.');
@@ -7837,8 +7885,10 @@
     document.getElementById('analysisPeriod').addEventListener('change',()=>{
       document.getElementById('analyticsTrendGranularity').value={'7d':'day','30d':'day',month:'day','90d':'week'}[analysisPeriod()]||'month';
       document.getElementById('analysisAnswer').classList.add('hidden');
+      setReportRange(window.HasatAnalytics.periodRange(analysisPeriod()));
       renderAnalyticsCenter();
     });
+    bindReportControls();
     document.getElementById('analyticsTrendGranularity').addEventListener('change',renderAnalyticsCenter);
     document.getElementById('analysisQuestionSearch').addEventListener('input',renderAnalysisQuestions);
     document.getElementById('aiTargetMargin').addEventListener('input', renderAiAdvisor);
@@ -8532,7 +8582,7 @@
       renderWasteAndCrm();
       renderRemindersUI();
       renderWeeklyClosing();
-      renderExecutiveReport();
+      renderReport();
       renderAiAdvisor();
       renderConsignments();
       syncOrderPackagingUI();

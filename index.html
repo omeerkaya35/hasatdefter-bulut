@@ -1090,6 +1090,7 @@
             <tbody id="orderTableBody" class="divide-y divide-[#efede7]"></tbody>
           </table>
         </div>
+        <div id="orderMore" class="order-more hidden"><span id="orderMoreText" role="status"></span><button id="orderMoreBtn" type="button" class="row-cta"></button></div>
         <details id="orderReturns" class="fold hidden"><summary>Ürün iadeleri <span id="orderReturnsCount"></span></summary><ul id="orderReturnsList" class="fold-body return-list"></ul></details>
       </div>
 
@@ -3372,7 +3373,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.3.0',
+        appVersion: '5.3.1',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -4746,13 +4747,23 @@
         return commitOrderChange(previousState, 'Tahsilat kaydedildi: ' + fmtTRY(amount));
       });
     }
+    // Yalnız ekrana çizilen satır sınırlanır; arama, sıralama ve toplamlar tüm kayıtları kullanır.
+    const ORDER_PAGE_SIZE = 50;
+    let orderPage = { view: '', limit: ORDER_PAGE_SIZE };
     function renderOrders() {
       const tbody = document.getElementById('orderTableBody');
       if (!tbody) return;
       const periodSel = document.getElementById('orderPeriodFilter');
       if (periodSel) periodSel.value = state.orderPeriod || 'all';
       bindOrderViewControls();
-      const visibleOrders=getVisibleOrders();const count=document.getElementById('orderViewCount');const orderSections=groupOrderParts(visibleOrders);if(count)count.textContent=orderSections.length+' sipariş gösteriliyor.';
+      const visibleOrders=getVisibleOrders();const count=document.getElementById('orderViewCount');const orderSections=groupOrderParts(visibleOrders);
+      const view = JSON.stringify([state.orderPeriod || 'all', orderViewState]);
+      if (orderPage.view !== view) orderPage = { view, limit: ORDER_PAGE_SIZE };
+      const shownSections = orderSections.slice(0, orderPage.limit), hiddenCount = orderSections.length - shownSections.length;
+      if (count) count.textContent = hiddenCount ? orderSections.length + ' siparişin ilk ' + shownSections.length + ' tanesi gösteriliyor.' : orderSections.length + ' sipariş gösteriliyor.';
+      document.getElementById('orderMore').classList.toggle('hidden', !hiddenCount);
+      document.getElementById('orderMoreText').textContent = orderSections.length + ' siparişin ilk ' + shownSections.length + ' tanesi gösteriliyor.';
+      document.getElementById('orderMoreBtn').textContent = Math.min(ORDER_PAGE_SIZE, hiddenCount) + ' sipariş daha göster';
       const orderRow = o => {
         const customerRecord = (state.customers || []).find(c => String(c.name || '').trim().toLocaleLowerCase('tr-TR') === String(o.customer || '').trim().toLocaleLowerCase('tr-TR'));
         const customerNote = String(customerRecord && customerRecord.note || '').trim();
@@ -4839,10 +4850,12 @@
           </tr>
         `;
       };
-      tbody.innerHTML = orderSections.map(section => (section.parts ? orderGroupRow(section) : '') + section.rows.map(orderRow).join('')).join('') || '<tr><td colspan="9" class="py-4 text-sm text-[#60675e]">Bu dönemde sipariş yok.</td></tr>';
+      tbody.innerHTML = shownSections.map(section => (section.parts ? orderGroupRow(section) : '') + section.rows.map(orderRow).join('')).join('') || '<tr><td colspan="9" class="py-4 text-sm text-[#60675e]">Bu dönemde sipariş yok.</td></tr>';
       renderOrderReturns();
       renderAnalyticsSummary();
     }
+
+    document.getElementById('orderMoreBtn').addEventListener('click', () => { orderPage.limit += ORDER_PAGE_SIZE; renderOrders(); });
 
     const addReturnableContainerBtn = document.getElementById('addReturnableContainerBtn');
     if (addReturnableContainerBtn) addReturnableContainerBtn.addEventListener('click', addReturnableContainerAsset);

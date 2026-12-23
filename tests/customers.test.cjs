@@ -263,3 +263,31 @@ test('rapor ekranı, PDF ve Excel aynı rakamı verir; telefon, adres ve formül
   fire('reportLastMonth', 'click');
   assert.deepEqual([h.el('reportFrom').value, h.el('reportTo').value], ['2026-11-01', '2026-11-30']);
 });
+
+test('sipariş listesi 50’şer gösterilir; arama ve toplamlar gizli kayıtları da kapsar, parçalı sipariş bölünmez', () => {
+  const orders = Array.from({ length: 120 }, (_, i) => order('n' + i, i === 0 ? 'Gizli Müşteri' : 'Ege Şarküteri', 5, 400, {
+    orderDate: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10) }));
+  // En yeni 50. sipariş iki parçalıdır; ikisi de aynı sayfada kalmalı ve tek sipariş sayılmalı.
+  Object.assign(orders[70], { orderGroupId: 'g' });
+  orders.push({ ...orders[70], id: 'parca', delivery: 'Teslim Edilmedi', awaitingDelivery: true, stockDeducted: false, orderDate: '2026-01-02' });
+  const h = createHarness(seed({ orders }), NOW), ids = () => [...h.el('orderTableBody').innerHTML.matchAll(/data-del-order="([^"]+)"/g)].map(m => m[1]);
+  const hidden = () => h.el('orderMore').classList.contains('hidden'), more = () => h.el('orderMoreBtn').handlers.click();
+  assert.equal(ids().length, 51);
+  assert.ok(ids().includes('n70') && ids().includes('parca') && !ids().includes('n69'));
+  assert.equal(h.el('orderMoreText').textContent, '120 siparişin ilk 50 tanesi gösteriliyor.');
+  assert.match(h.el('kpiRevenue').textContent, /240\.000,00/, 'toplam gizli satırları da kapsar');
+  more();
+  assert.equal(h.el('orderMoreBtn').textContent, '20 sipariş daha göster');
+  // Kayıt değişince açılmış satırlar kapanmaz.
+  h.el('orderTableBody').handlers.change({ target: { value: '100', dataset: { orderCollected: 'n40' }, closest: () => null, matches: () => true } });
+  assert.equal(ids().length, 101);
+  more();
+  assert.equal(new Set(ids()).size, 121);
+  assert.equal(hidden(), true);
+  const search = h.el('orderSearchFilter');
+  search.value = 'gizli'; search.handlers.input({ target: search });
+  assert.deepEqual(ids(), ['n0']);
+  search.value = ''; search.handlers.input({ target: search });
+  assert.equal(ids().length, 51, 'süzgeç değişince liste baştan başlar');
+  assert.equal(hidden(), false);
+});

@@ -178,18 +178,22 @@ test('ürün düzenleme kimliği ve geçmişi korur; geçersiz tanım hiçbir ş
   assert.equal(h.el('productId').value, '');
 });
 
-test('onay penceresi: kapatmak taslağı korur, iptal etmek önceki kaydı aynen geri getirir', () => {
-  const h = createHarness(seed(), NOW, { autoConfirmSaves: false }), before = h.getState();
+test('kayıt tek adımda yazılır; "Geri al" önceki kaydı aynen geri getirir', () => {
+  const h = createHarness(seed(), NOW);
   const change = value => h.el('orderTableBody').handlers.change({ target: { value, dataset: { orderCollected: 'o3' }, closest: () => null, matches: () => true } });
+  change('0');
+  h.runTimers();
+  const before = h.getState();
   change('400');
-  assert.deepEqual(h.getState(), before, 'onaydan önce kayıt yazılmaz');
-  h.el('reviewPendingSaveBtn').handlers.click();
-  h.el('closePendingSaveReviewBtn').handlers.click();
-  assert.match(h.el('kpiCollected').textContent, /3\.900,00/, 'taslak ekranda kalır');
-  h.el('discardPendingSaveBtn').handlers.click();
+  assert.notDeepEqual(h.getState(), before, 'kayıt ek onay beklemeden yazılır');
+  assert.match(h.el('kpiCollected').textContent, /3\.900,00/);
+  h.runTimers();
+  h.el('undoSaveBtn').handlers.click();
   assert.deepEqual(h.getState(), before);
   assert.match(h.el('kpiCollected').textContent, /3\.500,00/);
-  assert.match(h.el('toast').textContent, /iptal edildi/);
+  assert.match(h.el('toast').textContent, /geri alındı/);
+  h.el('undoSaveBtn').handlers.click();
+  assert.deepEqual(h.getState(), before, 'geri alma bir kez çalışır');
 });
 
 const reportSeed = () => seed({

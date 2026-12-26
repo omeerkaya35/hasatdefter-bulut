@@ -16,7 +16,7 @@ const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
 function createHarness(seedState = {}, now = new Date(), options = {}) {
   const elements = new Map();
   const storage = new Map();
-  storage.set('hasatdefter_bulut_v1', JSON.stringify({ schemaVersion: 4, ...seedState }));
+  storage.set('hasatdefter_bulut_v1', options.raw ? seedState : JSON.stringify({ schemaVersion: 4, ...seedState }));
   const makeElement = (id) => ({
     id, value: '', textContent: '', innerHTML: '', className: '', checked: false,
     dataset: {}, files: [], style: {}, handlers: {}, attributes: {},
@@ -54,7 +54,7 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
     body: makeElement('body'), title: '',
     createElement(tag) { return makeElement(tag); }
   };
-  const loadHandlers = [];
+  const loadHandlers = [], storageHandlers = [], timers = [];
   const promptResponses = [], confirmMessages = [];
   const createdBlobs = [];
   class CapturedBlob extends Blob {
@@ -66,13 +66,17 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
   const window = {
     lucide: null,
     __hasatTestMode: true,
-    __hasatAutoConfirmSaves: options.autoConfirmSaves !== false,
-    addEventListener(type, callback) { if (type === 'load') loadHandlers.push(callback); }
+    addEventListener(type, callback) { if (type === 'load') loadHandlers.push(callback); if (type === 'storage') storageHandlers.push(callback); }
   };
   const localStorage = {
     getItem(key) { return storage.has(key) ? storage.get(key) : null; },
-    setItem(key, value) { storage.set(key, String(value)); },
-    removeItem(key) { storage.delete(key); }
+    setItem(key, value) {
+      if (localStorage.full) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' });
+      storage.set(key, String(value));
+    },
+    removeItem(key) { storage.delete(key); },
+    key(index) { return [...storage.keys()][index] ?? null; },
+    get length() { return storage.size; }
   };
   class MockFileReader {
     readAsText(file) {
@@ -89,7 +93,8 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
     prompt: () => promptResponses.length ? promptResponses.shift() : null, confirm: message => { confirmMessages.push(message); return options.confirm !== false; },
     navigator: {}, location: { protocol: 'http:' },
     tailwind: {}, HasatLogic, HasatProductCatalog, structuredClone,
-    setTimeout: () => 1, clearTimeout: () => {}, setInterval: () => 1,
+    // Yalnız "bu işlem bitince" işleri sıraya alınır; süreli olanlar testte çalışmaz.
+    setTimeout: (callback, delay) => { if (!delay) timers.push(callback); return 1; }, clearTimeout: () => {}, setInterval: () => 1,
     URL, Blob: CapturedBlob, Intl, Date: MockDate, Math, Number, String, Array, Object, Map, Set, JSON,
     parseFloat, parseInt, isNaN, Error
   };
@@ -101,7 +106,10 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
   return {
     elements,
     window,
-    confirmMessages,
+    confirmMessages, localStorage,
+    runTimers() { for (const callback of timers.splice(0)) callback(); },
+    writeFromOtherTab(value) { storage.set('hasatdefter_bulut_v1', JSON.stringify(value)); },
+    fireStorageEvent() { for (const callback of storageHandlers) callback({ key: 'hasatdefter_bulut_v1' }); },
     getState() { return JSON.parse(storage.get('hasatdefter_bulut_v1')); },
     getStorageItem(key) { return storage.get(key) || null; },
     getStorageKeys() { return [...storage.keys()]; },
@@ -859,7 +867,7 @@ test('smart analysis exact routes calculate period sales, supplier debt, packagi
     return answer.innerHTML;
   };
   assert.match(ask('Tedarikçi borçlarımın toplamı ne kadar?'), /₺1\.000/);
-  assert.match(ask('Ambalaj stoklarımın toplam mali değeri nedir?'), /₺41\.930/);
+  assert.match(ask('Ambalaj stoklarımın toplam mali değeri nedir?'), /₺400/);
   assert.match(ask('Satışlarımın ne kadarı tahsil edilmiş durumda?'), /%66,7/);
   assert.match(ask('Ürün bazında toplam satış cirom nedir?'), /<span>Zeytinyağı<\/span><strong>₺1\.000/);
 });
@@ -2430,58 +2438,105 @@ test('analysis catalog falls through to the verified analytics engine for suppor
 });
 
 
-test('user changes remain a draft until reviewed and explicitly confirmed',()=>{
- const harness=createHarness({
-  stock:[],orders:[],procurements:[],customers:[],minStockThreshold:4
- },new Date('2026-12-19T12:00:00Z'),{autoConfirmSaves:false});
- const field=harness.el('alertProductMin');
- field.value='9';
- field.handlers.change({target:field});
-
- assert.equal(harness.getState().minStockThreshold,4,'localStorage must retain the committed value before approval');
- assert.match(harness.el('pendingSaveSummary').textContent,/1 değişiklik kalemi/);
- harness.el('reviewPendingSaveBtn').handlers.click();
- assert.match(harness.el('pendingSaveDiff').innerHTML,/4 → 9/);
- assert.equal(harness.getState().minStockThreshold,4,'opening the review dialog must not commit a value');
- harness.el('confirmPendingSaveBtn').handlers.click();
- assert.equal(harness.getState().minStockThreshold,9,'the explicit final approval must commit the draft');
+test('değişiklik ek onay istemeden kaydedilir ve bildirimde geri alma sunulur', () => {
+  const harness = createHarness({ stock: [], orders: [], procurements: [], customers: [], minStockThreshold: 4 }, new Date('2026-12-19T12:00:00Z'));
+  const field = harness.el('alertProductMin');
+  field.value = '9';
+  field.handlers.change({ target: field });
+  assert.equal(harness.getState().minStockThreshold, 9);
+  harness.runTimers();
+  assert.equal(harness.el('undoSaveBtn').classList.contains('hidden'), false);
+  harness.el('undoSaveBtn').handlers.click();
+  assert.equal(harness.getState().minStockThreshold, 4);
+  assert.doesNotMatch(html, /pendingSave|Gözden geçir|Onay bekleyen/);
+});
+test('cihaz alanı doluysa değişiklik kaydedilmiş gibi görünmez ve önceki kayda dönülür', () => {
+  const harness = createHarness({ stock: [], orders: [], procurements: [], customers: [], minStockThreshold: 4 });
+  const before = harness.getState(), field = harness.el('alertProductMin');
+  harness.localStorage.full = true;
+  field.value = '9';
+  field.handlers.change({ target: field });
+  harness.runTimers();
+  assert.match(harness.el('toast').textContent, /kayıt alanı doldu; değişiklik kaydedilmedi/);
+  assert.equal(harness.el('undoSaveBtn').classList.contains('hidden'), true);
+  harness.localStorage.full = false;
+  field.value = '6';
+  field.handlers.change({ target: field });
+  assert.deepEqual(harness.getState(), { ...before, minStockThreshold: 6 });
+});
+test('başka sekmede yapılan kayıt ezilmez; bu sekme yeni kaydı alır', () => {
+  const harness = createHarness({ stock: [], orders: [], procurements: [], customers: [], minStockThreshold: 4 });
+  const other = harness.getState();
+  other.customers = [{ id: 'c1', name: 'Diğer sekme' }];
+  harness.writeFromOtherTab(other);
+  const field = harness.el('alertProductMin');
+  field.value = '9';
+  field.handlers.change({ target: field });
+  assert.match(harness.el('toast').textContent, /başka bir sekmede değişti; işleminiz kaydedilmedi/);
+  harness.runTimers();
+  assert.equal(harness.getState().customers[0].name, 'Diğer sekme');
+  assert.equal(harness.getState().minStockThreshold, 4);
+  field.handlers.change({ target: { ...field, value: '7' } });
+  assert.equal(harness.getState().minStockThreshold, 7);
+  assert.equal(harness.getState().customers[0].name, 'Diğer sekme');
+  harness.writeFromOtherTab({ ...harness.getState(), minStockThreshold: 12 });
+  harness.fireStorageEvent();
+  assert.match(String(harness.el('alertProductMin').value), /12/);
+});
+test('okunamayan kayıt: kilit bildirilir, güvenlik kopyasından veya yedekten dönülür', () => {
+  const broken = createHarness('{bozuk', undefined, { raw: true });
+  assert.equal(broken.el('storageNotice').classList.contains('hidden'), false);
+  assert.match(broken.el('storageNoticeText').textContent, /okunamadı/);
+  broken.el('storageNoticeBtn').handlers.click();
+  const copy = broken.getStorageKeys().find(key => key.includes('_recovery_'));
+  assert.ok(broken.el('safetyCopyList').innerHTML.includes(copy));
+  const click = (action, key) => broken.el('safetyCopyList').handlers.click({ target: { closest: () => ({ dataset: { ['copy' + action]: key } }) } });
+  click('Restore', copy);
+  assert.match(broken.el('toast').textContent, /Yedek açılamadı/);
+  broken.localStorage.setItem('hasatdefter_bulut_v1_before_cloud_1700000000000', JSON.stringify({ schemaVersion: 12, orders: [], customers: [{ id: 'c1', name: 'Ayşe' }] }));
+  click('Restore', 'hasatdefter_bulut_v1_before_cloud_1700000000000');
+  assert.equal(broken.getState().customers[0].name, 'Ayşe');
+  assert.equal(broken.el('storageNotice').classList.contains('hidden'), true);
+  assert.ok(!broken.getStorageKeys().some(key => key.includes('_before_import_')), 'boş ekran güvenlik kopyası sayılmaz');
+  click('Delete', copy);
+  assert.equal(broken.getStorageItem(copy), null);
 });
 test('supplier advance is automatically offset against the next same-supplier procurement without changing FIFO cost',()=>{
  const harness=createHarness({
   stock:[],orders:[],customers:[],
   procurements:[
-   {id:'advance-mehmet',supplier:'Mehmet Kaya',supplierAdvanceRecipient:'Mehmet Kaya',supplierAdvanceAmount:5000,supplierAdvanceConfirmed:true,supplierAdvanceNote:'Bilinçli fazla ödeme',product:'Zeytinyağı',qty:10,goodsCost:2000,shipCost:0,pkgCost:0,supplierPaidAmount:2000,procurementDate:'2026-12-01'},
+   {id:'advance-source-1',supplier:'Örnek Üretici',supplierAdvanceRecipient:'Örnek Üretici',supplierAdvanceAmount:5000,supplierAdvanceConfirmed:true,supplierAdvanceNote:'Bilinçli fazla ödeme',product:'Zeytinyağı',qty:10,goodsCost:2000,shipCost:0,pkgCost:0,supplierPaidAmount:2000,procurementDate:'2026-12-01'},
    {id:'advance-other',supplier:'Başka Tedarikçi',supplierAdvanceRecipient:'Başka Tedarikçi',supplierAdvanceAmount:9000,supplierAdvanceConfirmed:true,supplierAdvanceNote:'Başka tedarikçi avansı',product:'Zeytinyağı',qty:10,goodsCost:2000,shipCost:0,pkgCost:0,supplierPaidAmount:2000,procurementDate:'2026-12-02'}
   ]
  });
  harness.el('procProduct').value='Zeytinyağı'; harness.el('procQty').value='10';
  harness.el('procUnitGoodsCost').value='1200'; harness.el('procGoodsCost').value='12000';
  harness.el('procShipCost').value='70'; harness.el('procPkgCost').value='0';
- harness.el('procSupplier').value='Mehmet   Kaya'; harness.el('procPaid').value='0';
+ harness.el('procSupplier').value='Örnek   Üretici'; harness.el('procPaid').value='0';
  harness.el('procAdvance').value='0'; harness.el('procAdvanceNote').value='';
  harness.el('procForm').handlers.submit({preventDefault(){},target:harness.el('procForm')});
  let state=harness.getState();
  assert.equal(state.procurements.length,3);
- const next=state.procurements.find(p=>p.supplier==='Mehmet   Kaya');
+ const next=state.procurements.find(p=>p.supplier==='Örnek   Üretici');
  assert.ok(next,'new procurement must be created for the selected supplier');
  assert.equal(next.supplierAdvanceAppliedAmount,5000);
  assert.equal(next.supplierAdvanceApplications.length,1);
- assert.equal(next.supplierAdvanceApplications[0].sourceProcurementId,'advance-mehmet');
+ assert.equal(next.supplierAdvanceApplications[0].sourceProcurementId,'advance-source-1');
  assert.equal(next.supplierPaidAmount,0);
  assert.equal(state.stock.find(x=>x.procurementId===next.id).cost,1207,'stock cost must include goods and freight only, not subtract the advance');
  assert.equal(state.procurements.find(p=>p.id==='advance-other').supplierAdvanceAmount,9000,'other supplier advance must remain untouched');
  // The remaining balance from the source is zero; a second procurement cannot reuse it.
  harness.el('procProduct').value='Zeytinyağı'; harness.el('procQty').value='10'; harness.el('procUnitGoodsCost').value='200'; harness.el('procGoodsCost').value='2000';
- harness.el('procShipCost').value='0'; harness.el('procPkgCost').value='0'; harness.el('procSupplier').value='Mehmet Kaya'; harness.el('procPaid').value='0';
+ harness.el('procShipCost').value='0'; harness.el('procPkgCost').value='0'; harness.el('procSupplier').value='Örnek Üretici'; harness.el('procPaid').value='0';
  harness.el('procAdvance').value='0'; harness.el('procAdvanceNote').value='';
  harness.el('procForm').handlers.submit({preventDefault(){},target:harness.el('procForm')});
  state=harness.getState();
- const later=state.procurements.find(p=>p.id!==next.id&&p.id!=='advance-mehmet'&&p.supplier==='Mehmet Kaya');
+ const later=state.procurements.find(p=>p.id!==next.id&&p.id!=='advance-source-1'&&p.supplier==='Örnek Üretici');
  assert.ok(later); assert.equal(later.supplierAdvanceAppliedAmount,0,'the source advance must not be applied twice');
- assert.equal(state.procurements.find(p=>p.id==='advance-mehmet').supplierAdvanceAmount,5000,'source historical amount is immutable');
+ assert.equal(state.procurements.find(p=>p.id==='advance-source-1').supplierAdvanceAmount,5000,'source historical amount is immutable');
  // Deleting a source with an outstanding application is blocked.
- harness.el('procTableBody').handlers.click({target:{dataset:{delProc:'advance-mehmet'}}});
- assert.ok(harness.getState().procurements.some(p=>p.id==='advance-mehmet'),'a consumed advance source cannot be deleted');
+ harness.el('procTableBody').handlers.click({target:{dataset:{delProc:'advance-source-1'}}});
+ assert.ok(harness.getState().procurements.some(p=>p.id==='advance-source-1'),'a consumed advance source cannot be deleted');
 });
 
 test('invalid partial receipt above the order total is rejected without changing stock or orders',()=>{
@@ -2503,15 +2558,15 @@ test('confirmed legacy supplier overpayment is accepted as advance and offset ex
   stock:[],orders:[],customers:[],
   procurements:[{
    id:'legacy-mehmet-overpayment',
-   supplier:'Mehmet Kaya',
+   supplier:'Örnek Üretici',
    product:'Zeytinyağı',
-   qty:530,
-   goodsCost:74200,
-   shipCost:3800,
-   pkgCost:7800,
-   paidAmount:87000,
+   qty:100,
+   goodsCost:20000,
+   shipCost:3000,
+   pkgCost:2000,
+   paidAmount:26200,
    supplierAdvanceAmount:1200,
-   supplierAdvanceRecipient:'Mehmet Kaya',
+   supplierAdvanceRecipient:'Örnek Üretici',
    supplierAdvanceConfirmed:true,
    supplierAdvanceNote:'Bilinçli fazla ödeme; sonraki alımdan mahsup edilecek.',
    procurementDate:'2026-12-14'
@@ -2523,7 +2578,7 @@ test('confirmed legacy supplier overpayment is accepted as advance and offset ex
  harness.el('procGoodsCost').value='10000';
  harness.el('procShipCost').value='350';
  harness.el('procPkgCost').value='150';
- harness.el('procSupplier').value='Mehmet Kaya';
+ harness.el('procSupplier').value='Örnek Üretici';
  harness.el('procPaid').value='0';
  harness.el('procAdvance').value='0';
  harness.el('procAdvanceNote').value='';
@@ -2551,46 +2606,37 @@ test('confirmed legacy supplier overpayment is accepted as advance and offset ex
 });
 
 
-test('the current Mehmet Kaya live-record shape keeps its 1,200 TL advance available and audit-clean',()=>{
+test('a confirmed overpayment keeps its 500 TL advance available and audit-clean',()=>{
  const state={
   stock:[],orders:[],customers:[],operatingExpenses:[],wasteLogs:[],consignments:[],
   procurements:[{
-   id:'p_1797211435143',
-   supplier:'Mehmet Kaya',
+   id:'p1',
+   supplier:'Örnek Üretici',
    product:'Zeytinyağı',
-   qty:530,
-   goodsCost:74200,
-   shipCost:3800,
-   pkgCost:7800,
-   paidAmount:87000,
-   supplierPaidAmount:74200,
-   supplierAdvanceAmount:1200,
-   supplierAdvanceRecipient:'Mehmet Kaya',
+   qty:100,
+   goodsCost:20000,
+   shipCost:900,
+   pkgCost:600,
+   paidAmount:22000,
+   supplierPaidAmount:20000,
+   supplierAdvanceAmount:500,
+   supplierAdvanceRecipient:'Örnek Üretici',
    supplierAdvanceConfirmed:true,
-   supplierAdvanceNote:'Kullanıcı tarafından bilinçli yapılan fazla ödeme; ayrı avans/alacak bakiyesi olarak takip edilecek.',
+   supplierAdvanceNote:'Örnek fazla ödeme; avans olarak takip edilir.',
    procurementDate:'2026-12-14'
   }]
  };
  const Analytics=require('../analytics-engine.js');
  const report=Analytics.compute(state,{period:'all'});
  const audit=Analytics.audit(state,report);
- assert.equal(report.supplierAdvanceTotal,1200);
+ assert.equal(report.supplierAdvanceTotal,500);
  assert.equal(report.supplierAdvanceAppliedTotal,0);
  assert.equal(report.supplierDebt,0);
  assert.equal(audit.counts.high,0,'the current supplier overpayment must reconcile to the confirmed advance: '+audit.issues.filter(x=>x.severity==='high').map(x=>x.message).join(' | '));
- assert.equal(audit.counts.medium,0,'the confirmed live source record must not create medium-severity audit findings: '+audit.issues.filter(x=>x.severity==='medium').map(x=>x.message).join(' | '));
+ assert.equal(audit.counts.medium,0,'the confirmed record must not create medium-severity audit findings: '+audit.issues.filter(x=>x.severity==='medium').map(x=>x.message).join(' | '));
 });
 
 
-
-test('taslak açıkken doğrulama hatası gösterilir, "kaydedildi" mesajı onaya kadar bekler', () => {
-  const harness = createHarness({ customers: [], orders: [], stock: [], procurements: [] }, new Date(), { autoConfirmSaves: false });
-  assert.match(html, /pendingWriteOriginal && !isCommittingPendingWrite && pendingWriteToastWindow/);
-  assert.match(html, /setTimeout\(\(\) => \{ pendingWriteToastWindow = false; \}, 0\)/);
-  harness.el('orderCustomer').value = '';
-  harness.el('orderForm').handlers.submit({ preventDefault() {}, target: harness.el('orderForm') });
-  assert.match(harness.el('toast').textContent, /müşteri seçin/);
-});
 
 test('aynı adla ikinci müşteri kaydı açılmaz', () => {
   const harness = createHarness({ customers: [{ id: 'c1', name: 'Işık Şarküteri' }] });
@@ -2613,10 +2659,9 @@ test('ödeme durumu üç değerle süzülür; gecikmiş alacak analizde ayrı g�
   for (const part of ['Tahsil edildi', 'Bekliyor', 'Vadesi geçti']) assert.ok(html.includes(`['${part}'`));
 });
 
-test('onay çubuğu ve bildirim alt menünün ölçülen yüksekliğine bağlıdır', () => {
+test('bildirim alt menünün ölçülen yüksekliğine bağlıdır', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'design-system.css'), 'utf8');
-  assert.match(css, /#pendingSaveBar \{ bottom: var\(--dock-h,/);
-  assert.match(css, /#toast \{ right: 14px; left: 14px; bottom: calc\(var\(--dock-h,.*var\(--save-bar-h/);
+  assert.match(css, /\.toast-dock \{ right: 14px; left: 14px; bottom: calc\(var\(--dock-h,/);
   assert.match(html, /setProperty\('--dock-h',nav\.offsetHeight/);
 });
 

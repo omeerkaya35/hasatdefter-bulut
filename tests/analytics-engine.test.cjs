@@ -571,10 +571,10 @@ test('audit does not infer stock movement when a legacy waste record lacks a bat
 
 test('confirmed supplier advance is tracked separately from supplier debt and procurement cost',()=>{
  const state={orders:[],stock:[],procurements:[{
-  id:'p-overpaid',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:530,
-  goodsCost:74200,shipCost:3800,pkgCost:7800,paidAmount:87000,
-  supplierPaidAmount:74200,supplierAdvanceAmount:1200,
-  supplierAdvanceRecipient:'Mehmet Kaya',
+  id:'p-overpaid',supplier:'Örnek Üretici',product:'Zeytinyağı',qty:100,
+  goodsCost:20000,shipCost:3000,pkgCost:2000,paidAmount:26200,
+  supplierPaidAmount:20000,supplierAdvanceAmount:1200,
+  supplierAdvanceRecipient:'Örnek Üretici',
   supplierAdvanceNote:'Kullanıcı tarafından bilinçli fazla ödeme olarak teyit edildi.',
   supplierAdvanceConfirmed:true
  }]};
@@ -587,7 +587,7 @@ test('confirmed supplier advance is tracked separately from supplier debt and pr
  const answer=Analytics.answer('Tedarikçi avanslarımın toplamı ne kadar?',state);
  assert.equal(answer.status,'ok');
  assert.match(answer.value,/1\.200/);
- assert.match(answer.detail,/Mehmet Kaya/);
+ assert.match(answer.detail,/Örnek Üretici/);
 });
 test('unconfirmed procurement overpayment remains an audit finding',()=>{
  const d=Analytics.compute({orders:[],stock:[],procurements:[{
@@ -599,28 +599,28 @@ test('unconfirmed procurement overpayment remains an audit finding',()=>{
 });
 
 
-test('confirmed Mehmet Kaya overpayment remains separate from procurement cost and supplier debt',()=>{
+test('confirmed Örnek Üretici overpayment remains separate from procurement cost and supplier debt',()=>{
  const state={orders:[],stock:[],procurements:[{
-  id:'p_1797211435143',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:530,
-  goodsCost:74200,shipCost:3800,pkgCost:7800,paidAmount:87000,
-  supplierPaidAmount:74200,supplierAdvanceAmount:1200,
-  supplierAdvanceRecipient:'Mehmet Kaya',
+  id:'p1',supplier:'Örnek Üretici',product:'Zeytinyağı',qty:100,
+  goodsCost:20000,shipCost:3000,pkgCost:2000,paidAmount:26200,
+  supplierPaidAmount:20000,supplierAdvanceAmount:1200,
+  supplierAdvanceRecipient:'Örnek Üretici',
   supplierAdvanceNote:'Kullanıcının bilgisi ve açık iradesiyle yapılan 1.200,00 TL bilinçli fazla ödeme.',
   supplierAdvanceConfirmed:true
  }]};
  const d=Analytics.compute(state);
- assert.equal(d.procurementSpend,85800);
+ assert.equal(d.procurementSpend,25000);
  assert.equal(d.supplierDebt,0);
  assert.equal(d.supplierAdvanceTotal,1200);
  assert.equal(d.legacyUnallocatedBalance,0);
- assert.equal(state.procurements[0].paidAmount,87000,'historic total cash payment must remain unchanged');
- assert.equal(state.procurements[0].goodsCost+state.procurements[0].shipCost+state.procurements[0].pkgCost+state.procurements[0].supplierAdvanceAmount,87000);
+ assert.equal(state.procurements[0].paidAmount,26200,'historic total cash payment must remain unchanged');
+ assert.equal(state.procurements[0].goodsCost+state.procurements[0].shipCost+state.procurements[0].pkgCost+state.procurements[0].supplierAdvanceAmount,26200);
 });
 
 test('supplier advance offsets the next supplier payable but does not reduce procurement spend or add a stock-cost discount',()=>{
  const state={orders:[],stock:[],procurements:[
-  {id:'advance-source',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:10,goodsCost:10000,shipCost:100,pkgCost:50,supplierPaidAmount:10000,supplierAdvanceAmount:5000,supplierAdvanceRecipient:'Mehmet Kaya',supplierAdvanceConfirmed:true},
-  {id:'next-procurement',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:10,goodsCost:12000,shipCost:70,pkgCost:0,supplierPaidAmount:2000,supplierAdvanceAppliedAmount:5000,supplierAdvanceApplications:[{sourceProcurementId:'advance-source',amount:5000,supplier:'Mehmet Kaya'}]}
+  {id:'advance-source',supplier:'Örnek Üretici',product:'Zeytinyağı',qty:10,goodsCost:10000,shipCost:100,pkgCost:50,supplierPaidAmount:10000,supplierAdvanceAmount:5000,supplierAdvanceRecipient:'Örnek Üretici',supplierAdvanceConfirmed:true},
+  {id:'next-procurement',supplier:'Örnek Üretici',product:'Zeytinyağı',qty:10,goodsCost:12000,shipCost:70,pkgCost:0,supplierPaidAmount:2000,supplierAdvanceAppliedAmount:5000,supplierAdvanceApplications:[{sourceProcurementId:'advance-source',amount:5000,supplier:'Örnek Üretici'}]}
  ]};
  const d=Analytics.compute(state); const messages=d.audit.issues.map(x=>x.message).join(' ');
  assert.equal(d.procurementSpend,22220,'advance must not reduce raw or logistics acquisition cost');
@@ -632,8 +632,8 @@ test('supplier advance offsets the next supplier payable but does not reduce pro
 
 test('audit detects advance overuse and cross-supplier application',()=>{
  const d=Analytics.compute({orders:[],stock:[],procurements:[
-  {id:'single-source',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:1000,supplierAdvanceAmount:1000,supplierAdvanceRecipient:'Mehmet Kaya',supplierAdvanceConfirmed:true},
-  {id:'first-use',supplier:'Mehmet Kaya',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:0,supplierAdvanceAppliedAmount:800,supplierAdvanceApplications:[{sourceProcurementId:'single-source',amount:800}]},
+  {id:'single-source',supplier:'Örnek Üretici',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:1000,supplierAdvanceAmount:1000,supplierAdvanceRecipient:'Örnek Üretici',supplierAdvanceConfirmed:true},
+  {id:'first-use',supplier:'Örnek Üretici',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:0,supplierAdvanceAppliedAmount:800,supplierAdvanceApplications:[{sourceProcurementId:'single-source',amount:800}]},
   {id:'wrong-use',supplier:'Başka Tedarikçi',product:'Zeytinyağı',qty:1,goodsCost:1000,supplierPaidAmount:0,supplierAdvanceAppliedAmount:500,supplierAdvanceApplications:[{sourceProcurementId:'single-source',amount:500}]}
  ]});
  const messages=d.audit.issues.map(x=>x.message).join(' ');

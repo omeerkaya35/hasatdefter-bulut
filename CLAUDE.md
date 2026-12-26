@@ -7,7 +7,7 @@
 2. Uygulama Yapısı ve Mimari:
    - HasatDefter'in dosya organizasyonunu ve her dosyanın (index.html, app-logic.js, cloud-sync.js, product-catalog.js, analytics-engine.js, design-system.css, manifest.webmanifest, service-worker.js, firestore.rules vb.) görevini belgeleyerek sabit referans hâline getir.
    - Dosya referansı:
-     - `index.html`: Tüm ekranlar, formlar ve arayüz betiği; durum (state), kayıt onayı, veri göçü (`normalizeState`) buradadır.
+     - `index.html`: Tüm ekranlar, formlar ve arayüz betiği; durum (state), kayıt ve geri alma (`saveState`, `undoLastSave`), veri göçü (`normalizeState`) buradadır.
      - `app-logic.js`: Saf hesaplama: birim dönüşümü, FIFO, tahsilat geçmişi, kısmi teslimat bölme, finansal toplamlar.
      - `product-catalog.js`: Ürün ve ambalaj tanımları, birim dönüşümü, kayıtları kalıcı ürün kimliğine bağlama.
      - `analytics-engine.js`: Analiz Merkezi hesapları, veri denetimi ve soru yanıtları.
@@ -58,6 +58,10 @@
    - Üreticiye fazla ödeme iki türlüdür: avans (`supplierAdvanceAmount`) sonraki alımdan düşülür; ek ödeme (`supplierExtraAmount`, `supplierExtraStatus`) hiçbir borca, maliyete ve kâra katılmaz. Yakınlık bilgisi programa yazılmaz.
    - Ambalaj alımı `beforeQty`/`beforeCost` ile alım öncesi durumu saklar; düzeltme ve silme `HasatLogic.revisePackagePurchase` ile ortalamayı yeniden yürütür, elle yazılmış maliyeti ezmez. Eski siparişe yansıtma yalnız kullanıcı seçerse `repricePackageUse` ile yapılır; satırdaki `pkgCostSnapshot` ile siparişteki `pkgCost` birlikte değişir. Ambalaj adı bağlı tüm kayıtlarla birlikte `renamePackage` ile değişir; hazır ambalajların adı sabittir.
    - Birim maliyeti 0 TL olan tek kullanımlık ambalaj "eksik maliyet" sayılır ve net kâr gösterilmez.
+   - Kayıtlar ek onay istemeden tek adımda yazılır; bildirimdeki "Geri al" son işlemi geri alır. Yalnız sipariş, tedarik ve benzeri silmelerde tek soru sorulur; yeni bir onay adımı eklenmez. `saveState` başarısızsa ekran son kayda döner ve ardından gelen "kaydedildi" bildirimi gösterilmez.
+   - Bulut: `hasatdefter_bulut_v1_cloud_base` yerel kaydın hangi bulut sürümünden türediğini, `_cloud_dirty` gönderilmemiş değişikliği tutar. Bulut aynı sürümdeyse bekleyen kayıt kendiliğinden gönderilir; değilse kullanıcı `resolveConflict` ile seçer ve seçilmeyen taraf güvenlik kopyasına yazılır. Okunamayan yerel kayıt buluta gönderilmez.
+   - Aynı tarayıcıda açık ikinci sekme `adoptStoredState` ile güncellenir; depodaki metin bu sekmenin bildiğinden farklıysa üzerine yazılmaz. `localStorage` kaydı yalnız `writeStoredState` ile yazılır.
+   - Depo herkese açıktır: test ve belgelere gerçek kişi adı, tutar veya kayıt kimliği yazılmaz.
    - Supabase panelinde yeni üye kaydı ve anonim giriş kapalı tutulur; bulut tabloları oturumsuz erişime kapalıdır. Yeni hesap açmadan önce RLS kuralları gözden geçirilir.
 
 8. Odaklı Hata Yakalama (Token Dostu):

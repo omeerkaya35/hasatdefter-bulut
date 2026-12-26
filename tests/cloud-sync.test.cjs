@@ -76,6 +76,9 @@ test('cloud sync loads the signed-in owner state, strips old connection values, 
   assert.equal(applied[0].payload.orders[0].id, 'o1');
 
   await sync.syncNow();
+  assert.equal(fake.rpcCalls.length, 0, 'değişiklik yoksa eski ekran buluta yazılmaz');
+  sync.scheduleSave();
+  await sync.syncNow();
   assert.equal(fake.rpcCalls.length, 1);
   assert.equal(fake.rpcCalls[0].name, 'save_hasat_state');
   assert.equal(fake.rpcCalls[0].args.p_expected_revision, 4);
@@ -135,7 +138,7 @@ test('cloud sync does not initialize or advance revision when initial payload ap
   await sync.init();
   await sync.signIn('owner@example.test', 'not-a-real-password');
   assert.equal(sync.getRevision(), 0);
-  await assert.rejects(() => sync.syncNow(), /Bulutta henüz ana kayıt yok/);
+  await assert.rejects(() => sync.syncNow(), /Unsupported future schema/);
   assert.equal(fake.rpcCalls.length, 0);
   assert.ok(statuses.some(status => status.state === 'error'));
   sync.dispose();
@@ -148,7 +151,7 @@ test('cloud realtime payload rejected by applyState does not advance revision or
     sdk: { createClient: () => fake.client },
     getState: () => ({ schemaVersion: 9, stock: [{ id: 'local' }] }),
     applyState: (payload, meta) => {
-      if (meta.source === 'realtime' && Number(payload.schemaVersion) > 9) {
+      if (meta && Number(payload.schemaVersion) > 9) {
         throw new Error('Unsupported future schema');
       }
     },
@@ -165,7 +168,10 @@ test('cloud realtime payload rejected by applyState does not advance revision or
     updated_at: '2026-12-18T00:01:00Z'
   });
   assert.equal(sync.getRevision(), 4);
-  await assert.rejects(() => sync.syncNow(), /Bulutta henüz ana kayıt yok/);
+  fake.setCloudRow({ payload: { schemaVersion: 10 }, revision: 5, updated_at: '2026-12-18T00:01:00Z' });
+  sync.scheduleSave();
+  await assert.rejects(() => sync.syncNow(), /İki cihazda farklı kayıt/);
+  await assert.rejects(() => sync.resolveConflict('device', 5), /daha yeni bir uygulama sürümü/);
   assert.equal(fake.rpcCalls.length, 0);
   assert.ok(statuses.some(status => status.state === 'error'));
   sync.dispose();
@@ -186,7 +192,9 @@ test('cloud sync refuses to overwrite when the server reports a revision conflic
   });
   await sync.init();
   await sync.signIn('owner@example.test', 'not-a-real-password');
-  await assert.rejects(() => sync.syncNow(), /Veri çakışması/);
+  sync.scheduleSave();
+  await assert.rejects(() => sync.syncNow(), /İki cihazda farklı kayıt/);
+  assert.equal(sync.getSyncState().conflict, true);
   assert.ok(statuses.some(status => status.state === 'conflict'));
   sync.dispose();
 });
@@ -225,8 +233,10 @@ test('concurrent cloud save requests are serialized and queued write uses latest
   const sync = HasatCloud.create({ sdk: { createClient: () => fake.client }, getState: () => currentState, applyState: () => {} });
   await sync.init();
   await sync.signIn('owner@example.test', 'not-a-real-password');
+  sync.scheduleSave();
   const first = sync.syncNow();
   currentState = { stock: [{ id: 'latest', qty: 9 }] };
+  sync.scheduleSave();
   const second = sync.syncNow();
   assert.equal(calls.length, 1, 'second request must not race the first RPC');
   releaseFirst();
@@ -288,6 +298,7 @@ test('late save response from a previous account cannot change the new account r
   });
   await sync.init();
   await sync.signIn('owner@example.test', 'password');
+  sync.scheduleSave();
   const pendingSave = sync.syncNow();
   await new Promise(resolve => setImmediate(resolve));
 
@@ -298,12 +309,14 @@ test('late save response from a previous account cannot change the new account r
   fake.emitAuth({ user: { id: 'user-2', email: 'second@example.test' } });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(sync.getUser().id, 'user-2');
-  assert.equal(sync.getRevision(), 20);
+  // Önceki hesabın gönderilmemiş kaydı yeni hesaba sorulmadan yazılmaz.
+  assert.equal(sync.getSyncState().conflict, true);
 
   releaseSave({ data: [{ revision: 5, updated_at: '2026-12-16T00:01:00Z' }], error: null });
   await pendingSave;
   assert.equal(sync.getUser().id, 'user-2');
-  assert.equal(sync.getRevision(), 20);
+  assert.equal(sync.getRevision(), 0);
+  assert.equal(sync.getSyncState().conflict, true);
   sync.dispose();
 });
 
@@ -355,6 +368,8 @@ test('separate app instances on the same browser receive each other\'s realtime 
       firstSync.signIn('owner@example.test', 'password'),
       secondSync.signIn('owner@example.test', 'password')
     ]);
+    firstSync.scheduleSave();
+    secondSync.scheduleSave();
     await Promise.all([firstSync.syncNow(), secondSync.syncNow()]);
 
     const firstInstanceId = firstClient.rpcCalls[0].args.p_device_id;
@@ -447,7 +462,7 @@ test('remote realtime updates cannot overwrite local edits awaiting cloud save',
 });
 
 
-test('unsaved local changes remain protected across sign-out and application reload', async () => {
+test('gönderilemeden kapanan kayıt, bulut değişmediyse açılışta kendiliğinden gönderilir', async () => {
   const fake = makeClient();
   const values = new Map();
   const storage = {
@@ -490,83 +505,133 @@ test('unsaved local changes remain protected across sign-out and application rel
 
   assert.equal(state.stock[0].id, 'unsaved-local');
   assert.equal(applied.length, 0, 'cloud snapshot must not replace the persisted local edit');
-  assert.equal(secondFake.rpcCalls.length, 0, 'conflicted local data must not be auto-uploaded');
-  assert.equal(values.get('hasatdefter_bulut_v1_cloud_dirty'), '1');
-  assert.ok(statuses.some(status => status.state === 'conflict'));
+  assert.equal(secondFake.rpcCalls.length, 1);
+  assert.equal(secondFake.rpcCalls[0].args.p_expected_revision, 4);
+  assert.equal(secondFake.rpcCalls[0].args.p_payload.stock[0].id, 'unsaved-local');
+  assert.equal(values.has('hasatdefter_bulut_v1_cloud_dirty'), false);
+  assert.ok(!statuses.some(status => status.state === 'conflict'));
   second.dispose();
 });
 
-test('manual recovery sync uploads protected local data after re-reading the latest cloud revision', async () => {
-  const fake = makeClient();
-  const values = new Map([['hasatdefter_bulut_v1_cloud_dirty', '1']]);
-  const storage = {
-    getItem: key => values.has(key) ? values.get(key) : null,
-    setItem: (key, value) => values.set(key, String(value)),
-    removeItem: key => values.delete(key)
+// Gerçek sunucu gibi: sürüm uyuşmazsa reddeder, uyuşursa kaydeder; her istemci aynı satırı görür.
+function makeServer(row) {
+  const server = { row, online: true, loseReply: false, writes: [], clients: [] };
+  server.device = (storage, state, extra = {}) => {
+    const fake = makeClient(), device = { state, copies: [], statuses: [] };
+    fake.setLoadHandler(() => server.online ? { data: structuredClone(server.row), error: null } : { data: null, error: { message: 'TypeError: Failed to fetch' } });
+    fake.client.rpc = async (_name, args) => {
+      if (!server.online) return { data: null, error: { message: 'TypeError: Failed to fetch' } };
+      if (args.p_expected_revision !== server.row.revision) return { data: null, error: { code: '40001', message: 'STATE_CONFLICT' } };
+      server.row = { payload: structuredClone(args.p_payload), revision: server.row.revision + 1, updated_at: 't' };
+      server.writes.push(args.p_payload);
+      if (server.loseReply) { server.loseReply = false; return { data: null, error: { message: 'TypeError: Failed to fetch' } }; }
+      return { data: [{ revision: server.row.revision }], error: null };
+    };
+    device.sync = HasatCloud.create({
+      sdk: { createClient: () => fake.client }, storage,
+      getState: () => device.state, applyState: payload => { device.state = structuredClone(payload); },
+      keepCopy: payload => device.copies.push(payload), onStatus: status => device.statuses.push(status.state), ...extra
+    });
+    device.save = value => { device.state = value; device.sync.scheduleSave(); };
+    device.start = async () => { await device.sync.init(); await device.sync.signIn('owner@example.test', 'x'); };
+    server.clients.push(device);
+    return device;
   };
-  const localPayload = {
-    schemaVersion: 10,
-    procurements: [{ id: 'new-procurement', product: 'Zeytinyağı', qty: 25 }],
-    stock: [{ id: 'new-stock-batch', qty: 25 }]
-  };
-  const applied = [];
-  const statuses = [];
-  const sync = HasatCloud.create({
-    sdk: { createClient: () => fake.client },
-    storage,
-    getState: () => localPayload,
-    applyState: (payload, meta) => applied.push({ payload, meta }),
-    onStatus: status => statuses.push(status)
-  });
+  return server;
+}
+const memoryStorage = () => {
+  const values = new Map();
+  return { getItem: key => values.has(key) ? values.get(key) : null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key) };
+};
 
-  await sync.init();
-  await sync.signIn('owner@example.test', 'not-a-real-password');
-  assert.equal(applied.length, 0, 'a dirty local snapshot must not be replaced by the cloud read');
-  assert.equal(sync.getRevision(), 0);
-  assert.deepEqual(sync.getSyncState(), {
-    localDirty: true,
-    localProtection: false,
-    cloudInitialized: false,
-    revision: 0,
-    requiresManualRecovery: true
-  });
-
-  await sync.syncNow({ allowPendingLocal: true });
-  assert.equal(fake.rpcCalls.length, 1);
-  assert.equal(fake.rpcCalls[0].args.p_expected_revision, 4,
-    'manual recovery must re-read and use the current cloud revision');
-  assert.deepEqual(fake.rpcCalls[0].args.p_payload, localPayload);
-  assert.equal(sync.getRevision(), 5);
-  assert.equal(values.has('hasatdefter_bulut_v1_cloud_dirty'), false);
-  assert.equal(sync.getSyncState().requiresManualRecovery, false);
-  assert.ok(statuses.some(status => status.state === 'connected'));
-  sync.dispose();
+test('internet kesintisinde kayıt bekler, bağlantı dönünce kendiliğinden gönderilir', async () => {
+  const server = makeServer({ payload: { n: 1 }, revision: 4, updated_at: 't' });
+  const phone = server.device(memoryStorage(), {});
+  await phone.start();
+  server.online = false;
+  phone.save({ n: 2 });
+  await assert.rejects(() => phone.sync.syncNow());
+  assert.equal(phone.statuses.at(-1), 'warning');
+  assert.equal(phone.sync.getSyncState().localDirty, true);
+  server.online = true;
+  await phone.sync.resume();
+  assert.equal(server.row.payload.n, 2);
+  assert.deepEqual(phone.sync.getSyncState(), { localDirty: false, conflict: false, cloudInitialized: true, revision: 5 });
+  phone.sync.dispose();
 });
 
-test('manual recovery sync cannot upload a write that is still awaiting user approval', async () => {
-  const fake = makeClient();
-  const values = new Map([['hasatdefter_bulut_v1_cloud_dirty', '1']]);
-  const storage = {
-    getItem: key => values.has(key) ? values.get(key) : null,
-    setItem: (key, value) => values.set(key, String(value)),
-    removeItem: key => values.delete(key)
-  };
-  const sync = HasatCloud.create({
-    sdk: { createClient: () => fake.client },
-    storage,
-    getState: () => ({ stock: [{ id: 'pending-review', qty: 30 }] }),
-    applyState: () => {}
-  });
-  await sync.init();
-  await sync.signIn('owner@example.test', 'not-a-real-password');
-  sync.protectLocalChanges();
-  await assert.rejects(
-    () => sync.syncNow({ allowPendingLocal: true }),
-    /Onay bekleyen bir kayıt/
-  );
-  assert.equal(fake.rpcCalls.length, 0);
-  assert.equal(values.get('hasatdefter_bulut_v1_cloud_dirty'), '1');
-  sync.dispose();
+test('yanıtı kaybolan gönderim çakışma sayılmaz', async () => {
+  const server = makeServer({ payload: { n: 1 }, revision: 4, updated_at: 't' });
+  const phone = server.device(memoryStorage(), {});
+  await phone.start();
+  server.loseReply = true;
+  phone.save({ n: 2 });
+  await assert.rejects(() => phone.sync.syncNow());
+  phone.save({ n: 3 });
+  await phone.sync.syncNow();
+  assert.equal(phone.sync.getSyncState().conflict, false);
+  assert.deepEqual(server.writes.map(x => x.n), [2, 3]);
+  phone.sync.dispose();
+});
+
+test('iki cihaz ayrı kayıt yaparsa seçim beklenir; seçilmeyen taraf kopyalanır, hiçbir kayıt sessizce ezilmez', async () => {
+  for (const choice of ['device', 'cloud']) {
+    const server = makeServer({ payload: { n: 'ilk' }, revision: 4, updated_at: 't' });
+    const phone = server.device(memoryStorage(), {}), laptop = server.device(memoryStorage(), {});
+    await phone.start(); await laptop.start();
+    laptop.save({ n: 'bilgisayar' });
+    await laptop.sync.syncNow();
+    phone.save({ n: 'telefon' });
+    await assert.rejects(() => phone.sync.syncNow(), /İki cihazda farklı kayıt/);
+    await phone.sync.resume();
+    assert.equal(server.row.payload.n, 'bilgisayar');
+    assert.equal(phone.state.n, 'telefon');
+    const seen = await phone.sync.readCloudRow();
+    await assert.rejects(() => phone.sync.resolveConflict(choice, seen.revision - 1), /yeniden değişti/);
+    await phone.sync.resolveConflict(choice, seen.revision);
+    assert.equal(phone.sync.getSyncState().conflict, false);
+    assert.equal(server.row.payload.n, choice === 'device' ? 'telefon' : 'bilgisayar');
+    assert.equal(phone.state.n, server.row.payload.n);
+    if (choice === 'device') assert.equal(phone.copies[0].n, 'bilgisayar');
+    // Diğer cihaz yeniden öne gelince yeni kaydı kendisi alır.
+    await laptop.sync.resume();
+    assert.equal(laptop.state.n, server.row.payload.n);
+    phone.sync.dispose(); laptop.sync.dispose();
+  }
+});
+
+test('aynı tarayıcının iki sekmesi birbirinin ardından kaydedince çakışma çıkmaz', async () => {
+  const server = makeServer({ payload: { n: 1 }, revision: 4, updated_at: 't' }), storage = memoryStorage();
+  const one = server.device(storage, {}), two = server.device(storage, {});
+  await one.start(); await two.start();
+  one.save({ n: 2 });
+  await one.sync.syncNow();
+  two.save({ n: 3 });
+  await two.sync.syncNow();
+  assert.equal(server.row.payload.n, 3);
+  assert.equal(two.sync.getSyncState().conflict, false);
+  one.sync.dispose(); two.sync.dispose();
+});
+
+test('okunamayan yerel kayıt buluta gönderilmez; buluttaki kayıt alınır', async () => {
+  const server = makeServer({ payload: { n: 'bulut' }, revision: 4, updated_at: 't' }), storage = memoryStorage();
+  storage.setItem('hasatdefter_bulut_v1_cloud_dirty', '1');
+  const phone = server.device(storage, { n: 'boş' }, { isLocalUsable: () => false });
+  await phone.start();
+  assert.equal(phone.state.n, 'bulut');
+  assert.equal(server.writes.length, 0);
+  phone.sync.dispose();
+});
+
+test('hangi sürümden türediği bilinmeyen bekleyen kayıt bulutun üzerine sorulmadan yazılmaz', async () => {
+  const server = makeServer({ payload: { n: 'bulut' }, revision: 4, updated_at: 't' }), storage = memoryStorage();
+  storage.setItem('hasatdefter_bulut_v1_cloud_dirty', '1');
+  const phone = server.device(storage, { n: 'telefon' });
+  await phone.start();
+  assert.equal(phone.sync.getSyncState().conflict, true);
+  assert.equal(server.writes.length, 0);
+  assert.equal(phone.state.n, 'telefon');
+  phone.sync.dispose();
 });
 
 test('successful revision-checked cloud save clears the persistent local-dirty marker', async () => {
@@ -589,57 +654,5 @@ test('successful revision-checked cloud save clears the persistent local-dirty m
   assert.equal(values.get('hasatdefter_bulut_v1_cloud_dirty'), '1');
   await sync.syncNow();
   assert.equal(values.has('hasatdefter_bulut_v1_cloud_dirty'), false);
-  sync.dispose();
-});
-
-
-test('pending user review protects local state from realtime snapshots without starting a cloud write', async () => {
-  const fake = makeClient();
-  let state = { stock: [{ id: 'cloud', qty: 12 }] };
-  const applied = [];
-  const statuses = [];
-  const sync = HasatCloud.create({
-    sdk: { createClient: () => fake.client },
-    getState: () => state,
-    applyState: payload => { applied.push(payload); state = payload; },
-    onStatus: status => statuses.push(status)
-  });
-  await sync.init();
-  await sync.signIn('owner@example.test', 'password');
-  sync.protectLocalChanges();
-  state = { stock: [{ id: 'pending-review', qty: 99 }] };
-  fake.emitRealtime({
-    payload: { stock: [{ id: 'remote-newer', qty: 18 }] },
-    revision: 5,
-    updated_by_device: 'another-device',
-    updated_at: '2026-12-19T00:10:00Z'
-  });
-  assert.equal(state.stock[0].id, 'pending-review');
-  assert.equal(applied.length, 1, 'realtime must not replace a pending local draft');
-  assert.equal(fake.rpcCalls.length, 0, 'review protection must not trigger a write');
-  assert.ok(statuses.some(status => status.state === 'conflict'));
-  sync.releaseLocalProtection();
-  sync.dispose();
-});
-
-test('releasing local review protection allows the next valid remote snapshot', async () => {
-  const fake = makeClient();
-  let state = { stock: [{ id: 'cloud', qty: 12 }] };
-  const sync = HasatCloud.create({
-    sdk: { createClient: () => fake.client },
-    getState: () => state,
-    applyState: payload => { state = payload; }
-  });
-  await sync.init();
-  await sync.signIn('owner@example.test', 'password');
-  sync.protectLocalChanges();
-  sync.releaseLocalProtection();
-  fake.emitRealtime({
-    payload: { stock: [{ id: 'remote-approved', qty: 20 }] },
-    revision: 5,
-    updated_by_device: 'another-device',
-    updated_at: '2026-12-19T00:11:00Z'
-  });
-  assert.equal(state.stock[0].id, 'remote-approved');
   sync.dispose();
 });

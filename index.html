@@ -209,14 +209,6 @@
     }
     body > div[id$="Modal"] > .card:hover { transform: none; }
     @keyframes hd-modal-in { from { opacity: 0; transform: translateY(9px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
-    #toast {
-      border: 1px solid rgba(255,255,255,.14);
-      border-radius: 13px;
-      background: linear-gradient(135deg, #315f46, #1d3d2d);
-      box-shadow: 0 16px 38px -16px rgba(14, 38, 24, .55);
-      padding: 13px 17px;
-      max-width: min(420px, calc(100vw - 32px));
-    }
     pre {
       border-color: #e1e9e1 !important;
       border-radius: 13px !important;
@@ -345,10 +337,6 @@
     table tbody td { border-bottom-color: #edf0e9; }
     table tbody tr:hover { background: #f5f7f1; }
     .overflow-x-auto { scrollbar-color: #cbd7ca transparent; }
-    #toast {
-      background: linear-gradient(135deg, #526f49, #344f38);
-      border-radius: 12px;
-    }
     body > div[id$="Modal"] { background: rgba(27,39,30,.43) !important; }
     canvas { filter: saturate(.90); }
     @media (max-width: 640px) {
@@ -613,6 +601,7 @@
 
   <!-- Main Content -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div id="storageNotice" class="storage-notice hidden" role="alert"><p id="storageNoticeText"></p><button id="storageNoticeBtn" type="button">İncele</button></div>
     <!-- TODAY -->
     <section id="panel-today" class="card p-5 space-y-4">
       <h2>Bugün</h2>
@@ -1487,7 +1476,7 @@
 
   <!-- Cloud & Backup Modal -->
   <div id="cloudModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Bulut senkronizasyonu ve yedekleme">
-    <div class="card max-w-lg w-full p-6 space-y-4">
+    <div class="card max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h2 class="text-base font-semibold">Bulut Senkronizasyonu ve Yedekleme</h2>
         <button id="closeCloudBtn" type="button" class="p-1 rounded-lg hover:bg-[#f2f0ea]" aria-label="Kapat"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -1495,6 +1484,16 @@
       <div class="rounded-xl border border-[#e7e5de] bg-[#f8f7f4] p-3 space-y-2">
         <div class="flex items-center justify-between gap-3"><span class="text-xs font-semibold text-[#4b5249]">Bulut durumu</span><span id="cloudSyncStatusText" class="text-xs font-medium text-olive-800">Bağlantı kontrol ediliyor…</span></div>
         <p class="text-xs text-[#60675e]">Aynı HasatDefter hesabıyla giriş yaptığınız telefon ve bilgisayarlarda kayıtlar otomatik eşitlenir. İnternet yoksa bu cihazda çalışmaya devam eder; bağlantı gelince değişiklikler aktarılır.</p>
+      </div>
+      <div id="cloudConflictPanel" class="cloud-conflict hidden">
+        <h3>Hangi kayıt geçerli olsun?</h3>
+        <p>Bu cihazda ve başka bir cihazda ayrı ayrı kayıt yapılmış. Siz seçene kadar ikisi de değişmez. Seçmediğiniz taraf aşağıdaki güvenlik kopyalarında saklanır.</p>
+        <p id="cloudConflictInfo" role="status"></p>
+        <ul id="cloudConflictList"></ul>
+        <div class="flex flex-wrap gap-2">
+          <button id="useDeviceBtn" type="button" disabled>Bu cihazdaki geçerli</button>
+          <button id="useCloudBtn" type="button" disabled>Buluttaki geçerli</button>
+        </div>
       </div>
       <div id="cloudSignedOutPanel" class="space-y-3">
         <form id="cloudLoginForm" class="space-y-2">
@@ -1525,14 +1524,10 @@
           <button id="modalExportJson" type="button" class="px-3.5 py-2 text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">JSON Yedeği İndir</button>
           <label class="px-3.5 py-2 text-sm font-medium rounded-xl border border-[#dcd9cf] hover:bg-[#f2f0ea] cursor-pointer">JSON Yedeğini Geri Yükle<input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" /></label>
         </div>
+        <details id="safetyCopies" class="safety-copies"><summary>Bu cihazdaki güvenlik kopyaları</summary><div id="safetyCopyList"></div></details>
       </div>
     </div>
   </div>
-
-  <!-- Toast -->
-  
-
-    <!-- TOAST -->
 
   <!-- Customer Modal -->
   <div id="customerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Yeni müşteri">
@@ -1577,9 +1572,7 @@
     </form>
   </div>
 
-  <div id="pendingSaveBar" class="fixed inset-x-0 bottom-0 z-[85] hidden px-3 pb-3" aria-live="polite"><div class="mx-auto max-w-5xl rounded-2xl border border-[#cbd7cc] bg-white/95 backdrop-blur-xl shadow-[0_16px_55px_rgba(25,46,31,.22)] p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3"><div class="flex items-start gap-3 min-w-0 flex-1"><span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#edf3ec] text-[#365b40]"><i data-lucide="file-pen-line" class="h-4 w-4"></i></span><div class="min-w-0"><p class="text-sm font-bold text-[#263b2b]">Onay bekleyen değişiklik</p><p id="pendingSaveSummary" class="text-xs text-[#66736a] mt-0.5">Değişiklikler henüz kaydedilmedi. Eski kayıt korunuyor.</p></div></div><div class="flex items-center gap-2"><button id="discardPendingSaveBtn" type="button" class="flex-1 sm:flex-none rounded-xl border border-[#d9e1d9] px-3.5 py-2.5 text-xs font-semibold text-[#58665b] hover:bg-[#f6f8f5]">Vazgeç</button><button id="reviewPendingSaveBtn" type="button" class="flex-1 sm:flex-none rounded-xl bg-[#264a31] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#1e3d28]">Gözden geçir</button></div></div></div>
-  <div id="pendingSaveReviewModal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-[#14221a]/55 backdrop-blur-sm p-3 sm:p-5" role="dialog" aria-modal="true" aria-labelledby="pendingSaveReviewTitle"><div class="w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-[1.6rem] border border-white/70 bg-[#fbfcfa] shadow-[0_24px_90px_rgba(10,25,16,.34)] flex flex-col"><div class="px-5 sm:px-6 pt-5 pb-4 border-b border-[#e5ebe4] bg-white"><div class="flex items-start gap-3"><span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#edf3ec] text-[#365b40]"><i data-lucide="clipboard-check" class="h-5 w-5"></i></span><div class="min-w-0 flex-1"><p class="text-[10px] font-bold uppercase tracking-[.18em] text-[#66806b]">İşlem kontrolü</p><h2 id="pendingSaveReviewTitle" class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-[#203327]">Kaydetmeden önce gözden geçir</h2><p id="pendingSaveActionLabel" class="mt-1 text-xs font-semibold text-[#657268]">Değişiklikleri kaydet</p></div><button id="closePendingSaveReviewBtn" type="button" class="rounded-xl p-2 text-[#657268] hover:bg-[#f0f4ef]" aria-label="Pencereyi kapat"><i data-lucide="x" class="h-4 w-4"></i></button></div><p class="mt-4 rounded-xl border border-[#dbe5d9] bg-[#f2f6f1] px-3.5 py-3 text-xs leading-5 text-[#425848]">Onaylamadan önce eski ve yeni değerleri kontrol et. <strong>Onayla ve kaydet</strong> düğmesine basılana kadar hiçbir değişiklik bu cihaza veya buluta yazılmaz.</p></div><div id="pendingSaveDiff" class="min-h-0 flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-2"></div><div class="border-t border-[#e5ebe4] bg-white px-5 sm:px-6 py-4 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2"><button id="discardReviewedChangesBtn" type="button" class="rounded-xl px-4 py-3 text-xs font-semibold text-[#69756b] hover:bg-[#f4f6f3]">Değişiklikleri iptal et</button><div class="flex items-center gap-2"><button id="backToPendingEditBtn" type="button" class="flex-1 sm:flex-none rounded-xl border border-[#d9e1d9] px-4 py-3 text-xs font-semibold text-[#526253] hover:bg-[#f6f8f5]">Düzenlemeye dön</button><button id="confirmPendingSaveBtn" type="button" class="flex-1 sm:flex-none rounded-xl bg-[#264a31] px-5 py-3 text-xs font-bold text-white shadow-sm hover:bg-[#1e3d28]">Onayla ve kaydet</button></div></div></div></div>
-  <div id="toast" role="status" aria-live="polite" class="fixed bottom-5 right-5 z-[110] hidden px-4 py-2.5 rounded-xl bg-olive-800 text-white text-sm font-medium shadow-lg"></div>
+  <div class="toast-dock"><div id="toast" role="status" aria-live="polite" class="hidden"></div><button id="undoSaveBtn" type="button" class="hidden">Geri al</button></div>
 
   <script>
     const STORAGE_KEY = 'hasatdefter_bulut_v1';
@@ -1606,17 +1599,17 @@
         'Poşet': 8
       },
       pkgStock: {
-        '750 ml Cam Şişe': 100,
+        '750 ml Cam Şişe': 0,
         '1L Cam Şişe': 0,
-        '1L PET Şişe': 140,
-        '3L PET Şişe': 120,
-        '3L Teneke': 60,
-        '5L PET Şişe': 90,
-        '5L Teneke': 60,
-        '500g Sızdırmaz Kap': 150,
-        '1 kg Sızdırmaz Kap': 120,
-        '2 kg Sızdırmaz Kap': 80,
-        'Poşet': 200
+        '1L PET Şişe': 0,
+        '3L PET Şişe': 0,
+        '3L Teneke': 0,
+        '5L PET Şişe': 0,
+        '5L Teneke': 0,
+        '500g Sızdırmaz Kap': 0,
+        '1 kg Sızdırmaz Kap': 0,
+        '2 kg Sızdırmaz Kap': 0,
+        'Poşet': 0
       },
       oilKgPerLiter: DEFAULT_OIL_KG_PER_LITRE,
       listPrices: {
@@ -2039,36 +2032,58 @@
         // Keep the damaged payload available for manual recovery rather than overwriting it.
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) localStorage.setItem(`${STORAGE_KEY}_recovery_${Date.now()}`, raw);
+          if (raw) writeSafetyBackup('_recovery_', raw);
         } catch (_) {}
-        window.__hasatStateRecoveryNeeded = true;
+        window.__hasatStateRecoveryNeeded = stateUnreadable = true;
         return normalizeState(DEFAULT_STATE);
       }
     }
 
+    // Yerel kayıt okunamadıysa ekrandaki boş durum gerçek kayıt değildir: yedeklenmez, buluta gönderilmez.
+    let stateUnreadable = false;
     let dealerDirectSaleMeta = null;
     let committedStateSnapshot = null;
-    let pendingWriteOriginal = null;
-    let pendingWriteSnapshot = null;
-    let pendingWriteAction = 'Kaydet';
-    let pendingWriteDeferredToast = '';
-    let isCommittingPendingWrite = false;
-    let pendingWriteToastWindow = false;
+    // Bu sekmenin bildiği son yerel kayıt. Depodaki metin farklıysa başka sekme yazmıştır; üzerine yazılmaz.
+    let storedStateText = null;
+    // Son kayıttan önceki durum; bildirimdeki "Geri al" yalnız bildirim ekrandayken bunu geri yükler.
+    let undoPoint = null;
+    let saveTurnOpen = false, saveTurnToast = '', saveFailure = '';
 
-    // Süzgeç gibi görünüm tercihleri iş kaydı değildir: onay istemez, buluta yazım başlatmaz.
+    // Süzgeç gibi görünüm tercihleri iş kaydı değildir: buluta yazım başlatmaz, geri alınmaz.
     function setViewPreference(key, value) {
+      adoptStoredState();
       state[key] = value;
-      for (const snapshot of [committedStateSnapshot, pendingWriteOriginal, pendingWriteSnapshot]) if (snapshot) snapshot[key] = value;
+      for (const snapshot of [committedStateSnapshot, undoPoint && undoPoint.before]) if (snapshot) snapshot[key] = value;
       persistCommittedLocally();
     }
     function persistCommittedLocally() {
-      if (window.__hasatStateRecoveryNeeded || !committedStateSnapshot) return;
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(committedStateSnapshot)); } catch (error) { console.warn('Yerel kayıt yenilenemedi:', error); }
+      if (window.__hasatStateRecoveryNeeded || !committedStateSnapshot || storedElsewhere()) return;
+      try { writeStoredState(JSON.stringify(committedStateSnapshot)); } catch (error) { console.warn('Yerel kayıt yenilenemedi:', error); }
+    }
+    function storedElsewhere() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw !== null && storedStateText !== null && raw !== storedStateText;
+    }
+    function writeStoredState(text) {
+      storeWithRoom(STORAGE_KEY, text);
+      storedStateText = text;
+    }
+    // Aynı tarayıcıda açık ikinci sekmenin kaydını bu sekmeye alır; eski ekran yeni kaydı ezemez.
+    function adoptStoredState() {
+      if (window.__hasatStateRecoveryNeeded || !storedElsewhere()) return false;
+      const raw = localStorage.getItem(STORAGE_KEY);
+      try { state = normalizeState(JSON.parse(raw)); } catch (error) { console.error('Diğer sekmenin kaydı okunamadı:', error); return false; }
+      storedStateText = raw;
+      committedStateSnapshot = structuredClone(state);
+      dropUndo();
+      renderAfterCloudLoad();
+      return true;
     }
 
     // Güvenlik kopyaları sınırsız birikirse tarayıcı alanı dolar ve bulut eşitlemesi kilitlenir.
     // Her türden yalnızca en yeni birkaç kopya tutulur; yer yoksa en eskiler silinip yeniden denenir.
-    const BACKUP_KINDS = { _before_cloud_: 3, _cloud_payload_before_v12_: 2, _before_import_: 3, _recovery_: 3 };
+    const BACKUP_KINDS = { _before_cloud_: 3, _cloud_payload_before_v12_: 2, _before_import_: 3, _recovery_: 3, _conflict_: 3 };
+    const BACKUP_LABELS = { _before_cloud_: 'Bulut kaydı alınmadan önce', _cloud_payload_before_v12_: 'Eski biçimli bulut kaydı', _before_import_: 'Yedek yüklenmeden önce', _recovery_: 'Okunamayan kayıt', _conflict_: 'Çakışmada seçilmeyen bulut kaydı' };
     function backupKeys(kind) {
       const prefix = STORAGE_KEY + kind, keys = [];
       for (let i = 0; i < (localStorage.length || 0); i++) {
@@ -2077,16 +2092,18 @@
       }
       return keys.sort((a, b) => Number(a.slice(prefix.length)) - Number(b.slice(prefix.length)));
     }
-    function writeSafetyBackup(kind, text) {
-      const existing = backupKeys(kind);
-      if (existing.length && localStorage.getItem(existing[existing.length - 1]) === text) return;
-      const key = `${STORAGE_KEY}${kind}${Date.now()}`;
+    function storeWithRoom(key, text) {
       try {
         localStorage.setItem(key, text);
       } catch (error) {
         for (const other of Object.keys(BACKUP_KINDS)) backupKeys(other).slice(0, -1).forEach(item => localStorage.removeItem(item));
         localStorage.setItem(key, text);
       }
+    }
+    function writeSafetyBackup(kind, text) {
+      const existing = backupKeys(kind);
+      if (existing.length && localStorage.getItem(existing[existing.length - 1]) === text) return;
+      storeWithRoom(`${STORAGE_KEY}${kind}${Date.now()}`, text);
       backupKeys(kind).slice(0, -BACKUP_KINDS[kind]).forEach(item => localStorage.removeItem(item));
     }
 
@@ -2095,33 +2112,59 @@
         showToast('Kayıt güvenlik kilidinde. Önce bozuk veriyi kurtarma kopyasından veya geçerli JSON yedeğinden geri yükleyin; mevcut kayıt üzerine yazılmadı.');
         return false;
       }
+      if (storedElsewhere()) return failSave('Bu kayıt az önce başka bir sekmede değişti; işleminiz kaydedilmedi. Ekran yenilendi, işlemi yeniden yapın.', adoptStoredState);
+      const before = committedStateSnapshot;
       try {
-        // Explicitly test-only: the production app never sets __hasatTestMode.
-        if (window.__hasatTestMode === true && window.__hasatAutoConfirmSaves === true) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          committedStateSnapshot = structuredClone(state);
-          if (window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
-          return true;
-        }
-        if (isCommittingPendingWrite || window.__hasatSystemStateUpdate) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          committedStateSnapshot = structuredClone(state);
-          if (window.hasatCloudSync) { window.hasatCloudSync.releaseLocalProtection?.(); window.hasatCloudSync.scheduleSave(); }
-          if (isCommittingPendingWrite) { const message = pendingWriteDeferredToast || (pendingWriteAction + ' onaylandı ve kaydedildi.'); clearPendingWriteState(); showToast(message); }
-          return true;
-        }
-        if (!pendingWriteOriginal) { pendingWriteOriginal = structuredClone(committedStateSnapshot || state); pendingWriteAction = inferPendingWriteAction(); window.hasatCloudSync?.protectLocalChanges?.(); }
-        pendingWriteSnapshot = structuredClone(state); renderPendingWriteUi();
-        pendingWriteToastWindow = true;
-        document.getElementById('toast')?.classList.add('hidden');
-        clearTimeout(saveState._toastTimer);
-        saveState._toastTimer = setTimeout(() => { pendingWriteToastWindow = false; }, 0);
-        return true;
-      } catch (err) { console.error('HasatDefter kayıt hatası:', err); showToast('Değişiklik taslağı hazırlanamadı. Mevcut kayıt korunuyor.'); return false; }
+        writeStoredState(JSON.stringify(state));
+      } catch (error) {
+        console.error('HasatDefter kayıt hatası:', error);
+        const full = /quota/i.test(String(error && error.name) + String(error && error.message)) || (error && error.code === 22);
+        return failSave(full ? 'Bu cihazın kayıt alanı doldu; değişiklik kaydedilmedi. Bulut ve Yedek penceresinden JSON yedeği indirin, sonra eski güvenlik kopyalarını silin.'
+          : 'Değişiklik bu cihaza yazılamadı ve kaydedilmedi. Önceki kayıt korunuyor.', restoreCommittedState);
+      }
+      committedStateSnapshot = structuredClone(state);
+      if (window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
+      if (!saveTurnOpen) {
+        // Tek işlem birden çok kez kaydedebilir; geri alma hep işlemin başına döner.
+        saveTurnOpen = true; saveTurnToast = '';
+        undoPoint = { before };
+        setTimeout(closeSaveTurn, 0);
+      }
+      return true;
+    }
+    function closeSaveTurn() {
+      saveTurnOpen = false;
+      if (undoPoint && !saveTurnToast) showToast('Kaydedildi.', true);
+    }
+    function failSave(message, recover) {
+      showToast(message);
+      saveFailure = message;
+      setTimeout(() => { recover(); saveFailure = ''; }, 0);
+      return false;
+    }
+    function restoreCommittedState() {
+      state = structuredClone(committedStateSnapshot);
+      renderAfterCloudLoad();
+    }
+    function dropUndo() {
+      undoPoint = null;
+      document.getElementById('undoSaveBtn')?.classList.add('hidden');
+    }
+    function undoLastSave() {
+      const point = undoPoint;
+      if (!point || adoptStoredState()) return;
+      state = structuredClone(point.before);
+      const saved = saveState();
+      saveTurnToast = 'geri alındı';
+      dropUndo();
+      if (!saved) return;
+      renderAfterCloudLoad();
+      showToast('Son işlem geri alındı.');
     }
 
     let state = loadState();
     committedStateSnapshot = structuredClone(state);
+    storedStateText = localStorage.getItem(STORAGE_KEY);
     let dailyAnalyticsChart = null;
     /* ---------- Analiz Merkezi ---------- */
     // Renkler renk körlüğü denetiminden geçti: zeytin = satış, altın = kâr/maliyet, kiremit = gecikme.
@@ -2312,7 +2355,6 @@
         report.notes.map(n=>'<p class="an-note is-warn">'+escapeHtml(n)+'</p>').join('')+reportTables(report,REPORT_SCREEN_ROWS);
     }
     function reportForOutput(){
-      if(printBlocked())return null;
       const report=currentReport();if(!report)showToast('Başlangıç tarihi bitişten sonra olamaz.');
       return report;
     }
@@ -2402,26 +2444,23 @@
       const signedInPanel = document.getElementById('cloudSignedInPanel');
       const userLabel = document.getElementById('cloudUserLabel');
       const state = cloudSyncStatus.state || 'local';
-      const syncRecovery = window.hasatCloudSync?.getSyncState?.() || null;
+      const sync = window.hasatCloudSync?.getSyncState?.() || {};
       const syncButton = document.getElementById('cloudSyncNowBtn');
       let label = 'Bu cihazda kayıt';
       if (state === 'loading') label = 'Bulut yükleniyor';
       else if (state === 'syncing') label = 'Eşitleniyor';
       else if (state === 'connected') label = 'Buluta bağlı';
       else if (state === 'warning') label = 'Bağlantı uyarısı';
-      else if (state === 'conflict') label = 'Eşitleme bekliyor';
+      else if (state === 'conflict') label = 'Seçiminiz bekleniyor';
       else if (state === 'error') label = 'Bulut hatası';
       if (syncButton) {
-        syncButton.disabled = !!syncRecovery?.localProtection;
-        syncButton.textContent = syncRecovery?.localProtection
-          ? 'Önce kaydı onaylayın'
-          : (syncRecovery?.requiresManualRecovery ? 'Bu cihazdaki kayıtları buluta aktar' : 'Şimdi eşitle');
-        syncButton.title = syncRecovery?.requiresManualRecovery
-          ? 'Bulutta bekleyen yerel değişiklikleri, son bulut sürümünü koruyarak yeni bir sürüm olarak kaydet.'
-          : 'Bu cihazdaki kayıtları bulutla eşitle.';
-        syncButton.classList.toggle('opacity-50', !!syncRecovery?.localProtection);
-        syncButton.classList.toggle('cursor-not-allowed', !!syncRecovery?.localProtection);
+        syncButton.classList.toggle('hidden', !!sync.conflict);
+        syncButton.textContent = sync.localDirty ? 'Bekleyen kaydı şimdi gönder' : 'Şimdi eşitle';
       }
+      document.getElementById('cloudConflictPanel').classList.toggle('hidden', !sync.conflict);
+      if (!sync.conflict) conflictView = null;
+      else if (!conflictView && openModal() === 'cloudModal') loadConflictView();
+      renderStorageNotice();
       if (badge) {
         badge.textContent = signedIn ? label : 'Bu cihazda kayıt';
         badge.title = signedIn ? (cloudSyncStatus.message || 'HasatDefter bulut hesabı bağlı.') : 'Bu cihazda yerel kayıt. Bulut için hesabınıza giriş yapın.';
@@ -2437,7 +2476,88 @@
       if (userLabel) userLabel.textContent = signedIn ? `Bağlı hesap: ${cloudSyncUser.email || 'HasatDefter hesabı'}` : '';
     }
 
+    // Kullanıcının karar vermesi gereken iki durum telefonda da görünür; rozet dar ekranda gizlidir.
+    function renderStorageNotice() {
+      const conflict = !!window.hasatCloudSync?.getSyncState?.().conflict, locked = !!window.__hasatStateRecoveryNeeded;
+      document.getElementById('storageNotice').classList.toggle('hidden', !conflict && !locked);
+      document.getElementById('storageNoticeText').textContent = locked
+        ? (stateUnreadable ? 'Bu cihazdaki kayıt okunamadı; bozuk hâli saklandı. Buluttaki kaydı veya bir yedeği yükleyene kadar yeni kayıt yapılamaz.'
+          : 'Buluttaki kayıt bu sürümle açılamıyor. Uygulamayı kapatıp yeniden açın; o zamana kadar bu cihazda kayıt yapılamaz.')
+        : 'Bu cihazda ve başka bir cihazda farklı kayıt var. Hangisinin geçerli olacağını seçene kadar bulut eşitlemesi durur.';
+    }
+
+    // İki cihaz çakışınca fark, bulut sürümü üzerinden bir kez okunur; seçim o sürüme bağlıdır.
+    let conflictView = null;
+    async function loadConflictView() {
+      const view = conflictView = { revision: null }, info = document.getElementById('cloudConflictInfo'), list = document.getElementById('cloudConflictList');
+      const buttons = ['useDeviceBtn', 'useCloudBtn'].map(id => document.getElementById(id));
+      buttons.forEach(button => { button.disabled = true; });
+      list.innerHTML = ''; info.textContent = 'Farklar okunuyor…';
+      try {
+        const row = await window.hasatCloudSync.readCloudRow();
+        if (conflictView !== view) return;
+        const rows = stateDiffLines(normalizeState(structuredClone(row.payload)), state);
+        list.innerHTML = rows.slice(0, 40).map(line => '<li>' + escapeHtml(line) + '</li>').join('');
+        info.textContent = (row.updated_at ? 'Buluttaki son kayıt: ' + new Date(row.updated_at).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) + '. ' : '')
+          + (rows.length ? rows.length + ' fark var' + (rows.length > 40 ? '; ilk 40 tanesi gösteriliyor.' : '.') + ' Okun solunda buluttaki, sağında bu cihazdaki değer yazar.' : 'Kayıtlar arasında görünür bir fark yok; ikisini de seçebilirsiniz.');
+        view.revision = Number(row.revision) || 0;
+        buttons.forEach(button => { button.disabled = false; });
+      } catch (error) {
+        if (conflictView !== view) return;
+        conflictView = null;
+        info.textContent = 'Farklar okunamadı: ' + (error.message || 'Bağlantı hatası') + ' Pencereyi kapatıp yeniden açın.';
+      }
+    }
+    async function resolveCloudConflict(choice) {
+      if (!conflictView || conflictView.revision === null) return;
+      const buttons = ['useDeviceBtn', 'useCloudBtn'].map(id => document.getElementById(id));
+      buttons.forEach(button => { button.disabled = true; });
+      try {
+        await window.hasatCloudSync.resolveConflict(choice, conflictView.revision);
+        renderSafetyCopies();
+        showToast(choice === 'cloud' ? 'Buluttaki kayıt alındı. Bu cihazdaki eski hâli güvenlik kopyalarında.' : 'Bu cihazdaki kayıt buluta gönderildi. Buluttaki eski hâli güvenlik kopyalarında.');
+      } catch (error) {
+        showToast(error.message || 'Seçim uygulanamadı.');
+        conflictView = null;
+        if (window.hasatCloudSync.getSyncState().conflict) loadConflictView();
+      }
+      updateCloudUI();
+    }
+    document.getElementById('useDeviceBtn').addEventListener('click', () => resolveCloudConflict('device'));
+    document.getElementById('useCloudBtn').addEventListener('click', () => resolveCloudConflict('cloud'));
+    document.getElementById('storageNoticeBtn').addEventListener('click', openCloudWindow);
+    function openCloudWindow() {
+      renderSafetyCopies();
+      document.getElementById('safetyCopies').open = !!window.__hasatStateRecoveryNeeded;
+      setModalOpen('cloudModal', true);
+      updateCloudUI();
+    }
+
+    // Cihazdaki güvenlik kopyaları: listelenir, geri yüklenir, dosyaya indirilir veya silinir.
+    function renderSafetyCopies() {
+      const copies = Object.keys(BACKUP_KINDS).flatMap(kind => backupKeys(kind).map(key => ({ key, kind, at: Number(key.slice((STORAGE_KEY + kind).length)) }))).sort((a, b) => b.at - a.at);
+      const button = (action, key, label) => '<button type="button" data-copy-' + action + '="' + escapeHtml(key) + '">' + label + '</button>';
+      document.getElementById('safetyCopyList').innerHTML = copies.length ? copies.map(copy => '<div class="safety-copy"><p><strong>' + escapeHtml(new Date(copy.at).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' })) + '</strong>' + escapeHtml(BACKUP_LABELS[copy.kind]) + '</p><div>'
+        + button('restore', copy.key, 'Geri yükle') + button('save', copy.key, 'İndir') + button('delete', copy.key, 'Sil') + '</div></div>').join('') : '<p>Henüz güvenlik kopyası yok.</p>';
+    }
+    document.getElementById('safetyCopyList').addEventListener('click', event => {
+      const { copyRestore, copySave, copyDelete } = event.target.closest('button')?.dataset || {}, key = copyRestore || copySave || copyDelete;
+      const text = key && localStorage.getItem(key);
+      if (!text) return;
+      if (copySave) { downloadText(text, 'hasatdefter-guvenlik-kopyasi-' + key.split('_').pop() + '.json'); return; }
+      if (copyDelete) {
+        if (!confirm('Bu güvenlik kopyası silinsin mi? Güncel kayıtlarınız etkilenmez.')) return;
+        localStorage.removeItem(key);
+      } else {
+        if (!confirm('Güncel kayıtların yerine bu kopya geçsin mi? Güncel hâli de güvenlik kopyası olarak saklanır.')) return;
+        restoreBackup(text);
+      }
+      renderSafetyCopies();
+    });
+
     function renderAfterCloudLoad() {
+      // Açık düzeltme penceresi eski kayda bağlıdır; yenilenen kayıtta sessizce boşa çalışmasın.
+      if (openModal() === 'formDialog') { setModalOpen('formDialog', false); showToast('Kayıtlar yenilendi; açık pencere kapatıldı. İşlemi yeniden açın.'); }
       renderAll();
       renderProductCatalog();
       renderProductSelectors();
@@ -2804,51 +2924,37 @@
       });
     }
 
-    function showToast(msg) {
-      // Yalnızca taslağı oluşturan işlemin "kaydedildi" mesajı onaya kadar bekler. Doğrulama
-      // hataları taslak açıkken de hemen görünür; yoksa kullanıcı neden kaydedemediğini anlayamaz.
-      if (pendingWriteOriginal && !isCommittingPendingWrite && pendingWriteToastWindow) { pendingWriteDeferredToast = String(msg || ''); return; }
-      const el = document.getElementById('toast');
+    function showToast(msg, undoable = saveTurnOpen) {
+      if (saveFailure) return; // Kaydı reddeden işlem ardından "kaydedildi" diyemez.
+      const el = document.getElementById('toast'), undo = undoable && !!undoPoint, text = String(msg || '');
+      if (saveTurnOpen) saveTurnToast = text;
       el.textContent = msg;
       el.classList.remove('hidden');
+      document.getElementById('undoSaveBtn').classList.toggle('hidden', !undo);
+      if (!undo) undoPoint = null;
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add('hidden'), Math.min(9000, 2600 + String(msg || '').length * 35));
+      showToast._t = setTimeout(() => { el.classList.add('hidden'); dropUndo(); }, Math.min(12000, (undo ? 6000 : 2600) + text.length * 35));
     }
+    document.getElementById('undoSaveBtn').addEventListener('click', undoLastSave);
+    window.addEventListener('storage', event => { if (event.key === STORAGE_KEY || event.key === null) adoptStoredState(); });
 
-    const PENDING_COLLECTIONS=[{key:'productCatalog',label:'Ürün tanımı',name:x=>x.name||x.id||'Ürün'},{key:'orders',label:'Sipariş',name:x=>x.customer||x.product||x.id||'Sipariş'},{key:'procurements',label:'Tedarik',name:x=>(x.batchCode?x.batchCode+' · ':'')+(x.product||'Alım')+' · '+(x.supplier||'Tedarikçi')},{key:'stock',label:'Stok partisi',name:x=>x.batchCode||x.name||x.id||'Stok'},{key:'stockAuditIssues',label:'Stok denetim bulgusu',name:x=>x.title||x.message||x.id||'Stok bulgusu'},{key:'legacyPackagingBalances',label:'Eski ambalaj bakiyesi',name:x=>x.name||x.package||x.id||'Ambalaj bakiyesi'},{key:'customers',label:'Müşteri',name:x=>x.name||x.id||'Müşteri'},{key:'customerGroups',label:'Müşteri grubu',name:x=>x.name||x.id||'Grup'},{key:'consignments',label:'Bayi / konsinye',name:x=>(x.partner||x.location||'Bayi')+' · '+(x.product||'Ürün')},{key:'customerReturns',label:'Ürün iadesi',name:x=>(x.customer||'Müşteri')+' · '+x.summary+' · satıştan düşen '+fmtTRY(x.amount)+(x.refund>0?' · müşteriye geri ödenen '+fmtTRY(x.refund):'')},{key:'wasteLogs',label:'Satış dışı çıkış',name:x=>(x.type||'Çıkış')+' · '+(x.product||x.personName||'Ürün')},{key:'operatingExpenses',label:'İşletme gideri',name:x=>x.name||x.id||'Gider'},{key:'packagingPurchases',label:'Ambalaj alımı',name:x=>x.name||x.id||'Ambalaj'},{key:'packageStockAdjustments',label:'Ambalaj stok hareketi',name:x=>x.name||x.package||x.id||'Ambalaj'},{key:'weeklyClosings',label:'Haftalık kapanış',name:x=>x.week||x.id||'Haftalık kapanış'},{key:'reminders',label:'Hatırlatma',name:x=>x.product||x.groupName||x.id||'Hatırlatma'},{key:'tasks',label:'Görev',name:x=>x.text||x.id||'Görev'},{key:'returnableContainerAssets',label:'İade edilebilir kap',name:x=>x.name||x.id||'Kap'}];
-    const PENDING_FIELD_LABELS={beforeQty:'Alım öncesi stok',beforeCost:'Alım öncesi birim maliyet',harvestYear:'Hasat yılı',acidity:'Asit (%)',fillingDate:'Dolum tarihi',bestBefore:'Son tüketim tarihi',phone:'Telefon',address:'Adres',shipmentId:'Parti kimliği',shipmentName:'Parti alımı',shipmentWeightKg:'Ağırlık (kg)',shipmentFreightManual:'Nakliye payı elle girildi',customer:'Müşteri',supplier:'Tedarikçi',supplierAdvanceRecipient:'Fazla ödemenin alıcısı',supplierAdvanceConfirmed:'Fazla ödeme teyidi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri (hamaliye dahil)',handlingCost:'Nakliye hamaliyesi',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Bilinçli fazla ödeme / avans',supplierAdvanceNote:'Fazla ödeme açıklaması',supplierExtraAmount:'Ek ödeme',supplierExtraStatus:'Ek ödeme kararı',supplierExtraNote:'Ek ödeme açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',payments:'Tahsilat geçmişi',orderGroupId:'Parçalı teslimat bağlantısı',awaitingDelivery:'Teslim bekliyor',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',stockQtyAdded:'Parti başlangıç miktarı',stockBatchId:'Stok parti bağlantısı',name:'Ad',amount:'Tutar',partner:'Bayi',sentQty:'Verilen miktar',soldQty:'Satılan miktar',returnedQty:'İade miktarı',paymentTerm:'Vade türü',paidAt:'Ödeme tarihi',discountPct:'İndirim oranı',pkg:'Ambalaj',pkgCount:'Ambalaj adedi',members:'Grup üyeleri',status:'Durum',region:'Bölge',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu',lines:'Sipariş kalemleri',stockMovements:'FIFO stok hareketleri',returnedStockMovements:'İade edilen FIFO hareketleri',movements:'Hareket geçmişi',pkgStock:'Ambalaj stoğu',pkgCosts:'Ambalaj birim maliyeti',listPrices:'Liste fiyatı',calc:'Maliyet hesabı',raw:'Ham ürün',pack:'Ambalaj',label:'Etiket',shipping:'Kargo',price:'Fiyat',ZeytinyağıBulk:'Zeytinyağı (toplu)',shippingCost:'Kargo gideri',deliveryDate:'Teslim tarihi',stockDeducted:'Stoktan düşüldü',saleUnitSnapshot:'Satış birimi',saleToStockFactorSnapshot:'Satış → stok katsayısı',stockUnitSnapshot:'Stok birimi',productId:'Ürün kimliği',customerId:'Müşteri kimliği',procurementId:'Tedarik kimliği',mergeWindowStart:'Birleştirme başlangıcı',mergeWindowEnd:'Birleştirme bitişi',createdAt:'Kayıt zamanı',updatedAt:'Güncelleme zamanı',archivedAt:'Arşivlenme zamanı',active:'Etkin',packages:'Ambalaj tanımları',purchaseUnit:'Alış birimi',saleUnit:'Satış birimi',stockUnit:'Stok birimi',purchaseToStockFactor:'Alış → stok katsayısı',saleToStockFactor:'Satış → stok katsayısı',quantityStep:'Miktar adımı',bulkPrice:'Toplu satış fiyatı',bulkPriceThreshold:'Toplu fiyat eşiği',batchPrefix:'Parti öneki',family:'Ürün ailesi',aliases:'Eski adlar',unit:'Birim',category:'Kategori',supplierAdvanceApplications:'Avans mahsupları',supplierAdvanceAppliedAmount:'Mahsup edilen avans',done:'Tamamlandı',text:'Görev',groupName:'Grup',periodDays:'Tekrar (gün)',nextDate:'Sonraki tarih',type:'Tür',personName:'Kişi',package:'Ambalaj',packageCount:'Ambalaj adedi',stockQty:'Stok karşılığı',total:'Toplam',costImpact:'Maliyet etkisi',productCostImpact:'Ürün maliyeti etkisi',packageCostImpact:'Ambalaj maliyeti etkisi',returnedPackageCount:'İade ambalaj adedi',packageStockDeducted:'Ambalaj stoktan düşüldü',legacyPartialCollectedAmount:'Eski kısmi tahsilat',oilKgPerLiter:'Zeytinyağı katsayısı (kg/L)',currentCustomer:'Müşterideki kişi',returnedAt:'İade tarihi',issuedAt:'Teslim tarihi',activeWeek:'Etkin hafta',dealerName:'Bayi adı',dealerSale:'Bayi satışı'};
-    const PENDING_MONEY_FIELDS=/cost|price|amount|total|advance|paid|debt|revenue|profit|balance/i;
-    function pendingNestedArrayText(key,value){const rows=Array.isArray(value)?value:[];if(!rows.length)return 'boş';if(key==='lines')return rows.map((x,i)=>'Kalem '+(i+1)+': '+String(x.product||'Ürün')+' · '+pendingValueText('qty',x.qty)+' '+String(x.qtyUnit||(x.product==='Zeytinyağı'?'L':'kg'))+' · '+pendingValueText('unitPrice',x.unitPrice)+' / birim · '+String(x.pkg||'Ambalajsız')+(Number(x.pkgCostSnapshot)>0?' ('+pendingValueText('unitPrice',x.pkgCostSnapshot)+')':'')+' · indirim %'+pendingValueText('discountPct',x.discountPct)).join(' | ');if(key==='stockMovements'||key==='returnedStockMovements')return rows.map((x,i)=>'Parti '+(i+1)+': '+String(x.batchCode||x.name||x.stockId||x.category||'Stok')+' · '+pendingValueText('qty',x.qty)+' · '+pendingValueText('cost',x.cost)+' / birim'+(x.procurementDate?' · tedarik '+fmtDate(x.procurementDate):'')).join(' | ');if(key==='payments')return rows.map(x=>(x.date?fmtDate(x.date):'Tarihsiz')+' '+fmtTRY(x.amount)+(x.note?' ('+x.note+')':'')).join(' | ');if(key==='members')return rows.map(String).join(', ');return rows.slice(0,8).map((x,i)=>typeof x==='object'?(String(x.name||x.title||x.message||x.type||x.id||('Kayıt '+(i+1)))+' · '+Object.entries(x).filter(([k])=>k!=='id').slice(0,4).map(([k,v])=>(PENDING_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ')):String(x)).join(' | ')+(rows.length>8?' · +'+(rows.length-8)+' kayıt':'');}
-    function pendingValueText(key,value){if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Evet':'Hayır';if(Array.isArray(value))return pendingNestedArrayText(key,value);if(value&&typeof value==='object')return Object.entries(value).map(([k,v])=>(PENDING_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ');if(typeof value==='number'&&PENDING_MONEY_FIELDS.test(key))return fmtTRY(value);if(typeof value==='number')return value.toLocaleString('tr-TR',{maximumFractionDigits:3});const text=fmtDate(value);return text.length>120?text.slice(0,117)+'…':text;}
-    function pendingDiffLines(){if(!pendingWriteOriginal||!pendingWriteSnapshot)return [];const before=pendingWriteOriginal,after=pendingWriteSnapshot,rows=[];for(const cfg of PENDING_COLLECTIONS){const oldRows=Array.isArray(before[cfg.key])?before[cfg.key]:[],newRows=Array.isArray(after[cfg.key])?after[cfg.key]:[],keyOf=(item,index)=>String(item&&item.id||'#'+index),oldMap=new Map(oldRows.map((x,i)=>[keyOf(x,i),x])),newMap=new Map(newRows.map((x,i)=>[keyOf(x,i),x]));for(const [id,oldItem] of oldMap){if(!newMap.has(id)){rows.push({kind:'removed',text:cfg.label+' silindi · '+cfg.name(oldItem)});continue;}const next=newMap.get(id),fields=[...new Set([...Object.keys(oldItem||{}),...Object.keys(next||{})])].filter(key=>key!=='id'&&JSON.stringify(oldItem?.[key])!==JSON.stringify(next?.[key]));if(!fields.length)continue;const details=fields.map(key=>{const label=PENDING_FIELD_LABELS[key]||key,oldVal=oldItem?.[key],newVal=next?.[key];return label+': '+pendingValueText(key,oldVal)+' → '+pendingValueText(key,newVal);});rows.push({kind:'updated',text:cfg.label+' güncellendi · '+cfg.name(next)+' · '+details.join(' · ')});}for(const [id,newItem] of newMap)if(!oldMap.has(id))rows.push({kind:'added',text:'Yeni '+cfg.label.toLocaleLowerCase('tr-TR')+' · '+cfg.name(newItem)});}const mapKeys=['pkgStock','pkgCosts','listPrices','calc'];for(const key of mapKeys){const oldMap=before[key]&&typeof before[key]==='object'?before[key]:{},newMap=after[key]&&typeof after[key]==='object'?after[key]:{};for(const name of new Set([...Object.keys(oldMap),...Object.keys(newMap)])){if(JSON.stringify(oldMap[name])===JSON.stringify(newMap[name]))continue;rows.push({kind:'updated',text:(PENDING_FIELD_LABELS[key]||key)+' · '+(PENDING_FIELD_LABELS[name]||name)+': '+pendingValueText(key==='pkgStock'?'qty':'cost',oldMap[name])+' → '+pendingValueText(key==='pkgStock'?'qty':'cost',newMap[name])});}}const handled=new Set([...PENDING_COLLECTIONS.map(x=>x.key),...mapKeys]);for(const key of new Set([...Object.keys(before),...Object.keys(after)])){if(handled.has(key)||key==='schemaVersion'||key==='cloudLabel'||key==='glassLitrePackageAdded'||key==='figBagPackageAdded')continue;const oldVal=before[key],newVal=after[key];if(JSON.stringify(oldVal)===JSON.stringify(newVal))continue;if((oldVal&&typeof oldVal==='object')||(newVal&&typeof newVal==='object'))continue;rows.push({kind:'updated',text:(PENDING_FIELD_LABELS[key]||key)+': '+pendingValueText(key,oldVal)+' → '+pendingValueText(key,newVal)});}return rows;}
-    function inferPendingWriteAction(){const active=document.activeElement,form=active?.form||(active?.closest?active.closest('form'):null);if(form){const id=form.id;if(id==='productForm')return editingProductId?'Ürün tanımını güncelle':'Yeni ürün tanımla';if(id==='orderForm')return editingOrderId?'Siparişi güncelle':'Sipariş ekle';if(id==='procForm')return editingProcId?'Tedarik kaydını güncelle':'Tedarik kaydı ekle';if(id==='wasteForm')return 'Çıkış kaydını kaydet';if(id==='consForm')return 'Bayi / konsinye kaydını kaydet';if(id==='costPackageForm')return 'Ambalaj alımını kaydet';if(id==='operatingExpenseForm')return 'Gideri kaydet';if(id==='customerForm')return 'Müşteriyi kaydet';if(id==='reminderForm')return 'Hatırlatmayı kaydet';if(id==='taskForm')return 'Görevi kaydet';if(id==='pkgAddForm')return 'Ambalaj kalemini kaydet';if(id==='groupForm')return 'Müşteri grubunu kaydet';}const button=active?.closest?active.closest('[data-del-proc],[data-edit-proc],[data-del-order],[data-delete-order],[data-del-waste],[data-edit-waste],[data-order-delivery-date],[data-order-collected],[data-order-payment]'):null;if(button?.dataset.delProc)return 'Tedarik kaydını sil';if(button?.dataset.editProc)return 'Tedarik kaydını güncelle';if(button?.dataset.delOrder||button?.dataset.deleteOrder)return 'Siparişi sil';if(button?.dataset.delWaste)return 'Çıkış kaydını sil';if(button?.dataset.editWaste)return 'Çıkış kaydını düzenle';if(button?.dataset.orderDeliveryDate||button?.dataset.orderCollected||button?.dataset.orderPayment)return 'Siparişi güncelle';const before=committedStateSnapshot||{},after=state||{},changedRows=PENDING_COLLECTIONS.map(cfg=>{const oldRows=Array.isArray(before[cfg.key])?before[cfg.key]:[],newRows=Array.isArray(after[cfg.key])?after[cfg.key]:[],keyOf=(x,i)=>String(x&&x.id||'#'+i),oldMap=new Map(oldRows.map((x,i)=>[keyOf(x,i),x])),newMap=new Map(newRows.map((x,i)=>[keyOf(x,i),x]));return{cfg,removed:[...oldMap.keys()].some(id=>!newMap.has(id)),updated:[...oldMap].some(([id,x])=>newMap.has(id)&&JSON.stringify(x)!==JSON.stringify(newMap.get(id))),added:[...newMap.keys()].some(id=>!oldMap.has(id))};});const removed=changedRows.find(x=>x.removed);if(removed)return removed.cfg.label+' kaydını sil';if(changedRows.some(x=>x.updated))return 'Güncelle';const added=changedRows.find(x=>x.added);if(added)return added.cfg.label==='Sipariş'?'Siparişi kaydet':(added.cfg.label==='Tedarik'?'Alımı kaydet':'Kaydet');return 'Kaydet';}
-    function renderPendingWriteUi(){const bar=document.getElementById('pendingSaveBar'),summary=document.getElementById('pendingSaveSummary');if(!bar||!pendingWriteOriginal){bar?.classList.add('hidden');return;}pendingWriteSnapshot=structuredClone(state);const count=pendingDiffLines().length;if(summary)summary.textContent=pendingWriteAction+' · '+count+' değişiklik kalemi. Henüz kaydedilmedi; eski kayıt korunuyor.';bar.classList.remove('hidden');}
-    function clearPendingWriteState(){pendingWriteOriginal=null;pendingWriteSnapshot=null;pendingWriteAction='Kaydet';pendingWriteDeferredToast='';document.getElementById('pendingSaveBar')?.classList.add('hidden');const modal=document.getElementById('pendingSaveReviewModal');modal?.classList.add('hidden');modal?.classList.remove('flex');}
-    function openPendingWriteReview(){if(!pendingWriteOriginal)return;pendingWriteSnapshot=structuredClone(state);const modal=document.getElementById('pendingSaveReviewModal'),host=document.getElementById('pendingSaveDiff'),lines=pendingDiffLines();document.getElementById('pendingSaveActionLabel').textContent=pendingWriteAction+' · '+lines.length+' değişiklik kalemi';
-      const confirmButton=document.getElementById('confirmPendingSaveBtn');
-      if(confirmButton){const destructive=/sil/i.test(pendingWriteAction);confirmButton.textContent=destructive?'Sil':(pendingWriteAction==='Sipariş ekle'?'Sipariş Ekle':(pendingWriteAction==='Tedarik kaydı ekle'?'Alım Kaydet':(pendingWriteAction.toLocaleLowerCase('tr-TR').includes('güncelle')?'Güncelle':(pendingWriteAction==='Siparişi sil'?'Siparişi sil':'Kaydet'))));confirmButton.classList.toggle('bg-[#8f3f36]',destructive);confirmButton.classList.toggle('hover:bg-[#74332c]',destructive);confirmButton.classList.toggle('bg-[#264a31]',!destructive);confirmButton.classList.toggle('hover:bg-[#1e3d28]',!destructive);}
-      host.innerHTML=lines.length?lines.map(row=>'<div class="flex items-start gap-2 rounded-xl border border-[#e6ece5] bg-white px-3.5 py-3"><span class="mt-0.5 rounded-full px-2 py-1 text-[9px] font-bold '+(row.kind==='removed'?'bg-[#fbefed] text-[#a34b42]':row.kind==='added'?'bg-[#edf4ed] text-[#3e7148]':'bg-[#f3f3ed] text-[#68715c]')+'">'+(row.kind==='removed'?'SİLİNDİ':row.kind==='added'?'YENİ':'GÜNCEL')+'</span><p class="min-w-0 text-xs leading-5 text-[#3b4a3d]">'+escapeHtml(row.text)+'</p></div>').join(''):'<p class="rounded-xl border border-[#e6ece5] bg-white p-4 text-xs text-[#657268]">Kayda değer fark bulunamadı. Yine de onay vermeden önce ilgili ekranı kontrol et.</p>';setModalOpen('pendingSaveReviewModal',true);}
-    function closePendingWriteReview(){setModalOpen('pendingSaveReviewModal',false);}
-    function discardPendingWrite(){if(!pendingWriteOriginal)return;state=structuredClone(pendingWriteOriginal);committedStateSnapshot=structuredClone(state);window.hasatCloudSync?.releaseLocalProtection?.();clearPendingWriteState();renderAfterCloudLoad();showToast('Değişiklik iptal edildi. Önceki kayıt aynen korundu.');}
-    function confirmPendingWrite(){if(!pendingWriteOriginal)return;state=structuredClone(pendingWriteSnapshot||state);isCommittingPendingWrite=true;const saved=saveState();isCommittingPendingWrite=false;if(!saved){state=structuredClone(pendingWriteOriginal);clearPendingWriteState();window.hasatCloudSync?.releaseLocalProtection?.();renderAfterCloudLoad();}}
-    document.getElementById('reviewPendingSaveBtn')?.addEventListener('click',openPendingWriteReview);document.getElementById('discardPendingSaveBtn')?.addEventListener('click',discardPendingWrite);document.getElementById('closePendingSaveReviewBtn')?.addEventListener('click',closePendingWriteReview);document.getElementById('backToPendingEditBtn')?.addEventListener('click',closePendingWriteReview);document.getElementById('discardReviewedChangesBtn')?.addEventListener('click',discardPendingWrite);document.getElementById('confirmPendingSaveBtn')?.addEventListener('click',confirmPendingWrite);
-    /* Onay çubuğu ve bildirim, alt menünün gerçek yüksekliğine göre yerleşir (menü açılınca veya yazı büyüyünce de).
-       Klavye kapanırken Android sabit öğeleri kaydırdığı için çubuk klavye tamamen kapanınca görünür. */
+    const DIFF_COLLECTIONS=[{key:'productCatalog',label:'Ürün tanımı',name:x=>x.name||x.id||'Ürün'},{key:'orders',label:'Sipariş',name:x=>x.customer||x.product||x.id||'Sipariş'},{key:'procurements',label:'Tedarik',name:x=>(x.batchCode?x.batchCode+' · ':'')+(x.product||'Alım')+' · '+(x.supplier||'Tedarikçi')},{key:'stock',label:'Stok partisi',name:x=>x.batchCode||x.name||x.id||'Stok'},{key:'stockAuditIssues',label:'Stok denetim bulgusu',name:x=>x.title||x.message||x.id||'Stok bulgusu'},{key:'legacyPackagingBalances',label:'Eski ambalaj bakiyesi',name:x=>x.name||x.package||x.id||'Ambalaj bakiyesi'},{key:'customers',label:'Müşteri',name:x=>x.name||x.id||'Müşteri'},{key:'customerGroups',label:'Müşteri grubu',name:x=>x.name||x.id||'Grup'},{key:'consignments',label:'Bayi / konsinye',name:x=>(x.partner||x.location||'Bayi')+' · '+(x.product||'Ürün')},{key:'customerReturns',label:'Ürün iadesi',name:x=>(x.customer||'Müşteri')+' · '+x.summary+' · satıştan düşen '+fmtTRY(x.amount)+(x.refund>0?' · müşteriye geri ödenen '+fmtTRY(x.refund):'')},{key:'wasteLogs',label:'Satış dışı çıkış',name:x=>(x.type||'Çıkış')+' · '+(x.product||x.personName||'Ürün')},{key:'operatingExpenses',label:'İşletme gideri',name:x=>x.name||x.id||'Gider'},{key:'packagingPurchases',label:'Ambalaj alımı',name:x=>x.name||x.id||'Ambalaj'},{key:'packageStockAdjustments',label:'Ambalaj stok hareketi',name:x=>x.name||x.package||x.id||'Ambalaj'},{key:'weeklyClosings',label:'Haftalık kapanış',name:x=>x.week||x.id||'Haftalık kapanış'},{key:'reminders',label:'Hatırlatma',name:x=>x.product||x.groupName||x.id||'Hatırlatma'},{key:'tasks',label:'Görev',name:x=>x.text||x.id||'Görev'},{key:'returnableContainerAssets',label:'İade edilebilir kap',name:x=>x.name||x.id||'Kap'}];
+    const DIFF_FIELD_LABELS={beforeQty:'Alım öncesi stok',beforeCost:'Alım öncesi birim maliyet',harvestYear:'Hasat yılı',acidity:'Asit (%)',fillingDate:'Dolum tarihi',bestBefore:'Son tüketim tarihi',phone:'Telefon',address:'Adres',shipmentId:'Parti kimliği',shipmentName:'Parti alımı',shipmentWeightKg:'Ağırlık (kg)',shipmentFreightManual:'Nakliye payı elle girildi',customer:'Müşteri',supplier:'Tedarikçi',supplierAdvanceRecipient:'Fazla ödemenin alıcısı',supplierAdvanceConfirmed:'Fazla ödeme teyidi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri (hamaliye dahil)',handlingCost:'Nakliye hamaliyesi',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Bilinçli fazla ödeme / avans',supplierAdvanceNote:'Fazla ödeme açıklaması',supplierExtraAmount:'Ek ödeme',supplierExtraStatus:'Ek ödeme kararı',supplierExtraNote:'Ek ödeme açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',payments:'Tahsilat geçmişi',orderGroupId:'Parçalı teslimat bağlantısı',awaitingDelivery:'Teslim bekliyor',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',stockQtyAdded:'Parti başlangıç miktarı',stockBatchId:'Stok parti bağlantısı',name:'Ad',amount:'Tutar',partner:'Bayi',sentQty:'Verilen miktar',soldQty:'Satılan miktar',returnedQty:'İade miktarı',paymentTerm:'Vade türü',paidAt:'Ödeme tarihi',discountPct:'İndirim oranı',pkg:'Ambalaj',pkgCount:'Ambalaj adedi',members:'Grup üyeleri',status:'Durum',region:'Bölge',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu',lines:'Sipariş kalemleri',stockMovements:'FIFO stok hareketleri',returnedStockMovements:'İade edilen FIFO hareketleri',movements:'Hareket geçmişi',pkgStock:'Ambalaj stoğu',pkgCosts:'Ambalaj birim maliyeti',listPrices:'Liste fiyatı',calc:'Maliyet hesabı',raw:'Ham ürün',pack:'Ambalaj',label:'Etiket',shipping:'Kargo',price:'Fiyat',ZeytinyağıBulk:'Zeytinyağı (toplu)',shippingCost:'Kargo gideri',deliveryDate:'Teslim tarihi',stockDeducted:'Stoktan düşüldü',saleUnitSnapshot:'Satış birimi',saleToStockFactorSnapshot:'Satış → stok katsayısı',stockUnitSnapshot:'Stok birimi',productId:'Ürün kimliği',customerId:'Müşteri kimliği',procurementId:'Tedarik kimliği',mergeWindowStart:'Birleştirme başlangıcı',mergeWindowEnd:'Birleştirme bitişi',createdAt:'Kayıt zamanı',updatedAt:'Güncelleme zamanı',archivedAt:'Arşivlenme zamanı',active:'Etkin',packages:'Ambalaj tanımları',purchaseUnit:'Alış birimi',saleUnit:'Satış birimi',stockUnit:'Stok birimi',purchaseToStockFactor:'Alış → stok katsayısı',saleToStockFactor:'Satış → stok katsayısı',quantityStep:'Miktar adımı',bulkPrice:'Toplu satış fiyatı',bulkPriceThreshold:'Toplu fiyat eşiği',batchPrefix:'Parti öneki',family:'Ürün ailesi',aliases:'Eski adlar',unit:'Birim',category:'Kategori',supplierAdvanceApplications:'Avans mahsupları',supplierAdvanceAppliedAmount:'Mahsup edilen avans',done:'Tamamlandı',text:'Görev',groupName:'Grup',periodDays:'Tekrar (gün)',nextDate:'Sonraki tarih',type:'Tür',personName:'Kişi',package:'Ambalaj',packageCount:'Ambalaj adedi',stockQty:'Stok karşılığı',total:'Toplam',costImpact:'Maliyet etkisi',productCostImpact:'Ürün maliyeti etkisi',packageCostImpact:'Ambalaj maliyeti etkisi',returnedPackageCount:'İade ambalaj adedi',packageStockDeducted:'Ambalaj stoktan düşüldü',legacyPartialCollectedAmount:'Eski kısmi tahsilat',oilKgPerLiter:'Zeytinyağı katsayısı (kg/L)',currentCustomer:'Müşterideki kişi',returnedAt:'İade tarihi',issuedAt:'Teslim tarihi',activeWeek:'Etkin hafta',dealerName:'Bayi adı',dealerSale:'Bayi satışı'};
+    const DIFF_MONEY_FIELDS=/cost|price|amount|total|advance|paid|debt|revenue|profit|balance/i;
+    function diffNestedText(key,value){const rows=Array.isArray(value)?value:[];if(!rows.length)return 'boş';if(key==='lines')return rows.map((x,i)=>'Kalem '+(i+1)+': '+String(x.product||'Ürün')+' · '+diffValueText('qty',x.qty)+' '+String(x.qtyUnit||(x.product==='Zeytinyağı'?'L':'kg'))+' · '+diffValueText('unitPrice',x.unitPrice)+' / birim · '+String(x.pkg||'Ambalajsız')+(Number(x.pkgCostSnapshot)>0?' ('+diffValueText('unitPrice',x.pkgCostSnapshot)+')':'')+' · indirim %'+diffValueText('discountPct',x.discountPct)).join(' | ');if(key==='stockMovements'||key==='returnedStockMovements')return rows.map((x,i)=>'Parti '+(i+1)+': '+String(x.batchCode||x.name||x.stockId||x.category||'Stok')+' · '+diffValueText('qty',x.qty)+' · '+diffValueText('cost',x.cost)+' / birim'+(x.procurementDate?' · tedarik '+fmtDate(x.procurementDate):'')).join(' | ');if(key==='payments')return rows.map(x=>(x.date?fmtDate(x.date):'Tarihsiz')+' '+fmtTRY(x.amount)+(x.note?' ('+x.note+')':'')).join(' | ');if(key==='members')return rows.map(String).join(', ');return rows.slice(0,8).map((x,i)=>typeof x==='object'?(String(x.name||x.title||x.message||x.type||x.id||('Kayıt '+(i+1)))+' · '+Object.entries(x).filter(([k])=>k!=='id').slice(0,4).map(([k,v])=>(DIFF_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ')):String(x)).join(' | ')+(rows.length>8?' · +'+(rows.length-8)+' kayıt':'');}
+    function diffValueText(key,value){if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Evet':'Hayır';if(Array.isArray(value))return diffNestedText(key,value);if(value&&typeof value==='object')return Object.entries(value).map(([k,v])=>(DIFF_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ');if(typeof value==='number'&&DIFF_MONEY_FIELDS.test(key))return fmtTRY(value);if(typeof value==='number')return value.toLocaleString('tr-TR',{maximumFractionDigits:3});const text=fmtDate(value);return text.length>120?text.slice(0,117)+'…':text;}
+    // Bulut (önce) ile bu cihaz (sonra) arasındaki farklar; ok işaretinin solu bulut, sağı bu cihazdır.
+    function stateDiffLines(before,after){const rows=[];for(const cfg of DIFF_COLLECTIONS){const oldRows=Array.isArray(before[cfg.key])?before[cfg.key]:[],newRows=Array.isArray(after[cfg.key])?after[cfg.key]:[],keyOf=(item,index)=>String(item&&item.id||'#'+index),oldMap=new Map(oldRows.map((x,i)=>[keyOf(x,i),x])),newMap=new Map(newRows.map((x,i)=>[keyOf(x,i),x]));for(const [id,oldItem] of oldMap){if(!newMap.has(id)){rows.push('Yalnız bulutta: '+cfg.label+' · '+cfg.name(oldItem));continue;}const next=newMap.get(id),fields=[...new Set([...Object.keys(oldItem||{}),...Object.keys(next||{})])].filter(key=>key!=='id'&&JSON.stringify(oldItem?.[key])!==JSON.stringify(next?.[key]));if(!fields.length)continue;const details=fields.map(key=>{const label=DIFF_FIELD_LABELS[key]||key,oldVal=oldItem?.[key],newVal=next?.[key];return label+': '+diffValueText(key,oldVal)+' → '+diffValueText(key,newVal);});rows.push('Farklı: '+cfg.label+' · '+cfg.name(next)+' · '+details.join(' · '));}for(const [id,newItem] of newMap)if(!oldMap.has(id))rows.push('Yalnız bu cihazda: '+cfg.label+' · '+cfg.name(newItem));}const mapKeys=['pkgStock','pkgCosts','listPrices','calc'];for(const key of mapKeys){const oldMap=before[key]&&typeof before[key]==='object'?before[key]:{},newMap=after[key]&&typeof after[key]==='object'?after[key]:{};for(const name of new Set([...Object.keys(oldMap),...Object.keys(newMap)])){if(JSON.stringify(oldMap[name])===JSON.stringify(newMap[name]))continue;rows.push('Farklı: '+(DIFF_FIELD_LABELS[key]||key)+' · '+(DIFF_FIELD_LABELS[name]||name)+': '+diffValueText(key==='pkgStock'?'qty':'cost',oldMap[name])+' → '+diffValueText(key==='pkgStock'?'qty':'cost',newMap[name]));}}const handled=new Set([...DIFF_COLLECTIONS.map(x=>x.key),...mapKeys]);for(const key of new Set([...Object.keys(before),...Object.keys(after)])){if(handled.has(key)||!DIFF_FIELD_LABELS[key])continue;const oldVal=before[key],newVal=after[key];if(JSON.stringify(oldVal)===JSON.stringify(newVal))continue;if((oldVal&&typeof oldVal==='object')||(newVal&&typeof newVal==='object'))continue;rows.push('Farklı: '+DIFF_FIELD_LABELS[key]+': '+diffValueText(key,oldVal)+' → '+diffValueText(key,newVal));}return rows;}
+    // Bildirim, alt menünün gerçek yüksekliğine göre yerleşir (menü açılınca veya yazı büyüyünce de).
     function bindBottomDock(){
-      const nav=document.querySelector('header.sticky > div:nth-child(2)'),bar=document.getElementById('pendingSaveBar'),view=window.visualViewport;
-      if(typeof ResizeObserver==='undefined'||!nav||!bar)return;
-      const root=document.documentElement;
-      const measure=()=>{root.style.setProperty('--dock-h',nav.offsetHeight+'px');root.style.setProperty('--save-bar-h',bar.offsetHeight+'px');};
-      const observer=new ResizeObserver(measure);
-      observer.observe(nav,{box:'border-box'});observer.observe(bar,{box:'border-box'});measure();
-      if(!view)return;
-      const settle=()=>bar.classList.toggle('is-waiting',root.clientHeight-view.height*view.scale>120);
-      view.addEventListener('resize',settle);settle();
+      const nav=document.querySelector('header.sticky > div:nth-child(2)');
+      if(typeof ResizeObserver==='undefined'||!nav)return;
+      const measure=()=>document.documentElement.style.setProperty('--dock-h',nav.offsetHeight+'px');
+      new ResizeObserver(measure).observe(nav,{box:'border-box'});measure();
     }
     bindBottomDock();
-    window.addEventListener('beforeunload',event=>{if(pendingWriteOriginal){event.preventDefault();event.returnValue='';}});
     // Pencereler: Escape en üsttekini kapatır, Sekme tuşu pencerenin içinde kalır, kapanınca odak geri döner.
-    const DISMISSIBLE_MODALS=['dashboardDetailModal','pendingSaveReviewModal','formDialog','customerModal','cloudModal'];
+    const DISMISSIBLE_MODALS=['dashboardDetailModal','formDialog','customerModal','cloudModal'];
     let modalReturnFocus=null;
     function setModalOpen(id,open){
       const box=document.getElementById(id);if(!box)return;
@@ -3465,23 +3571,25 @@
       document.getElementById('todayBackupText').textContent = Number.isFinite(days) ? 'Bu cihazdaki son yedek ' + days + ' gün önce alındı.' : 'Bu cihazda henüz yedek alınmamış görünüyor.';
     }
 
+    function downloadText(text, name) {
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.5.1',
+        appVersion: '5.6.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
       };
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `hasatdefter-yedek-${HasatLogic.toLocalDateKey(new Date())}.json`;
-      a.click();
+      downloadText(JSON.stringify(backup, null, 2), `hasatdefter-yedek-${HasatLogic.toLocalDateKey(new Date())}.json`);
       try { localStorage.setItem(BACKUP_DATE_KEY, HasatLogic.toLocalDateKey(new Date())); } catch (_) {}
       renderToday();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('HasatDefter yedeği indirildi. Dosyayı güvenli bir yerde saklayın.');
     }
 
@@ -3601,9 +3709,7 @@
       });
     });
 
-    document.getElementById('openCloudBtn').addEventListener('click', () => {
-      setModalOpen('cloudModal', true);
-    });
+    document.getElementById('openCloudBtn').addEventListener('click', openCloudWindow);
     document.getElementById('closeCloudBtn').addEventListener('click', () => {
       setModalOpen('cloudModal', false);
     });
@@ -3641,85 +3747,69 @@
     });
     document.getElementById('cloudSyncNowBtn').addEventListener('click', async () => {
       try {
-        const recovery = window.hasatCloudSync?.getSyncState?.() || {};
-        if (recovery.localProtection) {
-          throw new Error('Önce açık kayıt inceleme penceresinden işlemi onaylayın veya iptal edin.');
-        }
-        if (recovery.requiresManualRecovery) {
-          const accepted = window.confirm(
-            'Bu cihazda buluta aktarılmamış kayıtlar var. Devam edersen bu cihazdaki kayıtlar, buluttaki son sürümün üzerine yeni bir sürüm olarak kaydedilecek. Buluttaki önceki sürüm geçmişte korunur; ancak başka bir cihazda ayrıca yapılmış ve bu cihaza gelmemiş değişiklikler üzerine yazılabilir. Devam edilsin mi?'
-          );
-          if (!accepted) return;
-          await window.hasatCloudSync.syncNow({ allowPendingLocal: true });
-          showToast('Bu cihazdaki bekleyen kayıtlar buluta aktarıldı.');
-        } else {
-          await window.hasatCloudSync.syncNow();
-          showToast('Veriler buluta eşitlendi.');
-        }
+        if (!window.hasatCloudSync) throw new Error('Bulut bileşeni yüklenemedi. Sayfayı yenileyin.');
+        await window.hasatCloudSync.syncNow();
+        showToast('Bu cihaz bulutla eşit.');
       } catch (error) {
-        updateCloudUI({ state: 'error', message: error.message || 'Eşitleme başarısız.' });
+        updateCloudUI(window.hasatCloudSync?.getSyncState().conflict ? null : { state: 'error', message: error.message || 'Eşitleme başarısız.' });
       }
     });
     document.getElementById('exportJsonBtn').addEventListener('click', exportJSON);
     document.getElementById('modalExportJson').addEventListener('click', exportJSON);
     document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
 
+    // Seçilen dosya ve cihazdaki güvenlik kopyası aynı denetimden geçer.
+    function restoreBackup(text) {
+      try {
+        const parsed = JSON.parse(String(text || ''));
+        const isWrappedBackup = parsed && Object.prototype.hasOwnProperty.call(parsed, 'state');
+        if (isWrappedBackup && (parsed.format !== 'HasatDefterBackup' || !parsed.state || typeof parsed.state !== 'object' || Array.isArray(parsed.state))) {
+          throw new Error('Yedek biçimi geçersiz');
+        }
+        const candidate = isWrappedBackup ? parsed.state : parsed;
+        if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) throw new Error('Yedek biçimi geçersiz');
+        if (isWrappedBackup && parsed.schemaVersion !== undefined &&
+            candidate.schemaVersion !== undefined &&
+            Number(parsed.schemaVersion) !== Number(candidate.schemaVersion)) {
+          throw new Error('Yedek şema bilgileri birbiriyle uyuşmuyor');
+        }
+        if (Number(candidate.schemaVersion) > 12 ||
+            (isWrappedBackup && Number(parsed.schemaVersion) > 12)) {
+          throw new Error('Yedek daha yeni bir uygulama veri şeması kullanıyor; bu sürümde güvenli biçimde geri yüklenemez');
+        }
+        const collectionKeys = ['stock', 'orders', 'procurements', 'customers', 'consignments'];
+        const hasRecognizedCollection = collectionKeys.some(key => Array.isArray(candidate[key]));
+        const hasMalformedCollection = collectionKeys.some(key => Object.prototype.hasOwnProperty.call(candidate, key) && !Array.isArray(candidate[key]));
+        if (!hasRecognizedCollection || hasMalformedCollection) throw new Error('Yedek içeriği eksik veya bozuk');
+        const previousState = structuredClone(state), wasLocked = !!window.__hasatStateRecoveryNeeded, wasUnreadable = stateUnreadable;
+        const normalizedCandidate = normalizeState(candidate);
+        if (!wasUnreadable) writeSafetyBackup('_before_import_', JSON.stringify(state));
+        state = normalizedCandidate;
+        window.__hasatStateRecoveryNeeded = false;
+        if (!saveState()) {
+          state = previousState;
+          window.__hasatStateRecoveryNeeded = wasLocked;
+          return;
+        }
+        stateUnreadable = false;
+        if (wasUnreadable) {
+          // Kilitliyken ekranda gerçek kayıt yoktu: ona geri dönülmez ve bulutun üzerine sorulmadan yazılmaz.
+          dropUndo();
+          window.hasatCloudSync?.forgetBase?.();
+        }
+        renderAfterCloudLoad();
+        renderStorageNotice();
+        showToast(wasUnreadable ? 'Yedek geri yüklendi; kayıt yapabilirsiniz.' : 'Yedek geri yüklendi. Önceki kayıtlar güvenlik kopyalarında.');
+      } catch (err) {
+        console.warn('Yedek geri yüklenemedi:', err);
+        showToast('Yedek açılamadı: JSON dosyasını ve biçimini kontrol edin.');
+      }
+    }
     document.getElementById('importJsonInput').addEventListener('change', e => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result || ''));
-          const isWrappedBackup = parsed && Object.prototype.hasOwnProperty.call(parsed, 'state');
-          if (isWrappedBackup && (parsed.format !== 'HasatDefterBackup' || !parsed.state || typeof parsed.state !== 'object' || Array.isArray(parsed.state))) {
-            throw new Error('Yedek biçimi geçersiz');
-          }
-          const candidate = isWrappedBackup ? parsed.state : parsed;
-          if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) throw new Error('Yedek biçimi geçersiz');
-          if (isWrappedBackup && parsed.schemaVersion !== undefined &&
-              candidate.schemaVersion !== undefined &&
-              Number(parsed.schemaVersion) !== Number(candidate.schemaVersion)) {
-            throw new Error('Yedek şema bilgileri birbiriyle uyuşmuyor');
-          }
-          if (Number(candidate.schemaVersion) > 12 ||
-              (isWrappedBackup && Number(parsed.schemaVersion) > 12)) {
-            throw new Error('Yedek daha yeni bir uygulama veri şeması kullanıyor; bu sürümde güvenli biçimde geri yüklenemez');
-          }
-          const collectionKeys = ['stock', 'orders', 'procurements', 'customers', 'consignments'];
-          const hasRecognizedCollection = collectionKeys.some(key => Array.isArray(candidate[key]));
-          const hasMalformedCollection = collectionKeys.some(key => Object.prototype.hasOwnProperty.call(candidate, key) && !Array.isArray(candidate[key]));
-          if (!hasRecognizedCollection || hasMalformedCollection) throw new Error('Yedek içeriği eksik veya bozuk');
-          const previousState = structuredClone(state);
-          const previousRecoveryLock = !!window.__hasatStateRecoveryNeeded;
-          const normalizedCandidate = normalizeState(candidate);
-          writeSafetyBackup('_before_import_', JSON.stringify(state));
-          state = normalizedCandidate;
-          window.__hasatStateRecoveryNeeded = false;
-          if (!saveState()) {
-            state = previousState;
-            window.__hasatStateRecoveryNeeded = previousRecoveryLock;
-            return;
-          }
-          renderAll();
-          renderPackagingCosts();
-          renderCustomerSelect();
-          renderOrders();
-          renderRemindersUI();
-          renderWeeklyClosing();
-          renderProcurements();
-          renderWasteAndCrm();
-          renderReport();
-          renderAiAdvisor();
-       renderAiSourceReport();
-          renderConsignments();
-          showToast('Yedek geri yüklendi. Önceki verinin kopyası bu cihazda saklandı.');
-        } catch (err) {
-          showToast('Yedek açılamadı: JSON dosyasını ve biçimini kontrol edin.');
-        } finally {
-          e.target.value = '';
-        }
-      };
+      reader.onload = () => { restoreBackup(reader.result); renderSafetyCopies(); e.target.value = ''; };
       reader.readAsText(file);
     });
 
@@ -4493,6 +4583,7 @@
       select.innerHTML = '<option value="">Ambalaj seçin</option>' + Object.keys(state.pkgCosts || {}).map(name => '<option value="' + escapeHtml(name) + '">' + escapeHtml(name) + '</option>').join('');
       select.value = Object.prototype.hasOwnProperty.call(state.pkgCosts || {}, current) ? current : '';
     }
+    const packageStockLabel = count => `<span data-pkg-left class="text-xs font-medium ${count <= (Number(state.pkgAlertThreshold) || 0) ? 'text-amberwarm-700' : 'text-olive-800'}">Stok: ${count} ad.</span>`;
     function renderPackagingCosts() {
       renderPackageChoices();
       const grid = document.getElementById('pkgCostGrid');
@@ -4502,19 +4593,19 @@
       grid.innerHTML = entries.map(([name, val]) => {
         const st = Number(stockMap[name]) || 0;
         return `
-        <div class="p-4 rounded-xl border border-[#e7e5de] bg-[#f8f7f4] space-y-2">
+        <div data-pkg-card="${escapeHtml(name)}" class="p-4 rounded-xl border border-[#e7e5de] bg-[#f8f7f4] space-y-2">
           <div class="flex items-center justify-between">
-            <label class="block text-xs font-semibold text-[#4b5249]">${escapeHtml(name)}</label>
-            <span class="text-xs font-medium ${st <= (Number(state.pkgAlertThreshold) || 0) ? 'text-amberwarm-700' : 'text-olive-800'}">Stok: ${st} ad.</span>
+            <span class="block text-xs font-semibold text-[#4b5249]">${escapeHtml(name)}</span>
+            ${packageStockLabel(st)}
           </div>
           <div class="grid grid-cols-2 gap-2">
             <div>
               <span class="block text-[11px] text-[#60675e] mb-1">Birim Maliyet (₺)</span>
-              <input type="number" step="1" min="0" data-pkg-cost="${escapeHtml(name)}" value="${Number(val) || 0}" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+              <input type="number" step="1" min="0" data-pkg-cost="${escapeHtml(name)}" value="${Number(val) || 0}" aria-label="${escapeHtml(name)} birim maliyeti (₺)" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
             </div>
             <div>
               <span class="block text-[11px] text-[#60675e] mb-1">Stok (Adet)</span>
-              <input type="number" step="1" min="0" data-pkg-stock="${escapeHtml(name)}" value="${escapeHtml(st)}" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
+              <input type="number" step="1" min="0" data-pkg-stock="${escapeHtml(name)}" value="${escapeHtml(st)}" aria-label="${escapeHtml(name)} stok adedi" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
             </div>
           </div>
           <button type="button" data-edit-package="${escapeHtml(name)}" class="min-h-[36px] px-3 rounded-lg border border-[#dce5dc] text-xs font-semibold text-olive-800 bg-white hover:bg-olive-50">Düzenle</button>
@@ -4835,7 +4926,6 @@
     function openReturnDialog(orderId) {
       const order = state.orders.find(item => item.id === orderId);
       if (!order || order.delivery !== 'Teslim Edildi') return;
-      if (pendingWriteOriginal) { showToast('Önce bekleyen değişikliği kaydedin veya iptal edin.'); return; }
       if (hasOutstandingReturnableContainersForOrder(order)) { showToast('Bu siparişin iade bidonu müşteride görünüyor. Önce “Bidon iade alındı” kaydını yapın.'); return; }
       const lines = orderLinesOf(order), untraced = [];
       // Deneme hesabı: hangi ürünlerin parti izi yoksa partisi kullanıcıya sorulur.
@@ -4941,7 +5031,6 @@
     const orderMark = o => JSON.stringify([o.delivery, Number(o.saleTotal), orderLinesOf(o).map(line => [line.product, line.pkg || '', Number(line.qty)]), Object.entries(movementMark(o.stockMovements)).sort()]);
     const wasteMark = w => JSON.stringify([w.product, Number(w.qty), Number(w.packageCount), Object.entries(movementMark(w.stockMovements)).sort()]);
     function undoReturn(returnId) {
-      if (pendingWriteOriginal) { showToast('Önce bekleyen değişikliği kaydedin veya iptal edin.'); return false; }
       const record = (state.customerReturns || []).find(item => item.id === returnId), undo = record && record.undo;
       if (!undo) return false;
       const stop = message => { showToast('İade geri alınamadı: ' + message + ' Hiçbir kayıt değişmedi.'); return false; };
@@ -5139,10 +5228,6 @@
       } else {
         return;
       }
-      state.pkgCosts['750 ml Cam Şişe'] = state.pkgCosts['750 ml Cam Şişe'] ?? 48;
-      state.pkgCosts['1L PET Şişe'] = state.pkgCosts['1L PET Şişe'] ?? 26;
-      state.pkgStock['750 ml Cam Şişe'] = state.pkgStock['750 ml Cam Şişe'] ?? 100;
-      state.pkgStock['1L PET Şişe'] = state.pkgStock['1L PET Şişe'] ?? 140;
       // Do not rebuild this input grid while the user is typing: doing so
       // destroys focus after the first keystroke in some browsers.
       renderAll();
@@ -5168,7 +5253,15 @@
           saveState();
         }
       }
-      renderPackagingCosts();
+      const card = e.target.closest?.('[data-pkg-card]');
+      if (!card) { renderPackagingCosts(); return; }
+      // Kartlar yeniden çizilirse geçilen kutu silinir ve yazılan kaybolur; yalnız değişen kart güncellenir.
+      const name = card.dataset.pkgCard;
+      card.querySelector('[data-pkg-cost]').value = String(Number(state.pkgCosts[name]) || 0);
+      card.querySelector('[data-pkg-stock]').value = String(Number(state.pkgStock[name]) || 0);
+      card.querySelector('[data-pkg-left]').outerHTML = packageStockLabel(Number(state.pkgStock[name]) || 0);
+      renderPackageChoices();
+      renderReturnableContainerPanel();
     });
 
     document.getElementById('addCustomerBtn').addEventListener('click', () => { setModalOpen('customerModal', true); });
@@ -5914,7 +6007,8 @@
           showToast('Sipariş silinemez: 80L iade bidonu hâlâ müşteride. Önce fiziksel iade kaydını yapın.');
           return;
         }
-        if (item && item.stockDeducted && !applyOrderStockDelta(item, 1)) {
+        if (!item || !confirm((item.customer || 'Müşterisiz') + ' · ' + fmtTRY(item.saleTotal) + ' tutarındaki sipariş silinsin mi?' + (item.stockDeducted ? ' Ürün ve ambalaj stoğa döner.' : ''))) return;
+        if (item.stockDeducted && !applyOrderStockDelta(item, 1)) {
           showToast('Sipariş silinmedi; stok geri yükleme işlemi başarısız.');
           return;
         }
@@ -5951,7 +6045,6 @@
 
     // Mesajı uygulama göndermez: WhatsApp metin hazır açılır, gönderme kararı kullanıcınındır.
     function openWhatsApp(name, text) {
-      if (pendingWriteOriginal) { showToast('Önce bekleyen değişikliği kaydedin veya iptal edin; mesajda onaylanmamış tutar görünmesin.'); return; }
       const phone = HasatLogic.normalizePhone(customerRecordOf(name)?.phone);
       window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
       if (!phone) showToast('Bu müşterinin telefonu kayıtlı değil. WhatsApp’ta kişiyi siz seçin.');
@@ -6007,15 +6100,13 @@
       const product = line.product || fallback, qty = Number(line.qty) || 0, price = Number(line.unitPrice) || 0;
       return [product, line.pkg || 'Ambalajsız', fmtNum(qty, 3) + ' ' + (line.qtyUnit || productSaleUnit(product)), fmtTRY(price), fmtTRY(Math.round(qty * price * 100) / 100)];
     }));
-    const printBlocked = () => { if (pendingWriteOriginal) showToast('Önce bekleyen değişikliği kaydedin veya iptal edin; belgede onaylanmamış tutar görünmesin.'); return !!pendingWriteOriginal; };
     function printOrder(o) {
-      if (!o || printBlocked()) return;
+      if (!o) return;
       const total = Number(o.saleTotal) || 0, collected = getOrderCollected(o);
       printDocument('Sipariş özeti', o.customer, () => '<p>Sipariş tarihi: ' + escapeHtml(fmtDate(o.orderDate || (o.createdAt || '').slice(0, 10) || '—')) + ' · ' + (o.delivery === 'Teslim Edildi' ? 'Teslim edildi' + (o.deliveryDate ? ': ' + escapeHtml(fmtDate(o.deliveryDate)) : '') : 'Teslim edilecek') + '</p>' +
         printLines(orderLinesOf(o), o.product) + printTotals([['Toplam', fmtTRY(total)], ['Ödenen', fmtTRY(collected)], ['Kalan', fmtTRY(Math.max(0, total - collected))]]));
     }
     function printStatement(row) {
-      if (printBlocked()) return;
       const s = row.statement;
       printDocument('Hesap özeti', row.name, () => printTable(['Tarih', 'Açıklama', 'Satış', 'Ödeme', 'Bakiye'], s.entries.map(x => [x.date ? fmtDate(x.date) : 'Tarihsiz', x.type === 'sale' ? orderProductsText(x.order) : 'Tahsilat' + (x.note ? ' · ' + x.note : ''),
         x.type === 'sale' ? fmtTRY(x.amount) : '', x.type === 'sale' ? '' : fmtTRY(x.amount), fmtTRY(x.balance)])) +
@@ -6322,7 +6413,6 @@
     // Hafta kapanışı siparişlerden türetilen bir sistem kaydıdır: kullanıcıdan onay istemez ve bulut
     // yazımı başlatmaz (iki cihaz aynı anda kapanış yaparsa çakışma oluşurdu); sonraki kayıtla eşitlenir.
     function closeElapsedWeeks() {
-      if (pendingWriteOriginal) return false;
       const currentWeek = HasatLogic.getISOWeekKey(new Date());
       if (!currentWeek) return false;
       let changed = false;
@@ -7622,6 +7712,7 @@
       const target = (state.procurements || []).find(p => p.id === id);
       if (!target) return;
       if (getSupplierAdvanceUsed(target) > 0.005 || getSupplierAdvance(target) > 0.005) { showToast('Bu tedarik kaydında kullanılmamış veya sonraki alımlara mahsup edilmiş avans bulunuyor. Finansal alacak kaybolmaması için kaynak kayıt silinemez.'); return; }
+      if (!confirm((target.batchCode ? target.batchCode + ' · ' : '') + target.product + ' tedarik kaydı silinsin mi? Partinin kalan stoğu da kaldırılır.')) return;
       const previousState = structuredClone(state);
       const shared = hasSharedFreight(target), freightTotal = shipmentFreightTotal(target.shipmentId);
       if (!applyProcurementStockChange(target, null)) return;
@@ -8893,13 +8984,15 @@
       switchTab(savedTab);
       const orderDateInput = document.getElementById('orderDate');
       if (orderDateInput && !orderDateInput.value) orderDateInput.value = HasatLogic.toLocalDateKey(new Date());
-      if (window.__hasatStateRecoveryNeeded) showToast('Önceki kayıt okunamadı; bozuk veri kurtarma kopyası oluşturuldu. JSON yedeğinizi kontrol edin.');
+      renderStorageNotice();
       try {
         if (!window.HasatCloud || typeof window.HasatCloud.create !== 'function') throw new Error('Bulut senkronizasyon bileşeni yüklenemedi.');
         window.hasatCloudSync = window.HasatCloud.create({
           getState: () => state,
+          isLocalUsable: () => !stateUnreadable,
+          keepCopy: payload => writeSafetyBackup('_conflict_', JSON.stringify(payload)),
           applyState: (payload, meta) => {
-            if (meta && meta.source === 'cloud') {
+            if (meta && meta.source === 'cloud' && !stateUnreadable) {
               try {
                 writeSafetyBackup('_before_cloud_', JSON.stringify(state));
               } catch (backupError) {
@@ -8930,7 +9023,7 @@
             }
             state = normalizedCloudState;
             committedStateSnapshot = structuredClone(state);
-            if (meta && (meta.source === 'cloud' || meta.source === 'realtime')) window.__hasatStateRecoveryNeeded = false;
+            if (meta && (meta.source === 'cloud' || meta.source === 'realtime')) window.__hasatStateRecoveryNeeded = stateUnreadable = false;
             const needsConsignmentPackagingSave = state.consignmentPackagingMigration === true;
             const needsHistoricalOrderGroupingSave = state.historicalOrderGroupingMigration === true;
             const needsInventoryClassificationSave = state.inventoryClassificationMigration === true;
@@ -8946,13 +9039,20 @@
             delete state.cloudLabel;
             delete state.supabaseUrl;
             delete state.lastCloudSync;
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (error) { console.error('Bulut verisi yerel kopyaya yazılamadı:', error); }
+            dropUndo();
+            try { writeStoredState(JSON.stringify(state)); } catch (error) { console.error('Bulut verisi yerel kopyaya yazılamadı:', error); }
             renderAfterCloudLoad();
             if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave || needsInventoryClassificationSave || needsReturnableContainerSave || needsProcurementBatchCodeSave || needsProcurementStockLinkSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
             if (meta && meta.source === 'cloud') showToast('Bulut kayıtları bu cihaza yüklendi.');
           },
           onStatus: status => updateCloudUI(status),
           onUser: user => updateCloudUI(null, user)
+        });
+        window.addEventListener('online', () => window.hasatCloudSync.resume());
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') { window.hasatCloudSync.flush(); return; }
+          adoptStoredState();
+          window.hasatCloudSync.resume();
         });
         window.hasatCloudSync.init().catch(error => updateCloudUI({ state: 'error', message: error.message || 'Bulut bağlantısı kurulamadı.' }));
       } catch (error) {

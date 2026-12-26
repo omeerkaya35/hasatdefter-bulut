@@ -82,3 +82,14 @@
 
 - Sipariş satırında miktardan fiyata geçince alanın silinmesi, düzenlemede sipariş tarihinin değişmemesi ve 0 TL hediye kaleminin ücretli olması giderildi; fare, sekme tuşu ve telefon görünümünde denendi.
 - Yayına yalnız uygulama dosyaları çıkar: gizli klasörlerin içi (`**/.*/**`) dışarıda bırakıldı, yayın işi depo anahtarını diske yazmaz.
+
+## 5.6.0 — Tek adımda kayıt ve kesintisiz eşitleme
+
+- Her kayıttan sonra çıkan onay çubuğu ve inceleme penceresi kaldırıldı. Kayıt tek adımda yazılır, bildirimde kısa süre "Geri al" görünür; sipariş ve tedarik silmede tek soru sorulur.
+- İnternet kesilince bekleyen kayıt, bağlantı dönünce, uygulama öne gelince veya yeniden açılınca kendiliğinden gönderilir.
+- İki cihaz ayrı kayıt yaparsa farklar gösterilir ve hangisinin geçerli olacağı seçilir; seçilmeyen taraf güvenlik kopyası olarak saklanır.
+- Aynı tarayıcıda açık iki sekme birbirinin kaydını ezmez.
+- Cihazdaki güvenlik kopyaları listelenir, geri yüklenir, indirilir ve silinir. Okunamayan kayıtta uyarı kalıcıdır; bulut kaydı varsa kendiliğinden geri gelir.
+- Cihaz alanı dolunca değişiklik kaydedilmiş gibi görünmez.
+- Ambalaj kartlarında bir kutudan diğerine geçince yazılan kaybolmaz. Yeni cihaz örnek ambalaj stoğuyla başlamaz.
+- Gerçek tarayıcıda sahte bulut sunucusuyla masaüstü ve telefon görünümünde denendi. Gerçek hesap ve iki fiziksel cihazla denenmedi.

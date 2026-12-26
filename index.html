@@ -3468,7 +3468,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.5.0',
+        appVersion: '5.5.1',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -4566,7 +4566,7 @@
         if (pkg !== line.pkg) changed = true;
         const listUnit = getOrderListUnitPrice(definition.name, pkg, line.qty), unitPrice = pkg === line.pkg && Number.isFinite(line.unitPrice) ? line.unitPrice : listUnit;
         next.push({ product: definition.name, productId: definition.id, qty: line.qty, qtyUnit: definition.saleUnit, pkg, unitPrice, listUnitPriceSnapshot: listUnit,
-          discountPct: listUnit > 0 ? Math.max(0, Math.min(99, (listUnit - unitPrice) / listUnit * 100)) : 0, pkgCostSnapshot: calcOrderPkgCost(definition.name, line.qty, pkg).totalPkg });
+          discountPct: listUnit > 0 ? Math.max(0, Math.min(100, (listUnit - unitPrice) / listUnit * 100)) : 0, pkgCostSnapshot: calcOrderPkgCost(definition.name, line.qty, pkg).totalPkg });
       }
       if (!next.length) { showToast('Son siparişteki ürünler artık katalogda yok.'); return; }
       draftOrderLines = next;
@@ -5258,7 +5258,7 @@
           '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">Birim fiyat (₺/' + escapeHtml(saleUnit) + ')</label>' +
           '<input type="number" step="0.01" min="0" data-line-idx="' + idx + '" data-line-field="unitPrice" value="' + escapeHtml(line.unitPrice) + '" aria-label="Birim satış fiyatı" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
           '<div><label class="block text-[10px] font-medium text-[#60675e] mb-1">İndirim (%)</label>' +
-          '<input type="number" step="0.1" min="0" max="99" data-line-idx="' + idx + '" data-line-field="discountPct" value="' + Number(line.discountPct || 0).toFixed(1) + '" aria-label="İndirim yüzdesi" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
+          '<input type="number" step="0.1" min="0" max="100" data-line-idx="' + idx + '" data-line-field="discountPct" value="' + Number(line.discountPct || 0).toFixed(1) + '" aria-label="İndirim yüzdesi" class="w-full px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" /></div>' +
           '<div class="flex flex-col justify-end text-xs"><span class="block text-[10px] font-medium text-[#60675e] mb-1">Satır toplamı</span>' +
           '<div class="flex items-center justify-between gap-2"><span class="font-semibold" data-line-total="' + idx + '">' + fmtTRY(lineTotal) + '</span>' +
           (draftOrderLines.length > 1 ? '<button type="button" data-remove-order-line="' + idx + '" class="text-[11px] text-red-700 hover:underline">Kaldır</button>' : '') +
@@ -5269,6 +5269,19 @@
       }).join('');
       const totEl = document.getElementById('orderLinesTotal');
       if (totEl) totEl.textContent = fmtTRY(sum);
+    }
+    const draftLineInput = (idx, field) => document.querySelector(`[data-line-idx="${idx}"][data-line-field="${field}"]`);
+    // Satır yeniden çizilirse kullanıcının o anda geçtiği alan silinir ve yazdığı kaybolur; değerler yerinde yazılır.
+    function syncDraftOrderLine(idx) {
+      const line = draftOrderLines[idx], values = { qty: line.qty, unitPrice: line.unitPrice, discountPct: Number(line.discountPct || 0).toFixed(1) };
+      for (const [field, value] of Object.entries(values)) {
+        const input = draftLineInput(idx, field);
+        if (input) input.value = String(value);
+      }
+      const deliverNow = draftLineInput(idx, 'deliverNow'), rest = document.querySelector(`[data-line-rest="${idx}"]`);
+      if (deliverNow) deliverNow.max = String(line.qty);
+      if (rest) rest.textContent = draftLineRestText(line, line.qtyUnit || productSaleUnit(line.product));
+      updateDraftOrderTotals();
     }
     function updateDraftOrderTotals() {
       let sum = 0;
@@ -5327,11 +5340,11 @@
         line.unitPrice = e.target.value === '' ? NaN : Number(e.target.value);
         const listUnit = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, line.qty) || 1;
         line.discountPct = Number.isFinite(line.unitPrice) && line.unitPrice >= 0 && listUnit > 0
-          ? Math.max(0, Math.min(99, ((listUnit - line.unitPrice) / listUnit) * 100)) : 0;
+          ? Math.max(0, Math.min(100, ((listUnit - line.unitPrice) / listUnit) * 100)) : 0;
         const discountInput = document.querySelector(`[data-line-idx="${idx}"][data-line-field="discountPct"]`);
         if (discountInput) discountInput.value = line.discountPct.toFixed(1);
       } else if (field === 'discountPct') {
-        line.discountPct = Math.max(0, Math.min(99, parseFloat(e.target.value) || 0));
+        line.discountPct = Math.max(0, Math.min(100, parseFloat(e.target.value) || 0));
         const listUnit = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, line.qty);
         if (listUnit > 0) {
           line.unitPrice = Number((listUnit * (1 - line.discountPct / 100)).toFixed(2));
@@ -5351,7 +5364,6 @@
         const parsed = Math.max(0, parseFloat(e.target.value) || 0);
         const step = productQuantityStep(line.product);
         line.qty = parsed > 0 ? Number((Math.round(parsed / step) * step).toFixed(3)) : 0;
-        e.target.value = String(line.qty);
         line.pkgCostSnapshot = calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg;
       } else if (field === 'product') {
         line.product = e.target.value;
@@ -5369,8 +5381,13 @@
         line.listUnitPriceSnapshot = getOrderListUnitPrice(line.product, line.pkg, line.qty);
         line.unitPrice = Number((line.listUnitPriceSnapshot * (1 - (Number(line.discountPct) || 0) / 100)).toFixed(2));
         line.pkgCostSnapshot = calcOrderPkgCost(line.product, line.qty, line.pkg).totalPkg;
+      } else if (field === 'unitPrice' && !(line.unitPrice >= 0)) {
+        line.unitPrice = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(line.product, line.pkg, line.qty);
       }
+      if (field !== 'product') { syncDraftOrderLine(idx); return; }
+      const keepFocus = document.activeElement === e.target && matchMedia('(pointer: fine)').matches;
       renderDraftOrderLines();
+      if (keepFocus) draftLineInput(idx, field)?.focus({ preventScroll: true });
     });
 
     const oilFactorInput = document.getElementById('oilKgPerLiterInput');
@@ -5514,7 +5531,8 @@
       }
       const shippingRaw = document.getElementById('orderShipping').value;
       const shippingCost = Number(shippingRaw);
-      const orderDate = document.getElementById('orderDate').value || HasatLogic.toLocalDateKey(new Date());
+      const typedOrderDate = document.getElementById('orderDate').value;
+      const orderDate = typedOrderDate || HasatLogic.toLocalDateKey(new Date());
       if (!Number.isFinite(shippingCost) || shippingCost < 0) {
         showToast('Nakliye gideri sıfır veya pozitif, geçerli bir sayı olmalıdır.');
         return;
@@ -5659,6 +5677,12 @@
         ? (Number(oldOrder.pkgCost) || 0)
         : (oldOrder && !editingOrderId ? Number(oldOrder.pkgCost) || 0 : 0) + incomingPkgCost;
       const firstLine = combinedLines[0];
+      // Düzenlemede yazılan tarih geçerlidir; birleştirmede önceki siparişin tarihi korunur.
+      const savedDate = oldOrder && oldOrder.orderDate || '';
+      const nextDate = editingOrderId && typedOrderDate ? typedOrderDate : savedDate || orderDate;
+      const windowStart = oldOrder && (oldOrder.mergeWindowStart || savedDate) || orderDate;
+      const windowEnd = oldOrder && (oldOrder.mergeWindowEnd || savedDate) || orderDate;
+      const windowDate = editingOrderId ? nextDate : orderDate, unmergedEdit = !!editingOrderId && windowStart === windowEnd;
       let newOrder = {
         ...(oldOrder || {}),
         id: oldOrder ? oldOrder.id : ('o_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
@@ -5676,9 +5700,9 @@
         pkgCount: combinedLines.reduce((sum, line) => sum + (Number(line.pkgCount) || 0), 0),
         pkgCost: pkgCostTotal,
         shippingCost: (oldOrder && !editingOrderId ? Number(oldOrder.shippingCost) || 0 : 0) + shippingCost,
-        orderDate: oldOrder ? (oldOrder.orderDate || orderDate) : orderDate,
-        mergeWindowStart: oldOrder ? [oldOrder.mergeWindowStart || oldOrder.orderDate || orderDate, orderDate].sort()[0] : orderDate,
-        mergeWindowEnd: oldOrder ? [oldOrder.mergeWindowEnd || oldOrder.orderDate || orderDate, orderDate].sort().slice(-1)[0] : orderDate,
+        orderDate: nextDate,
+        mergeWindowStart: unmergedEdit ? nextDate : [windowStart, windowDate].sort()[0],
+        mergeWindowEnd: unmergedEdit ? nextDate : [windowEnd, windowDate].sort()[1],
         deliveryDate: delivery === 'Teslim Edildi' ? (document.getElementById('orderDeliveryDate').value || (oldOrder && oldOrder.deliveryDate) || orderDate) : '',
         delivery,
         payment: resolvedPayment,
@@ -5724,6 +5748,8 @@
         state.orders[targetIndex] = newOrder;
       } else state.orders.unshift(newOrder);
       if (remainingOrder) state.orders.splice(state.orders.indexOf(newOrder) + 1, 0, remainingOrder);
+      // Parçalı teslimatın kayıtları tek siparişe aittir; düzeltilen sipariş tarihi hepsine yazılır.
+      if (editingOrderId && nextDate !== savedDate) orderParts(newOrder).forEach(part => { part.orderDate = nextDate; });
       if (!saveState()) {
         state = previousState;
         renderAll(); renderOrders();
@@ -5854,12 +5880,15 @@
           return;
         }
         const oldLines = orderLinesOf(o);
+        // Fiyatı yazılmamış eski kalem, toplamın açıklanmayan kısmını alır; toplam tamsa 0 TL hediye fiyatıdır.
+        const unpricedTotal = (Number(o.saleTotal) || 0) - oldLines.reduce((sum, line) => sum + (Number(line.qty) || Number(o.qty) || 1) * (Number(line.unitPrice) || 0), 0);
         draftOrderLines = oldLines.map(line => {
           const product = line.product || o.product;
           const qty = Number(line.qty) || Number(o.qty) || 1;
           const pkg = line.pkg || '';
           const listUnitPriceSnapshot = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(product, pkg, qty);
-          return { ...line, product, qty, qtyUnit: line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg'), pkg, unitPrice: Number(line.unitPrice) || ((Number(o.saleTotal) || 0) / Math.max(1, qty)), listUnitPriceSnapshot, discountPct: Number(line.discountPct) || 0 };
+          const unitPrice = Number(line.unitPrice) || (unpricedTotal > 0.01 ? unpricedTotal / Math.max(1, qty) : 0);
+          return { ...line, product, qty, qtyUnit: line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg'), pkg, unitPrice, listUnitPriceSnapshot, discountPct: unitPrice === 0 ? 100 : Number(line.discountPct) || 0 };
         });
         setOrderEditMode(o.id);
         renderCustomerSelect(o.customer);

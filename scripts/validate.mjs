@@ -26,6 +26,8 @@ assert.doesNotMatch(html, /<(?:script|link|img)[^>]+(?:src|href)="https?:/i, 'Th
 // Every inline script must be allowed by the enforced policy; a stale hash would leave the live app blank.
 const enforcedPolicy = firebaseConfig.hosting.headers.flatMap(entry => entry.headers).find(entry => entry.key === 'Content-Security-Policy');
 assert.equal(enforcedPolicy?.value, contentSecurityPolicy(html), 'Content-Security-Policy is stale: run "npm run build"');
+// "**/.*" yalnız gizli klasörün adını kapsar; içindekiler (ör. .git/config) ayrı kuralla dışarıda kalır.
+assert.ok(firebaseConfig.hosting.ignore.includes('**/.*/**'), 'Hosting must not publish files inside hidden folders such as .git');
 assert.match(html, /<script src="\.\/cloud-sync\.js"><\/script>/, 'Cloud sync adapter must load');
 assert.match(html, /<script src="\.\/app-logic\.js"><\/script>/, 'app-logic.js must load before app code');
 assert.match(html, /<script src="\.\/analytics-engine\.js"><\/script>/, 'Analytics engine must load before app code');

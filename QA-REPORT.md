@@ -77,3 +77,8 @@
 
 - Ortak nakliyenin kiloya göre dağılımı, kuruş yuvarlaması, boş ve eksik satırlar, tedarikçi avansının tek mahsubu ve nakliye düzeltmesi testlerle doğrulandı.
 - Satışı yapılmış partide nakliye düzeltmesi 4.5.1, ambalaj düzeltmesi 4.5.2, alış bedeli düzeltmesi 4.5.3, miktar düzeltmesi 4.5.4, tarih düzeltmesi 4.5.5 ile açıldı; satış, konsinye ve fire maliyetlerinin birlikte güncellendiği testlerle doğrulandı.
+
+## 5.5.1 — Sipariş formu ve yayın klasörü
+
+- Sipariş satırında miktardan fiyata geçince alanın silinmesi, düzenlemede sipariş tarihinin değişmemesi ve 0 TL hediye kaleminin ücretli olması giderildi; fare, sekme tuşu ve telefon görünümünde denendi.
+- Yayına yalnız uygulama dosyaları çıkar: gizli klasörlerin içi (`**/.*/**`) dışarıda bırakıldı, yayın işi depo anahtarını diske yazmaz.

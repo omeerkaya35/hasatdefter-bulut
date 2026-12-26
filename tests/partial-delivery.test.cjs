@@ -215,3 +215,57 @@ test('haftalık rapor önizlemesi sipariş ve tahsilat değişince hemen yenilen
   h.el('orderTableBody').handlers.change({ target: { value: '750', dataset: { orderCollected: id }, closest: () => null, matches: () => true } });
   assert.match(preview(), /tahsil edilen: ₺750,00 \| Kalan: ₺1\.250,00/);
 });
+
+const edit = (h, id) => h.el('orderTableBody').handlers.click({ target: { dataset: { editOrder: id }, closest() { return this; } } });
+const submit = h => h.el('orderForm').handlers.submit({ preventDefault() {} });
+const gifted = (extra = {}) => ({ id: 'g1', customer: 'Ali', delivery: 'Teslim Edildi', stockDeducted: true, saleTotal: 2000, orderDate: '2026-12-10', deliveryDate: '2026-12-12',
+  mergeWindowStart: '2026-12-10', mergeWindowEnd: '2026-12-10', payment: 'Ödenmedi', pkgCost: 290,
+  lines: [400, 0].map(unitPrice => ({ product: 'Zeytinyağı', productId: 'prd_oil', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', pkgCount: 1, unitPrice, listUnitPriceSnapshot: 400, discountPct: unitPrice ? 0 : 99, pkgCostSnapshot: 145, saleToStockFactorSnapshot: 0.91 })),
+  stockMovements: [{ stockId: 'b1', productId: 'prd_oil', product: 'Zeytinyağı', category: 'Zeytinyağı', qty: 9.1, cost: 200 }], ...extra });
+
+test('0 TL hediye kalemi düzenlemede ücretli olmaz, miktarı değişse de 0 TL kalır', () => {
+  const h = createHarness(seed({ orders: [gifted()] }));
+  edit(h, 'g1');
+  h.el('orderLinesContainer').handlers.input({ target: { value: '10', dataset: { lineIdx: '1', lineField: 'qty' } } });
+  submit(h);
+  const [saved] = h.getState().orders;
+  assert.deepEqual(saved.lines.map(l => [l.qty, l.unitPrice]), [[5, 400], [10, 0]]);
+  assert.equal(saved.saleTotal, 2000);
+});
+
+test('fiyatı hiç yazılmamış eski kalem, düzenlemede sipariş toplamını korur', () => {
+  const old = gifted({ saleTotal: 1500 });
+  old.lines = [{ product: 'Zeytinyağı', productId: 'prd_oil', qty: 5, qtyUnit: 'L', pkg: '5L Teneke' }];
+  const h = createHarness(seed({ orders: [old] }));
+  edit(h, 'g1');
+  submit(h);
+  assert.equal(h.getState().orders[0].saleTotal, 1500);
+});
+
+test('sipariş tarihi düzenlenebilir; teslim tarihi değişmez, parçalı teslimatın kayıtları aynı tarihi taşır', () => {
+  const h = createHarness(seed({ orders: [gifted()] }));
+  edit(h, 'g1');
+  h.el('orderDate').value = '2026-12-05';
+  submit(h);
+  const [saved] = h.getState().orders;
+  assert.deepEqual([saved.orderDate, saved.deliveryDate, saved.mergeWindowStart, saved.mergeWindowEnd], ['2026-12-05', '2026-12-12', '2026-12-05', '2026-12-05']);
+
+  const split = createHarness(seed());
+  const rest = createPartial(split).orders[1];
+  edit(split, rest.id);
+  split.el('orderDate').value = '2026-12-09';
+  submit(split);
+  assert.deepEqual(split.getState().orders.map(o => o.orderDate), ['2026-12-09', '2026-12-09']);
+});
+
+test('miktar yazılınca satır yeniden çizilmez; geçilen alan ve yazılan fiyat korunur', () => {
+  const h = createHarness(seed()), box = h.el('orderLinesContainer'), change = (field, value) => box.handlers.change({ target: { value, dataset: { lineIdx: '0', lineField: field } } });
+  const drawn = box.innerHTML;
+  for (const [field, value] of [['qty', '10'], ['unitPrice', '390'], ['discountPct', '5']]) {
+    line(h, field, value);
+    box.innerHTML = 'ekrandaki satır';
+    change(field, value);
+    assert.equal(box.innerHTML, 'ekrandaki satır', field + ' değişince satır yeniden çizilmemeli');
+  }
+  assert.match(drawn, /data-line-field="unitPrice"/);
+});

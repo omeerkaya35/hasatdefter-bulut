@@ -121,7 +121,7 @@ test('haftalık rapor: siparişten tahsil edilen ile o hafta alınan para ayrıd
     order('on', 'Ege Şarküteri', 5, 400, { delivery: 'Teslim Edilmedi', awaitingDelivery: true, orderDate: '2026-12-21', payment: 'Kısmen Ödendi', collectedAmount: 200, payments: [{ id: 'd', date: '2026-12-22', amount: 200 }] })
   ] }), NOW);
   const text = h.el('weekReceiptPreview').textContent;
-  assert.match(text, /Ciro: ₺2\.000,00 \| Bu siparişlerden tahsil edilen: ₺300,00 \| Kalan: ₺1\.700,00/);
+  assert.match(text, /Ciro: ₺2\.000,00 \| Bu satışlardan tahsil edilen: ₺300,00 \| Kalan: ₺1\.700,00/);
   assert.match(text, /Bu hafta alınan ödemeler[^:]*: ₺1\.500,00/);
   const [first, second] = h.getState().weeklyClosings;
   assert.deepEqual(first, closed);

@@ -1806,7 +1806,7 @@ test('order list filters and sorts by selected product quantity range', () => {
   assert.equal(harness.el('orderMaxQuantityFilter').value,'');
 });
 
-test('consignment sold quantity can be entered and deleting returns only unsold stock and unused packages', () => {
+test('consignment sold quantity can be entered; deleting keeps the reported sale or takes everything back', () => {
   const harness=createHarness({
     stock:[{id:'oil-delete',name:'Oil batch',category:'Zeytinyağı',qty:9.1,cost:200}],
     pkgStock:{'5L Teneke':8},pkgCosts:{'5L Teneke':120},
@@ -1817,11 +1817,22 @@ test('consignment sold quantity can be entered and deleting returns only unsold 
   harness.el('consList').handlers.click({target:{closest(selector){return selector==='[data-cons-sold]'?{dataset:{consSold:'cn-delete'}}:null;}}});
   let state=harness.getState();
   assert.equal(state.consignments[0].soldQty,3);
-  harness.el('consList').handlers.click({target:{closest(selector){return selector==='[data-cons-delete]'?{dataset:{consDelete:'cn-delete'}}:null;}}});
+  // Satış bildirilmiş kayıt silinirken sorulur: 1 = satış doğru (yalnız kalan döner), 2 = kayıt yanlış.
+  const remove=()=>harness.el('consList').handlers.click({target:{closest(selector){return selector==='[data-cons-delete]'?{dataset:{consDelete:'cn-delete'}}:null;}}});
+  harness.setPromptResponses(['1']);
+  remove();
   state=harness.getState();
-  assert.equal(state.consignments.length,0);
+  assert.equal(state.consignments[0].returnedQty,7);
+  assert.equal(state.consignments[0].soldQty,3);
   assert.equal(state.stock[0].qty,15.47);
   assert.equal(state.pkgStock['5L Teneke'],9);
+  assert.match(harness.el('kpiRevenue').textContent,/1\.200,00/);
+  remove();
+  state=harness.getState();
+  assert.equal(state.consignments.length,0);
+  assert.equal(state.stock[0].qty,18.2);
+  assert.equal(state.pkgStock['5L Teneke'],10);
+  assert.match(harness.el('kpiRevenue').textContent,/₺0,00/);
 });
 
 test('new catalog product consignment uses sale conversion and unit-aware packaging on return', () => {

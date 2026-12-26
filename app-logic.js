@@ -466,6 +466,173 @@
     return { kept, returnedLines, amount, refund: roundMoney(collected - nextCollected) };
   }
 
+  /* ---------- Konsinye: bayinin sattığını bildirdiği ürün satıştır ----------
+     Bayideki kayıt siparişe çevrilmez; bildirilen her satış, hesaplarda kullanılmak üzere sipariş
+     biçiminde türetilir ve hiçbir yere yazılmaz. Satılmamış ürün ciroya ve alacağa girmez. */
+  const dayOf = value => (String(value || '').match(/^\d{4}-\d{2}-\d{2}/) || [''])[0];
+  const consignmentPrice = c => Number(c.unitPrice) > 0 ? Number(c.unitPrice)
+    : (Number(c.sentQty) > 0 ? Math.max(0, Number(c.total) || 0) / Number(c.sentQty) : 0);
+
+  // Geçmişten kurtarılan kayıt sipariş olarak da girilmiş olabilir; kullanıcı seçmeden ciroya katılmaz.
+  function countsAsSale(c) {
+    return c.countInSales === undefined ? c.historicalRecovered !== true : c.countInSales === true;
+  }
+
+  // Satış bildirimleri tarih sırasıyla. Toplam her zaman soldQty alanıdır; tarihi bilinmeyen eski
+  // bölüm teslim tarihine yazılır, fazla görünen bölüm en son bildirimden düşülür.
+  function consignmentSaleRows(c) {
+    const start = dayOf(c.date), rows = (Array.isArray(c.sales) ? c.sales : [])
+      .filter(row => row && Number(row.qty) > 0)
+      .map(row => ({ date: dayOf(row.date) > start ? dayOf(row.date) : start, qty: roundQty(row.qty) }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    let gap = roundQty(Math.max(0, Number(c.soldQty) || 0) - rows.reduce((sum, row) => sum + row.qty, 0));
+    if (gap > 0.0005) {
+      if (rows.length && rows[0].date === start) rows[0].qty = roundQty(rows[0].qty + gap);
+      else rows.unshift({ date: start, qty: gap });
+    }
+    while (gap < -0.0005 && rows.length) {
+      const last = rows[rows.length - 1], cut = Math.min(last.qty, -gap);
+      last.qty = roundQty(last.qty - cut); gap = roundQty(gap + cut);
+      if (last.qty <= 0.0005) rows.pop();
+    }
+    return rows;
+  }
+
+  // Satılan bölümün bedeli, alınan para ve kalan borç. Eski kayıtta yalnız "Ödendi" yazar: ödeme günü
+  // varsa o güne kadar satılanın, yoksa teslimde tamamının bedeli alınmış sayılır.
+  function consignmentMoney(c) {
+    const price = consignmentPrice(c), sold = Math.max(0, Number(c.soldQty) || 0);
+    const soldValue = roundMoney(sold * price);
+    const total = roundMoney(Math.max(0, (Number(c.sentQty) || 0) - (Number(c.returnedQty) || 0)) * price);
+    let payments = [];
+    if (Array.isArray(c.payments)) {
+      payments = c.payments.filter(row => row && Number(row.amount) > 0)
+        .map(row => ({ ...row, date: dayOf(row.date), amount: roundMoney(row.amount) }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+    } else if (c.payment === 'Ödendi') {
+      const amount = dayOf(c.paidAt) && sold > 0 ? soldValue : total;
+      if (amount > 0) payments = [{ id: 'pay_opening_' + String(c.id || ''), date: dayOf(c.paidAt) || dayOf(c.date), amount }];
+    }
+    const paid = roundMoney(payments.reduce((sum, row) => sum + row.amount, 0));
+    const target = sold > 0 ? soldValue : total;
+    return { price, soldValue, total, payments, paid, due: roundMoney(Math.max(0, soldValue - paid)), ahead: roundMoney(Math.max(0, paid - soldValue)),
+      status: paid <= 0 ? 'Ödenmedi' : (paid + 0.005 >= target ? 'Ödendi' : 'Kısmen Ödendi') };
+  }
+
+  // Satılan miktarı değiştirir; artış verilen güne yeni bildirim olur, azalış son bildirimden düşer.
+  // Miktar değişmeden önce eski kayıttaki ödeme tutara çevrilir, yoksa yeni satış ödenmiş görünürdü.
+  function setConsignmentSold(c, qty, date) {
+    const next = roundQty(Math.max(0, Number(qty) || 0)), rows = consignmentSaleRows(c);
+    const added = roundQty(next - Math.max(0, Number(c.soldQty) || 0));
+    c.payments = consignmentMoney(c).payments;
+    if (added > 0) rows.push({ date: dayOf(date) || toLocalDateKey(new Date()), qty: added });
+    c.sales = rows;
+    c.soldQty = next;
+    c.sales = consignmentSaleRows(c);
+    c.payment = consignmentMoney(c).status;
+    return c;
+  }
+
+  // Bayiden alınan toplam parayı değiştirir; artış yeni ödeme satırıdır, azalış son ödemeden düşer.
+  function setConsignmentPaid(c, amount, date) {
+    const money = consignmentMoney(c), day = dayOf(date) || toLocalDateKey(new Date());
+    let delta = roundMoney(Math.max(0, Number(amount) || 0) - money.paid);
+    const rows = money.payments;
+    if (delta > 0.004) rows.push({ id: 'pay_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), date: day, amount: delta });
+    while (delta < -0.004 && rows.length) {
+      const last = rows[rows.length - 1], cut = Math.min(last.amount, -delta);
+      last.amount = roundMoney(last.amount - cut); delta = roundMoney(delta + cut);
+      if (last.amount <= 0.004) rows.pop();
+    }
+    c.payments = rows;
+    c.payment = consignmentMoney(c).status;
+    if (rows.length) c.paidAt = rows[rows.length - 1].date; else delete c.paidAt;
+    return c;
+  }
+
+  // Parti bağlantısı olmayan eski çıkışın maliyeti: teslim tarihine kadarki alımların ortalaması.
+  function averagePurchaseCost(state, c, matches) {
+    const average = rows => {
+      const known = rows.filter(row => row.qty > 0 && row.total > 0), qty = known.reduce((sum, row) => sum + row.qty, 0);
+      return qty > 0 ? known.reduce((sum, row) => sum + row.total, 0) / qty : 0;
+    };
+    const bought = (Array.isArray(state.procurements) ? state.procurements : []).filter(row => row && matches(row.productId, row.product)).map(row => ({
+      day: dayOf(row.procurementDate || row.date), qty: Number(row.stockQtyAdded) || Number(row.qty) || 0,
+      total: (Number(row.goodsCost) || 0) + (Number(row.shipCost) || 0) + (Number(row.pkgCost) || 0) }));
+    return average(bought.filter(row => row.day && row.day <= dayOf(c.date))) || average(bought) ||
+      average((Array.isArray(state.stock) ? state.stock : []).filter(row => row && matches(row.productId, row.category || row.name))
+        .map(row => ({ qty: Number(row.qty) || 0, total: (Number(row.qty) || 0) * (Number(row.cost) || 0) })));
+  }
+
+  // Bir konsinye kaydının satış satırları ile henüz satılmamış ürün için peşin alınan para.
+  function consignmentRecords(c, state = {}) {
+    if (!c || !countsAsSale(c)) return { sales: [], advance: null };
+    const catalog = Array.isArray(state.productCatalog) ? state.productCatalog : [];
+    const lower = value => String(value || '').trim().toLocaleLowerCase('tr-TR');
+    const definition = catalog.find(item => item && c.productId && item.id === c.productId) ||
+      catalog.find(item => item && [item.name, ...(Array.isArray(item.aliases) ? item.aliases : [])].some(name => lower(name) && lower(name) === lower(c.product))) || null;
+    const product = String(c.product || (definition && definition.name) || '').trim(), productId = c.productId || (definition && definition.id) || undefined;
+    const isOil = productId === 'prd_oil' || product === 'Zeytinyağı';
+    const unit = String(c.saleUnitSnapshot || c.qtyUnit || (definition && definition.saleUnit) || (isOil ? 'L' : 'kg'));
+    const sent = Math.max(0, Number(c.sentQty) || 0), positive = value => Number(value) > 0 ? Number(value) : 0;
+    const factor = isOil && c.qtyUnit === 'kg' ? 1 : positive(c.saleToStockFactorSnapshot) || (sent > 0 && positive(c.stockQty) / sent) ||
+      (isOil ? positive(state.oilKgPerLiter) || DEFAULT_OIL_KG_PER_LITRE : positive(definition && definition.saleToStockFactor) || 1);
+
+    const pkgName = String(c.package || '').trim(), pkgDefinition = ((definition && definition.packages) || []).find(item => item && item.name === pkgName);
+    const pkgCount = !pkgName || pkgName === 'Ambalajsız' || isReturnableContainer(pkgName) || (pkgDefinition && (pkgDefinition.isPackaging === false || pkgDefinition.returnable))
+      ? 0 : Math.max(0, Number(c.packageCount) || 0);
+    const pkgCost = positive(c.packageUnitCostSnapshot) || positive((state.pkgCosts || {})[pkgName]);
+
+    const money = consignmentMoney(c), pool = money.payments.map(row => ({ ...row }));
+    const take = amount => {
+      const taken = [];
+      while (amount > 0.004 && pool.length) {
+        const part = roundMoney(Math.min(pool[0].amount, amount));
+        taken.push({ ...pool[0], amount: part });
+        amount = roundMoney(amount - part); pool[0].amount = roundMoney(pool[0].amount - part);
+        if (pool[0].amount <= 0.004) pool.shift();
+      }
+      return taken;
+    };
+    let ledger = Array.isArray(c.stockMovements) && c.stockMovements.length ? c.stockMovements : null, average = null;
+    let sold = 0, soldStock = 0, usedPackages = 0;
+    const sales = consignmentSaleRows(c).map((row, index) => {
+      const value = roundMoney(roundMoney((sold + row.qty) * money.price) - roundMoney(sold * money.price));
+      sold = roundQty(sold + row.qty);
+      const stockQty = roundQty(roundQty(sold * factor) - soldStock);
+      soldStock = roundQty(soldStock + stockQty);
+      const split = ledger && splitStockMovements(ledger, stockQty);
+      ledger = split ? split.remaining : null;
+      if (!split && average === null) average = averagePurchaseCost(state, c, (id, name) => (productId && id === productId) || lower(name) === lower(product));
+      const movements = split ? split.taken.map(item => ({ ...item, product }))
+        : (average > 0 && stockQty > 0 ? [{ stockId: '', product, productId, qty: stockQty, cost: average, estimated: true }] : []);
+      const used = pkgCount > 0 && sent > 0 ? Math.min(pkgCount, Math.ceil(sold * pkgCount / sent - 0.0000001)) : 0;
+      const count = used - usedPackages, packageCost = count > 0 ? (pkgCost > 0 ? roundMoney(roundMoney(used * pkgCost) - roundMoney(usedPackages * pkgCost)) : null) : 0;
+      usedPackages = used;
+      const payments = take(value), collected = roundMoney(payments.reduce((sum, item) => sum + item.amount, 0));
+      return {
+        id: String(c.id || '') + '#' + (index + 1), consignmentSale: true, consignmentId: c.id, costEstimated: !split && movements.length > 0,
+        customer: String(c.partner || '').trim(), dealerSale: true, dealerName: String(c.partner || '').trim(), note: 'Konsinye satışı',
+        product, productId, orderDate: row.date, deliveryDate: row.date, delivery: 'Teslim Edildi', stockDeducted: true,
+        lines: [{ product, productId, qty: row.qty, qtyUnit: unit, saleUnitSnapshot: unit, stockUnitSnapshot: c.stockUnitSnapshot,
+          saleToStockFactorSnapshot: row.qty > 0 && stockQty > 0 ? stockQty / row.qty : factor, unitPrice: money.price, listUnitPriceSnapshot: money.price, discountPct: 0,
+          pkg: pkgCount > 0 ? pkgName : '', pkgCount: count, pkgCostSnapshot: packageCost, packageIsPackagingSnapshot: count > 0, packageReturnableSnapshot: false }],
+        stockMovements: movements, saleTotal: value, pkgCount: count, pkgCost: packageCost, shippingCost: 0,
+        payment: collected + 0.004 >= value ? 'Ödendi' : (collected > 0 ? 'Kısmen Ödendi' : 'Ödenmedi'), collectedAmount: collected, payments,
+        paymentTerm: c.paymentTerm === 'Vadeli' ? 'Vadeli' : 'Peşin', dueDate: c.paymentTerm === 'Vadeli' ? dayOf(c.dueDate) : ''
+      };
+    });
+    const ahead = roundMoney(pool.reduce((sum, row) => sum + row.amount, 0));
+    return { sales, advance: ahead > 0.004 ? { id: String(c.id || '') + '#on', consignmentAdvance: true, consignmentId: c.id, customer: String(c.partner || '').trim(),
+      product, orderDate: dayOf(c.date), delivery: 'Bayide', saleTotal: ahead, payment: 'Ödendi', collectedAmount: ahead, payments: pool } : null };
+  }
+
+  const consignmentRows = state => (Array.isArray(state && state.consignments) ? state.consignments : []).filter(Boolean).map(c => consignmentRecords(c, state));
+  const ordersOf = state => (Array.isArray(state && state.orders) ? state.orders : []).filter(Boolean);
+  // Ciro, kâr ve alacak bu listeden; kasaya giren para, satılmamış ürünün peşin ödemesini de içeren ikinci listeden hesaplanır.
+  function salesRecords(state) { return ordersOf(state).concat(consignmentRows(state).flatMap(row => row.sales)); }
+  function cashRecords(state) { return ordersOf(state).concat(consignmentRows(state).flatMap(row => row.advance ? [...row.sales, row.advance] : row.sales)); }
+
   // Bir stok partisinin nereye gittiği: teslim edilen siparişler, konsinye (iadeler düşülmüş) ve satış dışı çıkışlar.
   function traceBatch(records, batchId) {
     const id = String(batchId || ''), rows = [];
@@ -740,8 +907,13 @@
     const advanceCollected = pending.reduce((sum, order) => sum + getOrderCollected(order), 0);
     const receivable = Math.max(0, revenue - collected);
 
+    const dealerSales = delivered.filter(order => order.consignmentSale === true);
+
     return {
-      deliveredOrderCount: delivered.length,
+      deliveredOrderCount: delivered.length - dealerSales.length,
+      consignmentSaleCount: dealerSales.length,
+      consignmentRevenue: roundMoney(dealerSales.reduce((sum, order) => sum + Math.max(0, Number(order.saleTotal) || 0), 0)),
+      estimatedCostSales: dealerSales.filter(order => order.costEstimated === true).length,
       undeliveredOrderCount: pending.length,
       revenue,
       productCost,
@@ -1369,7 +1541,7 @@
   // Ambalajın birim maliyeti düzeltilince kayıtlı kullanımlara işler. unitOf(tarih, eski tutar, adet) yeni
   // birim maliyeti, değişmeyecekse null verir. Satır tutarı ile sipariş toplamı birlikte değişir.
   function repricePackageUse(records, name, unitOf, countOf) {
-    const result = { orders: 0, waste: 0, skipped: 0, difference: 0 };
+    const result = { orders: 0, waste: 0, consignments: 0, skipped: 0, difference: 0 };
     const recorded = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
     const fix = order => {
       const lines = Array.isArray(order.lines) ? order.lines : [];
@@ -1406,6 +1578,16 @@
       log.packageCostImpact = value;
       log.costImpact = roundMoney(Math.max(0, (Number(log.costImpact) || 0) + value - old));
       result.waste += 1; result.difference += value - old;
+    }
+    // Bayideki ürünün ambalajı yalnız satılan bölüm kadar gider yazılır.
+    for (const c of (records && records.consignments) || []) {
+      const count = Number(c && c.packageCount) || 0, old = Number(c && c.packageUnitCostSnapshot) || 0;
+      if (!c || c.package !== name || !(count > 0) || !(old > 0)) continue;
+      const unit = unitOf(String(c.date || '').slice(0, 10), roundMoney(count * old), count);
+      if (!(unit > 0) || Math.abs(unit - old) * count < 0.005) continue;
+      c.packageUnitCostSnapshot = unit;
+      const used = Number(c.sentQty) > 0 ? Math.min(count, Math.ceil((Number(c.soldQty) || 0) * count / Number(c.sentQty) - 0.0000001)) : 0;
+      result.consignments += 1; result.difference += used * (unit - old);
     }
     result.difference = roundMoney(result.difference);
     return result;
@@ -1446,6 +1628,14 @@
     splitOrderForDelivery,
     splitOrderForReturn,
     traceBatch,
+    consignmentMoney,
+    consignmentSaleRows,
+    setConsignmentSold,
+    setConsignmentPaid,
+    consignmentRecords,
+    countsAsSale,
+    salesRecords,
+    cashRecords,
     summarizeOrderParts,
     calculateSalesFinancials,
     aggregateProductProfitability,

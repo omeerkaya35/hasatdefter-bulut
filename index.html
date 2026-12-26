@@ -648,9 +648,9 @@
           <p id="kpiOpenTasks" class="text-2xl font-bold mt-2 tracking-tight">0</p>
           <p id="kpiLowStock" data-dashboard-detail="lowStock" role="button" tabindex="0" class="text-xs text-amberwarm-700 mt-1 cursor-pointer hover:underline">0 kritik stok uyarısı · ayrıntı için dokun</p>
         </div>
-        <div class="card p-5 cursor-pointer hover:border-olive-300 focus-within:ring-2 focus-within:ring-olive-200" role="button" tabindex="0" data-dashboard-detail="revenue" aria-label="Sipariş cirosu ve tahsilat ayrıntılarını aç">
+        <div class="card p-5 cursor-pointer hover:border-olive-300 focus-within:ring-2 focus-within:ring-olive-200" role="button" tabindex="0" data-dashboard-detail="revenue" aria-label="Satış cirosu ve tahsilat ayrıntılarını aç">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
-            <span>Sipariş Cirosu</span>
+            <span>Satış Cirosu</span>
             <i data-lucide="wallet" class="w-4 h-4 text-olive-700"></i>
           </div>
           <p id="kpiRevenue" class="text-2xl font-bold mt-2 tracking-tight">₺0</p>
@@ -761,7 +761,7 @@
               <h2 class="text-base font-semibold">Ürün Maliyet ve Kârlılık Analizi</h2>
               <p class="text-xs text-[#60675e]">Ürün, ambalaj, etiket, nakliye ve kesinti varsayımlarıyla birim maliyet, başabaş fiyatı ve tahmini kârı hesaplar.</p>
             </div>
-            <select id="presetSelect" class="px-3 py-1.5 text-sm rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
+            <select id="presetSelect" aria-label="Hazır maliyet örneği" class="px-3 py-1.5 text-sm rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
               <option value="oil5">5L Erken Hasat Teneke</option>
               <option value="oil3">3L PET Zeytinyağı</option>
               <option value="fig1">1 kg A1 Aydın Sarılop İncir</option>
@@ -771,23 +771,23 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Ham Ürün Maliyeti (₺)</label>
+              <label for="calcRaw" class="block text-xs font-medium text-[#4b5249] mb-1">Ham Ürün Maliyeti (₺)</label>
               <input id="calcRaw" type="number" step="1" min="0" value="1550" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Ambalaj / Kap / Kutu (₺)</label>
+              <label for="calcPack" class="block text-xs font-medium text-[#4b5249] mb-1">Ambalaj / Kap / Kutu (₺)</label>
               <input id="calcPack" type="number" step="1" min="0" value="145" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Etiket (5x7 Opsiyon / ₺)</label>
+              <label for="calcLabel" class="block text-xs font-medium text-[#4b5249] mb-1">Etiket (5x7 Opsiyon / ₺)</label>
               <input id="calcLabel" type="number" step="1" min="0" value="18" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Kargo Maliyeti (₺)</label>
+              <label for="calcShipping" class="block text-xs font-medium text-[#4b5249] mb-1">Kargo Maliyeti (₺)</label>
               <input id="calcShipping" type="number" step="1" min="0" value="135" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
             </div>
             <div class="sm:col-span-2 md:col-span-3">
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Hedef Satış Fiyatı (₺)</label>
+              <label for="calcPrice" class="block text-xs font-medium text-[#4b5249] mb-1">Hedef Satış Fiyatı (₺)</label>
               <input id="calcPrice" type="number" step="10" min="0" value="2350" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
             </div>
           </div>
@@ -836,7 +836,7 @@
         </div>
 
         <form id="taskForm" class="flex flex-col sm:flex-row gap-2">
-          <input id="taskInput" type="text" required placeholder="Yeni görev ekle (ör: 5L teneke etiket stoğunu kontrol et)" class="flex-1 px-3.5 py-2 text-sm rounded-xl border border-[#dcd9cf]" />
+          <input id="taskInput" aria-label="Yeni görev" type="text" required placeholder="Yeni görev ekle (ör: 5L teneke etiket stoğunu kontrol et)" class="flex-1 px-3.5 py-2 text-sm rounded-xl border border-[#dcd9cf]" />
           <button type="submit" class="px-4 py-2 text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700 transition">Ekle</button>
         </form>
 
@@ -933,7 +933,7 @@
             <h2 class="text-base font-semibold">Sipariş Kaydı</h2>
             <p class="order-intro text-xs text-[#60675e]">Müşterinin aynı gün veya bir gün önce siparişi varsa birleştirmek isteyip istemediğiniz sorulur. Zeytinyağı litre, incir ve ceviz kilogram olarak kaydedilir.</p>
           </div>
-          <select id="orderPeriodFilter" class="px-3 py-1.5 text-xs font-medium rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
+          <select id="orderPeriodFilter" aria-label="Sipariş dönemi" class="px-3 py-1.5 text-xs font-medium rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
             <option value="all">Tüm Dönem</option>
             <option value="7d">Son 7 Gün</option>
             <option value="30d">Son 30 Gün</option>
@@ -975,7 +975,7 @@
               <p id="orderDeliveryHint" class="text-[11px] text-[#69766d] mt-1"></p>
             </div>
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Ödeme Durumu</label>
+              <label for="orderPayment" class="block text-xs font-medium text-[#4b5249] mb-1">Ödeme Durumu</label>
               <select id="orderPayment" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
                 <option value="Ödenmedi">Ödenmedi</option>
                 <option value="Kısmen Ödendi">Kısmen Ödendi</option>
@@ -994,15 +994,15 @@
             <summary>Diğer bilgiler <span id="orderExtrasSummary">Not, kargo ve tarihler</span></summary>
             <div class="fold-body"><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Sipariş Notu (en fazla 100 karakter)</label>
+              <label for="orderNote" class="block text-xs font-medium text-[#4b5249] mb-1">Sipariş Notu (en fazla 100 karakter)</label>
               <input id="orderNote" type="text" maxlength="100" placeholder="Kısa teslim veya ambalaj notu..." class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Kargo Gideri (₺)</label>
+              <label for="orderShipping" class="block text-xs font-medium text-[#4b5249] mb-1">Kargo Gideri (₺)</label>
               <input id="orderShipping" type="number" step="5" min="0" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Sipariş Tarihi</label>
+              <label for="orderDate" class="block text-xs font-medium text-[#4b5249] mb-1">Sipariş Tarihi</label>
               <input id="orderDate" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
             </div>
             <div>
@@ -1177,11 +1177,11 @@
           </div>
           <form id="reminderForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Grup</label>
+              <label for="remGroupSelect" class="block text-xs font-medium text-[#4b5249] mb-1">Grup</label>
               <select id="remGroupSelect" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Ürün</label>
+              <label for="remProduct" class="block text-xs font-medium text-[#4b5249] mb-1">Ürün</label>
               <select id="remProduct" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
                 <option value="Zeytinyağı">Zeytinyağı</option>
                 <option value="Kuru İncir Duble Premium">Kuru İncir Duble Premium</option>
@@ -1190,7 +1190,7 @@
               </select>
             </div>
             <div>
-              <label class="block text-xs font-medium text-[#4b5249] mb-1">Tekrar Periyodu</label>
+              <label for="remPeriodDays" class="block text-xs font-medium text-[#4b5249] mb-1">Tekrar Periyodu</label>
               <select id="remPeriodDays" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
                 <option value="15">15 Gün</option>
                 <option value="30" selected>30 Gün (Aylık)</option>
@@ -1412,7 +1412,7 @@
   </div>
 
   <div data-analysis-view="musteri" class="an-stack av-off">
-      <div class="card p-5 space-y-3"><div><h3 class="text-base font-semibold">Müşteri analizi</h3><p class="text-xs text-[#60675e]">Seçilen dönemde teslim edilmiş satışlar. Süzün veya sıralayın.</p></div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 rounded-xl bg-[#fafaf7] border p-3"><input id="customerAnalyticsSearch" type="search" placeholder="Müşteri / not / bölge ara" class="px-3 py-2 text-xs rounded-lg border bg-white"/><select id="customerAnalyticsFilter" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="all">Tüm müşteriler</option><option value="orders">Sipariş verenler</option><option value="receivable">Açık bakiyesi olanlar</option><option value="noorders">Henüz sipariş vermeyenler</option></select><select id="customerAnalyticsGroupFilter" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="all">Tüm özel gruplar</option></select><select id="customerAnalyticsSort" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="revenue">Ciroya göre</option><option value="orders">Sipariş adedine göre</option><option value="collected">Tahsilata göre</option><option value="receivable">Açık bakiyeye göre</option><option value="discount">Ortalama indirime göre</option><option value="name">Müşteri adına göre</option></select><select id="customerAnalyticsDirection" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="desc">Büyükten küçüğe</option><option value="asc">Küçükten büyüğe</option></select><p id="customerAnalyticsCount" class="sm:col-span-2 lg:col-span-5 text-[11px] text-[#60675e]"></p></div><div class="overflow-x-auto">
+      <div class="card p-5 space-y-3"><div><h3 class="text-base font-semibold">Müşteri analizi</h3><p class="text-xs text-[#60675e]">Seçilen dönemde teslim edilmiş satışlar. Süzün veya sıralayın.</p></div><div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 rounded-xl bg-[#fafaf7] border p-3"><input id="customerAnalyticsSearch" aria-label="Müşteri ara" type="search" placeholder="Müşteri / not / bölge ara" class="px-3 py-2 text-xs rounded-lg border bg-white"/><select id="customerAnalyticsFilter" aria-label="Müşteri süzgeci" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="all">Tüm müşteriler</option><option value="orders">Sipariş verenler</option><option value="receivable">Açık bakiyesi olanlar</option><option value="noorders">Henüz sipariş vermeyenler</option></select><select id="customerAnalyticsGroupFilter" aria-label="Müşteri grubu süzgeci" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="all">Tüm özel gruplar</option></select><select id="customerAnalyticsSort" aria-label="Sıralama ölçütü" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="revenue">Ciroya göre</option><option value="orders">Sipariş adedine göre</option><option value="collected">Tahsilata göre</option><option value="receivable">Açık bakiyeye göre</option><option value="discount">Ortalama indirime göre</option><option value="name">Müşteri adına göre</option></select><select id="customerAnalyticsDirection" aria-label="Sıralama yönü" class="px-3 py-2 text-xs rounded-lg border bg-white"><option value="desc">Büyükten küçüğe</option><option value="asc">Küçükten büyüğe</option></select><p id="customerAnalyticsCount" class="sm:col-span-2 lg:col-span-5 text-[11px] text-[#60675e]"></p></div><div class="overflow-x-auto">
           <table class="w-full text-xs text-left">
             <thead>
               <tr class="border-b border-[#e7e5de] text-[#60675e]">
@@ -2177,7 +2177,7 @@
       if(typeof Chart==='undefined')return false;
       const d=Chart.defaults;
       Object.assign(d.font,{family:"'Inter', system-ui, sans-serif",size:12});
-      d.color='#66735b';d.borderColor='rgba(75,92,68,.10)';d.animation.duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
+      d.color='#5b6750';d.borderColor='rgba(75,92,68,.10)';d.animation.duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:450;
       Object.assign(d.plugins.legend.labels,{usePointStyle:true,pointStyle:'rectRounded',boxWidth:9,boxHeight:9,padding:16,color:'#3c4a32'});
       Object.assign(d.plugins.tooltip,{backgroundColor:'#24361a',titleColor:'#fff',bodyColor:'#edf3e9',padding:12,cornerRadius:10,usePointStyle:true,boxPadding:5});
       return true;
@@ -2246,7 +2246,7 @@
       });
       const missing=rows.filter(r=>r.profit===null).length,cell=v=>v===null?'Maliyet eksik':fmtTRY(v);
       document.getElementById('analyticsTrendNote').textContent=missing?missing+' dönemde maliyet eksik olduğu için kâr çubuğu yok.':'Ayrıntı için çubuğa dokunun';
-      document.getElementById('analyticsTrendTable').innerHTML=simpleTable(['Dönem','Sipariş','Ciro','Sipariş kârı'],rows.map(r=>[r.label,r.orderCount,fmtTRY(r.revenue),cell(r.profit)]));
+      document.getElementById('analyticsTrendTable').innerHTML=simpleTable(['Dönem','Satış','Ciro','Satış kârı'],rows.map(r=>[r.label,r.orderCount,fmtTRY(r.revenue),cell(r.profit)]));
       document.getElementById('analyticsTrendEmpty').classList.toggle('hidden',rows.length>0);
       const canvas=document.getElementById('analyticsTrendChart');
       if(analyticsTrendChart){analyticsTrendChart.destroy();analyticsTrendChart=null;}
@@ -2257,7 +2257,7 @@
           plugins:{legend:{position:'top',align:'start'},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+cell(c.raw)}}},
           onClick:(event,elements)=>{
             const row=elements.length&&rows[elements[0].index];if(!row)return;
-            openDashboardDetail(row.label,['Teslim edilmiş sipariş: '+row.orderCount,'Ciro: '+fmtTRY(row.revenue),'Sipariş kârı: '+cell(row.profit),...row.orders.map(o=>(o.orderDate||o.date||o.deliveryDate||'Tarih yok')+' · '+(o.customer||'Müşteri belirtilmemiş')+' · '+fmtTRY(o.saleTotal))]);
+            openDashboardDetail(row.label,['Satış: '+saleCountText(row.orders),'Ciro: '+fmtTRY(row.revenue),'Sipariş kârı: '+cell(row.profit),...row.orders.map(o=>(o.orderDate||o.date||o.deliveryDate||'Tarih yok')+' · '+(o.customer||'Müşteri belirtilmemiş')+' · '+fmtTRY(o.saleTotal))]);
           }}});
     }
     function renderAnalysisSales(d){
@@ -2275,10 +2275,10 @@
     // Satış olmayan günler de çizilir; ödeme, sipariş gününe değil alındığı güne yazılır.
     function dailyAnalyticsRows(){
       const range=window.HasatAnalytics?.periodRange(analysisPeriod())||null,today=HasatLogic.toLocalDateKey(new Date()),inside=k=>!range||(k>=range.start&&k<=range.end);
-      const days=new Map(HasatLogic.aggregateDailySales(state.orders||[]).filter(r=>inside(r.date)).map(r=>[r.date,{...r,collected:0}]));
+      const days=new Map(HasatLogic.aggregateDailySales(salesOrders()).filter(r=>inside(r.date)).map(r=>[r.date,{...r,collected:0}]));
       const blank=date=>({date,revenue:0,salesCost:0,salesProfit:0,orderCount:0,collected:0,receivable:0,incompleteCostOrders:0});
       const orderDay=o=>String(o.orderDate||o.deliveryDate||o.date||o.createdAt||'').slice(0,10);
-      for(const order of state.orders||[])for(const pay of HasatLogic.getOrderPayments(order)){
+      for(const order of HasatLogic.cashRecords(state))for(const pay of HasatLogic.getOrderPayments(order)){
         const key=/^\d{4}-\d{2}-\d{2}/.test(pay.date||'')?pay.date.slice(0,10):orderDay(order);
         if(!/^\d{4}-\d{2}-\d{2}$/.test(key)||!inside(key))continue;
         if(!days.has(key))days.set(key,blank(key));
@@ -2304,8 +2304,8 @@
         options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:chartScales(isMoney),plugins:{legend:{display:false},tooltip:{callbacks:{title:items=>fmtDate(rows[items[0].dataIndex].date),label:c=>' '+label+': '+show(c.raw)}}},
           onClick:(event,elements)=>{
             const row=elements.length&&rows[elements[0].index];if(!row)return;
-            const orders=(state.orders||[]).filter(o=>o&&o.delivery==='Teslim Edildi'&&String(o.orderDate||o.deliveryDate||o.date||'').slice(0,10)===row.date);
-            openDashboardDetail(row.date+' · '+label,[label+': '+show(row[key]),'Teslim edilmiş sipariş: '+orders.length,...orders.map(o=>(o.customer||'Müşteri belirtilmemiş')+' · '+fmtTRY(o.saleTotal))]);
+            const orders=salesOrders().filter(o=>String(o.orderDate||o.deliveryDate||o.date||'').slice(0,10)===row.date);
+            openDashboardDetail(row.date+' · '+label,[label+': '+show(row[key]),'Satış: '+saleCountText(orders),...orders.map(o=>(o.customer||'Müşteri belirtilmemiş')+' · '+fmtTRY(o.saleTotal))]);
           }}});
     }
     function renderAnalysisProducts(){
@@ -2418,7 +2418,7 @@
       const customer=event.target.closest('[data-analytics-customer]');
       if(customer){
         const name=customer.dataset.analyticsCustomer,key=HasatLogic.customerKey(name),orders=window.HasatAnalytics.compute(state,{period:analysisPeriod(),skipAudit:true}).selected.filter(o=>HasatLogic.customerKey(String(o.customer||'').trim()||'Belirtilmemiş')===key),sum=fn=>orders.reduce((s,o)=>s+fn(o),0);
-        openDashboardDetail(name,['Teslim edilmiş sipariş: '+orders.length,'Ciro: '+fmtTRY(sum(o=>Number(o.saleTotal)||0)),'Tahsilat: '+fmtTRY(sum(getOrderCollected)),'Açık bakiye: '+fmtTRY(sum(o=>Math.max(0,(Number(o.saleTotal)||0)-getOrderCollected(o)))),...orders.map(o=>{const net=computeOrderNetProfit(o).net;return (o.orderDate||o.date||o.deliveryDate||'Tarih yok')+' · '+fmtTRY(o.saleTotal)+' · '+(net===null?'maliyet eksik':'kâr '+fmtTRY(net));})]);
+        openDashboardDetail(name,['Satış: '+saleCountText(orders),'Ciro: '+fmtTRY(sum(o=>Number(o.saleTotal)||0)),'Tahsilat: '+fmtTRY(sum(getOrderCollected)),'Açık bakiye: '+fmtTRY(sum(o=>Math.max(0,(Number(o.saleTotal)||0)-getOrderCollected(o)))),...orders.map(o=>{const net=computeOrderNetProfit(o).net;return (o.orderDate||o.date||o.deliveryDate||'Tarih yok')+' · '+fmtTRY(o.saleTotal)+' · '+(net===null?'maliyet eksik':'kâr '+fmtTRY(net));})]);
         return;
       }
       const tab=event.target.closest('[data-analysis-tab]');
@@ -3075,7 +3075,7 @@
 
 
     function renderKpiTrendSparklines() {
-      const delivered = (state.orders || []).filter(order => order && order.delivery === 'Teslim Edildi');
+      const delivered = salesOrders();
       const monday = date => { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); const day = (d.getDay()+6)%7; d.setDate(d.getDate()-day); d.setHours(0,0,0,0); return d; };
       const currentWeek = monday(new Date());
       const buckets = Array.from({length:6},(_,i)=>({start:new Date(currentWeek.getTime()-(5-i)*7*86400000),revenue:0,profit:0,complete:true}));
@@ -3144,11 +3144,11 @@
       const supplierAdvanceTotal = (state.procurements || []).reduce((sum, p) => sum + getSupplierAdvance(p), 0);
       document.getElementById('kpiStockMeta').textContent = `${state.stock.length} kayıt · Üretici borcu: ${fmtTRY(supplierDebt)} · Tedarikçi avansı: ${fmtTRY(supplierAdvanceTotal)} · Eski kayıt bakiyesi: ${fmtTRY(legacyProcurementBalance)}`;
       const actualMetrics = HasatLogic.calculateSalesFinancials(
-        state.orders || [], state.operatingExpenses || [], state.wasteLogs || []
+        HasatLogic.salesRecords(state), state.operatingExpenses || [], state.wasteLogs || []
       );
       document.getElementById('kpiProfitMeta').textContent = actualMetrics.costDataComplete
         ? `Kayıtlı gider + fire: ${fmtTRY(actualMetrics.operatingExpenseTotal + actualMetrics.wasteCost)}`
-        : `${actualMetrics.incompleteCostOrders} siparişte maliyet eksiği`;
+        : `${actualMetrics.incompleteCostOrders} satışta maliyet eksiği`;
       document.getElementById('kpiNetProfit').textContent = actualMetrics.netProfit === null
         ? 'Hesaplanamıyor' : fmtTRY(actualMetrics.netProfit);
       document.getElementById('kpiMargin').textContent = actualMetrics.profitMarginPct === null
@@ -3157,8 +3157,7 @@
         ? `Satış kârı: ${fmtTRY(actualMetrics.salesProfit)}`
         : 'Maliyet kayıtlarını tamamlayın';
       document.getElementById('kpiOpenTasks').textContent = String(openTasks.length);
-      const totalRevenue = salesOrders().reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
-      const collected = salesOrders().reduce((a, o) => a + getOrderCollected(o), 0);
+      const totalRevenue = actualMetrics.revenue, collected = actualMetrics.collected;
       const remainingReceivable = Math.max(0, totalRevenue - collected);
       document.getElementById('kpiRevenue').textContent = fmtTRY(totalRevenue);
       document.getElementById('kpiCollected').textContent = `Tahsilat: ${fmtTRY(collected)} · Kalan: ${fmtTRY(remainingReceivable)}`;
@@ -3319,7 +3318,7 @@
     }
     function dashboardDetailRows(key) {
       const money = value => fmtTRY(Number(value) || 0);
-      const metrics = HasatLogic.calculateSalesFinancials(state.orders || [], state.operatingExpenses || [], state.wasteLogs || []);
+      const metrics = HasatLogic.calculateSalesFinancials(HasatLogic.salesRecords(state), state.operatingExpenses || [], state.wasteLogs || []);
       const lowProducts = (state.stock || []).filter(item => Number(item.qty) <= (Number(state.minStockThreshold) || 0));
       const lowPackages = Object.entries(state.pkgStock || {}).filter(([, qty]) => Number(qty) <= (Number(state.pkgAlertThreshold) || 0));
       if (key === 'lowStock' || key === 'tasks') {
@@ -3366,20 +3365,22 @@
         return [
           key === 'margin' ? { hero: pct, label: 'Net kâr marjı', sub: metrics.profitMarginPct === null ? '' : 'Her 100 TL satıştan kalan: ' + money(metrics.profitMarginPct) }
             : { hero: net, label: 'Net kâr', sub: 'Net kâr marjı ' + pct },
-          ...(metrics.incompleteCostOrders ? [{ note: metrics.incompleteCostOrders + ' teslimatın maliyeti eksik olduğu için net kâr kesinleşmedi.', tone: 'warn' }] : []),
+          ...(metrics.incompleteCostOrders ? [{ note: metrics.incompleteCostOrders + ' satışın maliyeti eksik olduğu için net kâr kesinleşmedi.', tone: 'warn' }] : []),
           { section: 'Hesabın dökümü' },
-          { label: 'Satış cirosu', sub: metrics.deliveredOrderCount + ' teslim edilmiş sipariş', value: money(metrics.revenue) },
+          { label: 'Satış cirosu', sub: metrics.deliveredOrderCount + ' teslim edilmiş sipariş' + (metrics.consignmentSaleCount ? ' ve bayi konsinye satışı (' + money(metrics.consignmentRevenue) + ')' : ''), value: money(metrics.revenue) },
           { label: 'Ürün maliyeti', value: less(metrics.productCost) },
           { label: 'Ambalaj', value: less(metrics.packageCost) },
           { label: 'Satış nakliyesi', value: less(metrics.shippingCost) },
           { label: 'Satış kârı', value: metrics.salesProfit === null ? 'Hesaplanamıyor' : money(metrics.salesProfit), tone: 'sum' },
           { label: 'İşletme giderleri', value: less(metrics.operatingExpenseTotal) },
           { label: 'Fire, hediye, numune', value: less(metrics.wasteCost) },
-          { label: 'Net kâr', value: net, tone: 'total' }
+          { label: 'Net kâr', value: net, tone: 'total' },
+          ...(metrics.estimatedCostSales ? [{ note: metrics.estimatedCostSales + ' bayi satışında stok partisi kayıtlı değil; ürün maliyeti alış ortalamasıyla hesaplandı.' }] : [])
         ];
       }
       if (key === 'revenue') return [
-        { hero: money(metrics.revenue), label: 'Teslim edilen satışlar', sub: metrics.deliveredOrderCount + ' sipariş' + (metrics.revenue > 0 ? ' · ' + fmtPct(metrics.collected / metrics.revenue * 100) + ' tahsil edildi' : ''), share: metrics.revenue > 0 ? metrics.collected / metrics.revenue * 100 : 0 },
+        { hero: money(metrics.revenue), label: 'Teslim edilen satışlar', sub: metrics.deliveredOrderCount + ' sipariş' + (metrics.consignmentSaleCount ? ', ' + metrics.consignmentSaleCount + ' bayi satışı' : '') + (metrics.revenue > 0 ? ' · ' + fmtPct(metrics.collected / metrics.revenue * 100) + ' tahsil edildi' : ''), share: metrics.revenue > 0 ? metrics.collected / metrics.revenue * 100 : 0 },
+        ...(metrics.consignmentSaleCount ? [{ label: 'Bayi konsinye satışı', sub: 'Yukarıdaki tutara dahil', value: money(metrics.consignmentRevenue) }] : []),
         { label: 'Tahsil edilen', value: money(metrics.collected) },
         { label: 'Kalan alacak', value: money(metrics.receivable), tone: 'total' },
         { section: 'Henüz teslim edilmeyenler' },
@@ -3456,11 +3457,11 @@
     });
     function showProductDashboardDetail(productName) {
       const rows = HasatLogic.aggregateProductProfitability(
-        state.orders || [], state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}, state.productCatalog || []
+        salesOrders(), state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}, state.productCatalog || []
       );
       const row = rows.find(item => item.productId === productName || item.product === productName);
       if (!row) return openDashboardDetail(productName, ['Bu ürün için kârlılık kaydı bulunamadı.']);
-      const orders = (state.orders || []).filter(order => order && order.delivery === 'Teslim Edildi' &&
+      const orders = salesOrders().filter(order =>
         (Array.isArray(order.lines) ? order.lines : [order]).some(line => {
           const product = productCatalogEntry(line.productId || line.product, { includeArchived: true });
           return row.productId ? (line.productId === row.productId || product?.id === row.productId) :
@@ -3470,7 +3471,7 @@
       const complete = row.profit !== null && Number.isFinite(Number(row.profit));
       openDashboardDetail(row.product + ' · genel kârlılık parametreleri', [
         'Satılan miktar: ' + Number(row.quantity || 0).toLocaleString('tr-TR',{maximumFractionDigits:2}),
-        'Teslim edilmiş sipariş adedi: ' + orders.length,
+        'Satış: ' + saleCountText(orders),
         'Toplam ciro: ' + fmtTRY(row.revenue),
         'FIFO ürün maliyeti: ' + fmtTRY(row.productCost),
         'Ambalaj gideri: ' + fmtTRY(row.packageCost),
@@ -3493,7 +3494,7 @@
       if (detail) {
         event.preventDefault();
         const key = detail.dataset.dashboardDetail;
-        const titles = {stockValue:'Toplam stok değeri',netProfit:'Gerçekleşen net kâr',margin:'Gerçekleşen net kâr marjı',tasks:'Açık görevler ve kritik stoklar',lowStock:'Kritik stok uyarıları',revenue:'Sipariş cirosu, tahsilat ve alacak'};
+        const titles = {stockValue:'Toplam stok değeri',netProfit:'Gerçekleşen net kâr',margin:'Gerçekleşen net kâr marjı',tasks:'Açık görevler ve kritik stoklar',lowStock:'Kritik stok uyarıları',revenue:'Satış cirosu, tahsilat ve alacak'};
         openDashboardDetail(titles[key] || 'Gösterge ayrıntısı', dashboardDetailRows(key));
         return;
       }
@@ -3509,7 +3510,7 @@
 
     function renderSalesFinancialSummary() {
       const productRows = HasatLogic.aggregateProductProfitability(
-        state.orders || [], state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}, state.productCatalog || []
+        salesOrders(), state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}, state.productCatalog || []
       );
       const productBody = document.getElementById('productProfitabilityBody');
       if (productBody) {
@@ -3582,7 +3583,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.6.0',
+        appVersion: '5.7.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -4061,9 +4062,14 @@
       });
     }
 
-    // Satış, ürün teslim edilince doğar; bütün ekranlar ciro ve alacakta bu tek kuralı kullanır.
+    // Satış, ürün teslim edilince (konsinyede bayi satışı bildirince) doğar; bütün ekranlar ciro ve alacakta bu tek kuralı kullanır.
+    // Konsinye satırları kayıttan türetilir: state içinde yoktur, kimlikleriyle sipariş aranmaz.
     function salesOrders() {
-      return (state.orders || []).filter(order => order && order.delivery === 'Teslim Edildi');
+      return HasatLogic.salesRecords(state).filter(order => order.delivery === 'Teslim Edildi');
+    }
+    function saleCountText(rows) {
+      const dealer = rows.filter(order => order.consignmentSale).length, orders = rows.length - dealer;
+      return [orders || !dealer ? orders + ' sipariş' : '', dealer ? dealer + ' bayi satışı' : ''].filter(Boolean).join(', ');
     }
 
     function orderLinesOf(order) {
@@ -4420,7 +4426,7 @@
       return HasatLogic.repricePackageUse(state, name, unitOf, line => calcOrderPkgCost(line.productId || line.product, line.qty, name).count);
     }
     function packageEffectText(effect) {
-      const parts = [effect.orders && effect.orders + ' sipariş', effect.waste && effect.waste + ' fire/hediye kaydı'].filter(Boolean);
+      const parts = [effect.orders && effect.orders + ' sipariş', effect.waste && effect.waste + ' fire/hediye kaydı', effect.consignments && effect.consignments + ' konsinye kaydı'].filter(Boolean);
       return (parts.length ? ' ' + parts.join(' ve ') + ' güncellendi (ambalaj maliyeti ' + (effect.difference > 0 ? '+' : '') + fmtTRY(effect.difference) + ').' : '') +
         (effect.skipped ? ' Satır maliyeti kayıtlı olmayan ' + effect.skipped + ' eski sipariş değişmedi.' : '');
     }
@@ -6034,7 +6040,7 @@
         return rows.get(key);
       };
       (state.customers || []).forEach(c => { if (HasatLogic.customerKey(c.name)) add(c.name).record = c; });
-      (state.orders || []).forEach(o => { if (o) add(o.customer).orders.push(o); });
+      HasatLogic.salesRecords(state).forEach(o => add(o.customer).orders.push(o));
       return [...rows.values()].map(row => ({ ...row, statement: HasatLogic.buildCustomerStatement(row.orders) }));
     }
 
@@ -6183,12 +6189,12 @@
           ${figure('Kalan borç', fmtTRY(s.balance), true)}${figure('Toplam alışveriş', fmtTRY(s.sales))}${figure('Toplam ödeme', fmtTRY(s.collected))}${figure('En eski borç', s.balance > 0 ? s.oldestDays + ' gün' : '—')}
         </div>
         ${s.pendingTotal > 0 ? `<p class="text-xs text-[#60675e]">Teslim bekleyen sipariş: <strong>${fmtTRY(s.pendingTotal)}</strong>${s.advance > 0 ? ' · alınan ön ödeme: <strong>' + fmtTRY(s.advance) + '</strong>' : ''}. Teslim edilene kadar borca eklenmez.</p>` : ''}
-        ${consignment ? '<p class="text-xs text-amber-700">Bu kişinin konsinye kaydı da var. Konsinye tutarları bu özete dahil değildir; Bayi Yönetimi bölümünde izlenir.</p>' : ''}
+        ${consignment ? '<p class="text-xs text-[#60675e]">Konsinye verilen üründen yalnız sattığı bildirilen bölüm bu hesapta görünür; bayide duran ürün borç sayılmaz.</p>' : ''}
         <h3 class="font-semibold">Siparişler</h3>
         <div class="overflow-x-auto"><table class="w-full text-sm text-left stack-table"><thead><tr class="border-b text-xs"><th class="py-2 pr-3">Tarih</th><th class="py-2 px-3">Ürün</th><th class="py-2 px-3 text-right">Tutar</th><th class="py-2 px-3 text-right">Kalan</th><th class="py-2 px-3">Durum</th><th class="py-2 pl-3 text-right">İşlem</th></tr></thead><tbody>
         ${orders.map(o => {
           const remaining = Math.max(0, Math.round(((Number(o.saleTotal) || 0) - getOrderCollected(o)) * 100) / 100), delivered = o.delivery === 'Teslim Edildi';
-          return `<tr class="border-b"><td data-label="Tarih" class="py-3 pr-3 whitespace-nowrap">${escapeHtml(fmtDate(o.orderDate || (o.createdAt || '').slice(0, 10) || '—'))}</td><td data-label="Ürün" class="py-3 px-3">${escapeHtml(orderProductsText(o))}</td><td data-label="Tutar" class="py-3 px-3 text-right">${fmtTRY(o.saleTotal)}</td><td data-label="Kalan" class="py-3 px-3 text-right font-semibold">${remaining > 0 ? fmtTRY(remaining) : '—'}</td><td data-label="Durum" class="py-3 px-3"><span class="status-badge ${delivered ? 'is-done' : 'is-waiting'}">${delivered ? 'Teslim edildi' : 'Teslim bekliyor'}</span></td><td data-label="İşlem" class="py-3 pl-3 text-right customer-actions">${remaining > 0 ? `<button type="button" class="row-cta" data-customer-payment="${escapeHtml(o.id)}">Tahsilat ekle</button>` : ''}<button type="button" class="row-cta" data-customer-receipt="${escapeHtml(o.id)}">WhatsApp fişi</button></td></tr>`;
+          return `<tr class="border-b"><td data-label="Tarih" class="py-3 pr-3 whitespace-nowrap">${escapeHtml(fmtDate(o.orderDate || (o.createdAt || '').slice(0, 10) || '—'))}</td><td data-label="Ürün" class="py-3 px-3">${escapeHtml(orderProductsText(o))}</td><td data-label="Tutar" class="py-3 px-3 text-right">${fmtTRY(o.saleTotal)}</td><td data-label="Kalan" class="py-3 px-3 text-right font-semibold">${remaining > 0 ? fmtTRY(remaining) : '—'}</td><td data-label="Durum" class="py-3 px-3"><span class="status-badge ${delivered ? 'is-done' : 'is-waiting'}">${o.consignmentSale ? 'Bayi satışı' : delivered ? 'Teslim edildi' : 'Teslim bekliyor'}</span></td><td data-label="İşlem" class="py-3 pl-3 text-right customer-actions">${o.consignmentSale ? '<button type="button" class="row-cta" data-customer-dealer>Bayi kaydı</button>' : ''}${remaining > 0 && !o.consignmentSale ? `<button type="button" class="row-cta" data-customer-payment="${escapeHtml(o.id)}">Tahsilat ekle</button>` : ''}${o.consignmentSale ? '' : `<button type="button" class="row-cta" data-customer-receipt="${escapeHtml(o.id)}">WhatsApp fişi</button>`}</td></tr>`;
         }).join('') || '<tr><td colspan="6" class="py-4 text-[#60675e]">Bu müşterinin siparişi yok.</td></tr>'}
         </tbody></table></div>
         ${returns.length ? '<h3 class="font-semibold">Ürün iadeleri</h3><ul class="text-sm space-y-1">' + returns.map(item => '<li>' + escapeHtml(returnText(item)) + '</li>').join('') + '</ul>' : ''}
@@ -6231,6 +6237,7 @@
       if ('customerOpen' in data) { customerView.selected = data.customerOpen; renderCustomers(); window.scrollTo?.(0, 0); return; }
       if ('customerBack' in data) { customerView.selected = ''; renderCustomers(); window.scrollTo?.(0, 0); return; }
       if (data.customerPayment) { openPaymentDialog(data.customerPayment); return; }
+      if ('customerDealer' in data) { switchTab('orders'); document.getElementById('consList').scrollIntoView?.({ block: 'start' }); return; }
       if (data.customerReceipt) {
         const order = state.orders.find(o => o.id === data.customerReceipt);
         if (order) openWhatsApp(order.customer, orderReceiptText(order));
@@ -6282,10 +6289,10 @@
       }).join('');
 
       const todayKey = HasatLogic.toLocalDateKey(new Date());
-      const overdueConsignments = (state.consignments || []).filter(x => x.payment !== 'Ödendi' && x.paymentTerm === 'Vadeli' && x.dueDate && x.dueDate < todayKey);
+      const overdueConsignments = (state.consignments || []).filter(x => HasatLogic.countsAsSale(x) && x.paymentTerm === 'Vadeli' && x.dueDate && x.dueDate < todayKey && consignmentAmountDue(x) > 0);
       const overdueDealerOrders = (state.orders || []).filter(x => x.dealerSale === true && x.payment !== 'Ödendi' && x.paymentTerm === 'Vadeli' && x.dueDate && x.dueDate < todayKey);
       const overdueHtml = overdueConsignments.map(x => {
-        const amount = Number(x.total) || (Number(x.sentQty)||0) * (Number(x.unitPrice)||0);
+        const amount = consignmentAmountDue(x);
         return '<li class="py-3 flex flex-wrap items-center justify-between gap-2 bg-amber-50/70 px-3 rounded-lg"><div><p class="text-sm font-semibold text-amber-900">Vadesi geçen bayi ödemesi · ' + escapeHtml(x.partner) + '</p><p class="text-xs text-amber-800">' + escapeHtml(x.product) + ' · Vade: ' + escapeHtml(fmtDate(x.dueDate)) + ' · Tutar: ' + fmtTRY(amount) + '</p></div><button type="button" data-overdue-consignment="' + escapeHtml(x.id) + '" class="px-3 py-1.5 text-xs rounded-lg border border-amber-300 text-amber-900">Ödeme alındı</button></li>';
       }).join('') + overdueDealerOrders.map(x => {
         const amount = Number(x.saleTotal) || 0;
@@ -6373,14 +6380,7 @@
       }
       const overdueId = e.target.dataset.overdueConsignment;
       if (overdueId) {
-        const item = (state.consignments || []).find(x => x.id === overdueId);
-        if (!item) return;
-        const previousState = structuredClone(state);
-        item.payment = 'Ödendi';
-        item.paidAt = HasatLogic.toLocalDateKey(new Date());
-        if (!saveState()) { state = previousState; renderAll(); return; }
-        renderAll(); renderRemindersUI(); renderConsignments();
-        showToast('Bayi ödemesi alındı olarak kaydedildi.');
+        collectConsignment(overdueId);
         return;
       }
       const msg = e.target.dataset.remMsg;
@@ -6407,7 +6407,7 @@
 
     // Hafta içinde kasaya giren para: siparişin haftasına değil, ödemenin gününe bakılır.
     function cashReceivedInWeek(weekKey) {
-      return HasatLogic.sumReceipts(state.orders, day => HasatLogic.getISOWeekKey(day) === weekKey);
+      return HasatLogic.sumReceipts(HasatLogic.cashRecords(state), day => HasatLogic.getISOWeekKey(day) === weekKey);
     }
 
     // Hafta kapanışı siparişlerden türetilen bir sistem kaydıdır: kullanıcıdan onay istemez ve bulut
@@ -6445,7 +6445,7 @@
             week: cursor, revenue, collected,
             receivable: Math.max(0, revenue - collected),
             cashReceived: cashReceivedInWeek(cursor),
-            orderCount: weeklyOrders.length,
+            orderCount: weeklyOrders.filter(order => !order.consignmentSale).length,
             autoClosed: true, forced: false,
             closedAt: new Date().toISOString()
           });
@@ -6479,8 +6479,9 @@
         'HASATDEFTER — HAFTALIK RAPOR',
         `Hafta: ${currentWeek}`,
         `Dönem: ${fmtDate(HasatLogic.toLocalDateKey(new Date()))} itibarıyla devam ediyor`,
-        `Teslim edilen sipariş: ${weeklyOrders.length}`,
-        `Ciro: ${fmtTRY(rev)} | Bu siparişlerden tahsil edilen: ${fmtTRY(col)} | Kalan: ${fmtTRY(rem)}`,
+        `Teslim edilen sipariş: ${weeklyOrders.filter(o => !o.consignmentSale).length}`,
+        ...(weeklyOrders.some(o => o.consignmentSale) ? [`Bayi konsinye satışı: ${fmtTRY(weeklyOrders.reduce((a, o) => a + (o.consignmentSale ? Number(o.saleTotal) || 0 : 0), 0))} (ciroya dahil)`] : []),
+        `Ciro: ${fmtTRY(rev)} | Bu satışlardan tahsil edilen: ${fmtTRY(col)} | Kalan: ${fmtTRY(rem)}`,
         `Bu hafta alınan ödemeler (eski borçlar ve ön ödemeler dahil): ${fmtTRY(cashReceivedInWeek(currentWeek))}`,
         'Kapanış: Pazar 23.59 (Europe/Istanbul) · Otomatik'
       ].join('\n');
@@ -7380,7 +7381,11 @@
       for (const item of state.customerReturns || []) if (item.undo) reprice(item.undo.order.stockMovements);
       const touches = item => (item.stockMovements || []).some(movement => movement && String(movement.stockId || '') === batchId);
       for (const order of state.orders || []) if (touches(order)) { effect.records.add(order.id); effect.cost += reprice(order.stockMovements); }
-      for (const item of state.consignments || []) if (touches(item)) { effect.records.add(item.id); reprice(item.stockMovements); reprice(item.returnedStockMovements); }
+      for (const item of state.consignments || []) if (touches(item)) {
+        const soldCost = () => HasatLogic.consignmentRecords(item, state).sales.reduce((sum, sale) => sum + sale.stockMovements.reduce((total, movement) => total + movement.qty * (Number(movement.cost) || 0), 0), 0), old = soldCost();
+        effect.records.add(item.id); reprice(item.stockMovements); reprice(item.returnedStockMovements);
+        effect.cost += soldCost() - old;
+      }
       for (const item of state.wasteLogs || []) if (touches(item)) {
         effect.records.add(item.id);
         const delta = reprice(item.stockMovements);
@@ -8038,16 +8043,16 @@
       const legacyUnallocatedBalance = procurements.reduce((sum, p) => sum + getLegacyUnallocatedBalance(p), 0);
       const wasteCost = wasteLogs.reduce((sum, w) => sum + (Number(w.costImpact)||0), 0);
       const operatingExpenses = Array.isArray(state.operatingExpenses) ? state.operatingExpenses : [];
-      const salesFinancials = HasatLogic.calculateSalesFinancials(orders, operatingExpenses, wasteLogs);
+      const salesFinancials = HasatLogic.calculateSalesFinancials(HasatLogic.salesRecords(state), operatingExpenses, wasteLogs);
       const stockValue = stock.reduce((sum, x) => sum + (Number(x.qty)||0) * (Number(x.cost)||0), 0);
       const packageValue = Object.entries(state.pkgStock || {}).reduce((sum, [name, qty]) => sum + (Number(qty)||0) * (Number((state.pkgCosts||{})[name])||0), 0);
       const paidOrders = orders.filter(o => o.payment === 'Ödendi').length;
       const deliveredOrderRows = orders.filter(o => o.delivery === 'Teslim Edildi');
       const deliveredOrders = deliveredOrderRows.length;
-      const byProduct = HasatLogic.aggregateSalesByProduct(deliveredOrderRows, state.productCatalog || []);
+      const byProduct = HasatLogic.aggregateSalesByProduct(soldOrders, state.productCatalog || []);
       const productRevenueTotal = Object.values(byProduct).reduce((sum, row) => sum + (Number(row.revenue) || 0), 0);
-      // İki taraf da yalnızca teslim edilmiş siparişleri kapsar; bekleyen siparişler fark sayılmaz.
-      const productRevenueVariance = Number((deliveredOrderRows.reduce((sum, order) => sum + (Number(order.saleTotal) || 0), 0) - productRevenueTotal).toFixed(2));
+      // İki taraf da yalnızca gerçekleşmiş satışları kapsar; bekleyen siparişler fark sayılmaz.
+      const productRevenueVariance = Number((revenue - productRevenueTotal).toFixed(2));
       const byCustomer = {};
       soldOrders.forEach(o => {
         const name = o.customer || 'Müşteri belirtilmemiş';
@@ -8087,7 +8092,8 @@
         collectionMatchesCustomerTotals: Math.abs(collected - customerCollectedTotal) < 0.01
       };
       const kpis = { totalRevenue: revenue, totalCollected: collected, openReceivables: receivable, orderCount: orders.length,
-        paidOrderCount: paidOrders, deliveredOrderCount: deliveredOrders, procurementTotal, supplierDebt,
+        paidOrderCount: paidOrders, deliveredOrderCount: deliveredOrders,
+        consignmentSaleCount: salesFinancials.consignmentSaleCount, consignmentRevenue: salesFinancials.consignmentRevenue, procurementTotal, supplierDebt,
         supplierAdvanceTotal, legacyUnallocatedBalance,
         currentStockValue: stockValue, packagingStockValue: packageValue, wasteGiftSampleCost: wasteCost,
         productRevenueTotal, productRevenueVariance,
@@ -8103,19 +8109,21 @@
         currency: 'TRY',
         period: 'Uygulamadaki mevcut tüm kayıtlar; tarih aralığı kayıtlardan belirlenir.',
         calculationNotes: [
-          'Ciro, sipariş kayıtlarının saleTotal alanları toplamıdır.',
+          'Ciro, teslim edilmiş siparişlerin saleTotal toplamı ile bayinin sattığını bildirdiği konsinye ürünün (soldQty × unitPrice) toplamıdır; konsinye bölümü consignmentRevenue alanındadır.',
+          'Bayide duran, satılmamış konsinye ürün ciroya ve alacağa katılmaz. historicalRecovered kayıtları yalnız countInSales true ise ciroya katılır.',
           'Tahsilat, Ödendi durumundaki siparişlerin toplamı ve geçmiş kısmi tahsilat kayıtlarından hesaplanır.',
           'Açık alacak = ciro - tahsilat; üretici borcu tedarik maliyetleri eksi kaydedilmiş ödemelerdir.',
           'Stok değeri, mevcut miktar × kayıtlı birim maliyet yaklaşımıyla hesaplanır.',
           'Ürün bazlı ciro, sipariş kalemlerindeki gerçekleşen birim fiyat × miktar ile hesaplanır; birim fiyat indirimi zaten içerdiği için indirim yüzdesi ikinci kez uygulanmaz.',
           'Ürün bazlı ciro toplamı ile sipariş cirosu arasındaki fark productRevenueVariance alanında gösterilir; sıfır olmayan fark ayrıca incelenmelidir.',
-          'Sipariş adedi, sipariş cirosu ve tahsilat JSON orders dizisinin tamamından üretilir; dataIntegrityChecks aynı dizinin kayıt sayısını ve toplamlarını çapraz doğrular.',
+          'Sipariş adedi JSON orders dizisinden, ciro ve tahsilat orders ile consignmentSales dizilerinden üretilir; dataIntegrityChecks aynı toplamları çapraz doğrular.',
           'Sipariş satırlarında ürün bazında miktar ve ambalaj detayı esastır. Çok kalemli siparişlerin üst başlığı artık tek bir ürünü temsil ediyormuş gibi gösterilmez.',
           'Fire/hediye/numune miktarları stok birimi olan kilogram cinsinden tutulur; zeytinyağı fire kaydında litre-kilogram dönüşümü uygulanmaz. Satış miktarları ise litre girilir ve stokta kg karşılığına çevrilir.',
           'Siparişteki pkgCost teslim öncesinde planlanan ambalaj maliyetidir. Ambalaj tüketimi ve gerçekleşmiş maliyet yalnızca teslim edilip stok hareketi işlenen siparişlerde sayılır.',
           'Ceviz satışlarında otomatik poşet/ambalaj maliyeti ve ambalaj stoğu düşümü yapılmaz.',
           'A3 ve Duble Premium ayrı stok havuzlarıdır; birbirlerinin stoklarından düşülmez. A3 için tedarik veya maliyet kaydı yoksa açık stok ve maliyet istisnası raporlanır.',
-          'Brüt satış kârı ve net kâr yalnızca teslim edilmiş siparişlerin FIFO ürün maliyeti, ambalaj maliyeti, kargo, işletme gideri ve fire kayıtları üzerinden hesaplanır.',
+          'Stok partisi kayıtlı olmayan eski konsinye satışında ürün maliyeti alış ortalamasıdır (costEstimated: true).',
+          'Brüt satış kârı ve net kâr yalnızca teslim edilmiş siparişlerin ve bildirilen konsinye satışlarının FIFO ürün maliyeti, ambalaj maliyeti, kargo, işletme gideri ve fire kayıtları üzerinden hesaplanır.',
           'Maliyet kaydı eksik teslim edilmiş sipariş varsa salesProfit ve netProfit boş bırakılır; eksik maliyet sıfır kabul edilmez.',
           'Stokta miktarı bulunan ambalajın birim maliyeti sıfırsa maliyet eksik sayılır ve kâr kesinleştirilmez.',
           'Ciro eksi toplam tedarik, satılmamış stok içerdiği için kâr değildir; revenueMinusProcurementNotProfit yalnızca mutabakat amaçlıdır.',
@@ -8158,6 +8166,7 @@
         // Bu dosya dış yapay zekâ araçlarına verilebilir: telefon ve adres asla eklenmez.
         customers: customers.map(({ phone, address, ...rest }) => rest),
         consignments,
+        consignmentSales: soldOrders.filter(order => order.consignmentSale),
         wasteGiftSampleRecords: wasteLogs,
         customerReturns: (state.customerReturns || []).map(({ undo, ...rest }) => rest),
         tasks: state.tasks||[],
@@ -8280,9 +8289,9 @@
     function analyticsKpiDetail(key,d){
       const money=fmtTRY,orderDate=o=>String(o.orderDate||o.deliveryDate||o.date||'Tarih yok').slice(0,10);
       const orderRows=rows=>rows.map(o=>orderDate(o)+' · '+(o.customer||'Müşteri belirtilmemiş')+' · '+money(o.saleTotal));
-      if(key==='revenue')return ['Teslim edilmiş sipariş: '+d.selected.length,'Toplam ciro: '+money(d.revenue),'Sipariş dökümü:',...orderRows(d.selected)];
+      if(key==='revenue')return ['Satış: '+saleCountText(d.selected),'Toplam ciro: '+money(d.revenue),...(d.consignmentRevenue>0?['Bayi konsinye satışı: '+money(d.consignmentRevenue)+' (ciroya dahil)']:[]),'Satış dökümü:',...orderRows(d.selected)];
       if(key==='grossProfit')return ['Ciro: '+money(d.revenue),'FIFO ürün maliyeti: '+money(d.productCost),'Ambalaj maliyeti: '+money(d.packagingCost),'Satış nakliyesi: '+money(d.shippingCost),'Brüt kâr: '+(d.grossProfit===null?'Eksik maliyet nedeniyle hesaplanamıyor':money(d.grossProfit)),'Eksik maliyetli sipariş: '+d.incomplete,...d.selected.filter(o=>computeOrderNetProfit(o).net===null).map(o=>(o.customer||'Müşteri')+' · '+orderDate(o)+' · maliyet bağlantısı eksik')];
-      if(key==='collected'&&analysisPeriod()!=='all'){const range=window.HasatAnalytics.periodRange(analysisPeriod()),rows=(state.orders||[]).flatMap(o=>HasatLogic.getOrderPayments(o).map(p=>({o,p,day:String(p.date||'').slice(0,10)||orderDate(o)}))).filter(x=>x.day>=range.start&&x.day<=range.end).sort((a,b)=>b.day.localeCompare(a.day));return ['Dönemde alınan ödemeler: '+money(rows.reduce((s,x)=>s+x.p.amount,0)),'Ödemeler alındıkları güne göre sayılır.',...rows.map(x=>x.day+' · '+(x.o.customer||'Müşteri belirtilmemiş')+' · '+money(x.p.amount)+(x.p.date?'':' (ödeme tarihi yok, sipariş tarihi)')+(x.o.delivery==='Teslim Edildi'?'':' · ön ödeme'))];}
+      if(key==='collected'&&analysisPeriod()!=='all'){const range=window.HasatAnalytics.periodRange(analysisPeriod()),rows=HasatLogic.cashRecords(state).flatMap(o=>HasatLogic.getOrderPayments(o).map(p=>({o,p,day:String(p.date||'').slice(0,10)||orderDate(o)}))).filter(x=>x.day>=range.start&&x.day<=range.end).sort((a,b)=>b.day.localeCompare(a.day));return ['Dönemde alınan ödemeler: '+money(rows.reduce((s,x)=>s+x.p.amount,0)),'Ödemeler alındıkları güne göre sayılır.',...rows.map(x=>x.day+' · '+(x.o.customer||'Müşteri belirtilmemiş')+' · '+money(x.p.amount)+(x.p.date?'':' (ödeme tarihi yok, sipariş tarihi)')+(x.o.delivery==='Teslim Edildi'?(x.o.consignmentSale?' · bayi satışı':''):' · ön ödeme'))];}
       if(key==='collected')return ['Tahsil edilen toplam: '+money(d.collected),'Dönem cirosu: '+money(d.revenue),'Tahsilat oranı: '+(d.revenue>0?fmtPct(d.collected/d.revenue*100,2):'—'),'Tahsilat kayıtları:',...orderRows(d.selected.filter(o=>getOrderCollected(o)>0))];
       if(key==='receivable'){const map={};d.selected.forEach(o=>{const name=String(o.customer||'Belirtilmemiş');map[name]=(map[name]||0)+Math.max(0,(Number(o.saleTotal)||0)-getOrderCollected(o));});return ['Toplam açık alacak: '+money(d.receivable),'Müşteri bazında bakiye:',...Object.entries(map).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([n,v])=>n+' · '+money(v))];}
       if(key==='stockValue')return ['Ürün stokları:',...d.stock.map(x=>x.name+' · '+Number(x.qty).toLocaleString('tr-TR',{maximumFractionDigits:2})+' '+(x.unit||'kg')+' × '+money(x.cost)+' = '+money(x.value)),'Toplam ürün stok değeri: '+money(d.stockValue)];
@@ -8378,23 +8387,12 @@
       return Math.max(0, Number(c.packageCount) || 0);
     }
 
+    // Kalan ürün geri alınınca dönecek ambalaj: satışta açılanlar ve daha önce dönenler dışındakilerin hepsi.
     function consignmentUnusedPackageCount(c) {
-      const stockCount = consignmentPackageStockCount(c);
-      if (stockCount <= 0) return 0;
-      const capacity = consignmentPackageCapacity(c);
-      if (!(capacity > 0)) return 0; // Do not guess how many unknown historical packages were consumed.
-      const usedPackages = Math.ceil(
-        ((Number(c.soldQty) || 0) + (Number(c.returnedQty) || 0)) / capacity - 0.0000001
-      );
-      const previouslyReturned = Math.max(0, Number(c.returnedPackageCount) || 0);
-      const remainingQty = Math.max(0,
-        (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0));
-      const packagesNeededForRemaining = remainingQty > 0
-        ? Math.ceil(remainingQty / capacity - 0.0000001) : 0;
-      return Math.max(0, Math.min(
-        stockCount - usedPackages - previouslyReturned,
-        packagesNeededForRemaining
-      ));
+      const stockCount = consignmentPackageStockCount(c), sold = Number(c && c.soldQty) || 0, capacity = consignmentPackageCapacity(c);
+      if (stockCount <= 0 || (sold > 0 && !(capacity > 0))) return 0; // Eski kayıtta ambalaj büyüklüğü bilinmiyorsa kaçının açıldığı tahmin edilmez.
+      const used = sold > 0 ? Math.ceil(sold / capacity - 0.0000001) : 0;
+      return Math.max(0, stockCount - used - Math.max(0, Number(c.returnedPackageCount) || 0));
     }
     function updateConsignmentTotals() {
       const product = document.getElementById('consProduct').value;
@@ -8453,28 +8451,54 @@
       }
       updateConsignmentTotals();
     }
+    function refreshDealerViews() { renderAll(); renderConsignments(); renderRemindersUI(); }
+    // Bayiden şimdi istenecek para: satılanın kalan bedeli; satış bildirilmediyse teslim edilen ürünün bedeli.
+    function consignmentAmountDue(c) {
+      const money = HasatLogic.consignmentMoney(c);
+      return Number(c.soldQty) > 0 ? money.due : Math.max(0, Number((money.total - money.paid).toFixed(2)));
+    }
+    // Tek dokunuş: istenecek tutarın tamamı bugün alınmış yazılır; farklı tutar "Düzelt" penceresinden girilir.
+    function collectConsignment(id) {
+      const item = (state.consignments || []).find(x => x.id === id);
+      if (!item) return;
+      const amount = consignmentAmountDue(item);
+      if (!(amount > 0)) { showToast('Bu kayıtta alınacak ödeme yok.'); return; }
+      const previousState = structuredClone(state);
+      HasatLogic.setConsignmentPaid(item, HasatLogic.consignmentMoney(item).paid + amount);
+      if (!saveState()) { state = previousState; refreshDealerViews(); return; }
+      refreshDealerViews();
+      showToast('Bayi ödemesi alındı olarak kaydedildi: ' + fmtTRY(amount) + '.');
+    }
     function renderConsignments() {
       const el = document.getElementById('consList');
       if (!el) return;
       const directSales = (state.orders || []).filter(o => o.dealerSale).map(o => {
         const lines = orderLinesOf(o);
         const products = lines.map(line => escapeHtml(line.product || o.product || '-') + ' · ' + fmtNum(line.qty) + ' ' + (line.qtyUnit || ((line.product || o.product) === 'Zeytinyağı' ? 'L' : 'kg')) + ' · ' + fmtTRY(Number(line.unitPrice)||0)).join(' / ');
-        return '<li class="py-3 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><p class="font-semibold">' + escapeHtml(o.dealerName || o.customer) + ' · Net bayi satışı</p><p class="text-xs text-[#60675e]">' + products + '</p><p class="text-xs text-[#60675e]">Tarih: ' + escapeHtml(fmtDate(o.orderDate || '—')) + ' · Teslim: ' + escapeHtml(o.delivery || '-') + ' · Tutar: <strong>' + fmtTRY(Number(o.saleTotal)||0) + '</strong> · Ödeme: <strong>' + escapeHtml(o.payment || 'Ödenmedi') + '</strong>' + (o.paymentTerm === 'Vadeli' ? ' · Vade: ' + escapeHtml(fmtDate(o.dueDate || 'Tarih yok')) : '') + '</p></div><div class="flex items-center gap-2 text-xs">' + (o.payment === 'Ödendi' ? '<span class="px-2.5 py-1 rounded-lg bg-olive-50 text-olive-800">Ödendi</span>' : '<button type="button" data-dealer-direct-paid="' + escapeHtml(o.id) + '" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Ödeme Alındı</button>') + '</div></li>';
+        return '<li class="py-3 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><p class="font-semibold">' + escapeHtml(o.dealerName || o.customer) + ' · Net bayi satışı</p><p class="text-xs text-[#60675e]">' + products + '</p><p class="text-xs text-[#60675e]">Tarih: ' + escapeHtml(fmtDate(o.orderDate || '—')) + ' · Teslim: ' + escapeHtml(o.delivery || '-') + ' · Tutar: <strong>' + fmtTRY(Number(o.saleTotal)||0) + '</strong> · Ödeme: <strong>' + escapeHtml(o.payment || 'Ödenmedi') + '</strong>' + (o.paymentTerm === 'Vadeli' ? ' · Vade: ' + escapeHtml(fmtDate(o.dueDate || 'Tarih yok')) : '') + '</p></div><div class="cons-actions text-xs">' + (o.payment === 'Ödendi' ? '<span class="px-2.5 py-1 rounded-lg bg-olive-50 text-olive-800">Ödendi</span>' : '<button type="button" data-dealer-direct-paid="' + escapeHtml(o.id) + '" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Ödeme Alındı</button>') + '</div></li>';
       }).join('');
       const consignmentRows = (state.consignments || []).map(c => {
         const remaining = Math.max(0, (Number(c.sentQty) || 0) - (Number(c.soldQty) || 0) - (Number(c.returnedQty) || 0));
-        const qtyUnit = consignmentSaleUnit(c);
+        const qtyUnit = consignmentSaleUnit(c), money = HasatLogic.consignmentMoney(c), counted = HasatLogic.countsAsSale(c), sold = Number(c.soldQty) || 0;
+        const estimated = counted && HasatLogic.consignmentRecords(c, state).sales.some(sale => sale.costEstimated);
+        const moneyText = sold > 0 && !counted ? 'Bu satış ciroya katılmıyor.'
+          : [sold > 0 ? 'Satış: <strong>' + fmtTRY(money.soldValue) + '</strong> (ciroda)' : '', money.paid > 0 ? 'Alınan: <strong>' + fmtTRY(money.paid) + '</strong>' : '',
+            money.due > 0 ? 'Kalan alacak: <strong>' + fmtTRY(money.due) + '</strong>' : '', money.ahead > 0 ? 'Satılandan fazla alınan: ' + fmtTRY(money.ahead) : ''].filter(Boolean).join(' · ');
+        const payButton = counted && consignmentAmountDue(c) > 0 ? '<button type="button" data-cons-paid="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Ödeme Alındı</button>'
+          : counted && c.historicalRecovered !== true ? '<span class="px-2.5 py-1 rounded-lg bg-olive-50 text-olive-800">Ödendi</span>' : '';
         return `<li class="py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="min-w-0">
             <p class="font-semibold">${escapeHtml(c.partner)} · ${escapeHtml(c.product)}</p>
             <p class="text-xs text-[#60675e]">${escapeHtml(c.package || 'Ambalajsız')} · ${Number(c.packageCount)||0} adet · Verilen: ${fmtNum(c.sentQty, 3)} ${qtyUnit} · Birim: ${fmtTRY(Number(c.unitPrice)||0)} / ${qtyUnit} · Toplam: ${fmtTRY(Number(c.total)||0)}</p>
-            <p class="text-xs text-[#60675e]">Teslim: ${escapeHtml(fmtDate(c.date || '—'))} · ${escapeHtml(c.paymentTerm || 'Peşin')} · ${c.paymentTerm === 'Vadeli' ? 'Vade: ' + escapeHtml(fmtDate(c.dueDate || 'Tarih yok')) + ' · ' : ''}Ödeme: <strong>${escapeHtml(c.payment || 'Ödenmedi')}</strong> · Satılan: <strong>${fmtNum(c.soldQty, 3)} ${qtyUnit}</strong> · İade: ${fmtNum(c.returnedQty, 3)} ${qtyUnit} · Kalan: <strong>${fmtNum(remaining, 3)} ${qtyUnit}</strong></p>
+            <p class="text-xs text-[#60675e]">Teslim: ${escapeHtml(fmtDate(c.date || '—'))} · ${escapeHtml(c.paymentTerm || 'Peşin')} · ${c.paymentTerm === 'Vadeli' ? 'Vade: ' + escapeHtml(fmtDate(c.dueDate || 'Tarih yok')) + ' · ' : ''}Ödeme: <strong>${escapeHtml(counted ? money.status : c.payment || 'Ödenmedi')}</strong> · Satılan: <strong>${fmtNum(c.soldQty, 3)} ${qtyUnit}</strong> · İade: ${fmtNum(c.returnedQty, 3)} ${qtyUnit} · Kalan: <strong>${fmtNum(remaining, 3)} ${qtyUnit}</strong></p>
+            ${moneyText ? `<p class="text-xs text-[#60675e]">${moneyText}</p>` : ''}
+            ${estimated ? '<p class="mt-1 text-[11px] text-[#536b58]">Stok partisi kayıtlı olmadığı için ürün maliyeti alış ortalamasıyla hesaplandı.</p>' : ''}
             ${c.historicalRecovered === true ? '<p class="mt-1 text-[11px] text-[#536b58]">Geçmiş işlem kaydı, stok miktarı değiştirilmeden geri yüklendi.</p>' : ''}
           </div>
-          <div class="flex items-center gap-2 text-xs">
+          <div class="cons-actions text-xs">
             ${c.historicalRecovered === true
-              ? '<span class="rounded-lg bg-[#eef3ed] px-2.5 py-1 font-semibold text-[#426149]">Geçmişten kurtarıldı · Tamamlandı</span>'
-              : '<button type="button" data-cons-paid="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Ödeme Alındı</button><button type="button" data-cons-sold="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Satış Miktarını Gir</button><button type="button" data-cons-edit="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Düzelt</button><button type="button" data-cons-return="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Kalanı İade Al</button><button type="button" data-cons-delete="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50">Sil ve Stoğa İade Et</button>'}
+              ? '<span class="rounded-lg bg-[#eef3ed] px-2.5 py-1 font-semibold text-[#426149]">Geçmişten kurtarıldı · Tamamlandı</span>' + (sold > 0 ? '<button type="button" data-cons-count="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">' + (counted ? 'Ciroya katma' : 'Ciroya kat') + '</button>' : '') + payButton
+              : payButton + '<button type="button" data-cons-sold="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-olive-200 text-olive-800 hover:bg-olive-50">Satış Miktarını Gir</button><button type="button" data-cons-edit="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Düzelt</button><button type="button" data-cons-return="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-[#dcd9cf] hover:bg-[#f2f0ea]">Kalanı İade Al</button><button type="button" data-cons-delete="' + escapeHtml(c.id) + '" class="px-2.5 py-1 rounded-lg border border-red-200 text-red-700 hover:bg-red-50">Sil</button>'}
           </div>
         </li>`;
       }).join('');
@@ -8581,10 +8605,12 @@
         saleUnitSnapshot: definition.saleUnit, saleToStockFactorSnapshot: saleFactor, stockUnitSnapshot: definition.stockUnit,
         stockMovements, stockMovementsComplete: true, returnedStockMovements: [],
         unitPrice, total, payment, paymentTerm, dueDate, date, soldQty: 0, returnedQty: 0, returnedPackageCount: 0, packageStockDeducted: packageStockRequired > 0,
+        ...(packageStockRequired > 0 && Number(state.pkgCosts?.[packageLabel]) > 0 ? { packageUnitCostSnapshot: Number(state.pkgCosts[packageLabel]) } : {}),
+        sales: [], payments: payment === 'Ödendi' ? [{ id: 'pay_' + Date.now(), date, amount: total }] : [],
         createdAt: new Date().toISOString()
       });
-      if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
-      renderAll(); renderConsignments();
+      if (!saveState()) { state = previousState; refreshDealerViews(); return; }
+      refreshDealerViews();
       e.target.reset();
       document.getElementById('consDate').value = HasatLogic.toLocalDateKey(new Date());
       document.getElementById('consPackageCount').value = '1';
@@ -8603,7 +8629,7 @@
     function editConsignment(c) {
       const definition = productCatalogEntry(c.productId || c.product, { includeArchived: true });
       if (!definition) { showToast('Konsinye ürün tanımı bulunamadı; kayıt değiştirilemedi.'); return; }
-      const unit = consignmentSaleUnit(c), { choices, selectable } = consignmentEditPackages(c, definition);
+      const unit = consignmentSaleUnit(c), { choices, selectable } = consignmentEditPackages(c, definition), money = HasatLogic.consignmentMoney(c);
       const packed = values => {
         const name = selectable ? choices[Number(values.package) - 1] : (c.package || '');
         const pkg = (definition.packages || []).find(item => item.name === name);
@@ -8624,7 +8650,10 @@
           { key: 'price', label: 'Birim fiyat (₺/' + unit + ')', type: 'number', value: Number(c.unitPrice) || 0 },
           { key: 'term', label: 'Ödeme anlaşması', ...pick(['Peşin', 'Vadeli'], c.paymentTerm) },
           { key: 'due', label: 'Vade tarihi', type: 'date', value: c.dueDate || '', visible: values => values.term === '2' },
-          { key: 'payment', label: 'Ödeme durumu', ...pick(['Ödenmedi', 'Ödendi'], c.payment) }
+          { key: 'payment', label: 'Bayiden alınan ödeme', ...pick(['Ödenmedi', 'Ödendi', 'Kısmen Ödendi'], money.status), options: () => ['Alınmadı', 'Ödendi', 'Tutarı yazacağım'].map((label, i) => ({ value: i + 1, label })) },
+          { key: 'paid', label: 'Alınan toplam (₺)', type: 'number', value: money.paid, visible: values => values.payment === '3' },
+          { key: 'counted', label: 'Bayi satışı ciroya katılsın mı?', type: 'select', value: HasatLogic.countsAsSale(c) ? 1 : 2,
+            options: () => [{ value: 1, label: 'Evet' }, { value: 2, label: 'Hayır, sipariş olarak da girdim' }] }
         ]
       }, ask => applyConsignmentEdit(c, ask));
     }
@@ -8698,9 +8727,16 @@
       if (!['1','2'].includes(termInput.trim())) { showToast('Ödeme anlaşması için 1 veya 2 girin.'); return; }
       const dueInput = termInput.trim() === '2' ? ask('Vade tarihi (YYYY-AA-GG):', c.dueDate || '', 'due') : '';
       if (termInput.trim() === '2' && !dueInput) { showToast('Vade tarihi girin.'); return; }
-      const paymentInput = ask('Ödeme durumu: 1 = Ödenmedi, 2 = Ödendi', c.payment === 'Ödendi' ? '2' : '1', 'payment');
+      const moneyBefore = HasatLogic.consignmentMoney(c);
+      const paymentInput = ask('Ödeme durumu: 1 = Ödenmedi, 2 = Ödendi, 3 = Tutarı yaz', { 'Ödendi': '2', 'Kısmen Ödendi': '3' }[moneyBefore.status] || '1', 'payment');
       if (paymentInput === null) return;
-      if (!['1','2'].includes(paymentInput.trim())) { showToast('Ödeme durumu için 1 veya 2 girin.'); return; }
+      if (!['1','2','3'].includes(paymentInput.trim())) { showToast('Ödeme durumu için 1, 2 veya 3 girin.'); return; }
+      const netTotal = Number((Math.max(0, sentQty - (Number(c.returnedQty) || 0)) * unitPrice).toFixed(2));
+      const paidInput = paymentInput.trim() === '3' ? parseDecimal(ask('Alınan toplam (₺):', String(moneyBefore.paid), 'paid')) : 0;
+      if (!Number.isFinite(paidInput) || paidInput < 0 || (paidInput > netTotal + 0.005 && paidInput > moneyBefore.paid + 0.005)) {
+        showToast('Alınan ödeme, bayideki ürünün toplam bedelini (' + fmtTRY(netTotal) + ') aşamaz.'); return;
+      }
+      const countedInput = String(ask('Bayi satışı ciroya katılsın mı? 1 = Evet, 2 = Hayır', HasatLogic.countsAsSale(c) ? '1' : '2', 'counted') || '').trim();
       const saleFactorSnapshot = Number(c.saleToStockFactorSnapshot) > 0
         ? Number(c.saleToStockFactorSnapshot)
         : (definition.id === 'prd_oil' && !c.productId
@@ -8760,13 +8796,20 @@
       const oldPackage = String(c.package || '');
       const oldPackageStockCount = consignmentPackageStockCount(c);
       const newPackageStockCount = !isUnpackaged && !isReturnablePackage ? packageCount : 0;
-      const deltaCount = newPackageStockCount - (oldPackage === packageLabel ? oldPackageStockCount : 0);
+      // Bayiden geri alınmış ambalaj zaten stoktadır; ne ikinci kez eklenir ne de yeniden düşülür.
+      const oldReturnedPackages = Math.min(oldPackageStockCount, Math.max(0, Number(c.returnedPackageCount) || 0));
+      const newReturnedPackages = oldPackage === packageLabel ? Math.min(oldReturnedPackages, newPackageStockCount)
+        : (newPackageStockCount > 0 ? Math.floor((Number(c.returnedQty) || 0) * newPackageStockCount / sentQty + 0.0000001) : 0);
+      const deltaCount = (newPackageStockCount - newReturnedPackages) - (oldPackage === packageLabel ? oldPackageStockCount - oldReturnedPackages : 0);
       if (deltaCount > 0 && (Number(state.pkgStock[packageLabel]) || 0) < deltaCount) {
         state = previousState; showToast('Ambalaj stoğu yetersiz; düzenleme uygulanmadı.'); return;
       }
-      if (oldPackage !== packageLabel && oldPackageStockCount > 0) {
-        state.pkgStock[oldPackage] = (Number(state.pkgStock[oldPackage]) || 0) + oldPackageStockCount;
+      if (oldPackage !== packageLabel && oldPackageStockCount - oldReturnedPackages > 0) {
+        state.pkgStock[oldPackage] = (Number(state.pkgStock[oldPackage]) || 0) + oldPackageStockCount - oldReturnedPackages;
       }
+      const packageUnitCost = Number((state.pkgCosts || {})[packageLabel]) || 0;
+      if (!(newPackageStockCount > 0) || (oldPackage !== packageLabel && !(packageUnitCost > 0))) delete c.packageUnitCostSnapshot;
+      else if (packageUnitCost > 0 && (oldPackage !== packageLabel || !(Number(c.packageUnitCostSnapshot) > 0))) c.packageUnitCostSnapshot = packageUnitCost;
       if (deltaCount !== 0 && packageLabel) {
         state.pkgStock[packageLabel] = Math.max(0, (Number(state.pkgStock[packageLabel]) || 0) - deltaCount);
       }
@@ -8775,9 +8818,9 @@
       c.package = packageLabel;
       c.packageCount = packageCount;
       c.packageStockDeducted = newPackageStockCount > 0;
-      c.returnedPackageCount = Number(c.returnedPackageCount) || 0;
+      c.returnedPackageCount = newReturnedPackages;
+      c.payments = moneyBefore.payments;
       c.sentQty = sentQty;
-      c.soldQty = soldQty;
       c.stockQty = newStockQty;
       c.productId = c.productId || definition.id;
       c.saleUnitSnapshot = conversionRecord.saleUnitSnapshot;
@@ -8786,14 +8829,22 @@
       c.qtyUnit = unit;
       c.unitPrice = unitPrice;
       c.total = Number((sentQty * unitPrice).toFixed(2));
-      c.payment = paymentInput.trim() === '2' ? 'Ödendi' : 'Ödenmedi';
+      HasatLogic.setConsignmentSold(c, soldQty);
+      const moneyAfter = HasatLogic.consignmentMoney(c);
+      // "Ödendi" değiştirilmediyse ödenen miktar korunur: fiyat düzeltmesi tutarı izler, yeni satış ödenmiş sayılmaz.
+      HasatLogic.setConsignmentPaid(c, paymentInput.trim() === '1' ? 0 : paymentInput.trim() === '3' ? paidInput
+        : moneyBefore.status !== 'Ödendi' ? Math.max(soldQty > 0 ? moneyAfter.soldValue : moneyAfter.total, Math.min(moneyBefore.paid, moneyAfter.total))
+          : moneyBefore.paid + 0.005 >= moneyBefore.total ? moneyAfter.total
+            : Math.min(moneyAfter.total, moneyBefore.price > 0 ? moneyBefore.paid * moneyAfter.price / moneyBefore.price : moneyBefore.paid));
+      if (countedInput === '2') c.countInSales = false;
+      else if (countedInput === '1') { if (c.historicalRecovered === true) c.countInSales = true; else delete c.countInSales; }
       c.paymentTerm = termInput.trim() === '2' ? 'Vadeli' : 'Peşin';
       c.dueDate = c.paymentTerm === 'Vadeli' ? dueInput : '';
       if (!c.partner || !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) {
         state = previousState; showToast('Bayi adı veya tarih geçersiz.'); return;
       }
-      if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
-      renderAll(); renderConsignments();
+      if (!saveState()) { state = previousState; refreshDealerViews(); return; }
+      refreshDealerViews();
       showToast('Konsinye kaydı düzeltildi; stok farkı otomatik işlendi.');
       return true;
     }
@@ -8812,14 +8863,7 @@
       }
       const paidId = e.target.closest('[data-cons-paid]')?.dataset.consPaid;
       if (paidId) {
-        const item = (state.consignments || []).find(x => x.id === paidId);
-        if (!item) return;
-        const previousState = structuredClone(state);
-        item.payment = 'Ödendi';
-        item.paidAt = HasatLogic.toLocalDateKey(new Date());
-        if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
-        renderAll(); renderConsignments(); renderRemindersUI();
-        showToast('Bayi ödemesi alındı olarak kaydedildi.');
+        collectConsignment(paidId);
         return;
       }
       const soldId = e.target.closest('[data-cons-sold]')?.dataset.consSold;
@@ -8829,8 +8873,9 @@
         const unit = consignmentSaleUnit(c);
         const limit = Math.max(0, (Number(c.sentQty) || 0) - (Number(c.returnedQty) || 0));
         editWithDialog({
-          title: 'Satılan miktarı gir', intro: c.partner + ' · ' + c.product + '. Bugüne kadarki toplam satışı yazın; en çok ' + fmtNum(limit, 3) + ' ' + unit + '.',
-          fields: [{ key: 'sold', label: 'Toplam satılan (' + unit + ')', type: 'number', value: Number(c.soldQty) || 0, wide: true }]
+          title: 'Satılan miktarı gir', intro: c.partner + ' · ' + c.product + '. Bugüne kadarki toplam satışı yazın; en çok ' + fmtNum(limit, 3) + ' ' + unit + '. Yeni satılan bölüm, yazdığınız tarihte ciroya girer.',
+          fields: [{ key: 'sold', label: 'Toplam satılan (' + unit + ')', type: 'number', value: Number(c.soldQty) || 0 },
+            { key: 'day', label: 'Satış tarihi', type: 'date', value: HasatLogic.toLocalDateKey(new Date()) }]
         }, ask => {
         const soldInput = ask('Bu konsinye çıkışından bugüne kadar toplam kaç ' + unit + ' satıldı?', String(Number(c.soldQty)||0), 'sold');
         if (soldInput === null) return;
@@ -8838,11 +8883,14 @@
         if (!Number.isFinite(soldQty) || soldQty < 0 || soldQty + (Number(c.returnedQty)||0) > (Number(c.sentQty)||0) + 0.000001) {
           showToast('Satılan miktar ile iade edilen miktar, verilen miktarı aşamaz.'); return;
         }
+        const day = String(ask('Satış tarihi (YYYY-AA-GG):', HasatLogic.toLocalDateKey(new Date()), 'day') || '');
+        const dated = /^\d{4}-\d{2}-\d{2}$/.test(day);
+        if (dated && c.date && day < c.date && soldQty > (Number(c.soldQty) || 0)) { showToast('Satış tarihi, ürünün bayiye verildiği tarihten (' + fmtDate(c.date) + ') önce olamaz.'); return; }
         const previousState = structuredClone(state);
-        c.soldQty = Number(soldQty.toFixed(3));
-        if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
-        renderAll(); renderConsignments();
-        showToast('Satılan konsinye miktarı güncellendi.');
+        HasatLogic.setConsignmentSold(c, soldQty, dated ? day : '');
+        if (!saveState()) { state = previousState; refreshDealerViews(); return; }
+        refreshDealerViews();
+        showToast('Bayi satışı kaydedildi; ciro ve alacak güncellendi.');
           return true;
         });
         return;
@@ -8857,7 +8905,10 @@
         }
         const remaining = Math.max(0, (Number(c.sentQty)||0) - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0));
         const unit = consignmentSaleUnit(c);
-        if (!confirm('Bu konsinye kaydı silinecek. Satılmış ' + (Number(c.soldQty)||0) + ' ' + unit + ' stoğa dönmez. Satılmamış kalan ' + remaining + ' ' + unit + ' ve kullanılmamış ambalajlar stoğa iade edilecek. Devam edilsin mi?')) return;
+        const sold = Number(c.soldQty) || 0;
+        // Satış bildirilmiş kayıtta silme iki farklı şey demektir; satış ciroda olduğu için kullanıcı seçer.
+        if (sold > 0) { deleteSoldConsignment(c, sold, remaining, unit); return; }
+        if (!confirm('Bu konsinye kaydı silinecek. Bayideki ' + fmtNum(remaining, 3) + ' ' + unit + ' ürün ve ambalajları stoğa geri alınacak. Devam edilsin mi?')) return;
         const previousState = structuredClone(state);
         const stockQty = consignmentStockQuantity(c, remaining);
         if (remaining > 0.000001 && !restoreConsignmentStock(c, stockQty)) {
@@ -8868,9 +8919,9 @@
           state.pkgStock[c.package] = (Number(state.pkgStock[c.package]) || 0) + unusedPackages;
         }
         state.consignments = (state.consignments || []).filter(x => x.id !== deleteId);
-        if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
-        renderAll(); renderConsignments();
-        showToast('Konsinye kaydı silindi; satılmamış ürün ve kullanılmamış ambalaj stoğa iade edildi.');
+        if (!saveState()) { state = previousState; refreshDealerViews(); return; }
+        refreshDealerViews();
+        showToast('Konsinye kaydı silindi; ürün ve ambalaj stoğa geri alındı.');
         return;
       }
       const editId = e.target.closest('[data-cons-edit]')?.dataset.consEdit;
@@ -8884,17 +8935,29 @@
         editConsignment(c);
         return;
       }
-      const retId = e.target.closest('[data-cons-return]')?.dataset.consReturn;
-      if (!retId) return;
-      const previousState = structuredClone(state);
-      const c = (state.consignments || []).find(x => x.id === retId);
-      if (!c) return;
-      if (consignmentPackageIsReturnable(c)) {
-        showToast('İade edilebilir ambalaj için fiziksel varlık takibi tamamlanmadan konsinye iadesi yapılamaz.');
+      const countId = e.target.closest('[data-cons-count]')?.dataset.consCount;
+      if (countId) {
+        const c = (state.consignments || []).find(x => x.id === countId);
+        if (!c) return;
+        const previousState = structuredClone(state);
+        c.countInSales = !HasatLogic.countsAsSale(c);
+        if (!saveState()) { state = previousState; refreshDealerViews(); return; }
+        refreshDealerViews();
+        showToast(c.countInSales ? 'Bu bayi satışı ciroya katıldı.' : 'Bu bayi satışı cirodan çıkarıldı.');
         return;
       }
+      const retId = e.target.closest('[data-cons-return]')?.dataset.consReturn;
+      const c = retId && (state.consignments || []).find(x => x.id === retId);
+      if (c) returnConsignmentRemainder(c);
+    });
+    function returnConsignmentRemainder(c) {
+      const previousState = structuredClone(state);
+      if (consignmentPackageIsReturnable(c)) {
+        showToast('İade edilebilir ambalaj için fiziksel varlık takibi tamamlanmadan konsinye iadesi yapılamaz.');
+        return false;
+      }
       const remaining = Math.max(0, (Number(c.sentQty)||0) - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0));
-      if (remaining <= 0) { showToast('İade alınacak kalan ürün yok.'); return; }
+      if (remaining <= 0) { showToast('İade alınacak kalan ürün yok.'); return false; }
       const stockQty = consignmentStockQuantity(c, remaining);
       const returnPackages = consignmentUnusedPackageCount(c);
       if (c.stockMovementsComplete === true) {
@@ -8903,22 +8966,54 @@
           ? outstandingMovements.reduce((sum, movement) => sum + Number(movement.qty), 0) : -1;
         if (!outstandingMovements || Math.abs(outstandingTotal - stockQty) > 0.002 ||
             !restoreOrderStockMovements(outstandingMovements)) {
-          showToast('İade stoğu kaynak FIFO partilerine güvenle aktarılamadı.'); return;
+          showToast('İade stoğu kaynak FIFO partilerine güvenle aktarılamadı.'); return false;
         }
         c.returnedStockMovements = [...(Array.isArray(c.returnedStockMovements) ? c.returnedStockMovements : []),
           ...outstandingMovements.map(movement => ({ ...movement }))];
       } else if (!restoreConsignmentStock(c, stockQty)) {
-        showToast('İade stoğu güvenle aktarılamadı.'); return;
+        showToast('İade stoğu güvenle aktarılamadı.'); return false;
       }
       if (c.package && returnPackages > 0) {
         state.pkgStock[c.package] = (Number(state.pkgStock[c.package]) || 0) + returnPackages;
         c.returnedPackageCount = (Number(c.returnedPackageCount)||0) + returnPackages;
       }
       c.returnedQty = (Number(c.returnedQty)||0) + remaining;
-      if (!saveState()) { state = previousState; renderAll(); renderConsignments(); return; }
-      renderAll(); renderConsignments();
+      if (Array.isArray(c.payments)) c.payment = HasatLogic.consignmentMoney(c).status;
+      if (!saveState()) { state = previousState; refreshDealerViews(); return false; }
+      refreshDealerViews();
       showToast('Kalan konsinye ürün stoğa iade edildi.');
-    });
+      return true;
+    }
+    function deleteSoldConsignment(c, sold, remaining, unit) {
+      const amount = qty => fmtNum(qty, 3) + ' ' + unit, value = fmtTRY(HasatLogic.consignmentMoney(c).soldValue);
+      const removeAll = () => {
+        const previousState = structuredClone(state), all = Math.max(0, (Number(c.sentQty) || 0) - (Number(c.returnedQty) || 0));
+        const movements = c.stockMovementsComplete === true
+          ? HasatLogic.subtractStockMovements(c.stockMovements, Array.isArray(c.returnedStockMovements) ? c.returnedStockMovements : []) : null;
+        if (c.stockMovementsComplete === true ? !(movements && restoreOrderStockMovements(movements)) : !restoreConsignmentStock(c, consignmentStockQuantity(c, all))) {
+          state = previousState; showToast('Ürün, çıktığı stok partilerine güvenle geri alınamadı; kayıt silinmedi.'); return false;
+        }
+        const packages = Math.max(0, consignmentPackageStockCount(c) - (Number(c.returnedPackageCount) || 0));
+        if (packages > 0) state.pkgStock[c.package] = (Number(state.pkgStock[c.package]) || 0) + packages;
+        state.consignments = state.consignments.filter(x => x.id !== c.id);
+        if (!saveState()) { state = previousState; refreshDealerViews(); return false; }
+        refreshDealerViews();
+        showToast('Konsinye kaydı silindi; ürünün tamamı stoğa geri alındı ve satış cirodan çıktı.');
+        return true;
+      };
+      if (remaining <= 0.000001) {
+        if (confirm(c.partner + ' · ' + amount(sold) + ' satış (' + value + ') cirodan çıkacak, ürün stoğa geri alınacak ve kayıt silinecek. Satış gerçekse kaydı silmeyin. Devam edilsin mi?')) removeAll();
+        return;
+      }
+      const choices = ['Satış doğru, yalnız kalanı geri al', 'Kayıt yanlış, hepsini geri al'];
+      editWithDialog({
+        title: 'Konsinye kaydını kapat veya sil', intro: c.partner + ' · ' + c.product + '. Bu kayıtta ' + amount(sold) + ' satış (' + value + ') bildirilmiş. Satış doğruysa ciroda kalır, bayideki ' + amount(remaining) + ' stoğa döner. Kayıt yanlışsa ürünün tamamı stoğa döner, satış cirodan çıkar ve kayıt silinir.', submitLabel: 'Uygula',
+        fields: [{ key: 'choice', label: 'Ne yapılsın?', type: 'select', value: 1, wide: true, options: () => choices.map((label, index) => ({ value: index + 1, label })) }]
+      }, ask => {
+        const choice = String(ask('1 = ' + choices[0] + '\n2 = ' + choices[1], '1', 'choice') || '').trim();
+        return choice === '1' ? returnConsignmentRemainder(c) : choice === '2' ? removeAll() : false;
+      });
+    }
 
     document.getElementById('consDate').value = HasatLogic.toLocalDateKey(new Date());
     syncConsignmentPaymentFields();

@@ -210,7 +210,7 @@ test('haftalık rapor önizlemesi sipariş ve tahsilat değişince hemen yenilen
   assert.match(preview(), /Teslim edilen sipariş: 0/);
   createPartial(h);
   assert.match(preview(), /Teslim edilen sipariş: 1/);
-  assert.match(preview(), /Ciro: ₺2\.000,00 \| Bu siparişlerden tahsil edilen: ₺0,00/);
+  assert.match(preview(), /Ciro: ₺2\.000,00 \| Bu satışlardan tahsil edilen: ₺0,00/);
   const id = h.getState().orders.find(o => o.delivery === 'Teslim Edildi').id;
   h.el('orderTableBody').handlers.change({ target: { value: '750', dataset: { orderCollected: id }, closest: () => null, matches: () => true } });
   assert.match(preview(), /tahsil edilen: ₺750,00 \| Kalan: ₺1\.250,00/);

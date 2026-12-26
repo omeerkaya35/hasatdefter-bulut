@@ -93,3 +93,14 @@
 - Cihaz alanı dolunca değişiklik kaydedilmiş gibi görünmez.
 - Ambalaj kartlarında bir kutudan diğerine geçince yazılan kaybolmaz. Yeni cihaz örnek ambalaj stoğuyla başlamaz.
 - Gerçek tarayıcıda sahte bulut sunucusuyla masaüstü ve telefon görünümünde denendi. Gerçek hesap ve iki fiziksel cihazla denenmedi.
+
+## 5.7.0 — Bayi satışları ciroda, erişilebilirlik
+
+- Bayinin sattığını bildirdiği konsinye ürün, bildirildiği tarihte ciroya, kâra, alacağa ve müşteri hesabına girer; bayide duran ürün girmez. Ürün maliyeti çıkan stok partilerinden, ambalaj maliyeti satılan bölüm kadar hesaplanır.
+- Bayi ödemesi tutarla izlenir: kısmi ödeme yazılabilir, ödemeden sonra bildirilen satış ödenmiş görünmez.
+- Stok partisi kayıtlı olmayan eski konsinye satışında ürün maliyeti alış ortalamasıyla hesaplanır ve kartta belirtilir. Geçmişten kurtarılmış kayıtlar kullanıcı seçmeden ciroya katılmaz.
+- Ambalaj türü değişince veya ikinci iadede ambalaj stoğunun yanlış artması ya da eksik dönmesi giderildi.
+- Satış bildirilmiş kayıt silinirken "satış doğru, yalnız kalanı geri al" ile "kayıt yanlış, hepsini geri al" ayrıldı.
+- Yaklaşık 38 bin rastgele satış, ödeme, düzeltme, iade ve silme işleminde ürün ve ambalaj stoğu, satış geçmişi, ciro ve ödeme durumu tutarlı kaldı.
+- Etiketsiz form alanları etiketlendi, soluk yazılar koyulaştırıldı, telefonda düğmeler en az 40 piksel oldu.
+- Kapanmış haftalık raporlar yeniden hesaplanmadı. Gerçek hesap verisiyle denenmedi.

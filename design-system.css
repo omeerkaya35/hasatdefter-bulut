@@ -19,7 +19,7 @@
   --ds-line-strong: #d5dcc8;
   --ds-ink: #1f2a18;
   --ds-ink-soft: #3c4a32;
-  --ds-muted: #66735b;
+  --ds-muted: #5b6750;
   --ds-grove: #3f5a2a;
   --ds-grove-deep: #24361a;
   --ds-grove-mid: #547437;
@@ -62,7 +62,7 @@ h1, main h2, .card h3.font-semibold, .card h3.text-base, .card h3.text-lg {
 .card h3 { letter-spacing: -.01em; }
 ::selection { color: #fff; background: var(--ds-grove-mid); }
 :focus-visible { outline: 3px solid rgba(199, 154, 43, .55); outline-offset: 2px; }
-.text-\[\#60675e\], .text-\[\#4b5249\] { color: var(--ds-muted) !important; }
+.text-\[\#60675e\], .text-\[\#4b5249\], .text-\[\#758071\], .text-\[\#778278\], .text-\[\#737a70\], .text-\[\#69766d\] { color: var(--ds-muted) !important; }
 
 /* ---------- Top bar ---------- */
 /* No backdrop-filter here: it would become the containing block of the fixed navigation. */
@@ -178,7 +178,7 @@ button.bg-olive-800:hover, #orderForm button[type='submit']:hover, #procForm but
   background: var(--ds-grove-mid) !important; filter: none;
   box-shadow: 0 6px 14px -8px rgba(45, 62, 28, .6);
 }
-button.bg-amberwarm-600 { background: #a9780f !important; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .16); }
+button.bg-amberwarm-600 { background: #8c620b !important; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .16); }
 button.border, label.cursor-pointer {
   border-color: var(--ds-line-strong);
   background-color: var(--ds-surface);
@@ -755,3 +755,8 @@ button.an-bar-row:hover .an-bar-name { color: var(--ds-grove); text-decoration: 
   #dashboardDetailRows { padding: 0 18px calc(20px + env(safe-area-inset-bottom, 0px)); }
   .dd-sheet > header { padding: 14px 14px 10px 20px; }
 }
+/* Bayi kartındaki işlem düğmeleri: dar ekranda sıkışmaz, alt satıra geçer. */
+.cons-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cons-actions > * { display: inline-flex; align-items: center; white-space: nowrap; }
+/* Telefonda parmakla rahat dokunulan en küçük düğme yüksekliği. */
+@media (max-width: 767px) { [id^="panel-"] button:not([hidden]) { min-height: 40px; } }

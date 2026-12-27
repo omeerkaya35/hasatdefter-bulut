@@ -3401,3 +3401,35 @@ test('sonradan eklenen ambalajın adı bağlı tüm kayıtlarda birlikte değiş
   assert.ok(state.productCatalog.find(item => item.id === 'prd_fig_a3').packages.some(item => item.name === 'Karton Kutu'));
   assert.ok(!JSON.stringify(state).includes('Hediye Kutusu'));
 });
+
+test('işletme gideri düzeltilir ve silinir; net gider toplamı kayıtla birlikte değişir, geçersiz giriş kaydı bozmaz', () => {
+  const seed = { stock: [], orders: [], procurements: [], operatingExpenses: [
+    { id: 'e1', date: '2026-12-01', name: 'Kira', amount: 4000, note: 'depo' }, { id: 'e2', date: '2026-12-02', name: 'Elektrik', amount: 500 }] };
+  const total = state => HasatLogic.calculateSalesFinancials([], state.operatingExpenses, []).operatingExpenseTotal;
+  const click = (harness, dataset) => harness.el('operatingExpenseHistory').handlers.click({ target: { closest: () => ({ dataset }) } });
+  const harness = createHarness(seed);
+  harness.setPromptResponses(['Depo kirası', '2026-12-03', '4250,50', '']);
+  click(harness, { editExpense: 'e1' });
+  let state = harness.getState();
+  assert.deepEqual(state.operatingExpenses[0], { id: 'e1', date: '2026-12-03', name: 'Depo kirası', amount: 4250.5, note: '' });
+  assert.equal(total(state), 4750.5);
+  assert.match(harness.el('operatingExpenseHistory').innerHTML, /Depo kirası · ₺4\.250,50/);
+  const undone = createHarness(seed);
+  undone.setPromptResponses(['Depo kirası', '2026-12-03', '4250,50', '']);
+  click(undone, { editExpense: 'e1' });
+  undone.el('undoSaveBtn').handlers.click();
+  assert.equal(undone.getState().operatingExpenses[0].amount, 4000);
+  assert.match(undone.el('operatingExpenseHistory').innerHTML, /Kira · ₺4\.000,00/);
+  for (const answers of [['Kira', '2026-12-03', '0', ''], ['', '2026-12-03', '10', ''], ['Kira', '', '10', ''], ['Kira']]) {
+    harness.setPromptResponses(answers);
+    click(harness, { editExpense: 'e1' });
+    assert.deepEqual(harness.getState(), state);
+  }
+  click(harness, { delExpense: 'e1' });
+  state = harness.getState();
+  assert.deepEqual(state.operatingExpenses.map(item => item.id), ['e2']);
+  assert.equal(total(state), 500);
+  const refused = createHarness(seed, new Date(), { confirm: false });
+  click(refused, { delExpense: 'e1' });
+  assert.equal(refused.getState().operatingExpenses.length, 2);
+});

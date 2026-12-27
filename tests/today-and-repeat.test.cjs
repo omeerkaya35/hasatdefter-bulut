@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const Logic = require('../app-logic.js');
 
 // Uygulama düzeneği runtime-smoke testindekiyle aynıdır; testleri iki kez çalıştırmamak için yalnız düzenek alınır.
 const smoke = fs.readFileSync(path.join(__dirname, 'runtime-smoke.test.cjs'), 'utf8');
@@ -60,4 +61,85 @@ test('yedek hatırlatması: 30 günü geçince çıkar, yedek alınınca kaybolu
   assert.equal(h.getStorageItem('hasatdefter_last_backup'), '2026-12-23');
   assert.equal(JSON.stringify(h.getState()), before);
   assert.equal(hidden(createHarness(seed({ orders: [] }), NOW), 'todayBackup'), true);
+});
+
+const promise = (id, customer, promisedDate, extra = {}) => order(id, '2026-12-18', 10, 400, { customer, ...waiting, ...(promisedDate ? { promisedDate } : {}), ...extra });
+const clickList = (h, dataset) => h.el('deliveryList').handlers.click({ target: { closest: () => ({ dataset }) } });
+
+test('teslimat listesi: bugünün listesi gecikenleri içerir, yüklenecek ve tahsil edilecek toplamı doğrudur', () => {
+  const orders = [promise('bugun', 'Veli', '2026-12-23', { collectedAmount: 1000, payment: 'Kısmen Ödendi' }), promise('gec', 'Ali', '2026-12-21'), promise('yarin', 'Ali', '2026-12-24'), promise('belirsiz', 'Ali', ''), promise('bozuk', 'Ali', 'yakında'),
+    order('teslim', '2026-12-18', 5, 400, { promisedDate: '2026-12-23' })];
+  const list = Logic.deliveryList(orders, '2026-12-23', '2026-12-23'), ids = rows => rows.map(row => row.order.id);
+  assert.deepEqual([ids(list.overdue), ids(list.due), ids(list.undated), list.overdue[0].late], [['gec'], ['bugun'], ['belirsiz', 'bozuk'], 2]);
+  assert.deepEqual(list.load, [{ product: 'Zeytinyağı', pkg: '5L Teneke', unit: 'L', qty: 20, count: 4 }]);
+  assert.equal(list.collect, 7000);
+  assert.deepEqual(list.days, [{ date: '2026-12-23', count: 1 }, { date: '2026-12-24', count: 1 }]);
+  const tomorrow = Logic.deliveryList(orders, '2026-12-24', '2026-12-23');
+  assert.deepEqual([ids(tomorrow.planned), tomorrow.collect], [['yarin'], 4000]);
+
+  const customers = [{ id: 'c1', name: 'Ali', phone: '0532 123 45 67', address: '<i>Örnek</i> Sokak 1' }, { id: 'c2', name: 'Veli' }];
+  const h = createHarness(seed({ orders, customers }), NOW), body = () => h.el('deliveryListBody').innerHTML;
+  assert.match(h.el('deliveryListSummary').textContent, /bugün 1 · 1 gecikmiş · 2 tarihsiz/);
+  assert.match(body(), /2 gün gecikti[\s\S]*&lt;i&gt;Örnek&lt;\/i&gt; Sokak 1[\s\S]*tel:\+905321234567[\s\S]*5L Teneke × 4 — 20 L/);
+  assert.match(h.el('todayDeliveries').innerHTML, /^<li><div><strong>Ali<\/strong><small>2 gün gecikti/);
+  clickList(h, { deliveryDay: '2026-12-24' });
+  assert.match(body(), /24\.12\.2026 teslimatları/);
+  assert.doesNotMatch(body(), /gecikti|Tarihi belli olmayanlar/);
+  // Çıktıda adres ve telefon yalnız istenirse yer alır; kayıtlara ve müşteri mesajına hiç yazılmaz.
+  for (const [answer, visible] of [['hayir', false], ['evet', true]]) {
+    h.setPromptResponses(['Örnek Çiftlik', '', answer]);
+    h.el('deliveryListPrint').handlers.click();
+    assert.match(h.el('printSheet').innerHTML, /24\.12\.2026 teslimatları/);
+    assert.equal(/0532|Sokak/.test(h.el('printSheet').innerHTML), visible);
+  }
+  assert.doesNotMatch(JSON.stringify(h.getState().orders), /0532|Sokak/);
+});
+
+test('söz verilen tarih siparişte kaydedilir, değişir, silinir; sipariş gününden önce olamaz', () => {
+  const h = createHarness(seed({ orders: [] }), NOW), submit = () => h.el('orderForm').handlers.submit({ preventDefault() {}, target: h.el('orderForm') });
+  const fill = (mode, day) => { choose(h, 'Ali'); h.el('orderDeliveryMode').value = mode; h.el('orderDeliveryMode').handlers.change({ target: h.el('orderDeliveryMode') }); h.el('orderPromisedDate').value = day; };
+  fill('none', '2026-12-20');
+  assert.equal(hidden(h, 'orderPromisedWrap'), false);
+  submit();
+  assert.match(h.el('toast').textContent, /sipariş tarihinden önce olamaz/);
+  assert.equal(h.getState().orders.length, 0);
+  fill('none', '2026-12-26'); submit();
+  const only = () => h.getState().orders[0];
+  assert.equal(only().promisedDate, '2026-12-26');
+  assert.equal(h.el('orderPromisedDate').value, '');
+  assert.equal(only().stockDeducted, false);
+  assert.match(h.el('orderTableBody').innerHTML, /Söz: 26\.12\.2026/);
+  h.setPromptResponses(['2026-12-28']);
+  clickList(h, { promiseOrder: only().id });
+  assert.equal(only().promisedDate, '2026-12-28');
+  h.setPromptResponses(['2026-12-01']);
+  clickList(h, { promiseOrder: only().id });
+  assert.equal(only().promisedDate, '2026-12-28');
+  h.setPromptResponses(['']);
+  clickList(h, { promiseOrder: only().id });
+  assert.equal('promisedDate' in only(), false);
+  fill('full', '2026-12-30'); submit();
+  assert.equal(h.getState().orders.some(o => o.promisedDate), false, 'tamamı teslim edilen siparişe söz yazılmaz');
+  assert.equal(hidden(h, 'orderPromisedWrap'), true);
+});
+
+test('kısmi teslimatta kalan parça yeni söz tarihini alır; stok ve tutar değişmeden bölünür', () => {
+  const h = createHarness(seed({ orders: [promise('p', 'Ali', '2026-12-23')] }), NOW);
+  h.setPromptResponses(['5', '2026-12-23', '2026-12-29']);
+  clickList(h, { deliverOrder: 'p' });
+  const orders = h.getState().orders, done = orders.find(o => o.delivery === 'Teslim Edildi'), rest = orders.find(o => o.delivery !== 'Teslim Edildi');
+  assert.deepEqual([done.promisedDate, rest.promisedDate, done.saleTotal + rest.saleTotal], ['2026-12-23', '2026-12-29', 4000]);
+});
+
+test('Analiz Merkezi söz verilen günü geçen siparişi öncelikli iş yapar ve gecikmeyi hesaplar', () => {
+  globalThis.HasatLogic = Logic;
+  const Analytics = require('../analytics-engine.js');
+  const state = { ...seed(), orders: [promise('gec', 'Ali', '2026-12-21'), promise('bugun', 'Veli', '2026-12-23'), order('d', '2026-12-10', 5, 400, { promisedDate: '2026-12-12', deliveryDate: '2026-12-15' })] };
+  const titles = Analytics.priorities(state, { today: NOW }).map(x => x.title).join(' | ');
+  assert.match(titles, /1 siparişin söz verilen teslim günü geçti/);
+  assert.match(titles, /Bugün teslim edilecek 1 sipariş var/);
+  assert.doesNotMatch(titles, /3 günden uzun süredir/);
+  const answer = Analytics.answer('Zamanında teslim edemediğim siparişler var mı?', state, { today: NOW });
+  assert.match(answer.value, /^Ali: 2 gün gecikti \(söz: 21\.12\.2026\)/);
+  assert.match(answer.detail, /1 teslimattan 1 tanesi geç/);
 });

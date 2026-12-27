@@ -791,3 +791,25 @@ button.an-bar-row:hover .an-bar-name { color: var(--ds-grove); text-decoration: 
   main .stack-table .stock-products td:nth-child(4)::after { content: " / kg"; }
   #stockTableBody td:nth-child(1) > span { display: none; }
 }
+
+/* ---------- Günlük teslimat listesi ---------- */
+.delivery-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.delivery-tools > label { display: grid; }
+.delivery-days { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; }
+.delivery-days > [aria-pressed="true"] { color: #fff; border-color: var(--ds-grove); background: var(--ds-grove); }
+#deliveryListPrint:disabled { opacity: .45; cursor: default; }
+#deliveryListBody h3 { display: flex; justify-content: space-between; margin-top: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--ds-line); font-size: 13px; font-weight: 600; color: var(--ds-muted); }
+#deliveryListBody li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ds-line); }
+#deliveryListBody li small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ds-muted); }
+#deliveryListBody li a { color: var(--ds-grove); text-decoration: underline; }
+#deliveryListBody .delivery-load li { justify-content: flex-start; padding: 6px 0; border-bottom: 0; font-size: 13.5px; }
+#deliveryListBody .is-empty { padding: 10px 0; font-size: 13px; color: var(--ds-muted); }
+.delivery-actions { display: flex; flex: none; gap: 8px; }
+.promise-text { font-weight: 600; }
+.today-grid .an-link { margin-top: 6px; }
+@media (max-width: 767px) {
+  #deliveryListBody li:has(.delivery-actions) { display: block; }
+  .delivery-actions { margin-top: 8px; }
+  .delivery-actions > .row-cta { flex: 1; justify-content: center; min-height: 42px; }
+}
+#deliveryList { scroll-margin-top: 104px; }

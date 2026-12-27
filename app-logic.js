@@ -696,6 +696,34 @@
     return rows.sort((a, b) => b.date.localeCompare(a.date));
   }
 
+  // Söz verilen teslim günü (promisedDate) isteğe bağlıdır; eski siparişlerde yoktur.
+  function promisedDay(order) {
+    const value = String((order && order.promisedDate) || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : '';
+  }
+
+  function daysBetween(from, to) {
+    return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
+  }
+
+  // Günlük teslimat listesi. Bugünün listesi gecikenleri de içerir; yüklenecekler, listedeki tarihli teslimatların toplamıdır.
+  function deliveryList(orders, day, today) {
+    const rows = (Array.isArray(orders) ? orders : []).filter(o => o && o.delivery !== 'Teslim Edildi').map(order => {
+      const date = promisedDay(order);
+      return { order, date, late: date && date < today ? daysBetween(date, today) : 0, collect: roundMoney(Math.max(0, (Number(order.saleTotal) || 0) - getOrderCollected(order))) };
+    }).sort((a, b) => a.date.localeCompare(b.date) || String(a.order.customer || '').localeCompare(String(b.order.customer || ''), 'tr'));
+    const overdue = rows.filter(row => row.late > 0), due = rows.filter(row => row.date && row.date === day), undated = rows.filter(row => !row.date);
+    const planned = day === today ? overdue.concat(due) : due, load = new Map(), days = new Map();
+    for (const { order } of planned) for (const line of Array.isArray(order.lines) && order.lines.length ? order.lines : [order]) {
+      const product = line.product || order.product || 'Ürün', pkg = line.pkg || '', unit = line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg');
+      const key = [product, pkg, unit].join('|'), row = load.get(key) || { product, pkg, unit, qty: 0, count: 0 };
+      row.qty = roundQty(row.qty + (Number(line.qty) || 0)); row.count += Number(line.pkgCount) || 0;
+      load.set(key, row);
+    }
+    rows.forEach(row => { if (row.date >= today) days.set(row.date, (days.get(row.date) || 0) + 1); });
+    return { overdue, due, undated, planned, load: [...load.values()], collect: roundMoney(planned.reduce((sum, row) => sum + row.collect, 0)), days: [...days].map(([date, count]) => ({ date, count })) };
+  }
+
   function splitOrderForDelivery(order, quantities, options = {}) {
     const source = order || {};
     const lines = Array.isArray(source.lines) && source.lines.length ? source.lines : [source];
@@ -1659,6 +1687,8 @@
     usedPackageNames,
     stockAlerts,
     saleDateKey,
+    promisedDay,
+    deliveryList,
     orderLinePhysicalQty,
     orderLineStockQty,
     getWasteStockQty,

@@ -3,8 +3,10 @@
 const N=v=>Number.isFinite(Number(v))?Number(v):0,A=v=>Array.isArray(v)?v:[],M=v=>Math.round((N(v)+Number.EPSILON)*100)/100;
 const pctText=v=>'%'+N(v).toLocaleString('tr-TR',{minimumFractionDigits:1,maximumFractionDigits:1});
 const norm=s=>String(s||'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').trim();
-const date=o=>{const explicit=String(o&&(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10))||'').slice(0,10);if(explicit)return explicit;const match=String(o&&o.id||'').match(/^w_(\d{13})$/);if(!match)return '';const created=new Date(Number(match[1]));return Number.isNaN(created.getTime())?'':created.getFullYear()+'-'+String(created.getMonth()+1).padStart(2,'0')+'-'+String(created.getDate()).padStart(2,'0');};
+// orderDay: siparişin alındığı gün. date: satışlarda teslim günü (HasatLogic.saleDateKey), diğer kayıtlarda kendi günü.
+const orderDay=o=>{const explicit=String(o&&(o.orderDate||o.deliveryDate||o.date||(o.createdAt||'').slice(0,10))||'').slice(0,10);if(explicit)return explicit;const match=String(o&&o.id||'').match(/^w_(\d{13})$/);if(!match)return '';const created=new Date(Number(match[1]));return Number.isNaN(created.getTime())?'':created.getFullYear()+'-'+String(created.getMonth()+1).padStart(2,'0')+'-'+String(created.getDate()).padStart(2,'0');};
 const lines=o=>A(o&&o.lines).length?o.lines:[o||{}], delivered=o=>o&&o.delivery==='Teslim Edildi';
+const date=o=>delivered(o)&&typeof L.saleDateKey==='function'&&L.saleDateKey(o)||orderDay(o);
 const paid=o=>typeof L.getOrderCollected==='function'?L.getOrderCollected(o):(o&&o.payment==='Ödendi'?N(o.saleTotal):Math.min(N(o&&o.saleTotal),N(o&&o.collectedAmount)||N(o&&o.legacyPartialCollectedAmount)));const supplierKey=s=>String(s||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('tr-TR');
 const appliedAdvance=p=>M(A(p&&p.supplierAdvanceApplications).reduce((sum,app)=>sum+Math.max(0,N(app&&app.amount)),0));
 const advanceUseMap=rows=>{const map=new Map();A(rows).forEach(target=>A(target&&target.supplierAdvanceApplications).forEach(app=>{const id=String(app&&app.sourceProcurementId||'').trim();if(id)map.set(id,M((map.get(id)||0)+Math.max(0,N(app&&app.amount))));}));return map;};
@@ -325,7 +327,7 @@ const saleText=(rows,word='sipariş')=>{const n=orderCount(rows),k=dealerCount(r
 function cashIn(orders,range){
  let total=0,undated=0,advance=0;
  A(orders).forEach(o=>paymentRows(o).forEach(p=>{
-  const has=DATE_RE.test(String(p.date||'').slice(0,10)),key=has?String(p.date).slice(0,10):date(o);
+  const has=DATE_RE.test(String(p.date||'').slice(0,10)),key=has?String(p.date).slice(0,10):orderDay(o);
   if(!inRange(key,range))return;
   total+=N(p.amount);if(!has)undated+=N(p.amount);if(!delivered(o))advance+=N(p.amount);
  }));
@@ -390,7 +392,7 @@ const qtyByUnit=rows=>{const map=new Map();rows.forEach(x=>{const key=x.key+'|'+
 const needProfit=(c,rows,fn)=>{const all=c.profitRows(rows);if(!all||!all.length)return all&&!rows.length?result('Ürün bazında kârlılık','Bu dönemde teslim edilmiş satış yok.'):missingCost();const ok=all.filter(x=>x.profit!==null),bad=all.filter(x=>x.profit===null);if(!ok.length)return missingCost();const r=fn(ok);if(bad.length){r.status='partial';r.detail=(r.detail?r.detail+'\n':'')+'Maliyeti eksik olduğu için dışarıda kalan: '+bad.map(x=>x.product).join(', ');}return r;};
 const unitText=x=>x.saleUnit==='L'?'L':x.saleUnit||'kg';
 const F={
- revenue:'Teslim edilmiş siparişlerin satış tutarları ile bayinin bildirdiği konsinye satışları toplanır.',
+ revenue:'Teslim edilmiş siparişlerin satış tutarları ile bayinin bildirdiği konsinye satışları toplanır. Satış, teslim edildiği güne yazılır.',
  gross:'Ciro − ürün maliyeti (stok partisinden) − ambalaj − satış kargosu.',
  cost:'Mal bedeli + nakliye + diğer doğrudan giderler, alınan miktara bölünür.',
  collected:'Ödemeler alındıkları güne göre sayılır.'
@@ -457,8 +459,8 @@ const LIBRARY=[
  ['En çok satış yaptığım müşteriler kimler?',c=>topCustomers(c),['En yüksek ciroyu hangi müşteriden elde ettim?','Hangi müşterilerin toplam alışveriş tutarı en yüksek?']],
  ['En az satış yaptığım müşteriler kimler?',c=>topCustomers(c,true)],
  ['En çok sipariş hangi müşteriden geliyor?',c=>{const rows=c.byCustomer(c.rows).sort((a,b)=>b.orders-a.orders||b.revenue-a.revenue);return result('Sipariş sayısına göre müşteriler',linesOf(rows.slice(0,10),x=>x.name+': '+x.orders+' sipariş · '+money(x.revenue)),'','Parçalı teslimatlar tek sipariş sayılır.');}],
- ['En düzenli sipariş veren müşteriler kimler?',c=>{const rows=c.byCustomer(c.rows).map(x=>{const days=[...new Set(x.rows.map(date).filter(Boolean))].sort();return {...x,days,gap:days.length>1?(dayNo(days.at(-1))-dayNo(days[0]))/(days.length-1):0};}).filter(x=>x.days.length>=2).sort((a,b)=>b.days.length-a.days.length||a.gap-b.gap);return result('Tekrar sipariş veren müşteriler',linesOf(rows.slice(0,10),x=>x.name+': '+x.days.length+' farklı gün · ortalama '+num(x.gap,0)+' günde bir','Birden fazla kez alışveriş yapan müşteri yok.'),'','En az iki farklı günde alışveriş yapanlar, sıklığa göre sıralanır.');}],
- ['Uzun süredir sipariş vermeyen müşteriler hangileri?',c=>{const rows=c.byCustomer(c.orders).map(x=>({...x,last:x.rows.map(date).filter(Boolean).sort().at(-1)})).filter(x=>x.last).map(x=>({...x,idle:dayNo(c.todayKey)-dayNo(x.last)})).filter(x=>x.idle>=60).sort((a,b)=>b.idle-a.idle);return result('60 günden uzun süredir sipariş vermeyenler',linesOf(rows.slice(0,15),x=>x.name+': '+x.idle+' gün önce ('+trDate(x.last)+')','Herkes son 60 gün içinde sipariş vermiş.'),'','Son sipariş tarihinden bugüne geçen gün; seçilen dönemden bağımsızdır.');}],
+ ['En düzenli sipariş veren müşteriler kimler?',c=>{const rows=c.byCustomer(c.rows).map(x=>{const days=[...new Set(x.rows.map(orderDay).filter(Boolean))].sort();return {...x,days,gap:days.length>1?(dayNo(days.at(-1))-dayNo(days[0]))/(days.length-1):0};}).filter(x=>x.days.length>=2).sort((a,b)=>b.days.length-a.days.length||a.gap-b.gap);return result('Tekrar sipariş veren müşteriler',linesOf(rows.slice(0,10),x=>x.name+': '+x.days.length+' farklı gün · ortalama '+num(x.gap,0)+' günde bir','Birden fazla kez alışveriş yapan müşteri yok.'),'','En az iki farklı günde alışveriş yapanlar, sıklığa göre sıralanır.');}],
+ ['Uzun süredir sipariş vermeyen müşteriler hangileri?',c=>{const rows=c.byCustomer(c.orders).map(x=>({...x,last:x.rows.map(orderDay).filter(Boolean).sort().at(-1)})).filter(x=>x.last).map(x=>({...x,idle:dayNo(c.todayKey)-dayNo(x.last)})).filter(x=>x.idle>=60).sort((a,b)=>b.idle-a.idle);return result('60 günden uzun süredir sipariş vermeyenler',linesOf(rows.slice(0,15),x=>x.name+': '+x.idle+' gün önce ('+trDate(x.last)+')','Herkes son 60 gün içinde sipariş vermiş.'),'','Son sipariş tarihinden bugüne geçen gün; seçilen dönemden bağımsızdır.');}],
  ['Müşteri başına ortalama satış tutarım ne kadar?',c=>{const n=c.byCustomer(c.rows).length;return result('Müşteri başına ortalama satış',n?money(c.sales(c.rows)/n):'Satış yok.',n+' müşteri · toplam '+money(c.sales(c.rows)),'Ciro ÷ alışveriş yapan müşteri sayısı.');}],
  ['Yeni müşterilerden elde ettiğim ciro ne kadar?',c=>{const range=c.range||periodRange('90d',c.today),label=c.range?c.label:'Son 90 gün',rows=c.byCustomer(c.done).filter(x=>{const first=x.rows.map(date).filter(Boolean).sort()[0];return first&&inRange(first,range);}).map(x=>({...x,now:c.sales(c.pick(x.rows,range))}));return result('Yeni müşterilerden ciro ('+label+')',money(rows.reduce((s,x)=>s+x.now,0)),linesOf(rows,x=>x.name+': '+money(x.now),'Bu dönemde ilk kez alışveriş yapan müşteri yok.'),'İlk alışverişi bu döneme denk gelen müşterilerin aynı dönemdeki cirosu.');}],
  ['Hangi müşteriler satışlarımın büyük bölümünü oluşturuyor?',c=>{const rows=c.byCustomer(c.rows),total=c.sales(c.rows);let run=0;const top=[];for(const x of rows){if(run>=total*0.8)break;run+=x.revenue;top.push(x);}return result('Cironun %80\'ini oluşturan müşteriler',linesOf(top,x=>x.name+': '+pctText(x.revenue/total*100)+' · '+money(x.revenue)),top.length?top.length+' / '+rows.length+' müşteri cironun '+pctText(run/total*100)+' kadarını oluşturuyor.':'','Müşteriler cirodaki paylarına göre sıralanıp %80\'e kadar toplanır.');}],
@@ -532,7 +534,7 @@ const LIBRARY=[
 ]],
 ['Sipariş ve Teslimat',[
  ['Toplam kaç sipariş aldım?',c=>{const all=c.pick(c.orders,c.range),w=all.filter(o=>!delivered(o));return result('Alınan sipariş',orderCount(all)+' sipariş','Teslim edilen kayıt: '+(all.length-w.length)+'\nTeslim bekleyen kayıt: '+w.length,'Teslim edilen ve bekleyen siparişler sayılır; parçalı teslimat tek sipariştir.');}],
- ['Bu ay kaç sipariş aldım?',c=>{const all=c.pick(c.orders,periodRange('month',c.today)),w=all.filter(o=>!delivered(o));return result('Bu ay alınan sipariş',orderCount(all)+' sipariş','Tutarı: '+money(c.sales(all))+(w.length?'\nTeslim bekleyen: '+orderCount(w):''),'Sipariş tarihi bu ay olan kayıtlar; teslim bekleyenler dahil.');}],
+ ['Bu ay kaç sipariş aldım?',c=>{const month=periodRange('month',c.today),all=c.orders.filter(o=>inRange(orderDay(o),month)),w=all.filter(o=>!delivered(o));return result('Bu ay alınan sipariş',orderCount(all)+' sipariş','Tutarı: '+money(c.sales(all))+(w.length?'\nTeslim bekleyen: '+orderCount(w):''),'Sipariş tarihi bu ay olan kayıtlar; teslim bekleyenler dahil.');}],
  ['Teslim edilmiş siparişlerimin toplam tutarı nedir?',c=>result('Teslim edilmiş siparişler',money(c.sales(c.rows.filter(o=>!dealerSale(o)))),orderCount(c.rows)+' sipariş.'+(c.d.consignmentRevenue>0?'\nBayi konsinye satışı ayrıca: '+money(c.d.consignmentRevenue):''),F.revenue)],
  ['Henüz teslim edilmemiş siparişler hangileri?',c=>result('Teslim bekleyen siparişler',linesOf([...c.waiting].sort((a,b)=>date(a).localeCompare(date(b))),o=>orderText(c,o)+': '+money(o.saleTotal),'Teslim bekleyen sipariş yok.'),c.waiting.length?'Toplam: '+money(c.sales(c.waiting))+'\nTeslimattan önce alınan ödeme: '+money(c.sum(c.waiting,paid)):'','Bekleyen tutarlar ciroya dahil değildir.')],
  ['Ödemesi yapılmamış siparişler hangileri?',c=>{const r=c.done.filter(o=>c.open(o)>0.01).sort((a,b)=>c.open(b)-c.open(a));return result('Ödemesi tamamlanmamış siparişler',linesOf(r.slice(0,20),o=>orderText(c,o)+': kalan '+money(c.open(o)),'Tüm siparişlerin ödemesi tamam.'),'Toplam: '+money(c.sum(r,c.open)),'Teslim edilmiş siparişlerde satış tutarı − tahsilat.');}],
@@ -750,11 +752,11 @@ function report(state,opts={}){
 
  if(type==='tahsilat'){
   const cash=cashIn(cashRecords(state),range),paidRows=[],openRows=[],people=new Map();
-  cashRecords(state).forEach(o=>paymentRows(o).forEach(p=>{const has=DATE_RE.test(String(p.date||'').slice(0,10)),key=has?String(p.date).slice(0,10):date(o);if(inRange(key,range))paidRows.push([key,who(o),[has?'':'Tarihsiz; sipariş günü yazıldı',dealerSale(o)?'Bayi satışı':delivered(o)?'':'Ön ödeme',has?p.note||'':''].filter(Boolean).join(' · '),N(p.amount)]);}));
+  cashRecords(state).forEach(o=>paymentRows(o).forEach(p=>{const has=DATE_RE.test(String(p.date||'').slice(0,10)),key=has?String(p.date).slice(0,10):orderDay(o);if(inRange(key,range))paidRows.push([key,who(o),[has?'':'Tarihsiz; sipariş günü yazıldı',dealerSale(o)?'Bayi satışı':delivered(o)?'':'Ön ödeme',has?p.note||'':''].filter(Boolean).join(' · '),N(p.amount)]);}));
   add('Alınan ödemeler',[['Tarih','date'],['Müşteri'],['Açıklama'],['Tutar','money']],paidRows.sort(byDate),['Toplam','','',cash.total]);
   const now=compute(state,{range:null,skipAudit:true});
   now.allDelivered.forEach(o=>{const left=M(N(o.saleTotal)-paid(o));if(!(left>0))return;const day=String(o.deliveryDate||date(o)).slice(0,10),due=o.paymentTerm==='Vadeli'?String(o.dueDate||'').slice(0,10):'',key=customerId(who(o)),p=people.get(key)||[who(o),0,0,0];
-   const age=DATE_RE.test(day)?Math.max(0,dayNo(todayKey)-dayNo(day)):null;p[1]++;p[2]=Math.max(p[2],N(age));p[3]=M(p[3]+left);people.set(key,p);openRows.push([who(o),date(o),due,age,N(o.saleTotal),M(paid(o)),left]);});
+   const age=DATE_RE.test(day)?Math.max(0,dayNo(todayKey)-dayNo(day)):null;p[1]++;p[2]=Math.max(p[2],N(age));p[3]=M(p[3]+left);people.set(key,p);openRows.push([who(o),orderDay(o),due,age,N(o.saleTotal),M(paid(o)),left]);});
   add('Müşterilere göre açık alacak (bugünkü durum)',[['Müşteri'],['Açık sipariş','int'],['En eski (gün)','int'],['Kalan','money']],[...people.values()].sort((a,b)=>b[3]-a[3]),['Toplam',openRows.length,null,now.receivable]);
   add('Açık siparişler (bugünkü durum)',[['Müşteri'],['Sipariş','date'],['Vade','date'],['Gün','int'],['Tutar','money'],['Ödenen','money'],['Kalan','money']],openRows.sort((a,b)=>N(b[3])-N(a[3])),['Toplam','','',null,sum(openRows,4),sum(openRows,5),now.receivable]);
   const late=M(openRows.filter(r=>r[2]&&r[2]<todayKey).reduce((s,r)=>s+r[6],0));

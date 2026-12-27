@@ -1392,7 +1392,7 @@
   <div data-analysis-view="satis" class="an-stack av-off">
     <div class="an-grid">
       <div class="card an-card"><div class="an-head"><div><h3>Cirodan net kâra</h3><p>Her satır bir öncekinden düşülür</p></div></div><div id="analyticsStatement"></div></div>
-      <div class="card an-card"><div class="an-head"><div><h3>Satışların tahsilat durumu</h3><p>Seçilen dönemde teslim edilen siparişler</p></div></div><div id="analyticsPaymentStatus"></div></div>
+      <div class="card an-card"><div class="an-head"><div><h3>Satışların tahsilat durumu</h3><p>Seçilen dönemde teslim edilen siparişler, teslim gününe göre</p></div></div><div id="analyticsPaymentStatus"></div></div>
     </div>
     <div class="card an-card" id="dailySalesAnalytics">
       <div class="an-head"><div><h3>Günlük hareket</h3><p id="dailyAnalyticsNote"></p></div><div class="an-controls"><select id="dailyMetricSelect" aria-label="Gösterilecek değer"><option value="revenue">Ciro</option><option value="profit">Satış kârı</option><option value="cost">Satış maliyeti</option><option value="orders">Sipariş sayısı</option><option value="collected">Alınan ödeme</option><option value="receivable">Oluşan alacak</option></select><select id="dailyChartType" aria-label="Grafik türü"><option value="bar">Çubuk</option><option value="line">Çizgi</option></select></div></div>
@@ -2260,7 +2260,7 @@
           plugins:{legend:{position:'top',align:'start'},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+cell(c.raw)}}},
           onClick:(event,elements)=>{
             const row=elements.length&&rows[elements[0].index];if(!row)return;
-            openDashboardDetail(row.label,['Satış: '+saleCountText(row.orders),'Ciro: '+fmtTRY(row.revenue),'Sipariş kârı: '+cell(row.profit),...row.orders.map(o=>(o.orderDate||o.date||o.deliveryDate||'Tarih yok')+' · '+(o.customer||'Müşteri belirtilmemiş')+' · '+fmtTRY(o.saleTotal))]);
+            openDashboardDetail(row.label,['Satış: '+saleCountText(row.orders),'Ciro: '+fmtTRY(row.revenue),'Sipariş kârı: '+cell(row.profit),...row.orders.map(o=>(HasatLogic.saleDateKey(o)||'Tarih yok')+' · '+(o.customer||'Müşteri belirtilmemiş')+' · '+fmtTRY(o.saleTotal))]);
           }}});
     }
     function renderAnalysisSales(d){
@@ -2307,7 +2307,7 @@
         options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:chartScales(isMoney),plugins:{legend:{display:false},tooltip:{callbacks:{title:items=>fmtDate(rows[items[0].dataIndex].date),label:c=>' '+label+': '+show(c.raw)}}},
           onClick:(event,elements)=>{
             const row=elements.length&&rows[elements[0].index];if(!row)return;
-            const orders=salesOrders().filter(o=>String(o.orderDate||o.deliveryDate||o.date||'').slice(0,10)===row.date);
+            const orders=salesOrders().filter(o=>HasatLogic.saleDateKey(o)===row.date);
             openDashboardDetail(row.date+' · '+label,[label+': '+show(row[key]),'Satış: '+saleCountText(orders),...orders.map(o=>(o.customer||'Müşteri belirtilmemiş')+' · '+fmtTRY(o.saleTotal))]);
           }}});
     }
@@ -2421,7 +2421,7 @@
       const customer=event.target.closest('[data-analytics-customer]');
       if(customer){
         const name=customer.dataset.analyticsCustomer,key=HasatLogic.customerKey(name),orders=window.HasatAnalytics.compute(state,{period:analysisPeriod(),skipAudit:true}).selected.filter(o=>HasatLogic.customerKey(String(o.customer||'').trim()||'Belirtilmemiş')===key),sum=fn=>orders.reduce((s,o)=>s+fn(o),0);
-        openDashboardDetail(name,['Satış: '+saleCountText(orders),'Ciro: '+fmtTRY(sum(o=>Number(o.saleTotal)||0)),'Tahsilat: '+fmtTRY(sum(getOrderCollected)),'Açık bakiye: '+fmtTRY(sum(o=>Math.max(0,(Number(o.saleTotal)||0)-getOrderCollected(o)))),...orders.map(o=>{const net=computeOrderNetProfit(o).net;return (o.orderDate||o.date||o.deliveryDate||'Tarih yok')+' · '+fmtTRY(o.saleTotal)+' · '+(net===null?'maliyet eksik':'kâr '+fmtTRY(net));})]);
+        openDashboardDetail(name,['Satış: '+saleCountText(orders),'Ciro: '+fmtTRY(sum(o=>Number(o.saleTotal)||0)),'Tahsilat: '+fmtTRY(sum(getOrderCollected)),'Açık bakiye: '+fmtTRY(sum(o=>Math.max(0,(Number(o.saleTotal)||0)-getOrderCollected(o)))),...orders.map(o=>{const net=computeOrderNetProfit(o).net;return (HasatLogic.saleDateKey(o)||'Tarih yok')+' · '+fmtTRY(o.saleTotal)+' · '+(net===null?'maliyet eksik':'kâr '+fmtTRY(net));})]);
         return;
       }
       const tab=event.target.closest('[data-analysis-tab]');
@@ -3093,8 +3093,7 @@
       const currentWeek = monday(new Date());
       const buckets = Array.from({length:6},(_,i)=>({start:new Date(currentWeek.getTime()-(5-i)*7*86400000),revenue:0,profit:0,complete:true}));
       delivered.forEach(order=>{
-        const raw=order.orderDate||order.deliveryDate||order.date||(order.createdAt||'').slice(0,10);
-        const date=new Date(String(raw).slice(0,10)+'T12:00:00');
+        const date=new Date(HasatLogic.saleDateKey(order)+'T12:00:00');
         if(!Number.isFinite(date.getTime())) return;
         const week=monday(date), index=buckets.findIndex(b=>b.start.getTime()===week.getTime());
         if(index<0)return;
@@ -3596,7 +3595,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.8.0',
+        appVersion: '5.8.1',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -6498,7 +6497,7 @@
     function getOrdersForWeek(weekKey) {
       return salesOrders().filter(order => {
         // Satış, teslim edildiği haftaya yazılır; geç teslim edilen sipariş kapanmış haftada kaybolmaz.
-        const ordered = order.orderDate || order.createdAt, dateValue = String(order.deliveryDate || '') > String(ordered || '') ? order.deliveryDate : ordered;
+        const dateValue = HasatLogic.saleDateKey(order);
         return dateValue && HasatLogic.getISOWeekKey(dateValue) === weekKey;
       });
     }
@@ -8168,7 +8167,7 @@
       });
       const monthly = {};
       soldOrders.forEach(o => {
-        const key = String(o.date || o.orderDate || 'Tarih yok').slice(0,7);
+        const key = (HasatLogic.saleDateKey(o) || 'Tarih yok').slice(0,7);
         const row = monthly[key] || (monthly[key] = { orders: 0, revenue: 0, collected: 0 });
         row.orders += 1; row.revenue += Number(o.saleTotal)||0; row.collected += getOrderCollected(o);
       });
@@ -8233,6 +8232,7 @@
           'Maliyet kaydı eksik teslim edilmiş sipariş varsa salesProfit ve netProfit boş bırakılır; eksik maliyet sıfır kabul edilmez.',
           'Stokta miktarı bulunan ambalajın birim maliyeti sıfırsa maliyet eksik sayılır ve kâr kesinleştirilmez.',
           'Ciro eksi toplam tedarik, satılmamış stok içerdiği için kâr değildir; revenueMinusProcurementNotProfit yalnızca mutabakat amaçlıdır.',
+          'Dönem ve ay toplamlarında satış, sipariş gününe değil teslim edildiği güne yazılır.',
           'Eksik tarih, maliyet veya miktar alanları tahmin edilmez; kaynak kayıttaki haliyle korunur.'
         ],
         kpis,
@@ -8396,9 +8396,9 @@
     }
     function analyticsKpiDetail(key,d){
       const money=fmtTRY,orderDate=o=>String(o.orderDate||o.deliveryDate||o.date||'Tarih yok').slice(0,10);
-      const orderRows=rows=>rows.map(o=>orderDate(o)+' · '+(o.customer||'Müşteri belirtilmemiş')+' · '+money(o.saleTotal));
+      const saleDate=o=>HasatLogic.saleDateKey(o)||'Tarih yok',orderRows=rows=>rows.map(o=>saleDate(o)+' · '+(o.customer||'Müşteri belirtilmemiş')+' · '+money(o.saleTotal));
       if(key==='revenue')return ['Satış: '+saleCountText(d.selected),'Toplam ciro: '+money(d.revenue),...(d.consignmentRevenue>0?['Bayi konsinye satışı: '+money(d.consignmentRevenue)+' (ciroya dahil)']:[]),'Satış dökümü:',...orderRows(d.selected)];
-      if(key==='grossProfit')return ['Ciro: '+money(d.revenue),'Ürün maliyeti: '+money(d.productCost),'Ambalaj maliyeti: '+money(d.packagingCost),'Satış nakliyesi: '+money(d.shippingCost),'Brüt kâr: '+(d.grossProfit===null?'Eksik maliyet nedeniyle hesaplanamıyor':money(d.grossProfit)),'Eksik maliyetli sipariş: '+d.incomplete,...d.selected.filter(o=>computeOrderNetProfit(o).net===null).map(o=>(o.customer||'Müşteri')+' · '+orderDate(o)+' · maliyet bağlantısı eksik')];
+      if(key==='grossProfit')return ['Ciro: '+money(d.revenue),'Ürün maliyeti: '+money(d.productCost),'Ambalaj maliyeti: '+money(d.packagingCost),'Satış nakliyesi: '+money(d.shippingCost),'Brüt kâr: '+(d.grossProfit===null?'Eksik maliyet nedeniyle hesaplanamıyor':money(d.grossProfit)),'Eksik maliyetli sipariş: '+d.incomplete,...d.selected.filter(o=>computeOrderNetProfit(o).net===null).map(o=>(o.customer||'Müşteri')+' · '+saleDate(o)+' · maliyet bağlantısı eksik')];
       if(key==='collected'&&analysisPeriod()!=='all'){const range=window.HasatAnalytics.periodRange(analysisPeriod()),rows=HasatLogic.cashRecords(state).flatMap(o=>HasatLogic.getOrderPayments(o).map(p=>({o,p,day:String(p.date||'').slice(0,10)||orderDate(o)}))).filter(x=>x.day>=range.start&&x.day<=range.end).sort((a,b)=>b.day.localeCompare(a.day));return ['Dönemde alınan ödemeler: '+money(rows.reduce((s,x)=>s+x.p.amount,0)),'Ödemeler alındıkları güne göre sayılır.',...rows.map(x=>x.day+' · '+(x.o.customer||'Müşteri belirtilmemiş')+' · '+money(x.p.amount)+(x.p.date?'':' (ödeme tarihi yok, sipariş tarihi)')+(x.o.delivery==='Teslim Edildi'?(x.o.consignmentSale?' · bayi satışı':''):' · ön ödeme'))];}
       if(key==='collected')return ['Tahsil edilen toplam: '+money(d.collected),'Dönem cirosu: '+money(d.revenue),'Tahsilat oranı: '+(d.revenue>0?fmtPct(d.collected/d.revenue*100,2):'—'),'Tahsilat kayıtları:',...orderRows(d.selected.filter(o=>getOrderCollected(o)>0))];
       if(key==='receivable'){const map={};d.selected.forEach(o=>{const name=String(o.customer||'Belirtilmemiş');map[name]=(map[name]||0)+Math.max(0,(Number(o.saleTotal)||0)-getOrderCollected(o));});return ['Toplam açık alacak: '+money(d.receivable),'Müşteri bazında bakiye:',...Object.entries(map).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([n,v])=>n+' · '+money(v))];}

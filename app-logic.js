@@ -251,6 +251,15 @@
     return rows;
   }
 
+  // Satışın günü (YYYY-MM-DD): teslim günü; sipariş gününden önce yazılmışsa sipariş günü. Haftalık rapor, Analiz Merkezi
+  // ve grafikler aynı günü kullanır. Teslim edilmeyen siparişte sipariş günüdür.
+  function saleDateKey(order) {
+    const source = order || {}, day = value => (/^\d{4}-\d{2}-\d{2}/.test(String(value || '')) ? String(value).slice(0, 10) : '');
+    const ordered = day(source.orderDate) || day(source.date), delivered = source.delivery === 'Teslim Edildi' ? day(source.deliveryDate) : '';
+    if (ordered || delivered) return delivered > ordered ? delivered : ordered;
+    return day(source.createdAt) ? toLocalDateKey(new Date(source.createdAt)) : '';
+  }
+
   // Alınan paraların toplamı; tarihi olmayan eski ödemede sipariş tarihi esas alınır.
   function sumReceipts(orders, matchesDay) {
     let cents = 0;
@@ -1209,8 +1218,7 @@
     const byDate = new Map();
     for (const order of (Array.isArray(orders) ? orders : [])) {
       if (!order || order.delivery !== 'Teslim Edildi') continue;
-      const rawDate = String(order.orderDate || order.deliveryDate || order.date || order.createdAt || '');
-      const date = rawDate.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+      const date = saleDateKey(order);
       if (!date) continue;
       if (!byDate.has(date)) byDate.set(date, { date, revenue: 0, productCost: 0, packageCost: 0, shippingCost: 0, salesCost: 0, salesProfit: 0, orderCount: 0, collected: 0, receivable: 0, incompleteCostOrders: 0 });
       const row = byDate.get(date), revenue = Math.max(0, Number(order.saleTotal) || 0);
@@ -1650,6 +1658,7 @@
     hasKnownPackageCapacity,
     usedPackageNames,
     stockAlerts,
+    saleDateKey,
     orderLinePhysicalQty,
     orderLineStockQty,
     getWasteStockQty,

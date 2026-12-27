@@ -321,3 +321,29 @@ test('haftalık rapor satışı teslim gününe yazar; kapanan haftaya sonradan 
   assert.doesNotMatch(report({ weeklyClosings: [{ ...closed, basis: undefined }] })[0], /Geçen hafta/, 'eski kurala göre kapanmış hafta karşılaştırılmaz');
   assert.equal(report({ activeWeek: '2026-W51', weeklyClosings: [] })[1][0].basis, 'delivery');
 });
+
+test('satışın günü teslim günüdür: Analiz Merkezi, raporlar, günlük grafik ve haftalık rapor aynı döneme yazar', () => {
+  const Analytics = require('../analytics-engine.js');
+  const key = extra => Logic.saleDateKey({ delivery: 'Teslim Edildi', ...extra });
+  assert.equal(key({ orderDate: '2026-11-28', deliveryDate: '2026-12-22' }), '2026-12-22');
+  assert.equal(key({ orderDate: '2026-12-22', deliveryDate: '2026-12-01' }), '2026-12-22', 'teslim sipariş gününden önce olamaz');
+  assert.equal(key({ orderDate: '2026-12-10' }), '2026-12-10');
+  assert.equal(key({ deliveryDate: '2026-12-10', createdAt: '2026-12-15T10:00:00Z' }), '2026-12-10');
+  assert.equal(key({ createdAt: '2026-12-15T22:30:00Z' }), '2026-12-16', 'İstanbul günü');
+  assert.equal(key({ delivery: 'Teslim Edilmedi', orderDate: '2026-12-10', deliveryDate: '2026-12-20' }), '2026-12-10');
+  assert.equal(key({}), '');
+
+  const late = order('gec', 'Ayşe Yılmaz', 10, 400, { orderDate: '2026-11-28', deliveryDate: '2026-12-22', payment: 'Kısmen Ödendi', collectedAmount: 700 });
+  const h = createHarness(seed({ activeWeek: '2026-W52', orders: [late, order('kasim', 'Ege Şarküteri', 5, 300, { orderDate: '2026-11-10', deliveryDate: '2026-11-10' })] }), NOW), state = h.getState();
+  const december = Analytics.report(state, { type: 'satis', from: '2026-12-01', to: '2026-12-31' }), november = Analytics.report(state, { type: 'satis', from: '2026-11-01', to: '2026-11-30' });
+  assert.deepEqual(december.sections[0].rows.map(row => [row[0], row[6]]), [['2026-12-22', 4000]]);
+  assert.deepEqual(november.sections[0].rows.map(row => [row[0], row[6]]), [['2026-11-10', 1500]]);
+  assert.equal(Analytics.compute(state, { range: { start: '2026-12-01', end: '2026-12-31' } }).revenue, 4000);
+  assert.deepEqual(Analytics.aggregateTrend(state.orders, 'month').map(row => [row.key, row.revenue]), [['2026-11', 1500], ['2026-12', 4000]]);
+  assert.deepEqual(Logic.aggregateDailySales(state.orders).map(row => row.date), ['2026-11-10', '2026-12-22']);
+  assert.match(h.el('weekReceiptPreview').textContent, /Ciro: ₺4\.000,00/);
+  // Tarihsiz eski ödeme sipariş gününde kalır; kasa hesabı değişmez.
+  assert.equal(Analytics.report(state, { type: 'ozet', from: '2026-11-28', to: '2026-11-28' }).totals.find(row => /ödemeler/.test(row[0]))[1], 700);
+  // "Kaç sipariş aldım" sorusu sipariş gününe bakar.
+  assert.match(Analytics.answer('Bu ay kaç sipariş aldım?', state, { today: NOW }).value, /^0 sipariş/);
+});

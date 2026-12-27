@@ -143,3 +143,22 @@ test('Analiz Merkezi söz verilen günü geçen siparişi öncelikli iş yapar v
   assert.match(answer.value, /^Ali: 2 gün gecikti \(söz: 21\.12\.2026\)/);
   assert.match(answer.detail, /1 teslimattan 1 tanesi geç/);
 });
+
+test('sipariş satırında yalnız asıl işlem görünür; kalan işlemlerin hepsi menüdedir', () => {
+  const h = createHarness(seed(), NOW), html = h.el('orderTableBody').innerHTML;
+  const row = id => { const end = html.indexOf('data-del-order="' + id + '"'), part = html.slice(html.lastIndexOf('<div class="row-main">', end), end + 60); return part.split('class="row-menu-btn"'); };
+  const [main, menu] = row('eski');
+  assert.match(main, /data-add-payment="eski"/);
+  assert.doesNotMatch(main, /data-(order-detail|edit-order|copy-order|print-order|return-order)/);
+  for (const name of ['order-detail', 'edit-order', 'copy-order', 'print-order', 'return-order', 'del-order']) assert.ok(menu.includes('data-' + name + '="eski"'), name);
+  assert.match(row('g1')[1], /data-undo-delivery="g1"/);
+  assert.match(row('g2')[0], /data-deliver-order="g2"/);
+  assert.doesNotMatch(row('g2')[1], /data-return-order/);
+});
+
+test('haftalık rapor kutuları kopyalanan metinle aynı rakamları gösterir', () => {
+  const h = createHarness(seed({ orders: [order('a', '2026-12-22', 10, 390, { collectedAmount: 1000, payment: 'Kısmen Ödendi', payments: [{ date: '2026-12-22', amount: 1000 }] })] }), NOW);
+  const boxes = [...h.el('weekFigures').innerHTML.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map(m => m[1] + '=' + m[2]);
+  assert.deepEqual(boxes, ['Teslim edilen sipariş=1', 'Ciro=₺3.900,00', 'Bu satışlardan tahsil edilen=₺1.000,00', 'Kalan=₺2.900,00', 'Bu hafta alınan ödemeler=₺1.000,00']);
+  assert.match(h.el('weekReceiptPreview').textContent, /Ciro: ₺3\.900,00 \| Bu satışlardan tahsil edilen: ₺1\.000,00 \| Kalan: ₺2\.900,00/);
+});

@@ -618,7 +618,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
         <div class="card p-5 cursor-pointer hover:border-olive-300 focus-within:ring-2 focus-within:ring-olive-200" role="button" tabindex="0" data-dashboard-detail="stockValue" aria-label="Toplam stok değeri ayrıntılarını aç">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
-            <span>Toplam Stok Değeri</span>
+            <span>Stok Değeri</span>
             <i data-lucide="package" class="w-4 h-4 text-olive-700"></i>
           </div>
           <p id="kpiStockValue" class="text-2xl font-bold mt-2 tracking-tight">₺0</p>
@@ -626,7 +626,7 @@
         </div>
         <div class="card p-5 cursor-pointer hover:border-olive-300 focus-within:ring-2 focus-within:ring-olive-200" role="button" tabindex="0" data-dashboard-detail="netProfit" aria-label="Gerçekleşen net kâr ayrıntılarını aç">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
-            <span>Gerçekleşen Net Kâr</span>
+            <span>Net Kâr</span>
             <i data-lucide="trending-up" class="w-4 h-4 text-olive-700"></i>
           </div>
           <p id="kpiNetProfit" class="text-2xl font-bold mt-2 tracking-tight text-olive-800">₺0</p>
@@ -634,7 +634,7 @@
         </div>
         <div class="card p-5 cursor-pointer hover:border-olive-300 focus-within:ring-2 focus-within:ring-olive-200" role="button" tabindex="0" data-dashboard-detail="margin" aria-label="Gerçekleşen net kâr marjı ayrıntılarını aç">
           <div class="flex items-center justify-between text-xs font-medium text-[#60675e]">
-            <span>Gerçekleşen Net Kâr Marjı</span>
+            <span>Net Kâr Marjı</span>
             <i data-lucide="percent" class="w-4 h-4 text-amberwarm-600"></i>
           </div>
           <p id="kpiMargin" class="text-2xl font-bold mt-2 tracking-tight">0%</p>
@@ -660,9 +660,7 @@
 
       <section id="productProfitabilityPanel" class="card p-5 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <div><h2 class="text-base font-semibold">Ürün Bazında Gerçek Kârlılık</h2><p class="text-[11px] text-[#758071] mt-1">Satırlara dokunarak ürünün sipariş, maliyet ve kâr ayrıntılarını açabilirsiniz.</p>
-            <p class="text-xs text-[#60675e] mt-1">Teslim edilmiş satışlar; ürün maliyeti (önce giren önce çıkar), ambalaj, satış nakliyesi, kayıtlı gider ve fire dağıtımı.</p></div>
-          <span class="text-xs rounded-full px-2.5 py-1 bg-olive-50 text-olive-800 font-semibold">Birim + toplam kâr</span>
+          <div><h2 class="text-base font-semibold">Ürün Kârlılığı</h2><p class="text-xs text-[#60675e] mt-1">Teslim edilmiş satışlar. Ayrıntı için ürüne dokunun.</p></div>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
@@ -670,20 +668,21 @@
             <tbody id="productProfitabilityBody"><tr><td colspan="7" class="py-4 text-center text-[#69766d]">Hesaplanıyor…</td></tr></tbody>
           </table>
         </div>
-        <p id="productProfitabilityNote" class="text-xs text-[#69766d] border-t border-[#edf1ec] pt-3">Birim kâr zeytinyağında litre, incir ve cevizde kilogram başınadır. Kâr / maliyet %, toplam kârın toplam maliyete oranıdır; net marj % ise toplam kârın ciroya oranıdır. Siparişe özel nakliye, çok ürünlü siparişlerde ürün cirosu oranında dağıtılır. Genel işletme giderleri de ürün cirosu oranında paylaştırılır; bu tutarlar doğrudan ürüne bağlanmış gider değil, dağıtım esaslı maliyetlerdir. Ürün bazında kesin olmayan ürün veya ambalaj maliyeti varsa kâr gösterilmez.</p>
+        <p id="productProfitabilityWarn" class="an-note is-warn"></p>
+        <details class="note-fold"><summary>Nasıl hesaplanır?</summary><p id="productProfitabilityNote" class="text-xs text-[#69766d]">Birim kâr zeytinyağında litre, incir ve cevizde kilogram başınadır. Kâr / maliyet %, toplam kârın toplam maliyete oranıdır; net marj % ise toplam kârın ciroya oranıdır. Siparişe özel nakliye, çok ürünlü siparişlerde ürün cirosu oranında dağıtılır. Genel işletme giderleri de ürün cirosu oranında paylaştırılır; bu tutarlar doğrudan ürüne bağlanmış gider değil, dağıtım esaslı maliyetlerdir. Ürün bazında kesin olmayan ürün veya ambalaj maliyeti varsa kâr gösterilmez.</p></details>
       </section>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="card p-5">
           <div class="flex items-center justify-between mb-3">
-            <h2 class="text-base font-semibold">Kritik Stok &amp; Hızlı Özet</h2>
+            <h2 class="text-base font-semibold">Stok Özeti</h2>
             <button type="button" data-goto="stock" class="text-xs font-medium text-olive-700 hover:underline">Stoka git →</button>
           </div>
           <div id="overviewStockList" class="divide-y divide-[#efede7]"></div>
         </div>
         <div class="card p-5">
           <div class="flex items-center justify-between mb-3">
-            <h2 class="text-base font-semibold">Sıradaki Operasyon Görevleri</h2>
+            <h2 class="text-base font-semibold">Sıradaki Görevler</h2>
             <button type="button" data-goto="tasks" class="text-xs font-medium text-olive-700 hover:underline">Tüm görevler →</button>
           </div>
           <div id="overviewTaskList" class="divide-y divide-[#efede7]"></div>
@@ -693,15 +692,18 @@
       <div class="card p-5 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-semibold">Haftalık Kapanış Fişi &amp; Hafta Kilidi</h2>
+            <h2 class="text-base font-semibold">Haftalık Rapor</h2>
             <p id="weekStatusText" class="text-xs text-[#60675e]">Aktif hafta kontrolü</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button id="printWeekReceiptBtn" type="button" class="px-3.5 py-2 text-xs font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">Haftalık Raporu Kopyala</button>
+            <button id="printWeekReceiptBtn" type="button" class="px-3.5 py-2 text-xs font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">Raporu kopyala</button>
           </div>
         </div>
+        <dl id="weekFigures" class="week-figures"></dl>
+        <details class="note-fold"><summary>Kopyalanacak metin ve açıklama</summary>
         <p class="text-xs text-[#60675e]">Hafta pazartesi 00.00'da başlar. Pazar 23.59 sonunda kapanır. Kapanış fişi otomatik oluşturulur; rapor hafta devam ederken de alınabilir. Saat dilimi: İstanbul.</p>
         <pre id="weekReceiptPreview" class="p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] text-xs whitespace-pre-wrap text-[#1c221b]"></pre>
+        </details>
       </div>
 
     </section>
@@ -3550,6 +3552,7 @@
       const productNote = document.getElementById('productProfitabilityNote');
       if (productNote) {
         const incompleteProducts = productRows.filter(row => row.incompleteOrders > 0).length;
+        document.getElementById('productProfitabilityWarn').textContent = incompleteProducts ? incompleteProducts + ' ürün grubunda maliyeti eksik sipariş var; bu grupların kârı gösterilmez.' : '';
         const hasLegacyPackageAllocation = (state.orders || []).some(order => Array.isArray(order.lines) && order.lines.some(line => line.pkgCostSnapshot === null || line.pkgCostSnapshot === undefined || line.pkgCostSnapshot === ''));
         productNote.textContent = `Ürün maliyeti, satışın düştüğü partilerin alış maliyetidir (önce giren önce çıkar). Yeni siparişlerde ambalaj maliyeti satış anında her ürün satırına sabitlenir; sonraki ambalaj fiyatı değişiklikleri, siz ambalaj düzenlerken istemedikçe geçmiş satışları değiştirmez. Eski satır bazlı maliyet kaydı bulunmayan siparişlerde kayıtlı sipariş toplamı, ambalaj adedi ve saklanan maliyet ağırlıklarıyla tahsis edilir. Nakliye ciro payına göre dağıtılır. ${hasLegacyPackageAllocation ? 'Geçmiş siparişlerin bir kısmında ambalaj dağıtımı tahsisidir; yeni siparişlerde kesin satış anı kaydı kullanılır. ' : ''}${incompleteProducts ? incompleteProducts + ' ürün grubunda eksik maliyet bulunan sipariş var; bu grupların kârı gösterilmez.' : 'Ürün maliyet kayıtları tamam.'} ${(state.operatingExpenses || []).length ? 'Kayıtlı işletme giderleri ciro payına göre dağıtıldı.' : 'İşletme gideri kaydı yok; bu nedenle gerçek net kâr, kaydedilmiş giderler üzerinden hesaplanır ve kayıt dışı giderleri içermez.'}`;
       }
@@ -3609,7 +3612,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.9.0',
+        appVersion: '5.10.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -5344,14 +5347,22 @@
             </td>
             <td class="py-3 px-3 text-right font-semibold ${info.net === null ? 'text-amber-700' : (info.net >= 0 ? 'text-olive-800' : 'text-red-700')}">${info.net === null ? 'Maliyet eksik' : fmtTRY(info.net)}${isDelivered ? '' : '<div class="text-[11px] font-normal text-[#60675e]">tahmini</div>'}</td>
             <td class="row-actions py-3 pl-3 text-right">
-              ${returnableOutstanding > 0 ? `<button type="button" data-returnable-container-order="${escapeHtml(o.id)}" class="text-xs font-semibold text-olive-800 hover:underline">Bidon iade alındı</button>` : ''}
+              <div class="row-acts"><div class="row-main">
+              ${returnableOutstanding > 0 ? `<button type="button" data-returnable-container-order="${escapeHtml(o.id)}" class="row-cta">Bidon iade alındı</button>` : ''}
               ${isDelivered ? '' : `<button type="button" data-deliver-order="${escapeHtml(o.id)}" class="row-cta is-primary">Teslim et</button>`}
               ${!o.orderGroupId && s - collectedTotal > 0.004 ? `<button type="button" data-add-payment="${escapeHtml(o.id)}" class="row-cta">Tahsilat ekle</button>` : ''}
-              ${isDelivered && o.orderGroupId ? `<button type="button" data-undo-delivery="${escapeHtml(o.id)}" class="text-xs text-olive-700 hover:underline">Teslimi geri al</button>` : ''}
-              ${isDelivered ? `<button type="button" data-return-order="${escapeHtml(o.id)}" class="text-xs text-olive-700 hover:underline">İade al</button>` : ''}
-              <button type="button" data-order-detail="${escapeHtml(o.id)}" class="text-xs text-olive-700 hover:underline">Detay</button><button type="button" data-copy-order="${escapeHtml(o.id)}" class="text-xs text-olive-700 hover:underline">Fiş</button><button type="button" data-print-order="${escapeHtml(o.id)}" class="text-xs text-olive-700 hover:underline">Yazdır</button>
-              ${canEdit ? `<button type="button" data-edit-order="${escapeHtml(o.id)}" class="text-xs text-olive-700 hover:underline">Düzenle</button>` : ''}
-              <button type="button" data-del-order="${escapeHtml(o.id)}" class="text-xs text-red-700 hover:underline">Sil</button>
+              </div>
+              <button type="button" class="row-menu-btn" popovertarget="orderMenu-${escapeHtml(o.id)}" aria-label="${escapeHtml(o.customer || 'Müşteri')} siparişi, diğer işlemler" title="Diğer işlemler"><span aria-hidden="true">⋯</span></button>
+              <div id="orderMenu-${escapeHtml(o.id)}" class="row-menu" popover>
+                <p>${escapeHtml(o.customer || 'Müşteri belirtilmemiş')} · ${fmtTRY(s)}</p>
+                <button type="button" data-order-detail="${escapeHtml(o.id)}">Detay</button>
+                ${canEdit ? `<button type="button" data-edit-order="${escapeHtml(o.id)}">Düzenle</button>` : ''}
+                ${isDelivered ? `<button type="button" data-return-order="${escapeHtml(o.id)}">İade al</button>` : ''}
+                ${isDelivered && o.orderGroupId ? `<button type="button" data-undo-delivery="${escapeHtml(o.id)}">Teslimi geri al</button>` : ''}
+                <button type="button" data-copy-order="${escapeHtml(o.id)}">Fişi kopyala</button>
+                <button type="button" data-print-order="${escapeHtml(o.id)}">Yazdır / PDF</button>
+                <button type="button" data-del-order="${escapeHtml(o.id)}" class="is-danger">Sil</button>
+              </div></div>
             </td>
           </tr>
         `;
@@ -5696,13 +5707,13 @@
     document.getElementById('orderPayment').addEventListener('change', syncOrderPaymentForm);
     syncOrderPaymentForm();
 
-    // Telefonda form kapalı gelir, sipariş listesi önde durur; geniş ekranda form hep açıktır (design-system.css).
+    // Form kapalı gelir, sipariş listesi önde durur; "Yeni sipariş" ile açılır (design-system.css).
     function setOrderFormOpen(open) {
       const form = document.getElementById('orderForm'), toggle = document.getElementById('orderFormToggle'), wasOpen = form.classList.contains('is-open');
       form.classList.toggle('is-open', open);
       toggle.textContent = open ? 'Formu kapat' : 'Yeni sipariş';
       toggle.setAttribute('aria-expanded', String(open));
-      if (wasOpen && !open && window.matchMedia?.('(max-width: 767px)').matches) window.scrollTo?.(0, 0);
+      if (wasOpen && !open) window.scrollTo?.(0, 0);
     }
     document.getElementById('orderFormToggle').addEventListener('click', () => {
       const open = !document.getElementById('orderForm').classList.contains('is-open');
@@ -6125,9 +6136,20 @@
       renderOrders();
     });
 
+    // Satırdaki "⋯" menüsü geniş ekranda düğmenin yanında açılır, kaydırınca kapanır; telefonda alttan gelir (design-system.css).
+    document.getElementById('orderTableBody').addEventListener('beforetoggle', e => {
+      const menu = e.target, button = menu.previousElementSibling;
+      if (e.newState !== 'open' || !button) return;
+      const at = button.getBoundingClientRect(), up = at.bottom > window.innerHeight * .6;
+      menu.style.right = Math.max(8, document.documentElement.clientWidth - at.right) + 'px';
+      menu.style.top = up ? 'auto' : at.bottom + 6 + 'px';
+      menu.style.bottom = up ? window.innerHeight - at.top + 6 + 'px' : 'auto';
+      window.addEventListener('scroll', () => menu.hidePopover?.(), { once: true, passive: true });
+    }, true);
     document.getElementById('orderTableBody').addEventListener('click', e => {
       const action = e.target.closest('button');
       if (!action) return;
+      action.closest?.('[popover]')?.hidePopover?.();
       if (action.dataset.deliverOrder) { openDeliveryDialog(action.dataset.deliverOrder); return; }
       if (action.dataset.promiseOrder) { openPromiseDialog(action.dataset.promiseOrder); return; }
       if (action.dataset.returnOrder) { openReturnDialog(action.dataset.returnOrder); return; }
@@ -6701,8 +6723,14 @@
       if (!st || !pre) return;
       const currentWeek = HasatLogic.getISOWeekKey(new Date());
       const doneCount = (state.weeklyClosings || []).filter(item => item && item.voided !== true && item.week < currentWeek).length;
-      st.textContent = `Aktif Hafta: ${currentWeek} · Tamamlanan kapanış: ${doneCount} · Saat dilimi: İstanbul`;
+      st.textContent = `${currentWeek} haftası, bugüne kadar · ${doneCount} hafta kapandı`;
       pre.textContent = buildWeeklyReceiptText();
+      // Kutular kopyalanan metnin kendisinden okunur; ayrı hesap yapılmaz.
+      document.getElementById('weekFigures').innerHTML = pre.textContent.split('\n').slice(3, -1).flatMap(line => line.split(' | ')).map(line => {
+        const at = line.lastIndexOf(': '), [, value, note] = line.slice(at + 2).match(/^(.*?)(?: \((.*)\))?$/);
+        const [, label, more] = line.slice(0, at).match(/^(.*?)(?: \(([^()]*)\))?$/);
+        return '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(value) + '</dd>' + (note || more ? '<small>' + escapeHtml(note || more) + '</small>' : '') + '</div>';
+      }).join('');
     }
 
     document.getElementById('printWeekReceiptBtn').addEventListener('click', () => {

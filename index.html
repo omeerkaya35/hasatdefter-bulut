@@ -575,9 +575,9 @@
           <i data-lucide="cloud" class="w-4 h-4 text-olive-700"></i>
           <span class="hidden md:inline">Yedekleme</span>
         </button>
-        <button id="exportJsonBtn" type="button" aria-label="JSON yedek indir" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl border border-[#dcd9cf] bg-white transition">
+        <button id="exportJsonBtn" type="button" aria-label="Yedek indir" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-xl border border-[#dcd9cf] bg-white transition">
           <i data-lucide="download" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">JSON Yedek</span>
+          <span class="hidden sm:inline">Yedek indir</span>
         </button>
       </div>
     </div>
@@ -661,7 +661,7 @@
       <section id="productProfitabilityPanel" class="card p-5 space-y-4">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div><h2 class="text-base font-semibold">Ürün Bazında Gerçek Kârlılık</h2><p class="text-[11px] text-[#758071] mt-1">Satırlara dokunarak ürünün sipariş, maliyet ve kâr ayrıntılarını açabilirsiniz.</p>
-            <p class="text-xs text-[#60675e] mt-1">Teslim edilmiş satışlar; FIFO ürün maliyeti, ambalaj, satış nakliyesi, kayıtlı gider ve fire dağıtımı.</p></div>
+            <p class="text-xs text-[#60675e] mt-1">Teslim edilmiş satışlar; ürün maliyeti (önce giren önce çıkar), ambalaj, satış nakliyesi, kayıtlı gider ve fire dağıtımı.</p></div>
           <span class="text-xs rounded-full px-2.5 py-1 bg-olive-50 text-olive-800 font-semibold">Birim + toplam kâr</span>
         </div>
         <div class="overflow-x-auto">
@@ -670,7 +670,7 @@
             <tbody id="productProfitabilityBody"><tr><td colspan="7" class="py-4 text-center text-[#69766d]">Hesaplanıyor…</td></tr></tbody>
           </table>
         </div>
-        <p id="productProfitabilityNote" class="text-xs text-[#69766d] border-t border-[#edf1ec] pt-3">Birim kâr zeytinyağında litre, incir ve cevizde kilogram başınadır. Kâr / maliyet %, toplam kârın toplam maliyete oranıdır; net marj % ise toplam kârın ciroya oranıdır. Siparişe özel nakliye, çok ürünlü siparişlerde ürün cirosu oranında dağıtılır. Genel işletme giderleri de ürün cirosu oranında paylaştırılır; bu tutarlar doğrudan ürüne bağlanmış gider değil, dağıtım esaslı maliyetlerdir. Ürün bazında kesin olmayan FIFO veya ambalaj maliyeti varsa kâr gösterilmez.</p>
+        <p id="productProfitabilityNote" class="text-xs text-[#69766d] border-t border-[#edf1ec] pt-3">Birim kâr zeytinyağında litre, incir ve cevizde kilogram başınadır. Kâr / maliyet %, toplam kârın toplam maliyete oranıdır; net marj % ise toplam kârın ciroya oranıdır. Siparişe özel nakliye, çok ürünlü siparişlerde ürün cirosu oranında dağıtılır. Genel işletme giderleri de ürün cirosu oranında paylaştırılır; bu tutarlar doğrudan ürüne bağlanmış gider değil, dağıtım esaslı maliyetlerdir. Ürün bazında kesin olmayan ürün veya ambalaj maliyeti varsa kâr gösterilmez.</p>
       </section>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -712,17 +712,17 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
           <div>
             <h2 class="text-base font-semibold">Ürün Stoku</h2>
-            <p class="text-xs text-[#60675e]">Erken hasat 0,4 asit zeytinyağı, A1 Aydın Sarılop incir ve Chandler ceviz</p>
+            <p class="text-xs text-[#60675e]">Satışta en eski partiden başlanarak düşülür. Yeni ürün girişi Tedarik bölümünden yapılır.</p>
           </div>
           <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-xl border border-[#dcd9cf] hover:bg-[#f2f0ea] transition self-start sm:self-auto">
-            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>CSV İndir
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>Excel'e aktar
           </button>
         </div>
 
-                <div id="stockSummaryGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4"></div>
+                <div id="stockSummaryGrid" class="figure-strip grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4"></div>
         <div id="productStockSummaryGrid" class="mb-4"></div>
         <div class="mb-4 p-3.5 rounded-xl bg-[#f8f7f4] border border-[#e7e5de] flex flex-wrap items-center gap-4">
-          <span class="text-xs font-semibold text-[#4b5249]">Stok Alarm Eşikleri:</span>
+          <span class="text-xs font-semibold text-[#4b5249]">Az kaldı uyarısı:</span>
           <label class="flex items-center gap-2 text-xs text-[#60675e]">
             Ürün (kg)
             <input id="alertProductMin" type="number" min="0" step="1" class="w-20 px-2 py-1 rounded-lg border border-[#dcd9cf] bg-white text-[#1c221b]" />
@@ -732,23 +732,23 @@
             <input id="alertPkgMin" type="number" min="0" step="1" class="w-20 px-2 py-1 rounded-lg border border-[#dcd9cf] bg-white text-[#1c221b]" />
           </label>
         </div>
-        <p class="text-xs text-[#60675e] mb-4">Tüm fiziksel ürün stokları kilogram (kg) olarak tutulur. Zeytinyağı satışları litre (L) girilir ve teslimde ayarlanabilir katsayıyla kg karşılığı stoktan düşülür. Ürün girişleri <strong>Tedarik → Ürün Tedariki</strong> bölümünden yapılır. Ambalaj miktarları aşağıdaki ambalaj stok bölümünde izlenir.</p>
+        <p class="text-xs text-[#60675e] mb-4">Stok kg olarak tutulur. Zeytinyağı litre satılır, teslimde kg karşılığı düşülür.</p>
 
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left">
             <thead>
               <tr class="border-b border-[#e7e5de] text-xs uppercase text-[#60675e]">
-                <th class="py-2.5 pr-4">Ürün</th>
-                <th class="py-2.5 px-3">Kategori</th>
-                <th class="py-2.5 px-3 text-right">Miktar</th>
+                <th class="py-2.5 pr-4">Parti</th>
+                <th class="py-2.5 px-3">Ürün</th>
+                <th class="py-2.5 px-3 text-right">Kalan</th>
                 <th class="py-2.5 px-3 text-right">Birim Maliyet (₺/kg)</th>
-                <th class="py-2.5 px-3 text-right">Toplam Değer</th>
-                <th class="py-2.5 pl-3 text-right">İşlem</th>
+                <th class="py-2.5 pl-3 text-right">Toplam Değer</th>
               </tr>
             </thead>
             <tbody id="stockTableBody" class="divide-y divide-[#efede7]"></tbody>
           </table>
         </div>
+        <details id="stockFinished" class="fold mt-4 hidden"><summary>Biten partiler <span id="stockFinishedCount"></span></summary><ul id="stockFinishedList" class="fold-body finished-list"></ul></details>
       </div>
     </section>
 
@@ -857,8 +857,8 @@
             <label class="sm:col-span-2 text-xs text-[#60675e]">Ürün adı
               <input id="productName" type="text" required maxlength="90" placeholder="Örn. Çam Balı" class="mt-1 w-full px-3 py-2 text-sm" />
             </label>
-            <label class="text-xs text-[#60675e]">Ürün ailesi
-              <input id="productFamily" type="text" required maxlength="40" value="general" placeholder="Örn. honey" class="mt-1 w-full px-3 py-2 text-sm" />
+            <label class="text-xs text-[#60675e]">Ürün grubu
+              <input id="productFamily" type="text" required maxlength="40" value="genel" placeholder="Örn. bal" class="mt-1 w-full px-3 py-2 text-sm" />
             </label>
             <label class="text-xs text-[#60675e]">Parti kodu öneki
               <input id="productBatchPrefix" type="text" required maxlength="8" value="PRD" class="mt-1 w-full px-3 py-2 text-sm uppercase" />
@@ -933,6 +933,7 @@
             <h2 class="text-base font-semibold">Sipariş Kaydı</h2>
             <p class="order-intro text-xs text-[#60675e]">Müşterinin aynı gün veya bir gün önce siparişi varsa birleştirmek isteyip istemediğiniz sorulur. Zeytinyağı litre, incir ve ceviz kilogram olarak kaydedilir.</p>
           </div>
+          <button id="orderFormToggle" type="button" aria-expanded="false" aria-controls="orderForm">Yeni sipariş</button>
           <select id="orderPeriodFilter" aria-label="Sipariş dönemi" class="px-3 py-1.5 text-xs font-medium rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
             <option value="all">Tüm Dönem</option>
             <option value="7d">Son 7 Gün</option>
@@ -1052,7 +1053,7 @@
           <button type="button" id="cancelOrderEditBtn" class="hidden w-full sm:w-auto px-5 py-2.5 text-sm font-medium rounded-xl border border-[#dcd9cf]">Vazgeç</button>
         </form>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="order-draft-summary grid grid-cols-1 md:grid-cols-2 gap-3">
           <div id="orderAutoSummary" class="px-4 py-3 rounded-xl bg-olive-50 border border-olive-100 text-sm text-olive-800 font-medium"></div>
           <div id="orderDiscountSummary" class="px-4 py-3 rounded-xl bg-amberwarm-50 border border-amberwarm-100 text-sm text-amberwarm-700 font-medium"></div>
         </div>
@@ -1083,7 +1084,7 @@
       <div class="card p-5 space-y-4">
         <div>
           <h2 class="text-base font-semibold">Bayi Yönetimi ve Konsinye Defteri</h2>
-          <p class="text-xs text-[#60675e]">Bayiye çıkan ürün FIFO stoktan düşer; ciroya ancak satış bildirildikçe girer</p>
+          <p class="text-xs text-[#60675e]">Bayiye çıkan ürün stoktan düşer; ciroya ancak satış bildirildikçe girer</p>
         </div>
         <form id="consForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <label class="text-xs text-[#60675e] sm:col-span-2">Bayi işlem türü<select id="consSaleMode" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"><option value="consignment">Konsinye satış</option><option value="direct">Net satış (normal sipariş)</option></select></label>
@@ -1114,7 +1115,7 @@
       <div class="card p-5 space-y-4">
         <div>
           <h2 class="text-base font-semibold">Ambalaj Stoku ve Birim Maliyetleri</h2>
-          <p class="text-xs text-[#60675e]">Ambalaj türlerini ve mevcut adetlerini izleyin. Yeni alımları Tedarik bölümünden kaydedin. Maliyeti eski siparişlere de yansıtmak için Düzenle'yi kullanın.</p>
+          <p class="text-xs text-[#60675e]">Yeni alımları Tedarik bölümünden kaydedin. Maliyeti eski siparişlere de yansıtmak için Düzenle'yi kullanın.</p>
         </div>
                 <form id="pkgAddForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
           <label class="text-xs text-[#60675e]">Ambalaj adı<input id="pkgNewName" type="text" required placeholder="Örn: 750 ml Cam Şişe" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
@@ -1214,7 +1215,7 @@
       <div class="card p-5 space-y-4">
         <div>
           <h2 class="text-base font-semibold">Satış Dışı Çıkış Kayıtları</h2>
-          <p class="text-xs text-[#60675e]">Fire, hediye ve numune çıkışlarını buradan kaydedin. Çıkışlar FIFO stoktan düşer ve maliyet/kâr analizine yansır.</p>
+          <p class="text-xs text-[#60675e]">Fire, hediye ve numune çıkışlarını buradan kaydedin. Çıkışlar en eski partiden düşer ve maliyet/kâr analizine yansır.</p>
         </div>
         <form id="wasteForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <label class="text-xs text-[#60675e]">Çıkış türü<select id="wasteType" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white">
@@ -1238,7 +1239,7 @@
       <div class="card p-5 space-y-4">
         <div>
           <h2 class="text-base font-semibold">Ürün Tedariki</h2>
-          <p class="text-xs text-[#60675e]">Ürün alımlarını, miktarı, birim fiyatı ve nakliye giderlerini kaydedin. FIFO ürün stoğu otomatik güncellenir.</p>
+          <p class="text-xs text-[#60675e]">Ürün alımlarını, miktarı, birim fiyatı ve nakliye giderlerini kaydedin. Ürün stoğu otomatik güncellenir.</p>
         </div>
         <div role="group" aria-label="Alım türü" class="flex flex-wrap gap-2">
           <button id="showShipmentBtn" type="button" aria-pressed="true" class="px-4 py-2 text-sm font-medium rounded-xl border">Parti alımı (birden çok ürün)</button>
@@ -1519,10 +1520,10 @@
       <p id="cloudAuthMessage" class="text-xs text-[#60675e]" role="status" aria-live="polite"></p>
       <div class="border-t border-[#e7e5de] pt-3 space-y-2">
         <div class="text-xs font-semibold text-[#4b5249]">Bağımsız yedek</div>
-        <p class="text-xs text-[#60675e]">Bulut eşitlemesine ek olarak JSON yedeğini düzenli indirmen önerilir.</p>
+        <p class="text-xs text-[#60675e]">Bulut eşitlemesine ek olarak ara sıra yedek dosyası indirmeniz önerilir.</p>
         <div class="flex flex-wrap gap-2">
-          <button id="modalExportJson" type="button" class="px-3.5 py-2 text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">JSON Yedeği İndir</button>
-          <label class="px-3.5 py-2 text-sm font-medium rounded-xl border border-[#dcd9cf] hover:bg-[#f2f0ea] cursor-pointer">JSON Yedeğini Geri Yükle<input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" /></label>
+          <button id="modalExportJson" type="button" class="px-3.5 py-2 text-sm font-medium rounded-xl bg-olive-800 text-white hover:bg-olive-700">Yedek indir</button>
+          <label class="px-3.5 py-2 text-sm font-medium rounded-xl border border-[#dcd9cf] hover:bg-[#f2f0ea] cursor-pointer">Yedeği geri yükle<input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" /></label>
         </div>
         <details id="safetyCopies" class="safety-copies"><summary>Bu cihazdaki güvenlik kopyaları</summary><div id="safetyCopyList"></div></details>
       </div>
@@ -1699,7 +1700,8 @@
             const migratedOilLine = HasatLogic.migrateOilOrderLine(line, o, sourceSchemaVersion, merged.listPrices);
             Object.assign(line, migratedOilLine);
           } else {
-            line.qtyUnit = 'kg';
+            // Adetle satılan özel ürünün birimi her açılışta kg'a çevrilmesin.
+            line.qtyUnit = line.saleUnitSnapshot || 'kg';
             line.qty = Math.max(0, Number(line.qty) || 0);
             if (!(Number(line.listUnitPriceSnapshot) > 0)) {
               line.listUnitPriceSnapshot = Number(merged.listPrices[product]) || Number(line.unitPrice) || 0;
@@ -2042,6 +2044,7 @@
     // Yerel kayıt okunamadıysa ekrandaki boş durum gerçek kayıt değildir: yedeklenmez, buluta gönderilmez.
     let stateUnreadable = false;
     let dealerDirectSaleMeta = null;
+    let dealerSaleNewBuyerId = null, orderMergeOpen = false;
     let committedStateSnapshot = null;
     // Bu sekmenin bildiği son yerel kayıt. Depodaki metin farklıysa başka sekme yazmıştır; üzerine yazılmaz.
     let storedStateText = null;
@@ -2109,7 +2112,7 @@
 
     function saveState() {
       if (window.__hasatStateRecoveryNeeded) {
-        showToast('Kayıt güvenlik kilidinde. Önce bozuk veriyi kurtarma kopyasından veya geçerli JSON yedeğinden geri yükleyin; mevcut kayıt üzerine yazılmadı.');
+        showToast('Kayıt güvenlik kilidinde. Önce bozuk veriyi kurtarma kopyasından veya geçerli bir yedek dosyasından geri yükleyin; mevcut kayıt üzerine yazılmadı.');
         return false;
       }
       if (storedElsewhere()) return failSave('Bu kayıt az önce başka bir sekmede değişti; işleminiz kaydedilmedi. Ekran yenilendi, işlemi yeniden yapın.', adoptStoredState);
@@ -2119,7 +2122,7 @@
       } catch (error) {
         console.error('HasatDefter kayıt hatası:', error);
         const full = /quota/i.test(String(error && error.name) + String(error && error.message)) || (error && error.code === 22);
-        return failSave(full ? 'Bu cihazın kayıt alanı doldu; değişiklik kaydedilmedi. Bulut ve Yedek penceresinden JSON yedeği indirin, sonra eski güvenlik kopyalarını silin.'
+        return failSave(full ? 'Bu cihazın kayıt alanı doldu; değişiklik kaydedilmedi. Bulut ve Yedek penceresinden yedek indirin, sonra eski güvenlik kopyalarını silin.'
           : 'Değişiklik bu cihaza yazılamadı ve kaydedilmedi. Önceki kayıt korunuyor.', restoreCommittedState);
       }
       committedStateSnapshot = structuredClone(state);
@@ -2326,7 +2329,7 @@
       document.getElementById('analyticsHealthText').textContent=a.checkedOrders+' sipariş, '+d.procurements.length+' tedarik ve '+d.stock.length+' stok kaydı kontrol edildi.';
       document.getElementById('analyticsHealthCounts').innerHTML=[['high','kritik'],['medium','uyarı']].filter(x=>a.counts[x[0]]).map(x=>'<button type="button" data-analytics-audit-severity="'+x[0]+'">'+a.counts[x[0]]+' '+x[1]+'</button>').join('');
       document.getElementById('analyticsAuditBadge').textContent=a.issues.length+' bulgu';
-      document.getElementById('analyticsAuditRows').innerHTML=(a.issues.length?'<ul class="an-todo">'+a.issues.slice(0,6).map((x,i)=>'<li><button type="button" data-analytics-audit-index="'+i+'"><span><small class="'+(x.severity==='high'?'is-high':'is-medium')+'">'+(x.severity==='high'?'Kritik':'Uyarı')+'</small><strong>'+escapeHtml(x.message)+'</strong></span><span class="an-go" aria-hidden="true">›</span></button></li>').join('')+'</ul>':'')+(a.issues.length>6?'<button type="button" class="an-link" data-analytics-audit-all>Tüm '+a.issues.length+' bulguyu gör</button>':'');
+      document.getElementById('analyticsAuditRows').innerHTML=(a.issues.length?'<ul class="an-todo">'+a.issues.slice(0,6).map((x,i)=>'<li><button type="button" data-analytics-audit-index="'+i+'"><span><small class="'+(x.severity==='high'?'is-high':'is-medium')+'">'+(x.severity==='high'?'Kritik':'Uyarı')+'</small><strong>'+escapeHtml(plainAuditText(x.message))+'</strong></span><span class="an-go" aria-hidden="true">›</span></button></li>').join('')+'</ul>':'')+(a.issues.length>6?'<button type="button" class="an-link" data-analytics-audit-all>Tüm '+a.issues.length+' bulguyu gör</button>':'');
       renderReport();renderAiSourceReport();
     }
     // Raporlar: satırlar HasatAnalytics.report'tan gelir; ekran, PDF ve Excel aynı veriyi gösterir.
@@ -2734,12 +2737,16 @@
       if (shipmentDraft.length) renderShipmentForm();
     }
 
+    // Hazır grupların kayıtlı adı İngilizcedir ve değişmez; ekranda Türkçesi görünür.
+    const FAMILY_LABELS = { general: 'genel', oil: 'yağ', fig: 'incir' };
+    const familyLabel = key => FAMILY_LABELS[key] || key;
+    const familyKey = label => Object.keys(FAMILY_LABELS).find(key => FAMILY_LABELS[key] === String(label).toLocaleLowerCase('tr-TR')) || label;
     function resetProductForm() {
       const form = document.getElementById('productForm');
       if (form) form.reset();
       editingProductId = null;
       document.getElementById('productId').value = '';
-      document.getElementById('productFamily').value = 'general';
+      document.getElementById('productFamily').value = familyLabel('general');
       document.getElementById('productBatchPrefix').value = 'PRD';
       document.getElementById('productPurchaseUnit').value = 'kg';
       document.getElementById('productSaleUnit').value = 'kg';
@@ -2768,7 +2775,7 @@
         const action = p.active
           ? '<button type="button" data-product-edit="' + escapeHtml(p.id) + '" class="px-2.5 py-1.5 rounded-lg border text-xs">Düzenle</button><button type="button" data-product-archive="' + escapeHtml(p.id) + '" class="px-2.5 py-1.5 rounded-lg border border-red-200 text-red-700 text-xs">Arşivle</button>'
           : '<button type="button" data-product-restore="' + escapeHtml(p.id) + '" class="px-2.5 py-1.5 rounded-lg border text-xs text-olive-800">Yeniden etkinleştir</button>';
-        return '<tr><td class="py-3 pr-3"><div class="font-semibold">' + escapeHtml(p.name) + '</div><div class="text-[10px] text-[#778278]">' + escapeHtml(p.id) + (p.aliases.length ? ' · Eski ad: ' + escapeHtml(p.aliases.join(', ')) : '') + '</div></td><td class="py-3 px-2 text-xs"><div>' + escapeHtml(unitText) + '</div><div class="text-[10px] text-[#778278]">Alış × ' + p.purchaseToStockFactor + ' · Satış × ' + p.saleToStockFactor + ' · Adım ' + p.quantityStep + '</div></td><td class="py-3 px-2 text-right whitespace-nowrap">' + fmtTRY(p.price) + '</td><td class="py-3 px-2"><span class="rounded-full px-2 py-1 text-[10px] ' + (p.active ? 'bg-[#edf4ed] text-[#3e7148]' : 'bg-[#f2f2ef] text-[#788078]') + '">' + (p.active ? 'Aktif' : 'Arşiv') + '</span></td><td class="py-3 pl-2 text-right"><div class="flex justify-end flex-wrap gap-1">' + action + '</div></td></tr>';
+        return '<tr><td class="py-3 pr-3"><div class="font-semibold">' + escapeHtml(p.name) + '</div><div class="text-[10px] text-[#778278]">' + (p.aliases.length ? 'Eski ad: ' + escapeHtml(p.aliases.join(', ')) : '') + '</div></td><td class="py-3 px-2 text-xs"><div>' + escapeHtml(unitText) + '</div><div class="text-[10px] text-[#778278]">Alış × ' + p.purchaseToStockFactor + ' · Satış × ' + p.saleToStockFactor + ' · Adım ' + p.quantityStep + '</div></td><td class="py-3 px-2 text-right whitespace-nowrap">' + fmtTRY(p.price) + '</td><td class="py-3 px-2"><span class="rounded-full px-2 py-1 text-[10px] ' + (p.active ? 'bg-[#edf4ed] text-[#3e7148]' : 'bg-[#f2f2ef] text-[#788078]') + '">' + (p.active ? 'Aktif' : 'Arşiv') + '</span></td><td class="py-3 pl-2 text-right"><div class="flex justify-end flex-wrap gap-1">' + action + '</div></td></tr>';
       }).join('') || '<tr><td colspan="5" class="py-4 text-xs text-[#60675e]">Henüz ürün tanımı yok.</td></tr>';
     }
 
@@ -2777,7 +2784,7 @@
       editingProductId = product.id;
       document.getElementById('productId').value = product.id;
       document.getElementById('productName').value = product.name;
-      document.getElementById('productFamily').value = product.family;
+      document.getElementById('productFamily').value = familyLabel(product.family);
       document.getElementById('productBatchPrefix').value = product.batchPrefix;
       document.getElementById('productPurchaseUnit').value = product.purchaseUnit;
       document.getElementById('productSaleUnit').value = product.saleUnit;
@@ -2838,10 +2845,15 @@
       productForm.addEventListener('submit', event => {
         event.preventDefault();
         const id = document.getElementById('productId').value.trim();
+        const saleFactor = Number(document.getElementById('productSaleFactor').value);
+        if (id === 'prd_oil' && !(saleFactor >= 0.5 && saleFactor <= 1)) {
+          showToast('Zeytinyağında "Satış → Stok" katsayısı 1 litrenin kaç kg olduğunu gösterir; 0,500 ile 1,000 arasında yazın. Ürün kaydedilmedi.');
+          return;
+        }
         const previous = structuredClone(state);
         const fields = {
           name: document.getElementById('productName').value.trim(),
-          family: document.getElementById('productFamily').value.trim() || 'general',
+          family: familyKey(document.getElementById('productFamily').value.trim()) || 'general',
           batchPrefix: document.getElementById('productBatchPrefix').value.trim(),
           purchaseUnit: document.getElementById('productPurchaseUnit').value,
           saleUnit: document.getElementById('productSaleUnit').value,
@@ -2855,7 +2867,7 @@
           packages: (() => {
             const raw = document.getElementById('productPackages').value.trim() || '[]';
             const parsed = JSON.parse(raw);
-            if (!Array.isArray(parsed)) throw new Error('Ambalaj tanımları bir JSON dizisi olmalıdır.');
+            if (!Array.isArray(parsed)) throw new Error('Ambalaj listesi okunamadı.');
             return parsed;
           })()
         };
@@ -2940,7 +2952,7 @@
     window.addEventListener('storage', event => { if (event.key === STORAGE_KEY || event.key === null) adoptStoredState(); });
 
     const DIFF_COLLECTIONS=[{key:'productCatalog',label:'Ürün tanımı',name:x=>x.name||x.id||'Ürün'},{key:'orders',label:'Sipariş',name:x=>x.customer||x.product||x.id||'Sipariş'},{key:'procurements',label:'Tedarik',name:x=>(x.batchCode?x.batchCode+' · ':'')+(x.product||'Alım')+' · '+(x.supplier||'Tedarikçi')},{key:'stock',label:'Stok partisi',name:x=>x.batchCode||x.name||x.id||'Stok'},{key:'stockAuditIssues',label:'Stok denetim bulgusu',name:x=>x.title||x.message||x.id||'Stok bulgusu'},{key:'legacyPackagingBalances',label:'Eski ambalaj bakiyesi',name:x=>x.name||x.package||x.id||'Ambalaj bakiyesi'},{key:'customers',label:'Müşteri',name:x=>x.name||x.id||'Müşteri'},{key:'customerGroups',label:'Müşteri grubu',name:x=>x.name||x.id||'Grup'},{key:'consignments',label:'Bayi / konsinye',name:x=>(x.partner||x.location||'Bayi')+' · '+(x.product||'Ürün')},{key:'customerReturns',label:'Ürün iadesi',name:x=>(x.customer||'Müşteri')+' · '+x.summary+' · satıştan düşen '+fmtTRY(x.amount)+(x.refund>0?' · müşteriye geri ödenen '+fmtTRY(x.refund):'')},{key:'wasteLogs',label:'Satış dışı çıkış',name:x=>(x.type||'Çıkış')+' · '+(x.product||x.personName||'Ürün')},{key:'operatingExpenses',label:'İşletme gideri',name:x=>x.name||x.id||'Gider'},{key:'packagingPurchases',label:'Ambalaj alımı',name:x=>x.name||x.id||'Ambalaj'},{key:'packageStockAdjustments',label:'Ambalaj stok hareketi',name:x=>x.name||x.package||x.id||'Ambalaj'},{key:'weeklyClosings',label:'Haftalık kapanış',name:x=>x.week||x.id||'Haftalık kapanış'},{key:'reminders',label:'Hatırlatma',name:x=>x.product||x.groupName||x.id||'Hatırlatma'},{key:'tasks',label:'Görev',name:x=>x.text||x.id||'Görev'},{key:'returnableContainerAssets',label:'İade edilebilir kap',name:x=>x.name||x.id||'Kap'}];
-    const DIFF_FIELD_LABELS={beforeQty:'Alım öncesi stok',beforeCost:'Alım öncesi birim maliyet',harvestYear:'Hasat yılı',acidity:'Asit (%)',fillingDate:'Dolum tarihi',bestBefore:'Son tüketim tarihi',phone:'Telefon',address:'Adres',shipmentId:'Parti kimliği',shipmentName:'Parti alımı',shipmentWeightKg:'Ağırlık (kg)',shipmentFreightManual:'Nakliye payı elle girildi',customer:'Müşteri',supplier:'Tedarikçi',supplierAdvanceRecipient:'Fazla ödemenin alıcısı',supplierAdvanceConfirmed:'Fazla ödeme teyidi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri (hamaliye dahil)',handlingCost:'Nakliye hamaliyesi',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Bilinçli fazla ödeme / avans',supplierAdvanceNote:'Fazla ödeme açıklaması',supplierExtraAmount:'Ek ödeme',supplierExtraStatus:'Ek ödeme kararı',supplierExtraNote:'Ek ödeme açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',payments:'Tahsilat geçmişi',orderGroupId:'Parçalı teslimat bağlantısı',awaitingDelivery:'Teslim bekliyor',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',stockQtyAdded:'Parti başlangıç miktarı',stockBatchId:'Stok parti bağlantısı',name:'Ad',amount:'Tutar',partner:'Bayi',sentQty:'Verilen miktar',soldQty:'Satılan miktar',returnedQty:'İade miktarı',paymentTerm:'Vade türü',paidAt:'Ödeme tarihi',discountPct:'İndirim oranı',pkg:'Ambalaj',pkgCount:'Ambalaj adedi',members:'Grup üyeleri',status:'Durum',region:'Bölge',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu',lines:'Sipariş kalemleri',stockMovements:'FIFO stok hareketleri',returnedStockMovements:'İade edilen FIFO hareketleri',movements:'Hareket geçmişi',pkgStock:'Ambalaj stoğu',pkgCosts:'Ambalaj birim maliyeti',listPrices:'Liste fiyatı',calc:'Maliyet hesabı',raw:'Ham ürün',pack:'Ambalaj',label:'Etiket',shipping:'Kargo',price:'Fiyat',ZeytinyağıBulk:'Zeytinyağı (toplu)',shippingCost:'Kargo gideri',deliveryDate:'Teslim tarihi',stockDeducted:'Stoktan düşüldü',saleUnitSnapshot:'Satış birimi',saleToStockFactorSnapshot:'Satış → stok katsayısı',stockUnitSnapshot:'Stok birimi',productId:'Ürün kimliği',customerId:'Müşteri kimliği',procurementId:'Tedarik kimliği',mergeWindowStart:'Birleştirme başlangıcı',mergeWindowEnd:'Birleştirme bitişi',createdAt:'Kayıt zamanı',updatedAt:'Güncelleme zamanı',archivedAt:'Arşivlenme zamanı',active:'Etkin',packages:'Ambalaj tanımları',purchaseUnit:'Alış birimi',saleUnit:'Satış birimi',stockUnit:'Stok birimi',purchaseToStockFactor:'Alış → stok katsayısı',saleToStockFactor:'Satış → stok katsayısı',quantityStep:'Miktar adımı',bulkPrice:'Toplu satış fiyatı',bulkPriceThreshold:'Toplu fiyat eşiği',batchPrefix:'Parti öneki',family:'Ürün ailesi',aliases:'Eski adlar',unit:'Birim',category:'Kategori',supplierAdvanceApplications:'Avans mahsupları',supplierAdvanceAppliedAmount:'Mahsup edilen avans',done:'Tamamlandı',text:'Görev',groupName:'Grup',periodDays:'Tekrar (gün)',nextDate:'Sonraki tarih',type:'Tür',personName:'Kişi',package:'Ambalaj',packageCount:'Ambalaj adedi',stockQty:'Stok karşılığı',total:'Toplam',costImpact:'Maliyet etkisi',productCostImpact:'Ürün maliyeti etkisi',packageCostImpact:'Ambalaj maliyeti etkisi',returnedPackageCount:'İade ambalaj adedi',packageStockDeducted:'Ambalaj stoktan düşüldü',legacyPartialCollectedAmount:'Eski kısmi tahsilat',oilKgPerLiter:'Zeytinyağı katsayısı (kg/L)',currentCustomer:'Müşterideki kişi',returnedAt:'İade tarihi',issuedAt:'Teslim tarihi',activeWeek:'Etkin hafta',dealerName:'Bayi adı',dealerSale:'Bayi satışı'};
+    const DIFF_FIELD_LABELS={beforeQty:'Alım öncesi stok',beforeCost:'Alım öncesi birim maliyet',harvestYear:'Hasat yılı',acidity:'Asit (%)',fillingDate:'Dolum tarihi',bestBefore:'Son tüketim tarihi',phone:'Telefon',address:'Adres',shipmentId:'Parti kimliği',shipmentName:'Parti alımı',shipmentWeightKg:'Ağırlık (kg)',shipmentFreightManual:'Nakliye payı elle girildi',customer:'Müşteri',supplier:'Tedarikçi',supplierAdvanceRecipient:'Fazla ödemenin alıcısı',supplierAdvanceConfirmed:'Fazla ödeme teyidi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri (hamaliye dahil)',handlingCost:'Nakliye hamaliyesi',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Bilinçli fazla ödeme / avans',supplierAdvanceNote:'Fazla ödeme açıklaması',supplierExtraAmount:'Ek ödeme',supplierExtraStatus:'Ek ödeme kararı',supplierExtraNote:'Ek ödeme açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',payments:'Tahsilat geçmişi',orderGroupId:'Parçalı teslimat bağlantısı',awaitingDelivery:'Teslim bekliyor',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',stockQtyAdded:'Parti başlangıç miktarı',stockBatchId:'Stok parti bağlantısı',name:'Ad',amount:'Tutar',partner:'Bayi',sentQty:'Verilen miktar',soldQty:'Satılan miktar',returnedQty:'İade miktarı',paymentTerm:'Vade türü',paidAt:'Ödeme tarihi',discountPct:'İndirim oranı',pkg:'Ambalaj',pkgCount:'Ambalaj adedi',members:'Grup üyeleri',status:'Durum',region:'Bölge',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu',lines:'Sipariş kalemleri',stockMovements:'Stok hareketleri',returnedStockMovements:'İade edilen stok hareketleri',movements:'Hareket geçmişi',pkgStock:'Ambalaj stoğu',pkgCosts:'Ambalaj birim maliyeti',listPrices:'Liste fiyatı',calc:'Maliyet hesabı',raw:'Ham ürün',pack:'Ambalaj',label:'Etiket',shipping:'Kargo',price:'Fiyat',ZeytinyağıBulk:'Zeytinyağı (toplu)',shippingCost:'Kargo gideri',deliveryDate:'Teslim tarihi',stockDeducted:'Stoktan düşüldü',saleUnitSnapshot:'Satış birimi',saleToStockFactorSnapshot:'Satış → stok katsayısı',stockUnitSnapshot:'Stok birimi',productId:'Ürün kimliği',customerId:'Müşteri kimliği',procurementId:'Tedarik kimliği',mergeWindowStart:'Birleştirme başlangıcı',mergeWindowEnd:'Birleştirme bitişi',createdAt:'Kayıt zamanı',updatedAt:'Güncelleme zamanı',archivedAt:'Arşivlenme zamanı',active:'Etkin',packages:'Ambalaj tanımları',purchaseUnit:'Alış birimi',saleUnit:'Satış birimi',stockUnit:'Stok birimi',purchaseToStockFactor:'Alış → stok katsayısı',saleToStockFactor:'Satış → stok katsayısı',quantityStep:'Miktar adımı',bulkPrice:'Toplu satış fiyatı',bulkPriceThreshold:'Toplu fiyat eşiği',batchPrefix:'Parti öneki',family:'Ürün ailesi',aliases:'Eski adlar',unit:'Birim',category:'Kategori',supplierAdvanceApplications:'Avans mahsupları',supplierAdvanceAppliedAmount:'Mahsup edilen avans',done:'Tamamlandı',text:'Görev',groupName:'Grup',periodDays:'Tekrar (gün)',nextDate:'Sonraki tarih',type:'Tür',personName:'Kişi',package:'Ambalaj',packageCount:'Ambalaj adedi',stockQty:'Stok karşılığı',total:'Toplam',costImpact:'Maliyet etkisi',productCostImpact:'Ürün maliyeti etkisi',packageCostImpact:'Ambalaj maliyeti etkisi',returnedPackageCount:'İade ambalaj adedi',packageStockDeducted:'Ambalaj stoktan düşüldü',legacyPartialCollectedAmount:'Eski kısmi tahsilat',oilKgPerLiter:'Zeytinyağı katsayısı (kg/L)',currentCustomer:'Müşterideki kişi',returnedAt:'İade tarihi',issuedAt:'Teslim tarihi',activeWeek:'Etkin hafta',dealerName:'Bayi adı',dealerSale:'Bayi satışı'};
     const DIFF_MONEY_FIELDS=/cost|price|amount|total|advance|paid|debt|revenue|profit|balance/i;
     function diffNestedText(key,value){const rows=Array.isArray(value)?value:[];if(!rows.length)return 'boş';if(key==='lines')return rows.map((x,i)=>'Kalem '+(i+1)+': '+String(x.product||'Ürün')+' · '+diffValueText('qty',x.qty)+' '+String(x.qtyUnit||(x.product==='Zeytinyağı'?'L':'kg'))+' · '+diffValueText('unitPrice',x.unitPrice)+' / birim · '+String(x.pkg||'Ambalajsız')+(Number(x.pkgCostSnapshot)>0?' ('+diffValueText('unitPrice',x.pkgCostSnapshot)+')':'')+' · indirim %'+diffValueText('discountPct',x.discountPct)).join(' | ');if(key==='stockMovements'||key==='returnedStockMovements')return rows.map((x,i)=>'Parti '+(i+1)+': '+String(x.batchCode||x.name||x.stockId||x.category||'Stok')+' · '+diffValueText('qty',x.qty)+' · '+diffValueText('cost',x.cost)+' / birim'+(x.procurementDate?' · tedarik '+fmtDate(x.procurementDate):'')).join(' | ');if(key==='payments')return rows.map(x=>(x.date?fmtDate(x.date):'Tarihsiz')+' '+fmtTRY(x.amount)+(x.note?' ('+x.note+')':'')).join(' | ');if(key==='members')return rows.map(String).join(', ');return rows.slice(0,8).map((x,i)=>typeof x==='object'?(String(x.name||x.title||x.message||x.type||x.id||('Kayıt '+(i+1)))+' · '+Object.entries(x).filter(([k])=>k!=='id').slice(0,4).map(([k,v])=>(DIFF_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ')):String(x)).join(' | ')+(rows.length>8?' · +'+(rows.length-8)+' kayıt':'');}
     function diffValueText(key,value){if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Evet':'Hayır';if(Array.isArray(value))return diffNestedText(key,value);if(value&&typeof value==='object')return Object.entries(value).map(([k,v])=>(DIFF_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ');if(typeof value==='number'&&DIFF_MONEY_FIELDS.test(key))return fmtTRY(value);if(typeof value==='number')return value.toLocaleString('tr-TR',{maximumFractionDigits:3});const text=fmtDate(value);return text.length>120?text.slice(0,117)+'…':text;}
@@ -2962,7 +2974,7 @@
       if(open&&box.classList.contains('hidden')&&!DISMISSIBLE_MODALS.some(other=>other!==id&&openModal()===other))modalReturnFocus=document.activeElement;
       box.classList.toggle('hidden',!open);box.classList.toggle('flex',open);
       if(open)(box.querySelector?.('[data-autofocus]')||box.querySelector?.('input:not([type=hidden]):not(.hidden),select,button'))?.focus?.();
-      else{modalReturnFocus?.focus?.();modalReturnFocus=null;}
+      else{modalReturnFocus?.focus?.();modalReturnFocus=null;if(id==='formDialog'&&formDialogSpec?.onClose){const closed=formDialogSpec.onClose;formDialogSpec.onClose=null;closed();}}
     }
     function openModal(){return DISMISSIBLE_MODALS.find(id=>{const box=document.getElementById(id);return box&&!box.classList.contains('hidden');});}
     document.addEventListener('keydown',event=>{
@@ -3121,8 +3133,7 @@
       const totalStockVal = rawStockVal + pkgCatalogVal;
       const prodMin = Number(state.minStockThreshold) || 0;
       const pkgMin = Number(state.pkgAlertThreshold) || 0;
-      const lowStockItems = state.stock.filter(item => item.qty <= prodMin);
-      const lowPkgCount = Object.values(state.pkgStock || {}).filter(v => (Number(v) || 0) <= pkgMin).length;
+      const alerts = HasatLogic.stockAlerts(state), lowProducts = new Set(alerts.products.map(row => row.key));
       const alertProdEl = document.getElementById('alertProductMin');
       const alertPkgEl = document.getElementById('alertPkgMin');
       if (alertProdEl) alertProdEl.value = String(prodMin);
@@ -3143,7 +3154,8 @@
       }, 0);
       const legacyProcurementBalance = (state.procurements || []).reduce((sum, p) => sum + getLegacyUnallocatedBalance(p), 0);
       const supplierAdvanceTotal = (state.procurements || []).reduce((sum, p) => sum + getSupplierAdvance(p), 0);
-      document.getElementById('kpiStockMeta').textContent = `${state.stock.length} kayıt · Üretici borcu: ${fmtTRY(supplierDebt)} · Tedarikçi avansı: ${fmtTRY(supplierAdvanceTotal)} · Eski kayıt bakiyesi: ${fmtTRY(legacyProcurementBalance)}`;
+      document.getElementById('kpiStockMeta').textContent = [state.stock.filter(item => Number(item.qty) > 0.0005).length + ' parti stokta',
+        ...[['Üretici borcu', supplierDebt], ['Tedarikçi avansı', supplierAdvanceTotal], ['Eski kayıt bakiyesi', legacyProcurementBalance]].filter(([, value]) => Math.abs(value) >= 0.005).map(([label, value]) => label + ': ' + fmtTRY(value))].join(' · ');
       const actualMetrics = HasatLogic.calculateSalesFinancials(
         HasatLogic.salesRecords(state), state.operatingExpenses || [], state.wasteLogs || []
       );
@@ -3162,12 +3174,12 @@
       const remainingReceivable = Math.max(0, totalRevenue - collected);
       document.getElementById('kpiRevenue').textContent = fmtTRY(totalRevenue);
       document.getElementById('kpiCollected').textContent = `Tahsilat: ${fmtTRY(collected)} · Kalan: ${fmtTRY(remainingReceivable)}`;
-      document.getElementById('kpiLowStock').textContent = `${lowStockItems.length + lowPkgCount} kritik stok uyarısı`;
+      document.getElementById('kpiLowStock').textContent = `${alerts.products.length + alerts.packages.length} kritik stok uyarısı`;
       const stockComposition=document.getElementById('kpiStockComposition');
       if(stockComposition){const raw=Math.max(0,rawStockVal),total=raw+Math.max(0,pkgCatalogVal),pct=total>0?raw/total*100:100;stockComposition.innerHTML='<div class="h-full bg-[#5f7f3e] rounded-full" style="width:'+pct.toFixed(1)+'%"></div>';stockComposition.title='Ürün stok değeri '+fmtTRY(raw)+' · Ambalaj stok değeri '+fmtTRY(pkgCatalogVal);}
       renderKpiTrendSparklines();
       const stockSummary=document.getElementById('stockSummaryGrid');
-      if(stockSummary){const lotCount=(state.stock||[]).length,stockQty=(state.stock||[]).reduce((sum,item)=>sum+(Number(item.qty)||0),0),avgCost=stockQty>0?rawStockVal/stockQty:0;stockSummary.innerHTML=[['Aktif stok partisi',String(lotCount)],['Toplam fiziksel stok',stockQty.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg'],['Ağırlıklı ortalama maliyet',fmtTRY(avgCost)+' / kg']].map(([label,value])=>'<div class="rounded-xl border border-[#e7e9e1] bg-[#fbfcf9] p-3"><p class="text-[11px] text-[#758071]">'+label+'</p><p class="mt-1 text-base font-semibold text-[#26382b]">'+value+'</p></div>').join('');}
+      if(stockSummary){const lotCount=(state.stock||[]).filter(item=>Number(item.qty)>0.0005).length,stockQty=(state.stock||[]).reduce((sum,item)=>sum+(Number(item.qty)||0),0),avgCost=stockQty>0?rawStockVal/stockQty:0;stockSummary.innerHTML=[['Stoktaki parti',String(lotCount)],['Toplam stok',stockQty.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg'],['Ortalama maliyet',fmtTRY(avgCost)+' / kg']].map(([label,value])=>'<div class="rounded-xl border border-[#e7e9e1] bg-[#fbfcf9] p-3"><p class="text-[11px] text-[#758071]">'+label+'</p><p class="mt-1 text-base font-semibold text-[#26382b]">'+value+'</p></div>').join('');}
       const productStockSummary=document.getElementById('productStockSummaryGrid');
       if(productStockSummary){
         const groups=new Map();
@@ -3179,7 +3191,7 @@
         });
         const rows=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'tr'));
         productStockSummary.innerHTML=rows.length
-          ? '<div class="overflow-x-auto rounded-xl border border-[#e7e9e1] bg-white"><div class="px-3.5 py-2.5 border-b border-[#edf0ea] text-xs font-semibold text-[#4b5b4d]">Ürün bazında toplam stok · FIFO partileri ayrı korunur</div><table class="w-full text-sm"><thead class="bg-[#f8faf7] text-[11px] text-[#69766d]"><tr><th class="px-3 py-2 text-left">Ürün</th><th class="px-3 py-2 text-right">Parti</th><th class="px-3 py-2 text-right">Toplam stok</th><th class="px-3 py-2 text-right">Ort. maliyet / kg</th><th class="px-3 py-2 text-right">Stok değeri</th></tr></thead><tbody class="divide-y divide-[#edf0ea]">'+rows.map(([product,row])=>'<tr><td class="px-3 py-2.5 font-medium">'+escapeHtml(product)+'</td><td class="px-3 py-2.5 text-right">'+row.lots+'</td><td class="px-3 py-2.5 text-right font-semibold">'+row.qty.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' kg</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.qty>0?row.value/row.qty:0)+'</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.value)+'</td></tr>').join('')+'</tbody></table></div>'
+          ? '<div class="overflow-x-auto rounded-xl border border-[#e7e9e1] bg-white"><div class="px-3.5 py-2.5 border-b border-[#edf0ea] text-xs font-semibold text-[#4b5b4d]">Ürün bazında toplam stok</div><table class="w-full text-sm"><thead class="bg-[#f8faf7] text-[11px] text-[#69766d]"><tr><th class="px-3 py-2 text-left">Ürün</th><th class="px-3 py-2 text-right">Parti</th><th class="px-3 py-2 text-right">Toplam stok</th><th class="px-3 py-2 text-right">Ort. maliyet / kg</th><th class="px-3 py-2 text-right">Stok değeri</th></tr></thead><tbody class="stock-products divide-y divide-[#edf0ea]">'+rows.map(([product,row])=>'<tr><td class="px-3 py-2.5 font-medium">'+escapeHtml(product)+'</td><td class="px-3 py-2.5 text-right">'+row.lots+'</td><td class="px-3 py-2.5 text-right font-semibold">'+row.qty.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' kg</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.qty>0?row.value/row.qty:0)+'</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.value)+'</td></tr>').join('')+'</tbody></table></div>'
           : '<div class="rounded-xl border border-dashed border-[#dfe5dc] p-3 text-xs text-[#758071]">Henüz ürün stoğu bulunmuyor.</div>';
       }
 
@@ -3198,22 +3210,25 @@
 
       // Stock Table
       const tbody = document.getElementById('stockTableBody');
-      tbody.innerHTML = state.stock.map(item => {
-        const isLow = item.qty <= (Number(state.minStockThreshold) || 0);
+      const inStock = state.stock.filter(item => Number(item.qty) > 0.0005), finished = state.stock.filter(item => !(Number(item.qty) > 0.0005));
+      document.getElementById('stockFinished').classList.toggle('hidden', !finished.length);
+      document.getElementById('stockFinishedCount').textContent = finished.length + ' parti';
+      document.getElementById('stockFinishedList').innerHTML = finished.map(item => `<li data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button"><span>${escapeHtml(fmtDate(item.name))}<small>${escapeHtml(item.category)}</small></span><span>${fmtTRY(item.cost)} / ${escapeHtml(item.unit || 'kg')}</span></li>`).join('');
+      tbody.innerHTML = inStock.map(item => {
+        const isLow = lowProducts.has(String(item.productId || item.category));
         return `
           <tr data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button" class="cursor-pointer hover:bg-[#f7f8f4]">
             <td class="py-3 pr-4 font-medium">${escapeHtml(fmtDate(item.name))}<span class="block text-[10px] font-normal text-[#758071]">Parti ayrıntısı için dokun</span></td>
             <td class="py-3 px-3 text-[#60675e]">${escapeHtml(item.category)}</td>
             <td class="py-3 px-3 text-right ${isLow ? 'text-amberwarm-700 font-semibold' : ''}">${fmtNum(item.qty)} ${escapeHtml(item.unit || 'kg')}</td>
             <td class="py-3 px-3 text-right">${fmtTRY(item.cost)}</td>
-            <td class="py-3 px-3 text-right font-medium">${fmtTRY(item.qty * item.cost)}</td>
-            <td class="py-3 pl-3 text-right text-xs text-[#60675e]">Tedarikten yönetilir</td>
+            <td class="py-3 pl-3 text-right font-medium">${fmtTRY(item.qty * item.cost)}</td>
           </tr>
         `;
-      }).join('');
+      }).join('') || '<tr><td colspan="5" class="py-4 text-xs text-[#60675e]">Stokta ürün yok.</td></tr>';
 
       // Overview Stock List
-      document.getElementById('overviewStockList').innerHTML = state.stock.slice(0, 4).map(item => `
+      document.getElementById('overviewStockList').innerHTML = inStock.slice(0, 4).map(item => `
         <div class="py-2.5 flex items-center justify-between text-sm">
           <div>
             <p class="font-medium">${escapeHtml(fmtDate(item.name))}</p>
@@ -3320,22 +3335,18 @@
     function dashboardDetailRows(key) {
       const money = value => fmtTRY(Number(value) || 0);
       const metrics = HasatLogic.calculateSalesFinancials(HasatLogic.salesRecords(state), state.operatingExpenses || [], state.wasteLogs || []);
-      const lowProducts = (state.stock || []).filter(item => Number(item.qty) <= (Number(state.minStockThreshold) || 0));
-      const lowPackages = Object.entries(state.pkgStock || {}).filter(([, qty]) => Number(qty) <= (Number(state.pkgAlertThreshold) || 0));
+      const { products: lowProducts, packages: lowPackages } = HasatLogic.stockAlerts(state);
       if (key === 'lowStock' || key === 'tasks') {
         const productMin = Number(state.minStockThreshold) || 0, packageMin = Number(state.pkgAlertThreshold) || 0, openTasks = (state.tasks || []).filter(task => !task.done);
-        const left = lowProducts.filter(item => Number(item.qty) > 0), finished = lowProducts.filter(item => !(Number(item.qty) > 0));
         const low = [
           { section: 'Azalan ürünler' },
-          ...left.map(item => ({ label: item.name, value: fmtNum(item.qty) + ' ' + (item.unit || 'kg'), tone: 'warn' })),
-          ...(finished.length ? [{ label: 'Stoğu biten partiler', value: finished.length + ' parti', items: finished.map(item => ({ label: item.name, value: fmtNum(item.qty) + ' ' + (item.unit || 'kg') })) }] : []),
-          ...(lowProducts.length ? [] : [{ note: 'Kritik seviyede ürün stoğu yok.' }]),
+          ...(lowProducts.length ? lowProducts.map(item => ({ label: item.name, value: item.qty > 0 ? fmtNum(item.qty) + ' ' + item.unit : 'Bitti', tone: 'warn' })) : [{ note: 'Kritik seviyede ürün stoğu yok.' }]),
           { section: 'Azalan ambalajlar' },
-          ...(lowPackages.length ? lowPackages.map(([name, qty]) => ({ label: name, value: fmtNum(qty) + ' adet', tone: 'warn' })) : [{ note: 'Kritik seviyede ambalaj stoğu yok.' }]),
-          { note: 'Uyarı sınırı: ürünlerde ' + fmtNum(productMin) + ', ambalajlarda ' + fmtNum(packageMin) + ' adet ve altı.' }
+          ...(lowPackages.length ? lowPackages.map(item => ({ label: item.name, value: fmtNum(item.qty) + ' adet', tone: 'warn' })) : [{ note: 'Kritik seviyede ambalaj stoğu yok.' }]),
+          { note: 'Uyarı sınırı: ürünlerde ' + fmtNum(productMin) + ', ambalajlarda ' + fmtNum(packageMin) + ' adet ve altı. Ürünün bütün partileri birlikte sayılır; hiç kullanılmamış ambalajlar listelenmez.' }
         ];
         const lowCount = lowProducts.length + lowPackages.length;
-        if (key === 'lowStock') return [{ hero: String(lowCount), label: 'Kritik stok uyarısı', sub: lowProducts.length + ' ürün partisi, ' + lowPackages.length + ' ambalaj' }, ...low];
+        if (key === 'lowStock') return [{ hero: String(lowCount), label: 'Kritik stok uyarısı', sub: lowProducts.length + ' ürün, ' + lowPackages.length + ' ambalaj' }, ...low];
         return [{ hero: String(openTasks.length), label: 'Açık görev', sub: lowCount + ' kritik stok uyarısı' }, { section: 'Görevler' },
           ...(openTasks.length ? openTasks.map(task => ({ text: task.text })) : [{ note: 'Açık görev bulunmuyor.' }]), ...low];
       }
@@ -3403,10 +3414,10 @@
         ...HasatLogic.getOrderPayments(order).map(p=>'• '+(p.date?fmtDate(p.date):'Tarihsiz')+' · '+fmtTRY(p.amount)+(p.note?' · '+p.note:'')),
         'Kalan alacak: '+fmtTRY(Math.max(0,(Number(order.saleTotal)||0)-getOrderCollected(order))),
         'Ürünler:',...lines.map(line=>(line.product||order.product||'Ürün')+' · '+Number(line.qty||0).toLocaleString('tr-TR',{maximumFractionDigits:2})+' '+(line.qtyUnit||(line.product==='Zeytinyağı'?'L':'kg'))+' · '+fmtTRY((Number(line.qty)||0)*(Number(line.unitPrice)||0))),
-        'Maliyet ve kâr:','FIFO ürün maliyeti: '+(Array.isArray(order.stockMovements)&&order.stockMovements.length?fmtTRY(order.stockMovements.reduce((sum,movement)=>sum+(Number(movement.qty)||0)*(Number(movement.cost)||0),0)):'Eksik / FIFO hareketi yok'),
+        'Maliyet ve kâr:','Ürün maliyeti: '+(Array.isArray(order.stockMovements)&&order.stockMovements.length?fmtTRY(order.stockMovements.reduce((sum,movement)=>sum+(Number(movement.qty)||0)*(Number(movement.cost)||0),0)):'Eksik / stok hareketi yok'),
         'Ambalaj gideri: '+fmtTRY(info.pkgCost),'Satış nakliyesi: '+fmtTRY(info.ship),
         'Net kâr: '+(info.net===null?'Eksik maliyet':fmtTRY(info.net)),
-        'FIFO hareket adedi: '+(Array.isArray(order.stockMovements)?order.stockMovements.length:0),
+        'Kullanılan parti hareketi: '+(Array.isArray(order.stockMovements)?order.stockMovements.length:0),
         ...(state.customerReturns||[]).filter(item=>item.orderId===order.id).map(item=>'İade: '+returnText(item)),
         'Bu görünüm salt okunurdur; sipariş kaydını değiştirmez.'
       ],/^Sipariş cirosu$/);
@@ -3439,12 +3450,12 @@
         'Başlangıç miktarı: '+initial.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg',
         'Tüketilen miktar: '+consumed.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg',
         'Kalan miktar: '+remaining.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg',
-        'Birim FIFO maliyeti: '+fmtTRY(batch.cost),
+        'Birim maliyet: '+fmtTRY(batch.cost),
         'Kalan stok değeri: '+fmtTRY(remaining*(Number(batch.cost)||0)),
         'Tedarik toplamı: '+(procurement?fmtTRY(procurementTotal(procurement)):'Tedarik bağlantısı yok'),
         'Tedarikçi borcu: '+(procurement?fmtTRY(getSupplierPayable(procurement)):'—'),
         ...(traceFirst?[]:batchTraceRows(batch.id)),
-        'Parti geçmişi salt okunur gösterilir; FIFO tüketim sırası değiştirilmez.'
+        'Parti geçmişi salt okunur gösterilir; satışta önce giren parti önce çıkar.'
       ],/^Kalan stok değeri$/);
     }
     document.addEventListener('click',event=>{
@@ -3474,7 +3485,7 @@
         'Satılan miktar: ' + Number(row.quantity || 0).toLocaleString('tr-TR',{maximumFractionDigits:2}),
         'Satış: ' + saleCountText(orders),
         'Toplam ciro: ' + fmtTRY(row.revenue),
-        'FIFO ürün maliyeti: ' + fmtTRY(row.productCost),
+        'Ürün maliyeti: ' + fmtTRY(row.productCost),
         'Ambalaj gideri: ' + fmtTRY(row.packageCost),
         'Satış nakliyesi: ' + fmtTRY(row.shippingCost),
         'İşletme gideri payı: ' + fmtTRY(row.operatingCost),
@@ -3529,7 +3540,7 @@
       if (productNote) {
         const incompleteProducts = productRows.filter(row => row.incompleteOrders > 0).length;
         const hasLegacyPackageAllocation = (state.orders || []).some(order => Array.isArray(order.lines) && order.lines.some(line => line.pkgCostSnapshot === null || line.pkgCostSnapshot === undefined || line.pkgCostSnapshot === ''));
-        productNote.textContent = `Ürün maliyeti FIFO stok hareketlerinden alınır. Yeni siparişlerde ambalaj maliyeti satış anında her ürün satırına sabitlenir; sonraki ambalaj fiyatı değişiklikleri, siz ambalaj düzenlerken istemedikçe geçmiş satışları değiştirmez. Eski satır bazlı maliyet kaydı bulunmayan siparişlerde kayıtlı sipariş toplamı, ambalaj adedi ve saklanan maliyet ağırlıklarıyla tahsis edilir. Nakliye ciro payına göre dağıtılır. ${hasLegacyPackageAllocation ? 'Geçmiş siparişlerin bir kısmında ambalaj dağıtımı tahsisidir; yeni siparişlerde kesin satış anı kaydı kullanılır. ' : ''}${incompleteProducts ? incompleteProducts + ' ürün grubunda eksik maliyet bulunan sipariş var; bu grupların kârı gösterilmez.' : 'Ürün maliyet kayıtları tamam.'} ${(state.operatingExpenses || []).length ? 'Kayıtlı işletme giderleri ciro payına göre dağıtıldı.' : 'İşletme gideri kaydı yok; bu nedenle gerçek net kâr, kaydedilmiş giderler üzerinden hesaplanır ve kayıt dışı giderleri içermez.'}`;
+        productNote.textContent = `Ürün maliyeti, satışın düştüğü partilerin alış maliyetidir (önce giren önce çıkar). Yeni siparişlerde ambalaj maliyeti satış anında her ürün satırına sabitlenir; sonraki ambalaj fiyatı değişiklikleri, siz ambalaj düzenlerken istemedikçe geçmiş satışları değiştirmez. Eski satır bazlı maliyet kaydı bulunmayan siparişlerde kayıtlı sipariş toplamı, ambalaj adedi ve saklanan maliyet ağırlıklarıyla tahsis edilir. Nakliye ciro payına göre dağıtılır. ${hasLegacyPackageAllocation ? 'Geçmiş siparişlerin bir kısmında ambalaj dağıtımı tahsisidir; yeni siparişlerde kesin satış anı kaydı kullanılır. ' : ''}${incompleteProducts ? incompleteProducts + ' ürün grubunda eksik maliyet bulunan sipariş var; bu grupların kârı gösterilmez.' : 'Ürün maliyet kayıtları tamam.'} ${(state.operatingExpenses || []).length ? 'Kayıtlı işletme giderleri ciro payına göre dağıtıldı.' : 'İşletme gideri kaydı yok; bu nedenle gerçek net kâr, kaydedilmiş giderler üzerinden hesaplanır ve kayıt dışı giderleri içermez.'}`;
       }
     }
 
@@ -3558,10 +3569,11 @@
       const todayKey = HasatLogic.toLocalDateKey(new Date()), limitKey = HasatLogic.toLocalDateKey(limit);
       const expiring = (state.procurements || []).map(p => ({ p, batch: p && p.bestBefore && p.bestBefore <= limitKey ? findProcurementStockBatch(p) : null }))
         .filter(x => x.batch && Number(x.batch.qty) > 0).sort((a, b) => a.p.bestBefore.localeCompare(b.p.bestBefore));
+      const alerts = HasatLogic.stockAlerts(state);
       const low = [
         ...expiring.map(({ p, batch }) => ({ title: p.batchCode || p.product, note: (p.bestBefore < todayKey ? 'Son tüketim tarihi geçti: ' : 'Son tüketim: ') + fmtDate(p.bestBefore) + ' · ' + fmtNum(batch.qty, 3) + ' ' + (batch.unit || 'kg') })),
-        ...state.stock.filter(item => (Number(item.qty) || 0) <= (Number(state.minStockThreshold) || 0)).map(item => ({ title: item.name || item.category || 'Ürün', note: fmtNum(item.qty, 3) + ' ' + (item.unit || 'kg') + ' kaldı' })),
-        ...Object.entries(state.pkgStock || {}).filter(([, qty]) => (Number(qty) || 0) <= (Number(state.pkgAlertThreshold) || 0)).map(([name, qty]) => ({ title: name, note: fmtNum(qty, 0) + ' adet kaldı' }))
+        ...alerts.products.map(item => ({ title: item.name, note: item.qty > 0 ? 'Toplam ' + fmtNum(item.qty, 3) + ' ' + item.unit + ' kaldı' : 'Stokta kalmadı' })),
+        ...alerts.packages.map(item => ({ title: item.name, note: item.qty > 0 ? fmtNum(item.qty, 0) + ' adet kaldı' : 'Stokta kalmadı' }))
       ];
       document.getElementById('todayStockCount').textContent = String(low.length);
       fill('todayStock', low.map(item => ({ ...item, id: '', action: 'stock', label: 'Stok' })), 'Stoklar yeterli.');
@@ -3584,7 +3596,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.7.1',
+        appVersion: '5.8.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -3600,7 +3612,7 @@
       const decimal = value => String(Number((Number(value) || 0).toFixed(4))).replace('.', ',');
       const rows = state.stock.map(s => [s.name, s.category, decimal(s.qty), s.unit || 'kg', decimal(s.cost), decimal((s.qty * s.cost).toFixed(2))]);
       downloadCsv(`hasatdefter-stok-${HasatLogic.toLocalDateKey(new Date())}.csv`, [header, ...rows]);
-      showToast('CSV stok raporu indirildi.');
+      showToast('Stok listesi indirildi; Excel ile açabilirsiniz.');
     }
     function downloadCsv(filename, rows) {
       // Türkçe Excel noktalı virgül ve ondalık virgül bekler; formül gibi başlayan metinler etkisizleştirilir.
@@ -3639,6 +3651,7 @@
     document.getElementById('newOrderBtn').addEventListener('click', () => {
       switchTab('orders');
       setNavOpen(false);
+      setOrderFormOpen(true);
       window.scrollTo?.(0, 0);
       document.getElementById('orderCustomer').focus?.({ preventScroll: true });
     });
@@ -3804,7 +3817,7 @@
         showToast(wasUnreadable ? 'Yedek geri yüklendi; kayıt yapabilirsiniz.' : 'Yedek geri yüklendi. Önceki kayıtlar güvenlik kopyalarında.');
       } catch (err) {
         console.warn('Yedek geri yüklenemedi:', err);
-        showToast('Yedek açılamadı: JSON dosyasını ve biçimini kontrol edin.');
+        showToast('Yedek açılamadı: dosyanın HasatDefter yedeği olduğunu kontrol edin.');
       }
     }
     document.getElementById('importJsonInput').addEventListener('change', e => {
@@ -4296,7 +4309,7 @@
           for (const movement of order.stockMovements) {
             const movementQty = Number(movement && movement.qty);
             if (!Number.isFinite(movementQty) || movementQty <= 0) {
-              showToast('Sipariş FIFO hareket miktarı geçersiz. Stok güvenliği için geri alma durduruldu.');
+              showToast('Siparişin stok hareketi miktarı geçersiz. Stok güvenliği için geri alma durduruldu.');
               rollback();
               return false;
             }
@@ -4317,7 +4330,7 @@
               return HasatLogic.stockMatches([source], productStockReference(productKey)).length > 0;
             });
             if (candidates.length !== 1) {
-              showToast('Sipariş FIFO hareketi ürün kalemleriyle kesin eşleşmiyor. Stok güvenliği için geri alma durduruldu.');
+              showToast('Siparişin stok hareketi ürün kalemleriyle kesin eşleşmiyor. Stok güvenliği için geri alma durduruldu.');
               rollback();
               return false;
             }
@@ -4328,7 +4341,7 @@
             Math.abs((restoredByProduct.get(product) || 0) - required) <= 0.001) &&
             [...restoredByProduct.keys()].every(product => stockNeeds.has(product));
           if (!quantityMatches) {
-            showToast('Sipariş FIFO hareket miktarları sipariş kalemleriyle uyuşmuyor. Stok güvenliği için geri alma durduruldu.');
+            showToast('Siparişin stok hareketi miktarları sipariş kalemleriyle uyuşmuyor. Stok güvenliği için geri alma durduruldu.');
             rollback();
             return false;
           }
@@ -4356,7 +4369,7 @@
 
         if (sign > 0 && Array.isArray(order.stockMovements) && order.stockMovements.length) {
           if (!restoreOrderStockMovements(order.stockMovements)) {
-            showToast('Siparişin FIFO parti kimlikleri doğrulanamadı. Stok güvenliği için işlem durduruldu.');
+            showToast('Siparişin parti bilgileri doğrulanamadı. Stok güvenliği için işlem durduruldu.');
             rollback();
             return false;
           }
@@ -4638,7 +4651,8 @@
       if (!grid) return;
       const entries = Object.entries(state.pkgCosts || DEFAULT_STATE.pkgCosts);
       const stockMap = state.pkgStock || DEFAULT_STATE.pkgStock;
-      grid.innerHTML = entries.map(([name, val]) => {
+      const used = HasatLogic.usedPackageNames(state), unusedOpen = !!grid.querySelector?.('.pkg-unused')?.open;
+      const card = ([name, val]) => {
         const st = Number(stockMap[name]) || 0;
         return `
         <div data-pkg-card="${escapeHtml(name)}" class="p-4 rounded-xl border border-[#e7e5de] bg-[#f8f7f4] space-y-2">
@@ -4659,7 +4673,10 @@
           <button type="button" data-edit-package="${escapeHtml(name)}" class="min-h-[36px] px-3 rounded-lg border border-[#dce5dc] text-xs font-semibold text-olive-800 bg-white hover:bg-olive-50">Düzenle</button>
         </div>
       `;
-      }).join('');
+      };
+      const idle = entries.filter(([name]) => !used.has(name));
+      grid.innerHTML = entries.filter(([name]) => used.has(name)).map(card).join('') + (idle.length
+        ? '<details class="fold pkg-unused"' + (unusedOpen ? ' open' : '') + '><summary>Kullanılmayan ambalajlar <span>' + idle.length + ' tür · stokta yok</span></summary><div class="fold-body grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">' + idle.map(card).join('') + '</div></details>' : '');
       renderReturnableContainerPanel();
     }
 
@@ -5590,6 +5607,20 @@
     document.getElementById('orderPayment').addEventListener('change', syncOrderPaymentForm);
     syncOrderPaymentForm();
 
+    // Telefonda form kapalı gelir, sipariş listesi önde durur; geniş ekranda form hep açıktır (design-system.css).
+    function setOrderFormOpen(open) {
+      const form = document.getElementById('orderForm'), toggle = document.getElementById('orderFormToggle'), wasOpen = form.classList.contains('is-open');
+      form.classList.toggle('is-open', open);
+      toggle.textContent = open ? 'Formu kapat' : 'Yeni sipariş';
+      toggle.setAttribute('aria-expanded', String(open));
+      if (wasOpen && !open && window.matchMedia?.('(max-width: 767px)').matches) window.scrollTo?.(0, 0);
+    }
+    document.getElementById('orderFormToggle').addEventListener('click', () => {
+      const open = !document.getElementById('orderForm').classList.contains('is-open');
+      if (!open && editingOrderId) { document.getElementById('cancelOrderEditBtn').click(); return; }
+      setOrderFormOpen(open);
+      if (open) document.getElementById('orderCustomer').focus?.({ preventScroll: true });
+    });
     function setOrderEditMode(orderId) {
       editingOrderId = orderId || null;
       const save = document.getElementById('saveOrderBtn');
@@ -5621,22 +5652,43 @@
       setOrderEditMode(null);
       dealerDirectSaleMeta = null;
       resetOrderForm();
+      setOrderFormOpen(false);
       showToast('Düzenleme bırakıldı; sipariş değişmedi.');
     });
     // Yakın tarihli sipariş sorusunun yanıtı; yalnız hemen ardından gelen kayıtta bir kez kullanılır.
     let orderMergeAnswer = null;
+    // Bayi net satışı sipariş formundan geçer. Kayıt olmadıysa form ve yeni eklenen bayi geri alınır;
+    // yoksa bayi bilgisi sonraki normal siparişe geçerdi.
+    function settleDealerSale(message) {
+      const failed = !!dealerDirectSaleMeta;
+      if (failed) {
+        dealerDirectSaleMeta = null;
+        if (dealerSaleNewBuyerId) { state.customers = (state.customers || []).filter(item => item.id !== dealerSaleNewBuyerId); renderCustomerSelect(''); }
+        const reason = message === DEALER_SALE_FAILED ? document.getElementById('toast').textContent : '';
+        resetOrderForm();
+        renderDraftOrderLines();
+        showToast(reason ? reason + ' Bayi satışı kaydedilmedi.' : message);
+      }
+      dealerSaleNewBuyerId = null;
+    }
+    const DEALER_SALE_FAILED = 'Net bayi satışı siparişe aktarılamadı; stok ve konsinye kaydı oluşturulmadı.';
     function askOrderMerge(recent, sameDay) {
       const day = fmtDate(recent.orderDate || (recent.createdAt || '').slice(0, 10));
       const answer = merge => {
+        orderMergeOpen = false;
         setModalOpen('formDialog', false);
         orderMergeAnswer = { id: recent.id, merge };
+        document.getElementById('toast').textContent = '';
         document.getElementById('orderForm').requestSubmit();
+        if (!orderMergeOpen) settleDealerSale(DEALER_SALE_FAILED);
         return true;
       };
       const intro = recent.customer + ' için ' + (sameDay ? 'aynı gün' : 'bir gün önce') + ' (' + day + ') ' + fmtTRY(Number(recent.saleTotal) || 0) +
         ' tutarında sipariş var: ' + orderProductsText(recent) + '. Birleştirirseniz yeni ürünler o siparişe eklenir ve satış ' + day + ' tarihinde görünür.';
       if (typeof HTMLElement === 'undefined') { answer(confirm(intro)); return; }
-      openFormDialog({ title: 'Önceki siparişe eklensin mi?', intro, submitLabel: 'Ayrı kaydet', fields: [], onSubmit: () => answer(false),
+      orderMergeOpen = true;
+      const onClose = () => { if (orderMergeOpen) { orderMergeOpen = false; settleDealerSale('Bayi satışı kaydedilmedi; stok değişmedi.'); } };
+      openFormDialog({ title: 'Önceki siparişe eklensin mi?', intro, onClose, submitLabel: 'Ayrı kaydet', fields: [], onSubmit: () => answer(false),
         alternate: { label: 'Birleştir', run: () => answer(true) } });
     }
 
@@ -5688,7 +5740,7 @@
       const lineCopies = [];
       for (let lineIndex = 0; lineIndex < draftOrderLines.length; lineIndex += 1) {
         const line = draftOrderLines[lineIndex];
-        const originalLine = editingSourceLines[lineIndex] || null;
+        const originalLine = editingSourceLines[line.sourceIndex] || null;
         const definition = productCatalogEntry(line.productId || line.product, { includeArchived: true });
         const qty = Number(line.qty);
         const unitPrice = Number(line.unitPrice);
@@ -5746,6 +5798,7 @@
                 ? Number(line.pkgCostSnapshot) : null))
         };
         delete lineCopy.deliverNow;
+        delete lineCopy.sourceIndex;
         if (definition.id === 'prd_oil') lineCopy.effectiveQty = lineCopy.qty;
         lineCopies.push(lineCopy);
       }
@@ -5901,6 +5954,7 @@
       renderOrders();
       renderConsignments();
       resetOrderForm();
+      setOrderFormOpen(false);
       const wasDealerSale = !!(dealerDirectSaleMeta && dealerDirectSaleMeta.dealerSale);
       dealerDirectSaleMeta = null;
       showToast(remainingOrder ? 'Teslim edilen kısım stoktan düşüldü; kalan kısım bekleyen teslimat olarak kaydedildi.'
@@ -6023,13 +6077,13 @@
         const oldLines = orderLinesOf(o);
         // Fiyatı yazılmamış eski kalem, toplamın açıklanmayan kısmını alır; toplam tamsa 0 TL hediye fiyatıdır.
         const unpricedTotal = (Number(o.saleTotal) || 0) - oldLines.reduce((sum, line) => sum + (Number(line.qty) || Number(o.qty) || 1) * (Number(line.unitPrice) || 0), 0);
-        draftOrderLines = oldLines.map(line => {
+        draftOrderLines = oldLines.map((line, sourceIndex) => {
           const product = line.product || o.product;
           const qty = Number(line.qty) || Number(o.qty) || 1;
           const pkg = line.pkg || '';
           const listUnitPriceSnapshot = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(product, pkg, qty);
           const unitPrice = Number(line.unitPrice) || (unpricedTotal > 0.01 ? unpricedTotal / Math.max(1, qty) : 0);
-          return { ...line, product, qty, qtyUnit: line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg'), pkg, unitPrice, listUnitPriceSnapshot, discountPct: unitPrice === 0 ? 100 : Number(line.discountPct) || 0 };
+          return { ...line, sourceIndex, product, qty, qtyUnit: line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg'), pkg, unitPrice, listUnitPriceSnapshot, discountPct: unitPrice === 0 ? 100 : Number(line.discountPct) || 0 };
         });
         setOrderEditMode(o.id);
         renderCustomerSelect(o.customer);
@@ -6045,6 +6099,7 @@
         document.getElementById('orderDeliveryMode').value = o.delivery === 'Teslim Edildi' ? 'full' : 'none';
         syncOrderDeliveryForm();
         switchTab('orders');
+        setOrderFormOpen(true);
         document.getElementById('orderForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
@@ -6294,7 +6349,7 @@
       else if ('customerOrder' in data) {
         if (editingOrderId) { showToast('Önce düzenlediğiniz siparişi kaydedin veya düzenlemeyi iptal edin.'); return; }
         if (!row.record) { showToast('Önce “Bilgileri düzenle” ile bu kişiyi müşteri olarak kaydedin.'); return; }
-        switchTab('orders'); renderCustomerSelect(row.record.name); window.scrollTo?.(0, 0);
+        switchTab('orders'); setOrderFormOpen(true); renderCustomerSelect(row.record.name); window.scrollTo?.(0, 0);
       }
     });
 
@@ -6442,7 +6497,8 @@
 
     function getOrdersForWeek(weekKey) {
       return salesOrders().filter(order => {
-        const dateValue = order.orderDate || order.createdAt;
+        // Satış, teslim edildiği haftaya yazılır; geç teslim edilen sipariş kapanmış haftada kaybolmaz.
+        const ordered = order.orderDate || order.createdAt, dateValue = String(order.deliveryDate || '') > String(ordered || '') ? order.deliveryDate : ordered;
         return dateValue && HasatLogic.getISOWeekKey(dateValue) === weekKey;
       });
     }
@@ -6488,7 +6544,7 @@
             receivable: Math.max(0, revenue - collected),
             cashReceived: cashReceivedInWeek(cursor),
             orderCount: weeklyOrders.filter(order => !order.consignmentSale).length,
-            autoClosed: true, forced: false,
+            autoClosed: true, forced: false, basis: 'delivery',
             closedAt: new Date().toISOString()
           });
           changed = true;
@@ -6511,12 +6567,20 @@
       return changed;
     }
 
+    // Kapanmış hafta değiştirilmez; o haftaya sonradan girilen veya düzeltilen satış tutarı cari raporda ayrı yazılır.
+    function lateChangeOfLastWeek(currentWeek) {
+      const last = (state.weeklyClosings || []).find(item => item && item.voided !== true && item.basis === 'delivery' && item.week === HasatLogic.addISOWeeks(currentWeek, -1));
+      if (!last) return null;
+      const change = Number((getOrdersForWeek(last.week).reduce((sum, order) => sum + (Number(order.saleTotal) || 0), 0) - (Number(last.revenue) || 0)).toFixed(2));
+      return Math.abs(change) > 0.01 ? { week: last.week, change } : null;
+    }
+
     function buildWeeklyReceiptText() {
       const currentWeek = HasatLogic.getISOWeekKey(new Date());
       const weeklyOrders = getOrdersForWeek(currentWeek);
       const rev = weeklyOrders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
       const col = weeklyOrders.reduce((a, o) => a + getOrderCollected(o), 0);
-      const rem = Math.max(0, rev - col);
+      const rem = Math.max(0, rev - col), late = lateChangeOfLastWeek(currentWeek);
       return [
         'HASATDEFTER — HAFTALIK RAPOR',
         `Hafta: ${currentWeek}`,
@@ -6525,6 +6589,7 @@
         ...(weeklyOrders.some(o => o.consignmentSale) ? [`Bayi konsinye satışı: ${fmtTRY(weeklyOrders.reduce((a, o) => a + (o.consignmentSale ? Number(o.saleTotal) || 0 : 0), 0))} (ciroya dahil)`] : []),
         `Ciro: ${fmtTRY(rev)} | Bu satışlardan tahsil edilen: ${fmtTRY(col)} | Kalan: ${fmtTRY(rem)}`,
         `Bu hafta alınan ödemeler (eski borçlar ve ön ödemeler dahil): ${fmtTRY(cashReceivedInWeek(currentWeek))}`,
+        ...(late ? [`Geçen hafta (${late.week}) kapandıktan sonra o haftanın satışında ${late.change > 0 ? 'artış' : 'azalış'}: ${fmtTRY(Math.abs(late.change))} (bu haftanın cirosuna dahil değil)`] : []),
         'Kapanış: Pazar 23.59 (Europe/Istanbul) · Otomatik'
       ].join('\n');
     }
@@ -7078,7 +7143,7 @@
           String(oldRecord.purchaseUnitSnapshot || oldDefinition.purchaseUnit) !== String(newDefinition.purchaseUnit) ||
           String(oldRecord.procurementDate || '') !== String(newRecord.procurementDate || '');
         if (alreadyConsumed > 0.000001 && materialBasisChanged) {
-          showToast('Bu tedarik partisinden satış veya çıkış yapılmış. Geçmiş FIFO maliyetlerini değiştirmemek için miktar, maliyet, birim dönüşümü ve tedarik tarihi kilitlendi; yalnızca açıklama ve ödeme bilgileri düzenlenebilir. Miktar, tarih, alış bedeli, nakliye ve ambalajı, partinin satırındaki “Partiyi düzelt” düğmesinden düzeltebilirsiniz.');
+          showToast('Bu tedarik partisinden satış veya çıkış yapılmış. Geçmiş satış maliyetlerini değiştirmemek için miktar, maliyet, birim dönüşümü ve tedarik tarihi kilitlendi; yalnızca açıklama ve ödeme bilgileri düzenlenebilir. Miktar, tarih, alış bedeli, nakliye ve ambalajı, partinin satırındaki “Partiyi düzelt” düğmesinden düzeltebilirsiniz.');
           return false;
         }
         const purchaseQty = Math.max(0, Number(newRecord.qty) || 0);
@@ -7139,7 +7204,7 @@
       const remaining = current ? available : Math.max(0, available - applied);
       const a = document.getElementById('procAdvanceAvailablePreview'), b = document.getElementById('procAdvanceAppliedPreview'), c = document.getElementById('procAdvanceRemainingPreview'), noteEl = document.getElementById('procAdvancePreviewNote');
       if (a) a.textContent = fmtTRY(available); if (b) b.textContent = fmtTRY(applied); if (c) c.textContent = fmtTRY(remaining);
-      if (noteEl) noteEl.textContent = current ? 'Bu kayıtta daha önce mahsup edilen avans korunur; düzenleme sırasında ikinci kez mahsup yapılmaz.' : 'Aynı tedarikçideki teyitli eski avans, üreticiye nakit ödemeden sonra kalan ham ürün bedeline otomatik mahsup edilir. Nakliye, ambalaj ve FIFO stok maliyeti değişmez.';
+      if (noteEl) noteEl.textContent = current ? 'Bu kayıtta daha önce mahsup edilen avans korunur; düzenleme sırasında ikinci kez mahsup yapılmaz.' : 'Aynı tedarikçideki teyitli eski avans, üreticiye nakit ödemeden sonra kalan ham ürün bedeline otomatik mahsup edilir. Nakliye, ambalaj ve stok maliyeti değişmez.';
     }
     function syncProcProductUI() {
       const select = document.getElementById('procProduct');
@@ -7713,7 +7778,7 @@
       renderAll();
       renderProcurements();
       renderOrders();
-      showToast(redistribute ? 'Tedarik kaydı güncellendi; partinin nakliye payları yeniden hesaplandı.' : oldRecord ? 'Tedarik kaydı güncellendi; stok partisi düzeltildi.' : 'Tedarik kaydedildi; ayrı FIFO stok partisi oluşturuldu.');
+      showToast(redistribute ? 'Tedarik kaydı güncellendi; partinin nakliye payları yeniden hesaplandı.' : oldRecord ? 'Tedarik kaydı güncellendi; stok partisi düzeltildi.' : 'Tedarik kaydedildi; ayrı bir stok partisi oluşturuldu.');
     });
 
     document.getElementById('linkPartiesBtn').addEventListener('click', openPartyLinkDialog);
@@ -8001,7 +8066,7 @@
             Math.abs(movedQty - oldStockQty) > 0.002 ||
             !restoreOrderStockMovements(oldMovements)) {
             state = previousState;
-            showToast('Eski FIFO stok hareketi doğrulanamadı; düzeltme uygulanmadı.');
+            showToast('Eski stok hareketi doğrulanamadı; düzeltme uygulanmadı.');
             return;
           }
         } else if (!applyFifoStockDelta(item.productId || (currentDefinition && currentDefinition.id) || item.product, oldStockQty, 1)) {
@@ -8061,7 +8126,7 @@
       renderReport();
       renderAiAdvisor();
       renderAiSourceReport();
-      showToast('Satış dışı çıkış düzeltildi; stok, FIFO maliyeti ve analizler güncellendi.');
+      showToast('Satış dışı çıkış düzeltildi; stok, maliyet ve analizler güncellendi.');
       return true;
     }
 
@@ -8107,8 +8172,7 @@
         const row = monthly[key] || (monthly[key] = { orders: 0, revenue: 0, collected: 0 });
         row.orders += 1; row.revenue += Number(o.saleTotal)||0; row.collected += getOrderCollected(o);
       });
-      const lowStock = stock.filter(x => (Number(x.qty)||0) <= (Number(state.minStockThreshold)||0));
-      const lowPackages = Object.entries(state.pkgStock||{}).filter(([,qty]) => (Number(qty)||0) <= (Number(state.pkgAlertThreshold)||0));
+      const { products: lowStock, packages: lowPackages } = HasatLogic.stockAlerts(state);
       const missingCostPackaging = Object.entries(state.pkgStock||{})
         .filter(([name,qty]) => (Number(qty)||0) > 0 && !(Number((state.pkgCosts||{})[name]) > 0))
         .map(([name,qty]) => ({ name, quantity: Number(qty)||0, unitCost: Number((state.pkgCosts||{})[name])||0 }));
@@ -8299,6 +8363,8 @@
       const pf=document.getElementById('costPackageForm');if(pf&&!pf.dataset.bound){pf.dataset.bound='1';pf.addEventListener('submit',e=>{e.preventDefault();const name=pkg.value,date=document.getElementById('costPackageDate').value,qty=Number(document.getElementById('costPackageQty').value),unitPrice=Number(document.getElementById('costPackageUnitPrice').value);if(!name||!date||qty<=0||unitPrice<=0)return showToast('Ambalaj bilgilerini kontrol edin.');const prev=structuredClone(state),oldQty=Number(state.pkgStock[name])||0,oldCost=Number(state.pkgCosts[name])||0;state.packagingPurchases=state.packagingPurchases||[];state.packagingPurchases.push({id:'pkg_'+Date.now(),name,date,qty,unitPrice,total:qty*unitPrice,beforeQty:oldQty,beforeCost:oldCost});state.pkgStock[name]=oldQty+qty;state.pkgCosts[name]=HasatLogic.averagePackageCost(oldQty,oldCost,qty,unitPrice);fillMissingGlassLitreCost();if(!saveState()){state=prev;return;}pf.reset();document.getElementById('costPackageDate').value=today;renderAll();renderCostManagement();showToast('Ambalaj alımı kaydedildi.');});}
       const ef=document.getElementById('operatingExpenseForm');if(ef&&!ef.dataset.bound){ef.dataset.bound='1';ef.addEventListener('submit',e=>{e.preventDefault();const date=document.getElementById('operatingExpenseDate').value,name=document.getElementById('operatingExpenseName').value.trim(),amount=Number(document.getElementById('operatingExpenseAmount').value),note=document.getElementById('operatingExpenseNote').value.trim();if(!date||!name||amount<=0)return showToast('Gider bilgilerini kontrol edin.');const prev=structuredClone(state);state.operatingExpenses=state.operatingExpenses||[];state.operatingExpenses.push({id:'expense_'+Date.now(),date,name,amount,note});if(!saveState()){state=prev;return;}ef.reset();document.getElementById('operatingExpenseDate').value=today;renderAll();renderCostManagement();showToast('Gider kaydedildi.');});}
     }
+    // Denetim iletileri motorda sabittir; ekranda teknik kısaltma gösterilmez.
+    function plainAuditText(message){const text=String(message||'').replace(/FIFO /g,'');return text.charAt(0).toLocaleUpperCase('tr-TR')+text.slice(1);}
     function analyticsAuditExplanation(issue){
       const message=String(issue?.message||'Denetim bulgusu ayrıntısı bulunamadı.');
       const q=message.toLocaleLowerCase('tr-TR');
@@ -8307,17 +8373,17 @@
         [/tarihi eksik sipariş/,'Sipariş tarihi eksik','Tarihsiz sipariş günlük, haftalık ve aylık raporlarda doğru döneme yerleştirilemez; dönem karşılaştırmaları eksik kalabilir.','Siparişin gerçek sipariş veya teslim tarihini kaynak kayıttan doğrulayın. Tahmini tarih girmeyin.'],
         [/negatif satış tutarı/,'Satış tutarı negatif','Negatif satış tutarı ciro, tahsilat, kâr ve alacak toplamlarını bozabilir.','Sipariş satırları, miktar ve birim fiyatı kontrol edin. İade/iptal olarak tasarlanmamış negatif kayıtları düzeltmeden raporları esas almayın.'],
         [/tahsilat tutarı sipariş toplamını aşıyor/,'Tahsilat sipariş tutarını aşmış','Bir sipariş için kaydedilen tahsilat, o siparişin satış tutarından yüksek. Bu durum açık alacak ve tahsilat oranını hatalı gösterir.','Ödeme/tahsilat alanını ve sipariş toplamını makbuz veya banka kaydıyla karşılaştırın.'],
-        [/stok düşümü işaretli değil/,'Teslim edilmiş siparişte stok hareketi doğrulanmamış','Teslim durumu verilmiş olmasına rağmen sipariş stok düşümü tamamlandı olarak işaretlenmemiş. Stokun eksik veya iki kez düşülmesi riski vardır.','Siparişin FIFO stok hareketlerini ve mevcut stok miktarını karşılaştırın. Otomatik olarak ikinci kez stok düşürmeyin.'],
-        [/fifo maliyet bağlantısı eksik/,'FIFO maliyet bağlantısı eksik','Siparişin tükettiği stok partisi veya maliyet hareketi eksik/geçersiz. Bu sipariş için kesin maliyet ve kâr hesabı güvenilir değildir.','Siparişin stok hareketlerini ilgili tedarik partileriyle eşleştirin. Maliyet doğrulanmadan kârı sıfır kabul etmeyin.'],
+        [/stok düşümü işaretli değil/,'Teslim edilmiş siparişte stok hareketi doğrulanmamış','Teslim durumu verilmiş olmasına rağmen sipariş stok düşümü tamamlandı olarak işaretlenmemiş. Stokun eksik veya iki kez düşülmesi riski vardır.','Siparişin stok hareketlerini ve mevcut stok miktarını karşılaştırın. Otomatik olarak ikinci kez stok düşürmeyin.'],
+        [/fifo maliyet bağlantısı eksik/,'Maliyet bağlantısı eksik','Siparişin tükettiği stok partisi veya maliyet hareketi eksik/geçersiz. Bu sipariş için kesin maliyet ve kâr hesabı güvenilir değildir.','Siparişin stok hareketlerini ilgili tedarik partileriyle eşleştirin. Maliyet doğrulanmadan kârı sıfır kabul etmeyin.'],
         [/ambalaj maliyeti doğrulanamıyor/,'Ambalaj maliyeti doğrulanamıyor','Satış anındaki ambalaj maliyeti kaydı bulunmadığı için siparişin toplam maliyeti eksik kalabilir.','Sipariş satırlarının ambalaj türü, adedi ve satış anında geçerli maliyet kaydını kontrol edin.'],
         [/sipariş toplamı ile ürün satırları cirosu farklı/,'Sipariş başlığı ile ürün satırları uyuşmuyor','Sipariş toplamı, ürün satırlarının miktar × gerçekleşen fiyat toplamıyla eşleşmiyor. Bu fark ciroyu ve ürün bazlı dağılımları etkiler.','İndirim, satır fiyatı, miktar ve sipariş toplamını birlikte doğrulayın; farkı açıklanmadan geçerli saymayın.'],
-        [/negatif stok/,'Stok miktarı negatif','Kayıtlı stok miktarı sıfırın altına düşmüş. Bu, stok çıkışlarının girişleri aşması veya hareketlerin iki kez uygulanması ihtimalini gösterir.','İlgili ürünün tedarik girişlerini, sipariş çıkışlarını, düzeltme kayıtlarını ve FIFO parti bakiyelerini karşılaştırın.'],
+        [/negatif stok/,'Stok miktarı negatif','Kayıtlı stok miktarı sıfırın altına düşmüş. Bu, stok çıkışlarının girişleri aşması veya hareketlerin iki kez uygulanması ihtimalini gösterir.','İlgili ürünün tedarik girişlerini, sipariş çıkışlarını, düzeltme kayıtlarını ve parti bakiyelerini karşılaştırın.'],
         [/negatif birim maliyet/,'Birim maliyet negatif','Negatif birim maliyet stok değerini ve kârlılık hesaplarını geçersiz kılabilir.','Ürün maliyetini ve bu maliyeti üreten tedarik/parti kaydını kontrol edin.'],
         [/negatif ambalaj stoğu/,'Ambalaj stoku negatif','Ambalaj çıkışları kayıtlı giriş miktarını aşmış görünüyor. Ambalaj maliyetleri ve sipariş maliyeti etkilenebilir.','Ambalaj alım geçmişini ve siparişlerdeki ambalaj adetlerini karşılaştırın.'],
         [/konsinye miktarları verilen miktarla uyuşmuyor/,'Konsinye miktar mutabakatı bozuk','Satılan ve iade edilen miktarların toplamı, bayiye gönderilen miktarı aşıyor veya miktarlardan biri negatif.','Gönderim, satış bildirimi ve iade kayıtlarını bayi bazında doğrulayın; kalan miktarı bu mutabakat yapılmadan esas almayın.'],
         [/geçersiz tedarik miktarı/,'Tedarik miktarı geçersiz','Tedarik miktarı sıfır veya negatif. Birim maliyet ve stok girişi doğru hesaplanamaz.','Tedarik fişindeki gerçek miktarı ve birimini kontrol edin.'],
         [/negatif tedarik tutarı/,'Tedarik toplamı negatif','Mal bedeli, nakliye veya diğer doğrudan gider bileşenlerinden oluşan toplam negatif görünüyor.','Tedarik maliyet alanlarını kaynak belgeyle karşılaştırın.'],
-        [/aynı tedarik kaydı kimliği/,'Tedarik parti kimliği tekrarlanmış','Aynı tedarik kimliğinin birden çok kayıtta kullanılması parti takibi ve FIFO maliyet eşleştirmesini bozabilir.','Parti/tedarik kayıtlarını tek tek karşılaştırın; kimliklerin benzersizliğini doğrulayın.'],
+        [/aynı tedarik kaydı kimliği/,'Tedarik parti kimliği tekrarlanmış','Aynı tedarik kimliğinin birden çok kayıtta kullanılması parti takibi ve maliyet eşleştirmesini bozabilir.','Parti/tedarik kayıtlarını tek tek karşılaştırın; kimliklerin benzersizliğini doğrulayın.'],
         [/negatif tedarikçi ödeme tutarı/,'Tedarikçi ödemesi negatif','Negatif ödeme tutarı borç bakiyesini ve tedarikçi mutabakatını bozar.','Tedarikçi ödeme kaydını kaynak ödeme belgesiyle doğrulayın.'],
         [/tedarikçi ödemesi kayıtlı tedarik toplamını aşıyor/,'Tedarikçi ödemesi tedarik toplamını aşmış','Bir partiye kaydedilen ödeme, o partinin toplam maliyetinden yüksek. Bu kayıt tedarikçi borcunu eksik veya negatif gösterebilir.','Ödeme tutarını, ödeme eşleştirmesini ve partinin mal/nakliye/diğer gider toplamını karşılaştırın.'],
         [/negatif sipariş ambalaj maliyeti/,'Sipariş ambalaj maliyeti negatif','Negatif ambalaj maliyeti sipariş kârını yapay olarak artırabilir.','Siparişin ambalaj maliyeti kaydını ve satır maliyetlerini kontrol edin.'],
@@ -8332,7 +8398,7 @@
       const money=fmtTRY,orderDate=o=>String(o.orderDate||o.deliveryDate||o.date||'Tarih yok').slice(0,10);
       const orderRows=rows=>rows.map(o=>orderDate(o)+' · '+(o.customer||'Müşteri belirtilmemiş')+' · '+money(o.saleTotal));
       if(key==='revenue')return ['Satış: '+saleCountText(d.selected),'Toplam ciro: '+money(d.revenue),...(d.consignmentRevenue>0?['Bayi konsinye satışı: '+money(d.consignmentRevenue)+' (ciroya dahil)']:[]),'Satış dökümü:',...orderRows(d.selected)];
-      if(key==='grossProfit')return ['Ciro: '+money(d.revenue),'FIFO ürün maliyeti: '+money(d.productCost),'Ambalaj maliyeti: '+money(d.packagingCost),'Satış nakliyesi: '+money(d.shippingCost),'Brüt kâr: '+(d.grossProfit===null?'Eksik maliyet nedeniyle hesaplanamıyor':money(d.grossProfit)),'Eksik maliyetli sipariş: '+d.incomplete,...d.selected.filter(o=>computeOrderNetProfit(o).net===null).map(o=>(o.customer||'Müşteri')+' · '+orderDate(o)+' · maliyet bağlantısı eksik')];
+      if(key==='grossProfit')return ['Ciro: '+money(d.revenue),'Ürün maliyeti: '+money(d.productCost),'Ambalaj maliyeti: '+money(d.packagingCost),'Satış nakliyesi: '+money(d.shippingCost),'Brüt kâr: '+(d.grossProfit===null?'Eksik maliyet nedeniyle hesaplanamıyor':money(d.grossProfit)),'Eksik maliyetli sipariş: '+d.incomplete,...d.selected.filter(o=>computeOrderNetProfit(o).net===null).map(o=>(o.customer||'Müşteri')+' · '+orderDate(o)+' · maliyet bağlantısı eksik')];
       if(key==='collected'&&analysisPeriod()!=='all'){const range=window.HasatAnalytics.periodRange(analysisPeriod()),rows=HasatLogic.cashRecords(state).flatMap(o=>HasatLogic.getOrderPayments(o).map(p=>({o,p,day:String(p.date||'').slice(0,10)||orderDate(o)}))).filter(x=>x.day>=range.start&&x.day<=range.end).sort((a,b)=>b.day.localeCompare(a.day));return ['Dönemde alınan ödemeler: '+money(rows.reduce((s,x)=>s+x.p.amount,0)),'Ödemeler alındıkları güne göre sayılır.',...rows.map(x=>x.day+' · '+(x.o.customer||'Müşteri belirtilmemiş')+' · '+money(x.p.amount)+(x.p.date?'':' (ödeme tarihi yok, sipariş tarihi)')+(x.o.delivery==='Teslim Edildi'?(x.o.consignmentSale?' · bayi satışı':''):' · ön ödeme'))];}
       if(key==='collected')return ['Tahsil edilen toplam: '+money(d.collected),'Dönem cirosu: '+money(d.revenue),'Tahsilat oranı: '+(d.revenue>0?fmtPct(d.collected/d.revenue*100,2):'—'),'Tahsilat kayıtları:',...orderRows(d.selected.filter(o=>getOrderCollected(o)>0))];
       if(key==='receivable'){const map={};d.selected.forEach(o=>{const name=String(o.customer||'Belirtilmemiş');map[name]=(map[name]||0)+Math.max(0,(Number(o.saleTotal)||0)-getOrderCollected(o));});return ['Toplam açık alacak: '+money(d.receivable),'Müşteri bazında bakiye:',...Object.entries(map).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([n,v])=>n+' · '+money(v))];}
@@ -8355,7 +8421,7 @@
           const issue=selected[0],detail=analyticsAuditExplanation(issue);
           openDashboardDetail(detail.title,[
             'Önem: '+(issue.severity==='high'?'KRİTİK':'İNCELEME UYARISI'),
-            'Bulgu: '+issue.message,
+            'Bulgu: '+plainAuditText(issue.message),
             'Bu neden önemli: '+detail.reason,
             'Kontrol edilmesi gereken: '+detail.next,
             'Not: Bu pencere veriyi değiştirmez; yalnızca denetim bulgusunu açıklar.'
@@ -8363,7 +8429,7 @@
         }else{
           const severity=issueButton.dataset.analyticsAuditSeverity;
           const title=severity==='high'?'Kritik denetim bulguları':severity==='medium'?'İnceleme uyarıları':'Tüm denetim bulguları';
-          openDashboardDetail(title,selected.length?selected.map((x,i)=>(i+1)+'. ['+(x.severity==='high'?'KRİTİK':'UYARI')+'] '+x.message):['Bu kapsamda açık denetim bulgusu yok.']);
+          openDashboardDetail(title,selected.length?selected.map((x,i)=>(i+1)+'. ['+(x.severity==='high'?'KRİTİK':'UYARI')+'] '+plainAuditText(x.message)):['Bu kapsamda açık denetim bulgusu yok.']);
         }
         return;
       }
@@ -8580,11 +8646,14 @@
         (packageRequiresCount && packageCount <= 0);
       const saleMode = document.getElementById('consSaleMode').value;
       if (saleMode === 'direct') {
+        if (editingOrderId) { showToast('Bir sipariş düzenleniyor. Önce onu kaydedin veya "Vazgeç" deyin; bayi satışı kaydedilmedi.'); return; }
         if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || packageSelectionInvalid) {
           showToast('Bayi, miktar, ambalaj, fiyat ve vade bilgilerini kontrol edin.'); return;
         }
+        const definition = productCatalogEntry(product);
+        if (!definition) { showToast('Seçilen ürün aktif katalogda bulunamadı.'); return; }
         let buyer = (state.customers || []).find(x => String(x.name || '').trim().toLocaleLowerCase('tr-TR') === partner.toLocaleLowerCase('tr-TR'));
-        if (!buyer) { buyer = { id: 'c_' + Date.now(), name: partner, note: 'Bayi' }; state.customers.push(buyer); }
+        if (!buyer) { buyer = { id: 'c_' + Date.now(), name: partner, note: 'Bayi' }; state.customers.push(buyer); dealerSaleNewBuyerId = buyer.id; }
         renderCustomerSelect(partner);
         document.getElementById('orderCustomer').value = partner;
         document.getElementById('orderNote').value = 'Bayi net satışı';
@@ -8593,8 +8662,6 @@
         document.getElementById('orderDate').value = date;
         document.getElementById('orderDeliveryDate').value = date;
         const listPrice = getOrderListUnitPrice(product, packageLabel, sentQty) || unitPrice;
-        const definition = productCatalogEntry(product);
-        if (!definition) { showToast('Seçilen ürün aktif katalogda bulunamadı.'); return; }
         draftOrderLines = [{
           product, productId: definition.id, qty: Number(sentQty.toFixed(3)), qtyUnit: definition.saleUnit,
           pkg: productPackageNames(product).length ? packageLabel : '', unitPrice,
@@ -8602,11 +8669,10 @@
         }];
         dealerDirectSaleMeta = { dealerSale: true, dealerName: partner, paymentTerm, dueDate: paymentTerm === 'Vadeli' ? dueDate : '' };
         renderDraftOrderLines();
+        // Kayıt olmazsa asıl neden (ör. yetersiz stok) bildirimde kalsın.
+        document.getElementById('toast').textContent = '';
         document.getElementById('orderForm').requestSubmit();
-        if (dealerDirectSaleMeta) {
-          dealerDirectSaleMeta = null;
-          showToast('Net bayi satışı siparişe aktarılamadı; stok ve konsinye kaydı oluşturulmadı.');
-        }
+        if (!orderMergeOpen) settleDealerSale(DEALER_SALE_FAILED);
         return;
       }
       if (!partner || sentQty <= 0 || unitPrice <= 0 || (paymentTerm === 'Vadeli' && !dueDate) || packageSelectionInvalid) {
@@ -8658,7 +8724,7 @@
       document.getElementById('consPackageCount').value = '1';
       syncConsignmentPaymentFields();
       syncConsignmentForm();
-      showToast('Konsinye çıkışı kaydedildi; stok FIFO yöntemiyle düşüldü.');
+      showToast('Konsinye çıkışı kaydedildi; ürün en eski partiden düşüldü.');
     });
     function consignmentEditPackages(c, definition) {
       const definitions = productPackageDefinitions(definition.id);
@@ -8680,7 +8746,7 @@
       const pick = (labels, current) => ({ type: 'select', value: Math.max(0, labels.indexOf(current)) + 1, options: () => labels.map((label, i) => ({ value: i + 1, label })) });
       editWithDialog({
         title: 'Konsinye kaydını düzelt',
-        intro: c.product + '. Verilen miktar değişirse aradaki fark FIFO stoktan düşülür veya stoğa geri alınır.',
+        intro: c.product + '. Verilen miktar değişirse aradaki fark stoktan düşülür veya stoğa geri alınır.',
         submitLabel: 'Düzeltmeyi uygula',
         fields: [
           { key: 'partner', label: 'Bayi / yer adı', value: c.partner || '' },
@@ -8807,7 +8873,7 @@
         const outstandingTotal = Array.isArray(outstandingMovements)
           ? outstandingMovements.reduce((sum, movement) => sum + Number(movement.qty), 0) : -1;
         if (!outstandingMovements || Math.abs(outstandingTotal - oldRemainingStockQty) > 0.002) {
-          showToast('Konsinye FIFO hareketleri satılmamış/iade edilmemiş miktarla uyuşmuyor. Veri güvenliği için düzeltme durduruldu.'); return;
+          showToast('Konsinye stok hareketleri satılmamış/iade edilmemiş miktarla uyuşmuyor. Veri güvenliği için düzeltme durduruldu.'); return;
         }
         if (delta > 0) {
           const addedMovements = [];
@@ -8821,7 +8887,7 @@
           const retainedLedger = split && HasatLogic.subtractStockMovements(c.stockMovements, split.taken);
           if (!split || !split.taken.length || !retainedLedger ||
               !restoreOrderStockMovements(split.taken)) {
-            state = previousState; showToast('FIFO parti dağılımı güvenle düzeltilemedi; işlem geri alındı.'); return;
+            state = previousState; showToast('Parti dağılımı güvenle düzeltilemedi; işlem geri alındı.'); return;
           }
           c.stockMovements = retainedLedger;
         }
@@ -8954,7 +9020,7 @@
         const previousState = structuredClone(state);
         const stockQty = consignmentStockQuantity(c, remaining);
         if (remaining > 0.000001 && !restoreConsignmentStock(c, stockQty)) {
-          state = previousState; showToast('Konsinye stoğu kaynak FIFO partilerine güvenle iade edilemedi; kayıt silinmedi.'); return;
+          state = previousState; showToast('Konsinye stoğu geldiği partilere güvenle iade edilemedi; kayıt silinmedi.'); return;
         }
         const unusedPackages = consignmentUnusedPackageCount(c);
         if (unusedPackages > 0) {
@@ -9008,7 +9074,7 @@
           ? outstandingMovements.reduce((sum, movement) => sum + Number(movement.qty), 0) : -1;
         if (!outstandingMovements || Math.abs(outstandingTotal - stockQty) > 0.002 ||
             !restoreOrderStockMovements(outstandingMovements)) {
-          showToast('İade stoğu kaynak FIFO partilerine güvenle aktarılamadı.'); return false;
+          showToast('İade stoğu geldiği partilere güvenle aktarılamadı.'); return false;
         }
         c.returnedStockMovements = [...(Array.isArray(c.returnedStockMovements) ? c.returnedStockMovements : []),
           ...outstandingMovements.map(movement => ({ ...movement }))];
@@ -9086,6 +9152,8 @@
       saveState();
       renderAll();
       renderPackagingCosts();
+      const idleFold = document.querySelector('.pkg-unused');
+      if (idleFold && !(state.pkgStock[name] > 0)) idleFold.open = true;
       e.target.reset();
       showToast('Ambalaj kalemi eklendi/güncellendi.');
     });

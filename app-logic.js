@@ -66,6 +66,13 @@
     return Math.ceil(qty / 5);
   }
 
+  // Kapasitesi programda tanımlı ambalaj mı? Bilinmeyen ambalajda adet denetlenemez.
+  function hasKnownPackageCapacity(product, packageLabel) {
+    const name = String(product || ''), label = String(packageLabel || '').trim();
+    if (name === 'Zeytinyağı') return Object.prototype.hasOwnProperty.call(OIL_PACKAGE_CAPACITIES, label);
+    return name.startsWith('Kuru İncir') && Object.prototype.hasOwnProperty.call(FIG_PACKAGE_CAPACITIES, label);
+  }
+
   function getPackageCount(product, qty, packageLabel) {
     const quantity = Math.max(0, Number(qty) || 0);
     if (quantity <= 0) return 0;
@@ -632,6 +639,39 @@
   // Ciro, kâr ve alacak bu listeden; kasaya giren para, satılmamış ürünün peşin ödemesini de içeren ikinci listeden hesaplanır.
   function salesRecords(state) { return ordersOf(state).concat(consignmentRows(state).flatMap(row => row.sales)); }
   function cashRecords(state) { return ordersOf(state).concat(consignmentRows(state).flatMap(row => row.advance ? [...row.sales, row.advance] : row.sales)); }
+
+  // Bugüne kadar alınmış, stokta bulunmuş veya bir çıkışta kullanılmış ambalajların adları.
+  function usedPackageNames(state) {
+    const source = state || {}, names = new Set(), rows = key => (Array.isArray(source[key]) ? source[key] : []).filter(Boolean);
+    const add = name => { if (String(name || '').trim()) names.add(String(name).trim()); };
+    rows('orders').forEach(o => (Array.isArray(o.lines) && o.lines.length ? o.lines : [o]).forEach(line => add(line && line.pkg)));
+    rows('consignments').forEach(c => add(c.package));
+    rows('wasteLogs').forEach(w => add(w.package));
+    rows('packagingPurchases').forEach(p => add(p.name));
+    Object.entries(source.pkgStock || {}).forEach(([name, qty]) => { if (Number(qty) !== 0) add(name); });
+    return names;
+  }
+
+  // Azalan stok uyarısının tek kaynağı. Ürün, partilerin toplamına göre uyarılır (biten tek parti uyarı değildir);
+  // arşivdeki ürün ile hiç kullanılmamış ambalaj uyarı üretmez.
+  function stockAlerts(state) {
+    const source = state || {}, catalog = Array.isArray(source.productCatalog) ? source.productCatalog : [], groups = new Map();
+    for (const batch of (Array.isArray(source.stock) ? source.stock : []).filter(Boolean)) {
+      const name = String(batch.category || batch.product || batch.name || 'Ürün');
+      const definition = catalog.find(item => item && (batch.productId ? item.id === batch.productId : item.name === name));
+      if (definition && definition.active === false) continue;
+      const key = String((definition && definition.id) || batch.productId || name);
+      const row = groups.get(key) || { key, name: (definition && definition.name) || name, unit: batch.unit || 'kg', qty: 0 };
+      row.qty += Number(batch.qty) || 0;
+      groups.set(key, row);
+    }
+    const used = usedPackageNames(source);
+    return {
+      products: [...groups.values()].map(row => ({ ...row, qty: roundQty(row.qty) })).filter(row => row.qty <= (Number(source.minStockThreshold) || 0)),
+      packages: Object.entries(source.pkgStock || {}).map(([name, qty]) => ({ name, qty: Number(qty) || 0 }))
+        .filter(row => used.has(row.name) && row.qty <= (Number(source.pkgAlertThreshold) || 0))
+    };
+  }
 
   // Bir stok partisinin nereye gittiği: teslim edilen siparişler, konsinye (iadeler düşülmüş) ve satış dışı çıkışlar.
   function traceBatch(records, batchId) {
@@ -1607,6 +1647,9 @@
     oilKgToLitres,
     getWalnutBagCount,
     getPackageCount,
+    hasKnownPackageCapacity,
+    usedPackageNames,
+    stockAlerts,
     orderLinePhysicalQty,
     orderLineStockQty,
     getWasteStockQty,

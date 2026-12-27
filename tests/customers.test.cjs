@@ -308,3 +308,16 @@ test('yapay zekâ dosyasının kendisi: ödeme türü yazar, telefon ve adres i�
   assert.doesNotMatch(text, /532 123|Örnek Sokak/);
   assert.deepEqual(h.getState(), before);
 });
+
+test('haftalık rapor satışı teslim gününe yazar; kapanan haftaya sonradan girilen satış ayrı satırda görünür', () => {
+  const late = order('gec', 'Ayşe Yılmaz', 10, 400, { orderDate: '2026-12-10', deliveryDate: '2026-12-22' });
+  const forgotten = order('unutulan', 'Ayşe Yılmaz', 5, 300, { orderDate: '2026-12-15', deliveryDate: '2026-12-16' });
+  const closed = { week: '2026-W51', revenue: 0, collected: 0, receivable: 0, orderCount: 0, autoClosed: true, basis: 'delivery' };
+  const report = extra => { const h = createHarness(seed({ activeWeek: '2026-W52', orders: [late, forgotten], ...extra }), NOW); return [h.el('weekReceiptPreview').textContent, h.getState().weeklyClosings]; };
+  const [text, closings] = report({ weeklyClosings: [closed] });
+  assert.match(text, /Teslim edilen sipariş: 1\nCiro: ₺4\.000,00/);
+  assert.match(text, /Geçen hafta \(2026-W51\) kapandıktan sonra o haftanın satışında artış: ₺1\.500,00/);
+  assert.deepEqual(closings, [closed], 'kapanmış hafta yeniden hesaplanmaz');
+  assert.doesNotMatch(report({ weeklyClosings: [{ ...closed, basis: undefined }] })[0], /Geçen hafta/, 'eski kurala göre kapanmış hafta karşılaştırılmaz');
+  assert.equal(report({ activeWeek: '2026-W51', weeklyClosings: [] })[1][0].basis, 'delivery');
+});

@@ -44,7 +44,7 @@ test('siparişi olmayan müşteride tekrar düğmesi çıkmaz', () => {
 });
 
 test('Bugün: bekleyen teslimat, alacak ve azalan stok gösterilir', () => {
-  const h = createHarness(seed({ stock: [{ id: 'b1', name: '<b>Yağ</b>', category: 'Zeytinyağı', productId: 'prd_oil', qty: 20, cost: 200 }] }), NOW);
+  const h = createHarness(seed({ stock: [{ id: 'b1', name: 'ZY1', category: '<b>Yağ</b>', qty: 20, cost: 200 }] }), NOW);
   assert.equal(h.el('todayDeliveryCount').textContent, '1');
   assert.match(h.el('todayDeliveries').innerHTML, /Zeytinyağı 5 L/);
   assert.equal(h.el('todayReceivable').textContent, '₺5.800,00', 'bekleyen teslimat alacak sayılmaz');

@@ -1,4 +1,4 @@
-# HasatDefter 5.5 — yayın ve bulut kurulumu
+# HasatDefter 5.8 — yayın ve bulut kurulumu
 
 ## Mevcut kurulum
 
@@ -36,7 +36,7 @@ Komutların tümü başarılı olmadan yayına almayın.
 - Yerel kopya, uygulamanın çalıştığı tarayıcıda kalır; bulut kaydı Supabase `hasat_user_state` tablosundadır.
 - Her başarılı bulut yazımı `hasat_state_history` tablosunda sürüm geçmişi oluşturur.
 - Bulut verisi girişte indirilir; yerel kayıt yükleme öncesinde kurtarma kopyasına alınır.
-- Tarayıcı/site verisini temizlemeden önce uygulama içindeki `JSON Yedeği İndir` işlemiyle ayrıca dışa aktarım alın.
+- Tarayıcı/site verisini temizlemeden önce uygulama içindeki `Yedek indir` işlemiyle ayrıca dışa aktarım alın.
 - Kullanıcı verisi RLS ile yalnızca oturum açan UID'ye açılır. Eski genel `hasat_state` tablosuna anon ve authenticated erişimi kapalıdır.
 
 ## Güvenlik sınırı

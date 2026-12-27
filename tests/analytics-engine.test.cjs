@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const Logic=require('../app-logic.js');
-global.HasatLogic={getPackageCount:Logic.getPackageCount,getStockCategory:Logic.getStockCategory};
+global.HasatLogic={getPackageCount:Logic.getPackageCount,getStockCategory:Logic.getStockCategory,hasKnownPackageCapacity:Logic.hasKnownPackageCapacity,stockAlerts:Logic.stockAlerts};
 const Analytics=require('../analytics-engine.js');
 test('analytics totals reconcile delivered revenue, receipts and receivables',()=>{
  const state={orders:[
@@ -639,4 +639,14 @@ test('audit detects advance overuse and cross-supplier application',()=>{
  const messages=d.audit.issues.map(x=>x.message).join(' ');
  assert.match(messages,/farklı tedarikçiye mahsup edilmiş/);
  assert.match(messages,/kaynak bakiyesinden fazla kullanılmış/);
+});
+
+test('denetim, ürün tanımındaki ambalaj kapasitesini ve alış katsayısını kullanır; gerçek tutarsızlığı yine bulur',()=>{
+ const productCatalog=[{id:'prd_fig_a3',name:'Kuru İncir A3',saleUnit:'kg',packages:[{name:'Karton Kutu',capacity:3,unit:'kg'},{name:'Küçük Kap',capacity:500,unit:'g'}]}];
+ const run=(pkg,pkgCount)=>Analytics.compute({productCatalog,orders:[{id:'o',customer:'A',product:'Kuru İncir A3',productId:'prd_fig_a3',lines:[{product:'Kuru İncir A3',productId:'prd_fig_a3',qty:6,qtyUnit:'kg',pkg,pkgCount}]}]}).audit.issues.map(x=>x.message).join(' ');
+ for(const [pkg,count] of [['Karton Kutu',2],['Küçük Kap',12],['1 kg Sızdırmaz Kap',6],['Artık Listede Olmayan',4]])assert.doesNotMatch(run(pkg,count),/ambalaj adedi/,pkg);
+ for(const [pkg,count] of [['Karton Kutu',6],['1 kg Sızdırmaz Kap',5]])assert.match(run(pkg,count),/ambalaj adedi/,pkg);
+ const buy=stockQtyAdded=>Analytics.compute({orders:[],stock:[{id:'b',procurementId:'p',category:'Sabun',qty:1,cost:10}],procurements:[{id:'p',product:'Sabun',qty:2,purchaseToStockFactorSnapshot:12,stockQtyAdded,stockBatchId:'b',goodsCost:240,shipCost:0,pkgCost:0}]}).audit.issues.map(x=>x.message).join(' ');
+ assert.doesNotMatch(buy(24),/başlangıç miktarı uyuşmuyor/);
+ assert.match(buy(2),/başlangıç miktarı uyuşmuyor/);
 });

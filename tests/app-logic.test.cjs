@@ -723,3 +723,15 @@ test('consignment movement split rejects invalid or excessive quantities', () =>
     taken: [], remaining: [{ stockId: 'a', qty: 1 }]
   });
 });
+
+test('stok uyarısı ürün toplamına bakar; biten tek parti, arşiv ve hiç kullanılmamış ambalaj uyarı değildir', () => {
+  const state = { minStockThreshold: 25, pkgAlertThreshold: 5, productCatalog: [{ id: 'prd_x', name: 'Eski Ürün', active: false }],
+    stock: [{ category: 'Zeytinyağı', productId: 'prd_oil', qty: 0 }, { category: 'Zeytinyağı', productId: 'prd_oil', qty: 20 }, { category: 'Zeytinyağı', productId: 'prd_oil', qty: 30 },
+      { category: 'Ceviz', productId: 'prd_walnut', qty: 10 }, { category: 'Ceviz', productId: 'prd_walnut', qty: 5 }, { category: 'Eski Ürün', productId: 'prd_x', qty: 0 }],
+    orders: [{ lines: [{ pkg: '5L Teneke' }] }], consignments: [{ package: 'Poşet' }], wasteLogs: [{ package: 'Kutu' }], packagingPurchases: [{ name: 'Kap' }],
+    pkgStock: { '5L Teneke': 0, 'Poşet': 5, 'Kutu': 1, 'Kap': 0, 'Bol': 90, 'Az': 2, 'Hiç': 0 } };
+  const alerts = Logic.stockAlerts(state);
+  assert.deepEqual(alerts.products.map(row => [row.name, row.qty]), [['Ceviz', 15]]);
+  assert.deepEqual(alerts.packages.map(row => row.name), ['5L Teneke', 'Poşet', 'Kutu', 'Kap', 'Az']);
+  assert.deepEqual(Logic.stockAlerts({}), { products: [], packages: [] });
+});

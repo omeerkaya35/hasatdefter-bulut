@@ -712,9 +712,9 @@ function explain(question,state={},opts={}){
 
 // ---------------------------------------------------------------------------
 // Raporlar: ekran, PDF ve Excel aynı satırları kullanır; toplamlar compute() ile aynı hesaptan gelir.
-// Sütun türleri: text, date, money, qty, int. Boş değer null'dır, 0 yazılmaz.
+// Sütun türleri: text, date, money, qty, int. Boş değer null'dır, 0 yazılmaz. notes uyarıdır, info yalnız açıklamadır.
 // ---------------------------------------------------------------------------
-const REPORT_TYPES=[['ozet','Dönem özeti'],['satis','Satış dökümü'],['tahsilat','Tahsilat ve alacak'],['stok','Stok ve parti'],['tedarik','Tedarik ve gider']];
+const REPORT_TYPES=[['ozet','Dönem özeti'],['satis','Satış dökümü'],['tahsilat','Tahsilat ve alacak'],['stok','Stok ve parti'],['tedarik','Tedarik ve gider'],['muhasebe','Muhasebe dökümü']];
 const reportRange=(from,to)=>{
  const start=DATE_RE.test(from||'')?from:'',end=DATE_RE.test(to||'')?to:'';
  return start||end?{start:start||'0000-01-01',end:end||'9999-12-31'}:null;
@@ -722,11 +722,27 @@ const reportRange=(from,to)=>{
 function report(state,opts={}){
  const type=REPORT_TYPES.some(x=>x[0]===opts.type)?opts.type:'ozet',from=opts.from||'',to=opts.to||'';
  const range=reportRange(from,to),todayKey=localDateKey(opts.today||new Date()),d=compute(state,{range,skipAudit:true});
- const sections=[],notes=[],add=(heading,columns,rows,total)=>sections.push({heading,columns:columns.map(([label,kind='text'])=>({label,kind})),rows,total:total||null});
- const done=(totals)=>({type,title:REPORT_TYPES.find(x=>x[0]===type)[1],period:!range?'Tüm zamanlar':(from?trDate(from):'Başlangıç')+' – '+(to?trDate(to):trDate(todayKey)),totals,sections,notes});
+ const sections=[],notes=[],info=[],add=(heading,columns,rows,total)=>sections.push({heading,columns:columns.map(([label,kind='text'])=>({label,kind})),rows,total:total||null});
+ const done=(totals)=>({type,title:REPORT_TYPES.find(x=>x[0]===type)[1],period:!range?'Tüm zamanlar':(from?trDate(from):'Başlangıç')+' – '+(to?trDate(to):trDate(todayKey)),totals,sections,notes,info});
  const undated=(rows,dateOf,name)=>{const n=range?A(rows).filter(x=>!dateOf(x)).length:0;if(n)notes.push(n+' '+name+' tarihsiz olduğu için bu aralığa alınmadı.');};
  const byDate=(a,b)=>String(a[0]).localeCompare(String(b[0])),sum=(rows,i)=>M(rows.reduce((s,r)=>s+N(r[i]),0)),who=o=>String(o.customer||'').trim()||'Belirtilmemiş';
  undated(type==='ozet'||type==='satis'?d.allDelivered:[],date,'teslim edilmiş sipariş');
+
+ // Muhasebeciye verilen aylık dosya: yeni hesap yapmaz, öbür raporların bölümlerini bir araya getirir.
+ if(type==='muhasebe'){
+  const of=t=>report(state,{...opts,type:t}),sale=of('satis'),cash=of('tahsilat'),supply=of('tedarik'),pick=(r,heading)=>r.sections.find(s=>s.heading===heading),total=(r,label)=>r.totals.find(x=>x[0]===label)[1];
+  const cargo=d.selected.filter(o=>N(o.shippingCost)>0).map(o=>[date(o),who(o),N(o.shippingCost)]).sort(byDate);
+  const returns=A(state.customerReturns).map(x=>[String(x.date||'').slice(0,10),who(x),x.summary||'',String(x.orderDate||'').slice(0,10),N(x.amount),N(x.refund)]).filter(r=>inRange(r[0],range)).sort(byDate);
+  sections.push(pick(sale,'Teslim edilen satışlar'),pick(cash,'Alınan ödemeler'),pick(supply,'Üreticiden alımlar'),pick(supply,'Ambalaj alımları'),pick(supply,'İşletme giderleri'));
+  add('Satış kargosu',[['Tarih','date'],['Müşteri'],['Tutar','money']],cargo,['Toplam','',d.shippingCost]);
+  add('Müşteri iadeleri',[['İade tarihi','date'],['Müşteri'],['Ürün'],['Sipariş tarihi','date'],['Satıştan düşülen','money'],['Geri ödenen','money']],returns,['Toplam','','','',sum(returns,4),sum(returns,5)]);
+  sections.push(pick(supply,'Fire, hediye, numune'));
+  info.push('Tutarlar programa girildiği gibidir, KDV ayrılmamıştır. Bu döküm fatura veya resmî belge yerine geçmez.','Satışlar teslim gününe, alınan ödemeler paranın alındığı güne göre listelenir.');
+  if(pick(supply,'Üreticiden alımlar').rows.length)info.push('Alımlar alım gününe göredir. Üreticiye yapılan ödemelerin günü programda tutulmadığı için ayrıca listelenmez.');
+  if(returns.length)info.push('İadeler satış tutarından zaten düşülmüştür, ikinci kez düşülmemelidir. Önceki bir ayın siparişine ait iade, o ayın satış toplamını da azaltır.');
+  notes.push(...new Set([...sale.notes,...supply.notes.filter(n=>n.includes('tarihsiz'))]));
+  return done([['Satış toplamı',d.revenue,'money'],['Alınan ödemeler',total(cash,'Dönemde alınan ödemeler'),'money'],['Üreticiden alım',total(supply,'Üreticiden alım'),'money'],['Ambalaj alımı',total(supply,'Ambalaj alımı'),'money'],['İşletme gideri',d.expenseTotal,'money'],['Satış kargosu',d.shippingCost,'money']]);
+ }
 
  if(type==='ozet'){
   const cash=cashIn(cashRecords(state),range);
@@ -796,5 +812,56 @@ function report(state,opts={}){
  return done([['Üreticiden alım',sum(buys,8),'money'],['Ambalaj alımı',sum(packRows,4),'money'],['İşletme gideri',d.expenseTotal,'money'],['Bugünkü üretici borcu',d.supplierDebt,'money']]);
 }
 
-return Object.freeze({compute,report,reportTypes:REPORT_TYPES,answer,audit,filterPeriod,aggregateTrend,resolveIntent,explain,questionGroups,priorities,pricing,comparison,stockByProduct,periodRange,version:'3.0.0'});
+// Rapordan .xlsx dosyası: ilk sayfa özet, sonra her bölüm ayrı sayfa. Tarih ve tutarlar Excel'de gerçek tarih ve sayıdır;
+// metinler satır içi metin olarak yazılır, formül gibi çalışmaz. Dosya sıkıştırılmamış ZIP'tir, kütüphane gerekmez.
+function reportWorkbook(rep){
+ const enc=new TextEncoder(),esc=v=>String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g,'').slice(0,32000).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const letter=i=>i<26?String.fromCharCode(65+i):letter(Math.floor(i/26)-1)+letter(i%26),serial=v=>dayNo(v)-dayNo('1899-12-30');
+ // Biçimler: 0 düz, 1 başlık, 2 sütun başlığı, 3 kalın, 4/5 tutar, 6 tarih, 7/8 adet, 9/10 miktar (ikinci numara kalın toplam satırı), 11 kaydırmalı metin.
+ const STYLE={money:[4,5],int:[7,8],qty:[9,10]};
+ const cell=(v,kind,bold,at)=>{
+  if(v===null||v===undefined||v==='')return bold?'<c r="'+at+'" s="3"/>':'';
+  if(kind==='date'&&DATE_RE.test(v))return '<c r="'+at+'" s="6"><v>'+serial(v)+'</v></c>';
+  if(STYLE[kind]&&Number.isFinite(Number(v)))return '<c r="'+at+'" s="'+STYLE[kind][bold?1:0]+'"><v>'+Number(v)+'</v></c>';
+  return text(v,bold?3:0,at);
+ };
+ const text=(v,style,at)=>'<c r="'+at+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+esc(v)+'</t></is></c>';
+ const row=(n,cells)=>'<row r="'+n+'">'+cells.join('')+'</row>',head='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+ const sheet=(widths,rows,extra='',view='',merge='')=>head+'<worksheet '+ns+'><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0">'+view+'</sheetView></sheetViews><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows.join('')+'</sheetData>'+extra+merge+'<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+ const shown=(v,kind)=>v===null||v===undefined?'':kind==='date'?'00.00.0000':kind==='money'?money(v):String(v);
+ const summary=[row(1,[text('HasatDefter · '+rep.title,1,'A1')]),row(2,[text('Dönem',0,'A2'),text(rep.period,0,'B2')])];
+ rep.totals.forEach(([label,v,kind],i)=>summary.push(row(4+i,[text(label,0,'A'+(4+i)),v===null?text('Hesaplanamadı',3,'B'+(4+i)):cell(v,kind,true,'B'+(4+i))])));
+ const noteAt=5+rep.totals.length,merges=[];
+ [...rep.notes,...rep.info].forEach((n,i)=>{const r=noteAt+i;merges.push('<mergeCell ref="A'+r+':D'+r+'"/>');summary.push('<row r="'+r+'" ht="'+(15*Math.max(1,Math.ceil(String(n).length/90))+3)+'" customHeight="1">'+text(n,11,'A'+r)+'</row>');});
+ const used=new Set(['özet']),names=['Özet',...rep.sections.map(s=>{const base=s.heading.replace(/[\\/?*[\]:]/g,' ').replace(/ \(bugünkü durum\)/,'').slice(0,28).trim()||'Sayfa';let name=base,i=2;while(used.has(name.toLocaleLowerCase('tr')))name=base+' '+i++;used.add(name.toLocaleLowerCase('tr'));return name;})];
+ const sheets=[sheet([28,26,22,22],summary,'','',merges.length?'<mergeCells count="'+merges.length+'">'+merges.join('')+'</mergeCells>':''),...rep.sections.map(s=>{
+  const cols=s.columns,last=letter(cols.length-1),all=[...s.rows,...(s.total?[s.total]:[])];
+  const widths=cols.map((c,i)=>Math.min(46,Math.max(10,c.label.length+4,...all.map(r=>shown(r[i],c.kind).length+3))));
+  const rows=[row(1,cols.map((c,i)=>text(c.label,2,letter(i)+1)))];
+  if(!s.rows.length)rows.push(row(2,[text('Bu dönemde kayıt yok.',0,'A2')]));
+  else all.forEach((r,j)=>rows.push(row(j+2,r.map((v,i)=>cell(v,cols[i].kind,j===s.rows.length,letter(i)+(j+2))))));
+  return sheet(widths,rows,s.rows.length?'<autoFilter ref="A1:'+last+(s.rows.length+1)+'"/>':'','<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>');
+ })];
+ const border='<border><left/><right/><top/><bottom/><diagonal/></border>',xf=(num,font,fill=0,line=0,align='')=>'<xf numFmtId="'+num+'" fontId="'+font+'" fillId="'+fill+'" borderId="'+line+'" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"'+(align?' applyAlignment="1">'+align+'</xf>':'/>');
+ const styles=head+'<styleSheet '+ns+'><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00&quot; ₺&quot;"/><numFmt numFmtId="165" formatCode="dd\\.mm\\.yyyy"/></numFmts><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="15"/><color rgb="FF3F5426"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF4F6A2F"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2">'+border+border.replace('<top/>','<top style="thin"><color rgb="FF4F6A2F"/></top>')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12">'+[xf(0,0),xf(0,2),xf(0,3,2,0,'<alignment vertical="center"/>'),xf(0,1,0,1),xf(164,0),xf(164,1,0,1),xf(165,0,0,0,'<alignment horizontal="left"/>'),xf(3,0),xf(3,1,0,1),xf(0,0),xf(0,1,0,1),xf(0,0,0,0,'<alignment vertical="top" wrapText="1"/>')].join('')+'</cellXfs></styleSheet>';
+ const rels='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/',mime='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+ const filters=rep.sections.map((s,i)=>s.rows.length?'<definedName name="_xlnm._FilterDatabase" localSheetId="'+(i+1)+'" hidden="1">\''+esc(names[i+1].replace(/'/g,"''"))+'\'!$A$1:$'+letter(s.columns.length-1)+'$'+(s.rows.length+1)+'</definedName>':'').join('');
+ const files=[
+  ['[Content_Types].xml',head+'<Types xmlns="'+pkg+'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+mime+'sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="'+mime+'styles+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="'+mime+'worksheet+xml"/>').join('')+'</Types>'],
+  ['_rels/.rels',head+'<Relationships xmlns="'+pkg+'relationships"><Relationship Id="rId1" Type="'+rels+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+  ['xl/workbook.xml',head+'<workbook '+ns+' xmlns:r="'+rels+'"><sheets>'+names.map((n,i)=>'<sheet name="'+esc(n)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets>'+(filters?'<definedNames>'+filters+'</definedNames>':'')+'</workbook>'],
+  ['xl/_rels/workbook.xml.rels',head+'<Relationships xmlns="'+pkg+'relationships">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rels+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="'+rels+'/styles" Target="styles.xml"/></Relationships>'],
+  ['xl/styles.xml',styles],...sheets.map((x,i)=>['xl/worksheets/sheet'+(i+1)+'.xml',x])
+ ].map(([name,body])=>[enc.encode(name),enc.encode(body)]);
+ const crc=bytes=>{let c=-1;for(const b of bytes){c^=b;for(let k=0;k<8;k++)c=c&1?c>>>1^0xEDB88320:c>>>1;}return (c^-1)>>>0;};
+ // Sabit zaman damgası (1980-01-01): aynı rapor her zaman aynı dosyayı verir.
+ const out=[],central=[];let offset=0;const bytes=(...pairs)=>{const list=[];pairs.forEach(([v,size])=>{for(let i=0;i<size;i++)list.push(Math.floor(v/256**i)%256);});return Uint8Array.from(list);};
+ files.forEach(([name,body])=>{const common=[[20,2],[2048,2],[0,2],[0,2],[33,2],[crc(body),4],[body.length,4],[body.length,4],[name.length,2],[0,2]];
+  out.push(bytes([0x04034b50,4],...common),name,body);central.push(bytes([0x02014b50,4],[20,2],...common,[0,2],[0,2],[0,2],[0,4],[offset,4]),name);offset+=30+name.length+body.length;});
+ const size=central.reduce((s,x)=>s+x.length,0);out.push(...central,bytes([0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[size,4],[offset,4],[0,2]));
+ const result=new Uint8Array(out.reduce((s,x)=>s+x.length,0));let at=0;out.forEach(x=>{result.set(x,at);at+=x.length;});
+ return result;
+}
+
+return Object.freeze({compute,report,reportWorkbook,reportTypes:REPORT_TYPES,answer,audit,filterPeriod,aggregateTrend,resolveIntent,explain,questionGroups,priorities,pricing,comparison,stockByProduct,periodRange,version:'3.0.0'});
 });

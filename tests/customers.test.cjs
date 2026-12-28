@@ -268,6 +268,60 @@ test('rapor ekranı, PDF ve Excel aynı rakamı verir; telefon, adres ve formül
   assert.deepEqual([h.el('reportFrom').value, h.el('reportTo').value], ['2026-11-01', '2026-11-30']);
 });
 
+test('muhasebe dökümü öbür raporların satırlarını kullanır; Excel dosyası her bölümü ayrı sayfaya sayı, tarih ve metin olarak yazar', async () => {
+  const Analytics = require('../analytics-engine.js'), base = reportSeed();
+  base.orders[0].shippingCost = 75.25;
+  base.orders[2].customer = '=Formül & "<Şık>"';
+  base.customerReturns = [
+    { id: 'r1', orderId: 'x', orderDate: '2026-11-20', date: '2026-12-08', customer: 'Ayşe Yılmaz', summary: '1 L Zeytinyağı', amount: 400, refund: 150, undo: { order: { phone: '0532' } } },
+    { id: 'r2', orderId: 'y', orderDate: '2026-11-01', date: '2026-11-09', customer: 'Ayşe Yılmaz', summary: '2 L Zeytinyağı', amount: 800, refund: 0 }];
+  const h = createHarness(base, NOW), state = h.getState(), before = JSON.stringify(state);
+  h.setAnalyticsEngine(Analytics);
+  const get = (type, from, to) => Analytics.report(state, { type, from, to, today: NOW });
+  const doc = get('muhasebe', '2026-12-01', '2026-12-31'), at = heading => doc.sections.find(s => s.heading === heading);
+  const d = Analytics.compute(state, { range: { start: '2026-12-01', end: '2026-12-31' } });
+  assert.deepEqual(doc.sections.map(s => s.heading), ['Teslim edilen satışlar', 'Alınan ödemeler', 'Üreticiden alımlar', 'Ambalaj alımları', 'İşletme giderleri', 'Satış kargosu', 'Müşteri iadeleri', 'Fire, hediye, numune']);
+  assert.deepEqual(at('Teslim edilen satışlar'), get('satis', '2026-12-01', '2026-12-31').sections[0]);
+  assert.deepEqual(Object.fromEntries(doc.totals.map(x => [x[0], x[1]])), { 'Satış toplamı': d.revenue, 'Alınan ödemeler': 3500, 'Üreticiden alım': 0, 'Ambalaj alımı': 0, 'İşletme gideri': 250.5, 'Satış kargosu': 75.25 });
+  assert.deepEqual(at('Müşteri iadeleri').rows, [['2026-12-08', 'Ayşe Yılmaz', '1 L Zeytinyağı', '2026-11-20', 400, 150]]);
+  assert.match(doc.info.join(' '), /KDV ayrılmamıştır.*ikinci kez düşülmemelidir/);
+  assert.equal(JSON.stringify(state), before, 'rapor kayıtları değiştirmez');
+
+  h.window.setAnalysisView?.('rapor');
+  const fire = id => h.el(id).handlers.click({ target: h.el(id), preventDefault() {} });
+  fire('reportLastMonth');
+  h.el('accountantMonth').value = '2026-12';
+  fire('accountantExcelBtn');
+  const bytes = Buffer.from(await h.getCreatedBlobs().at(-1).arrayBuffer()), files = {};
+  // ZIP merkez dizininden okunur: her dosyanın boyu, yeri ve sağlama toplamı tutmalı.
+  const crc32 = require('node:zlib').crc32, end = bytes.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
+  for (let i = 0, p = bytes.readUInt32LE(end + 16); i < bytes.readUInt16LE(end + 10); i++) {
+    const size = bytes.readUInt32LE(p + 24), nameLength = bytes.readUInt16LE(p + 28), local = bytes.readUInt32LE(p + 42);
+    const body = bytes.subarray(local + 30 + nameLength, local + 30 + nameLength + size);
+    if (crc32) assert.equal(crc32(body), bytes.readUInt32LE(p + 16));
+    files[bytes.toString('utf8', p + 46, p + 46 + nameLength)] = body.toString('utf8');
+    p += 46 + nameLength;
+  }
+  const names = [...files['xl/workbook.xml'].matchAll(/<sheet name="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(names, ['Özet', ...doc.sections.map(s => s.heading)]);
+  const all = Object.values(files).join('');
+  assert.doesNotMatch(all, /0?532|Örnek Sokak|undefined|NaN|<f>/);
+  const sales = files['xl/worksheets/sheet2.xml'];
+  assert.match(sales, /=Formül &amp; &quot;&lt;Şık&gt;&quot;<\/t>/);
+  assert.match(sales, /s="6"><v>46357<\/v>/, '01.12.2026 gerçek Excel tarihidir');
+  assert.match(sales, new RegExp('s="5"><v>' + d.revenue + '</v>'), 'toplam satırı sayıdır');
+  assert.match(files['xl/worksheets/sheet4.xml'], /Bu dönemde kayıt yok/);
+
+  const count = h.getCreatedBlobs().length;
+  h.el('accountantMonth').value = '2026-03';
+  fire('accountantExcelBtn');
+  assert.equal(h.getCreatedBlobs().length, count, 'boş ay için dosya inmez');
+  assert.match(h.el('toast').textContent, /kayıt yok/);
+  h.el('accountantMonth').value = '2026-11';
+  fire('accountantViewBtn');
+  assert.deepEqual([h.el('reportType').value, h.el('reportFrom').value, h.el('reportTo').value], ['muhasebe', '2026-11-01', '2026-11-30']);
+});
+
 test('sipariş listesi 50’şer gösterilir; arama ve toplamlar gizli kayıtları da kapsar, parçalı sipariş bölünmez', () => {
   const orders = Array.from({ length: 120 }, (_, i) => order('n' + i, i === 0 ? 'Gizli Müşteri' : 'Ege Şarküteri', 5, 400, {
     orderDate: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10) }));

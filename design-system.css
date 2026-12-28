@@ -51,6 +51,7 @@ body {
   font-feature-settings: 'cv11', 'ss01';
 }
 h1, h2, h3, h4 { color: var(--ds-ink); }
+body small { font-size: max(12px, .8em); }
 h1, main h2, .card h3.font-semibold, .card h3.text-base, .card h3.text-lg {
   font-family: var(--ds-display);
   font-optical-sizing: auto;
@@ -109,7 +110,7 @@ main > * { min-width: 0; margin-top: 0 !important; margin-bottom: 0 !important; 
 
 /* ---------- Ledger figures ---------- */
 [id^="kpi"] { font-family: var(--ds-ui); color: var(--ds-muted); font-variant-numeric: lining-nums tabular-nums; }
-[id^="kpi"].text-xs, [id^="kpi"][class*="text-[1"] { font-weight: 500; letter-spacing: 0; }
+[id^="kpi"].text-xs { font-weight: 500; letter-spacing: 0; }
 [id^="kpi"].text-2xl {
   font-weight: 650; letter-spacing: -.035em; color: var(--ds-ink); white-space: nowrap;
   font-size: clamp(1.3rem, 1.75vw, 1.75rem); line-height: 1.15; margin-top: 14px;
@@ -208,7 +209,7 @@ table tbody tr:hover { background: #fafcf6; }
 /* ---------- Teslimat durumu ve ilerlemesi ---------- */
 .status-badge {
   display: inline-block; width: fit-content; padding: 2px 9px; border-radius: 999px;
-  font-size: 11px; font-weight: 600; line-height: 1.5; white-space: nowrap;
+  font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap;
 }
 .status-badge.is-done { color: var(--ds-grove); background: var(--ds-leaf); }
 .status-badge.is-partial { color: #7a5608; background: var(--ds-oil-soft); }
@@ -335,7 +336,7 @@ canvas { filter: none; }
   .brand h1 { color: #fff; font-size: 1.375rem; }
   .brand p { display: none; }
   .brand .min-w-0 > .flex { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .brand #syncBadge { padding: 0; color: var(--ds-rail-ink); background: none; font-size: 11.5px; }
+  .brand #syncBadge { padding: 0; color: var(--ds-rail-ink); background: none; font-size: 12px; }
   .brand .w-9.h-9 { background: rgba(255, 255, 255, .13) !important; }
   .page-heading { display: block; min-width: 0; }
   #pageTitle { font-family: var(--ds-display); font-size: 1.75rem; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; color: var(--ds-ink); }
@@ -401,7 +402,7 @@ canvas { filter: none; }
   header nav[role="tablist"] { flex: 4; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
   header .tab-btn, #navMoreBtn {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; width: 100%;
-    padding: 0 2px; border-radius: 14px; font-size: 11px; font-weight: 600; color: var(--ds-muted); background: transparent;
+    padding: 0 2px; border-radius: 14px; font-size: 12px; letter-spacing: -.01em; font-weight: 600; color: var(--ds-muted); background: transparent;
   }
   #navMoreBtn { flex: 1; width: auto; }
   .nav-icon { width: 21px; height: 21px; }
@@ -526,7 +527,7 @@ main .card.p-5 { padding: 24px; }
   main .stack-table #orderTableBody td:nth-child(4) { grid-area: 4 / 1 / auto / span 2; font-size: 13px; }
   main .stack-table #orderTableBody td:nth-child(5) { grid-area: 5 / 1; }
   main .stack-table #orderTableBody td:nth-child(7) { grid-area: 5 / 2; align-self: end; text-align: right; }
-  main .stack-table #orderTableBody td:nth-child(7)[data-label]::before { content: "Net kâr"; display: block; font-size: 11px; font-weight: 500; text-align: right; color: var(--ds-muted); }
+  main .stack-table #orderTableBody td:nth-child(7)[data-label]::before { content: "Net kâr"; display: block; font-size: 12px; font-weight: 500; text-align: right; color: var(--ds-muted); }
   main .stack-table #orderTableBody td:nth-child(8) { display: flex; grid-area: 6 / 1 / auto / span 2; justify-content: flex-end; margin-top: 6px; padding-top: 6px !important; border-top: 1px solid var(--ds-line); }
   main .stack-table #orderTableBody .order-group-row td:is(:nth-child(4), :nth-child(7)) { display: none; }
   main .stack-table #orderTableBody td[colspan] { grid-area: 1 / 1 / auto / span 2; font-size: 13px; font-weight: 400; }
@@ -592,6 +593,7 @@ main .card.an-card { display: flex; flex-direction: column; gap: 16px; padding: 
 .rp-totals > div { display: grid; gap: 4px; padding: 13px 16px; background: var(--ds-surface-sunken); }
 .rp-totals span { font-size: 12.5px; color: var(--ds-muted); }
 .rp-totals strong { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (min-width: 768px) { .rp-totals:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .rp-totals + .an-note { margin-top: 12px; }
 .rp-section { margin-top: 24px; }
 .rp-section h4 { margin-bottom: 6px; font-size: 14.5px; font-weight: 650; color: var(--ds-ink); }
@@ -831,9 +833,8 @@ button.an-bar-row:hover .an-bar-name { color: var(--ds-grove); text-decoration: 
 .week-figures > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; gap: 4px; padding: 14px 16px; border-radius: 14px; background: var(--ds-surface-sunken); }
 .week-figures dt { font-size: 12.5px; font-weight: 500; line-height: 1.35; color: var(--ds-muted); }
 .week-figures dd { font-size: 1.15rem; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: lining-nums tabular-nums; color: var(--ds-ink); }
-.week-figures small { font-size: 11.5px; line-height: 1.35; color: var(--ds-muted); }
+.week-figures small { font-size: 12px; line-height: 1.35; color: var(--ds-muted); }
 #panel-overview #kpiLowStock { min-height: 0; padding: 0; }
-#panel-overview [id$="Trend"], :is(#panel-overview, #panel-orders) [class*="text-[10px]"] { font-size: 11.5px; }
 @media (max-width: 767px) {
   .note-fold > summary { min-height: 40px; }
   .week-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -227,3 +227,70 @@ test('uygulama: parti bilgisi stok ve maliyeti değiştirmez; geçersiz değer r
   info('', '', '', '');
   assert.equal('harvestYear' in h.getState().procurements[0], false);
 });
+
+// Parti birleştirme: yalnız gruplama değişir; miktar, tutar, tarih ve stok aynı kalır.
+const partySeed = () => {
+  const proc = (id, product, date, extra = {}) => ({ id, product, qty: 100, goodsCost: 10000, shipCost: 500, pkgCost: 0, supplierPaidAmount: 0, procurementDate: date, batchCode: id, stockBatchId: 's' + id, stockQtyAdded: 100, ...extra });
+  const procurements = [proc('d', 'Ceviz', '2026-12-01'), proc('c1', 'Zeytinyağı', '2026-11-10', { shipmentId: 'C', shipmentName: 'Kasım' }), proc('c2', 'Ceviz', '2026-11-10', { shipmentId: 'C', shipmentName: 'Kasım' }),
+    proc('b1', 'Zeytinyağı', '2026-11-01', { shipmentId: 'B' }), proc('b2', 'Ceviz', '2026-11-01', { shipmentId: 'B' }), proc('a', 'Ceviz', '2026-10-01')];
+  return seed({ orders: [], pkgStock: {}, pkgCosts: {}, procurements, stock: procurements.map(p => ({ id: p.stockBatchId, procurementId: p.id, category: p.product, name: p.id, qty: 60, cost: 105, procurementDate: p.procurementDate })) });
+};
+const act = (h, dataset, answers = []) => { h.setPromptResponses(answers); h.el('procTableBody').handlers.click({ target: { dataset, closest: () => null } }); };
+const partiesOf = h => [...h.el('procTableBody').innerHTML.matchAll(/ Parti (\d+)<\/button><div[^>]*>([^<]*)<\/div><div[^>]*>([^<]*)</g)].map(m => m.slice(1).join(' | '));
+const partyFree = h => { const s = h.getState(); return JSON.parse(JSON.stringify([s.stock, s.procurements.map(({ shipmentId, shipmentName, shipmentFreightManual, shipmentOrigins, ...rest }) => rest)])); };
+const grouping = h => h.getState().procurements.map(p => [p.id, p.shipmentId, p.shipmentName || '', p.shipmentFreightManual === true, p.shipmentOrigins]);
+// Kayıt sırasında tamamlanan alanlar karşılaştırmaya karışmasın diye bir kez kaydedilir.
+const partyHarness = () => { const h = createHarness(partySeed(), NOW); act(h, { renameParty: 'B' }, ['Ekim']); return h; };
+
+test('parti birleştirme: parti 2 parti 3e dahil edilir, numara tarihe göre kayar, tutar ve stok aynı kalır; çözünce eskiye döner', () => {
+  const h = partyHarness(), money = partyFree(h), before = grouping(h);
+  assert.match(partiesOf(h)[2], /^2 \| 01\.11\.2026 · Ekim/);
+  act(h, { mergeParty: 'B' }, ['C', 'Güz']);
+  assert.deepEqual(partyFree(h), money);
+  assert.equal(partiesOf(h).length, 3);
+  assert.match(partiesOf(h)[1], /^2 \| 01\.11\.2026 · Güz \| 4 alım/);
+  act(h, { splitParty: 'C' });
+  assert.deepEqual(grouping(h), before);
+  assert.deepEqual(partyFree(h), money);
+});
+
+test('parti birleştirme: zincir sondan çözülür, tek duran alımlar da birleşir', () => {
+  const h = partyHarness(), start = grouping(h);
+  act(h, { mergeParty: 'B' }, ['C', '']);
+  const middle = grouping(h);
+  act(h, { mergeParty: 'C' }, ['single:d', '']);
+  const all = h.getState().procurements, key = all.find(p => p.id === 'd').shipmentId;
+  assert.equal(all.filter(p => p.shipmentId === key).length, 5);
+  act(h, { splitParty: key });
+  assert.deepEqual(grouping(h).filter(row => row[0] !== 'd'), middle.filter(row => row[0] !== 'd'));
+  act(h, { splitParty: 'C' });
+  assert.deepEqual(grouping(h).filter(row => row[0] !== 'd'), start.filter(row => row[0] !== 'd'));
+});
+
+test('parti birleştirme: iki parti katıldıysa hangisinin ayrılacağı seçilir', () => {
+  const h = partyHarness();
+  act(h, { mergeParty: 'B' }, ['C', '']);
+  act(h, { mergeParty: 'single:a' }, ['C', '']);
+  act(h, { splitParty: 'C' }, ['B']);
+  const ids = key => h.getState().procurements.filter(p => p.shipmentId === key).map(p => p.id);
+  assert.deepEqual([ids('B'), ids('C')], [['b1', 'b2'], ['c1', 'c2', 'a']]);
+});
+
+test('parti birleştirme: tek ürün taşınır; "Ayır" eski partiyi unutur; ayrılan üründe çözülecek birleştirme kalmaz', () => {
+  const h = partyHarness(), money = partyFree(h);
+  act(h, { moveProc: 'b1' }, ['C', 'Kasım']);
+  const of = id => h.getState().procurements.find(p => p.id === id);
+  assert.deepEqual([of('b1').shipmentId, of('b2').shipmentId], ['C', 'B']);
+  act(h, { detachProc: 'b1' });
+  assert.equal(of('b1').shipmentOrigins, undefined);
+  assert.doesNotMatch(h.el('procTableBody').innerHTML, /data-split-party/);
+  assert.deepEqual(partyFree(h), money);
+});
+
+test('parti birleştirme: vazgeçme, geçersiz hedef ve kendine katma hiçbir kaydı değiştirmez', () => {
+  for (const answers of [[], ['yok', ''], ['B', '']]) {
+    const h = partyHarness(), before = JSON.stringify(h.getState());
+    act(h, { mergeParty: 'B' }, answers);
+    assert.equal(JSON.stringify(h.getState()), before);
+  }
+});

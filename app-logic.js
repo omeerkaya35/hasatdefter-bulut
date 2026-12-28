@@ -1422,6 +1422,61 @@
       });
   }
 
+  /* Tedarik partilerini birleştirme. Yalnız kayıtların hangi partide durduğu değişir; miktar, tutar, tarih ve stok aynı kalır.
+     Taşınan kayıt geldiği partiyi `shipmentOrigins` içinde tutar; son satırı bugünkü partisini göstermiyorsa eskimiştir, kullanılmaz. */
+  const partyKeyOf = record => record.shipmentId || 'single:' + record.id;
+  function partyTrail(record) {
+    const trail = Array.isArray(record.shipmentOrigins) ? record.shipmentOrigins : [];
+    return trail.length && trail[trail.length - 1].into === record.shipmentId ? trail : [];
+  }
+  function movePartyRecords(procurements, ids, targetKey, name, newId) {
+    const moving = new Set(ids), target = procurements.filter(record => partyKeyOf(record) === targetKey);
+    if (!moving.size || !target.length || target.some(record => moving.has(record.id))) return null;
+    const into = target[0].shipmentId || newId, mergedName = String(name || '').trim().slice(0, 80);
+    const intoAuto = !target.some(record => record.shipmentFreightManual), intoName = target.map(record => record.shipmentName).find(Boolean) || '';
+    return procurements.map(record => {
+      if (partyKeyOf(record) === targetKey) return { ...record, shipmentId: into, shipmentName: mergedName, shipmentFreightManual: true };
+      if (!moving.has(record.id)) return record;
+      const origin = { from: record.shipmentId || '', name: record.shipmentName || '', manual: record.shipmentFreightManual === true, into, intoName, intoAuto, mergedName };
+      return { ...record, shipmentId: into, shipmentName: mergedName, shipmentFreightManual: true, shipmentOrigins: [...partyTrail(record), origin] };
+    });
+  }
+  // Partiye sonradan katılan gruplar; hepsi aynı yerden geldiyse çözülecek bir birleştirme yoktur.
+  function partyMergedGroups(procurements, key) {
+    const records = procurements.filter(record => partyKeyOf(record) === key), groups = new Map();
+    for (const record of records) {
+      const origin = partyTrail(record).at(-1);
+      if (!origin) continue;
+      const id = origin.from || 'single:' + record.id;
+      if (!groups.has(id)) groups.set(id, { id, name: origin.name, records: [] });
+      groups.get(id).records.push(record);
+    }
+    return [...groups.values()].filter(group => group.records.length < records.length);
+  }
+  function splitPartyGroup(procurements, key, groupId) {
+    const group = partyMergedGroups(procurements, key).find(item => item.id === groupId);
+    if (!group) return null;
+    const leaving = new Set(group.records.map(record => record.id)), last = partyTrail(group.records[0]).at(-1);
+    const staying = procurements.filter(record => partyKeyOf(record) === key && !leaving.has(record.id));
+    const restoreName = staying.every(record => (record.shipmentName || '') === last.mergedName);
+    const restoreAuto = last.intoAuto && !staying.some(record => partyTrail(record).length);
+    return procurements.map(record => {
+      if (partyKeyOf(record) !== key) return record;
+      const updated = { ...record };
+      if (leaving.has(record.id)) {
+        const trail = partyTrail(record), origin = trail.at(-1);
+        if (origin.from) updated.shipmentId = origin.from; else delete updated.shipmentId;
+        updated.shipmentName = origin.name;
+        if (!origin.manual) delete updated.shipmentFreightManual;
+        if (trail.length > 1) updated.shipmentOrigins = trail.slice(0, -1); else delete updated.shipmentOrigins;
+      } else {
+        if (restoreName) updated.shipmentName = last.intoName;
+        if (restoreAuto) delete updated.shipmentFreightManual;
+      }
+      return updated;
+    });
+  }
+
   function getProcurementBatchCode(procurements = [], product) {
     const familyPrefix = value => {
       const name = String(value || '').trim();
@@ -1731,6 +1786,9 @@
     splitStockMovements,
     subtractStockMovements,
     getProcurementBatchCode,
+    movePartyRecords,
+    partyMergedGroups,
+    splitPartyGroup,
     allocateByWeight
   });
 });

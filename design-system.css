@@ -875,3 +875,44 @@ button.an-bar-row:hover .an-bar-name { color: var(--ds-grove); text-decoration: 
   #orderTableBody td:nth-child(8) { position: sticky; right: 0; background: var(--ds-surface); box-shadow: -14px 0 14px -14px rgba(20, 32, 22, .25); }
   #orderTableBody .order-group-row td:nth-child(8) { background: var(--ds-leaf); }
 }
+
+/* ---------- Sadeleşen Tedarik, Stok, Ürün ve Maliyet ---------- */
+.fold > summary b { font-weight: 600; }
+#productFormFold { scroll-margin-top: 104px; }
+.fold-body > form { padding: 6px 0 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+.fold-body > form::before { content: none !important; }
+.pkg-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.pkg-fields > .row-cta { min-height: 40px; }
+.catalog-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.row-cta.is-quiet { border-color: transparent; background: transparent; color: #a13a2a; }
+.row-cta.is-quiet:hover { background: #fbeee8; }
+.overflow-x-auto:has(> table > #shipmentPreview td[colspan]) thead { display: none; }
+@media (max-width: 767px) {
+  .phone-hide { display: none !important; }
+  .catalog-actions > .row-cta { flex: 1 1 0; justify-content: center; }
+  /* Katalog, tedarik partisi ve maliyet partisi: ad ve tutar üstte, kalanı altta. */
+  main .stack-table :is(#productCatalogRows tr, #procTableBody tr.party-row):not(:has(> td[colspan])), main #costLotTable .stack-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 14px; }
+  main .stack-table :is(#productCatalogRows, #procTableBody .party-row) td, main #costLotTable .stack-table td { display: block; padding: 0 !important; border: 0; text-align: left; font-size: 12.5px; }
+  main .stack-table :is(#productCatalogRows, #procTableBody .party-row) td[data-label]:not([data-label=""])::before, main #costLotTable .stack-table td[data-label]:not([data-label=""])::before { content: none; }
+  main .stack-table :is(#productCatalogRows, #procTableBody .party-row) td > * { justify-self: auto; text-align: inherit; }
+  main .stack-table #productCatalogRows td:nth-child(1) { grid-area: 1 / 1; font-size: 15px; }
+  main .stack-table #productCatalogRows td:nth-child(3) { grid-area: 1 / 2; font-size: 15px; font-weight: 650; }
+  main .stack-table #productCatalogRows td:nth-child(2) { grid-area: 2 / 1 / auto / -1; }
+  main .stack-table #productCatalogRows td:nth-child(4) { grid-area: 3 / 1 / auto / -1; }
+  main .stack-table #productCatalogRows td:nth-child(5) { grid-area: 4 / 1 / auto / -1; margin-top: 6px; }
+  main .stack-table #procTableBody .party-row td:nth-child(1) { grid-area: 1 / 1 / span 2; }
+  main .stack-table #procTableBody .party-row td:nth-child(3) { grid-area: 1 / 2; font-size: 15px; text-align: right; }
+  main .stack-table #procTableBody .party-row td:nth-child(2) { grid-area: 2 / 2; text-align: right; }
+  main .stack-table #procTableBody .party-row td:nth-child(4)[data-label]:not([data-label=""])::before { content: "Kalan borç "; display: inline; font-size: inherit; }
+  main .stack-table #procTableBody .party-row td:nth-child(5)[data-label]:not([data-label=""])::before { content: "Avans "; display: inline; font-size: inherit; }
+  main .stack-table #procTableBody .party-row td:nth-child(4) { grid-area: 3 / 1; align-self: center; }
+  main .stack-table #procTableBody .party-row td:nth-child(5) { grid-area: 4 / 1; }
+  main .stack-table #procTableBody .party-row td:nth-child(7) { grid-area: 3 / 2; text-align: right; }
+  main #costLotTable .stack-table td:nth-child(2) { grid-area: 1 / 1; font-size: 13.5px; font-weight: 600; }
+  main #costLotTable .stack-table td:nth-child(4) { grid-area: 1 / 2; font-size: 13.5px; font-weight: 600; text-align: right; }
+  main #costLotTable .stack-table td:nth-child(1) { grid-area: 2 / 1; color: var(--ds-muted); }
+  main #costLotTable .stack-table td:nth-child(5) { grid-area: 2 / 2; text-align: right; color: var(--ds-muted); }
+  main #costLotTable .stack-table td:nth-child(3) { grid-area: 3 / 1; color: var(--ds-muted); }
+  main #costLotTable .stack-table td:nth-child(5)::after { content: " / birim"; }
+  #costKpis .text-lg { font-size: 1.05rem; }
+}

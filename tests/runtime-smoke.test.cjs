@@ -2686,6 +2686,8 @@ test('ortak gider ağırlığa göre bölünür ve payların toplamı kuruşuna 
 
 function fillShipment(harness, rows, ship) {
   const lines = harness.el('shipmentLines');
+  // Form tek ürünle başlar; kalan satırlar "Ürün ekle" ile açılır.
+  rows.slice(1).forEach(() => harness.el('addShipmentLine').handlers.click());
   rows.forEach((row, index) => Object.entries(row).forEach(([key, value]) =>
     lines.handlers.input({ target: { value: String(value), dataset: { shipLine: String(index), shipField: key } } })));
   harness.el('shipmentShipCost').value = String(ship);

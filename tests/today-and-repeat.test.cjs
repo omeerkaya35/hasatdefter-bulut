@@ -162,3 +162,27 @@ test('haftalık rapor kutuları kopyalanan metinle aynı rakamları gösterir', 
   assert.deepEqual(boxes, ['Teslim edilen sipariş=1', 'Ciro=₺3.900,00', 'Bu satışlardan tahsil edilen=₺1.000,00', 'Kalan=₺2.900,00', 'Bu hafta alınan ödemeler=₺1.000,00']);
   assert.match(h.el('weekReceiptPreview').textContent, /Ciro: ₺3\.900,00 \| Bu satışlardan tahsil edilen: ₺1\.000,00 \| Kalan: ₺2\.900,00/);
 });
+
+test('tedarik formu tek ürünle başlar; "Ürün ekle" son partideki ürünleri sırayla getirir', () => {
+  const record = (id, productId, product) => ({ id, shipmentId: 's1', productId, product, supplier: 'Üretici', qty: 10, goodsCost: 100, shipCost: 0, pkgCost: 0, supplierPaidAmount: 100, procurementDate: '2026-12-01' });
+  const picked = h => [...h.el('shipmentLines').innerHTML.matchAll(/<option value="([^"]+)" selected>/g)].map(m => m[1]);
+  const h = createHarness(seed({ procurements: [record('p2', 'prd_walnut', 'Ceviz'), record('p1', 'prd_oil', 'Zeytinyağı')] }), NOW);
+  assert.deepEqual(picked(h), ['Zeytinyağı']);
+  h.el('addShipmentLine').handlers.click();
+  assert.deepEqual(picked(h), ['Zeytinyağı', 'Ceviz']);
+  h.el('addShipmentLine').handlers.click();
+  assert.equal(new Set(picked(h)).size, 3, 'sonraki satır henüz seçilmemiş bir üründür');
+});
+
+test('ürün formunda birimler farklıysa stok katsayısı gizli kalmaz', () => {
+  const h = createHarness(seed(), NOW), edit = id => h.el('productCatalogRows').handlers.click({ target: { closest: sel => sel === '[data-product-edit]' ? { dataset: { productEdit: id } } : null } });
+  edit('prd_walnut');
+  assert.deepEqual([h.el('productFormFold').open, !!h.el('productAdvanced').open], [true, false]);
+  edit('prd_oil');
+  assert.equal(h.el('productAdvanced').open, true);
+  h.el('resetProductForm').handlers.click();
+  assert.deepEqual([h.el('productFormFold').open, h.el('productAdvanced').open], [false, false]);
+  h.el('productSaleUnit').value = 'L';
+  h.el('productSaleUnit').handlers.change();
+  assert.equal(h.el('productAdvanced').open, true);
+});

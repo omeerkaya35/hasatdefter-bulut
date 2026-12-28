@@ -734,7 +734,7 @@
             <input id="alertPkgMin" type="number" min="0" step="1" class="w-20 px-2 py-1 rounded-lg border border-[#dcd9cf] bg-white text-[#1c221b]" />
           </label>
         </div>
-        <p class="text-xs text-[#60675e] mb-4">Stok kg olarak tutulur. Zeytinyağı litre satılır, teslimde kg karşılığı düşülür.</p>
+        <p class="text-xs text-[#60675e] mb-4">Stok kg olarak tutulur. Zeytinyağı litre satılır, teslimde kg karşılığı düşülür. Ayrıntı için partiye dokunun.</p>
 
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left">
@@ -761,7 +761,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-base font-semibold">Ürün Maliyet ve Kârlılık Analizi</h2>
-              <p class="text-xs text-[#60675e]">Ürün, ambalaj, etiket, nakliye ve kesinti varsayımlarıyla birim maliyet, başabaş fiyatı ve tahmini kârı hesaplar.</p>
+              <p class="text-xs text-[#60675e]">Yazdığınız tutarlarla başabaş fiyatını ve tahmini kârı hesaplar; kayıtları değiştirmez.</p>
             </div>
             <select id="presetSelect" aria-label="Hazır maliyet örneği" class="px-3 py-1.5 text-sm rounded-xl border border-[#dcd9cf] bg-[#f8f7f4]">
               <option value="oil5">5L Erken Hasat Teneke</option>
@@ -771,24 +771,24 @@
             </select>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label for="calcRaw" class="block text-xs font-medium text-[#4b5249] mb-1">Ham Ürün Maliyeti (₺)</label>
+              <label for="calcRaw" class="block text-xs font-medium text-[#4b5249] mb-1">Ürün (₺)</label>
               <input id="calcRaw" type="number" step="1" min="0" value="1550" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
             </div>
             <div>
-              <label for="calcPack" class="block text-xs font-medium text-[#4b5249] mb-1">Ambalaj / Kap / Kutu (₺)</label>
+              <label for="calcPack" class="block text-xs font-medium text-[#4b5249] mb-1">Ambalaj (₺)</label>
               <input id="calcPack" type="number" step="1" min="0" value="145" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
             </div>
             <div>
-              <label for="calcLabel" class="block text-xs font-medium text-[#4b5249] mb-1">Etiket (5x7 Opsiyon / ₺)</label>
+              <label for="calcLabel" class="block text-xs font-medium text-[#4b5249] mb-1">Etiket (₺)</label>
               <input id="calcLabel" type="number" step="1" min="0" value="18" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
             </div>
             <div>
-              <label for="calcShipping" class="block text-xs font-medium text-[#4b5249] mb-1">Kargo Maliyeti (₺)</label>
+              <label for="calcShipping" class="block text-xs font-medium text-[#4b5249] mb-1">Kargo (₺)</label>
               <input id="calcShipping" type="number" step="1" min="0" value="135" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
             </div>
-            <div class="sm:col-span-2 md:col-span-3">
+            <div class="col-span-2 lg:col-span-4">
               <label for="calcPrice" class="block text-xs font-medium text-[#4b5249] mb-1">Hedef Satış Fiyatı (₺)</label>
               <input id="calcPrice" type="number" step="10" min="0" value="2350" class="calc-input w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf]" />
             </div>
@@ -848,28 +848,52 @@
 
     <!-- DYNAMIC PRODUCT CATALOG -->
     <section id="panel-products" class="hidden space-y-6">
-      <div class="grid grid-cols-1 xl:grid-cols-5 gap-5">
-        <div class="card p-5 space-y-4 xl:col-span-2">
-          <div>
-            <h2 class="text-base font-semibold">Ürün Tanımı</h2>
-            <p class="text-xs text-[#60675e] mt-1">Ürün kimliği sistem tarafından kalıcı tutulur. Ad değişikliği geçmiş kayıtların bağını koparmaz; ürün silinmez, arşivlenir.</p>
+      <div class="card p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold">Ürün Kataloğu</h2>
+              <p class="text-xs text-[#60675e] mt-1">Ad değişikliği geçmiş kayıtları bozmaz. Kullanmadığınız ürünü arşivleyebilirsiniz; geçmişi durur.</p>
+            </div>
+            <span id="productCatalogCount" class="text-xs text-[#60675e]"></span>
           </div>
-          <form id="productForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <details id="productFormFold" class="fold"><summary><b id="productFormTitle">Yeni ürün ekle</b></summary><div class="fold-body">
+          <form id="productForm" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <input id="productId" type="hidden" />
-            <label class="sm:col-span-2 text-xs text-[#60675e]">Ürün adı
+            <label class="col-span-2 text-xs text-[#60675e]">Ürün adı
               <input id="productName" type="text" required maxlength="90" placeholder="Örn. Çam Balı" class="mt-1 w-full px-3 py-2 text-sm" />
             </label>
             <label class="text-xs text-[#60675e]">Ürün grubu
               <input id="productFamily" type="text" required maxlength="40" value="genel" placeholder="Örn. bal" class="mt-1 w-full px-3 py-2 text-sm" />
-            </label>
-            <label class="text-xs text-[#60675e]">Parti kodu öneki
-              <input id="productBatchPrefix" type="text" required maxlength="8" value="PRD" class="mt-1 w-full px-3 py-2 text-sm uppercase" />
             </label>
             <label class="text-xs text-[#60675e]">Alış birimi
               <select id="productPurchaseUnit" class="mt-1 w-full px-3 py-2 text-sm"><option>kg</option><option>g</option><option>L</option><option>ml</option><option>adet</option><option>koli</option><option>paket</option></select>
             </label>
             <label class="text-xs text-[#60675e]">Satış birimi
               <select id="productSaleUnit" class="mt-1 w-full px-3 py-2 text-sm"><option>kg</option><option>g</option><option>L</option><option>ml</option><option>adet</option><option>koli</option><option>paket</option></select>
+            </label>
+            <label class="text-xs text-[#60675e]">Liste satış fiyatı (₺)
+              <input id="productPrice" type="number" min="0" step="0.01" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs text-[#60675e]">Toplu satış fiyatı (₺)
+              <input id="productBulkPrice" type="number" min="0" step="0.01" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs text-[#60675e]">Toplu fiyat miktar eşiği
+              <input id="productBulkPriceThreshold" type="number" min="0" step="0.001" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
+              <span class="block mt-1 text-xs text-[#778278]">Satış birimi cinsinden; örneğin 3 L veya 5 kg.</span>
+            </label>
+            <div class="col-span-2 lg:col-span-4 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-[#60675e]">Satış ambalajları</span>
+                <button id="addProductPackage" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border">Ambalaj ekle</button>
+              </div>
+              <div id="productPackageRows" class="space-y-2"></div>
+              <p class="text-[11px] text-[#60675e]">Kapasite, bir ambalajın aldığı miktardır; maliyet adet başınadır. Ürün ambalajsız satılıyorsa boş bırakın.</p>
+              <textarea id="productPackages" class="hidden" tabindex="-1" aria-hidden="true">[]</textarea>
+            </div>
+            <details id="productAdvanced" class="fold col-span-2 lg:col-span-4"><summary>Gelişmiş <span>stok birimi, katsayılar, parti kodu</span></summary><div class="fold-body space-y-3">
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <label class="text-xs text-[#60675e]">Parti kodu öneki
+              <input id="productBatchPrefix" type="text" required maxlength="8" value="PRD" class="mt-1 w-full px-3 py-2 text-sm uppercase" />
             </label>
             <label class="text-xs text-[#60675e]">Stok birimi
               <select id="productStockUnit" class="mt-1 w-full px-3 py-2 text-sm"><option>kg</option><option>g</option><option>L</option><option>ml</option><option>adet</option><option>koli</option><option>paket</option></select>
@@ -883,47 +907,21 @@
             <label class="text-xs text-[#60675e]">Satış → stok katsayısı
               <input id="productSaleFactor" type="number" required min="0.000001" step="0.000001" value="1" class="mt-1 w-full px-3 py-2 text-sm" />
             </label>
-            <label class="text-xs text-[#60675e]">Liste satış fiyatı (₺)
-              <input id="productPrice" type="number" min="0" step="0.01" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
-            </label>
-            <label class="text-xs text-[#60675e]">Toplu satış fiyatı (₺)
-              <input id="productBulkPrice" type="number" min="0" step="0.01" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
-            </label>
-            <label class="text-xs text-[#60675e]">Toplu fiyat miktar eşiği
-              <input id="productBulkPriceThreshold" type="number" min="0" step="0.001" value="0" class="mt-1 w-full px-3 py-2 text-sm" />
-              <span class="block mt-1 text-[10px] text-[#778278]">Satış birimi cinsinden; örneğin 3 L veya 5 kg.</span>
-            </label>
-            <div class="sm:col-span-2 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-semibold text-[#60675e]">Satış ambalajları</span>
-                <button id="addProductPackage" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border">Ambalaj ekle</button>
-              </div>
-              <div id="productPackageRows" class="space-y-2"></div>
-              <p class="text-[11px] text-[#60675e]">Kapasite, bir ambalajın aldığı miktardır; maliyet adet başınadır. Ürün ambalajsız satılıyorsa boş bırakın.</p>
-              <textarea id="productPackages" class="hidden" tabindex="-1" aria-hidden="true">[]</textarea>
             </div>
-            <p class="sm:col-span-2 rounded-xl bg-[#f1f4ed] border border-[#e2e9de] p-3 text-[11px] leading-5 text-[#5d6c60]">Katsayı, girilen miktarın stok birimine çevrilmesinde kullanılır. Örneğin 1 L satış = 0,913 kg stok için satış katsayısı 0,913; kg alış = kg stok için alış katsayısı 1 olmalıdır.</p>
-            <div class="sm:col-span-2 flex gap-2">
-              <button type="submit" class="flex-1 px-4 py-2.5 text-sm font-semibold rounded-xl bg-olive-800 text-white hover:bg-olive-700">Ürünü Kaydet</button>
-              <button id="resetProductForm" type="button" class="px-4 py-2.5 text-sm font-semibold rounded-xl border text-[#526253]">Temizle</button>
+            <p class="rounded-xl bg-[#f1f4ed] border border-[#e2e9de] p-3 text-xs leading-5 text-[#5d6c60]">Katsayı, girilen miktarın stok birimine çevrilmesinde kullanılır. Örneğin 1 L satış = 0,913 kg stok için satış katsayısı 0,913; kg alış = kg stok için alış katsayısı 1 olmalıdır.</p>
+            </div></details>
+            <div class="col-span-2 lg:col-span-4 flex gap-2">
+              <button type="submit" class="flex-1 sm:flex-none px-6 py-2.5 text-sm font-semibold rounded-xl bg-olive-800 text-white hover:bg-olive-700">Ürünü Kaydet</button>
+              <button id="resetProductForm" type="button" class="px-4 py-2.5 text-sm font-semibold rounded-xl border text-[#526253]">Vazgeç</button>
             </div>
           </form>
-        </div>
-        <div class="card p-5 space-y-4 xl:col-span-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="text-base font-semibold">Ürün Kataloğu</h2>
-              <p class="text-xs text-[#60675e] mt-1">Aktif ve arşivlenmiş tanımlar. Arşivlenen ürün geçmiş işlemlerde tutulur.</p>
-            </div>
-            <span id="productCatalogCount" class="text-xs text-[#60675e]"></span>
-          </div>
+          </div></details>
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead><tr><th>Ürün</th><th>Birim yapısı</th><th class="text-right">Fiyat</th><th>Durum</th><th class="text-right">İşlem</th></tr></thead>
               <tbody id="productCatalogRows"></tbody>
             </table>
           </div>
-        </div>
       </div>
     </section>
 
@@ -1131,18 +1129,19 @@
           <h2 class="text-base font-semibold">Ambalaj Stoku ve Birim Maliyetleri</h2>
           <p class="text-xs text-[#60675e]">Yeni alımları Tedarik bölümünden kaydedin. Maliyeti eski siparişlere de yansıtmak için Düzenle'yi kullanın.</p>
         </div>
-                <form id="pkgAddForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-[#f8f7f4] border border-[#e7e5de]">
-          <label class="text-xs text-[#60675e]">Ambalaj adı<input id="pkgNewName" type="text" required placeholder="Örn: 750 ml Cam Şişe" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
+        <details id="pkgAddFold" class="fold"><summary>Yeni ambalaj türü ekle</summary><div class="fold-body">
+        <form id="pkgAddForm" class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+          <label class="col-span-2 sm:col-span-1 text-xs text-[#60675e]">Ambalaj adı<input id="pkgNewName" type="text" required placeholder="Örn: 750 ml Cam Şişe" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
           <label class="text-xs text-[#60675e]">Birim maliyet (₺)<input id="pkgNewCost" type="number" step="1" min="0" required placeholder="Birim maliyet (₺)" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
           <label class="text-xs text-[#60675e]">Açılış stoğu (adet)<input id="pkgNewQty" type="number" step="1" min="0" required placeholder="Açılış stoku (adet)" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
-          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Ambalaj Türü Ekle</button>
-        </form>
+          <button type="submit" class="col-span-2 sm:col-span-1 px-4 py-2 text-sm font-medium rounded-lg bg-olive-800 text-white hover:bg-olive-700">Ambalaj Türü Ekle</button>
+        </form></div></details>
         <div id="pkgCostGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         <div class="border-t border-[#e7e5de] pt-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-semibold text-[#30372f]">Geri Dönüşlü Ambalaj Varlıkları</h3>
-              <p class="text-xs text-[#60675e]">İşletmeye ait geri dönüşlü bidon, kasa ve kaplar fiziksel varlık olarak izlenir. Müşteriye teslim ve geri alış hareketleri ürün ve ambalaj kimliğiyle eşleştirilir.</p>
+              <p class="text-xs text-[#60675e]">Müşteriye verip geri aldığınız bidon ve kapları tek tek izler.</p>
             </div>
             <button id="addReturnableContainerBtn" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-[#dcd9cf] bg-white text-[#414a40] hover:bg-[#f8f7f4]">+ Geri dönüşlü varlık kaydet</button>
           </div>
@@ -1242,7 +1241,7 @@
           <label class="text-xs text-[#60675e]">Ambalaj<select id="wastePackage" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white"></select></label>
           <label class="text-xs text-[#60675e]">Ambalaj adedi<input id="wastePackageCount" type="number" min="1" step="1" value="1" placeholder="Ambalaj adedi" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
           <label class="text-xs text-[#60675e]"><span id="wasteQtyUnit">Toplam litre</span><input id="wasteQty" type="number" step="0.01" min="0.01" required value="0.75" title="Ambalaj kapasitesine göre hesaplanır" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
-          <button type="submit" class="px-4 py-2 text-sm font-medium rounded-lg bg-amberwarm-600 text-white hover:bg-amberwarm-700">Çıkış Kaydet</button>
+          <button type="submit" class="px-4 py-2 text-sm font-medium self-end rounded-lg bg-olive-800 text-white hover:bg-olive-700">Çıkış Kaydet</button>
         </form>
         <ul id="wasteList" class="divide-y divide-[#efede7] text-sm"></ul>
       </div>
@@ -1260,14 +1259,14 @@
           <button id="showSingleProcBtn" type="button" aria-pressed="false" class="px-4 py-2 text-sm font-medium rounded-xl border">Tek ürün</button>
         </div>
         <form id="shipmentForm" class="space-y-4 border" novalidate>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <label class="text-xs text-[#60675e]">Parti adı (isteğe bağlı)<input id="shipmentName" type="text" maxlength="80" placeholder="Örn: Aralık alımı" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border bg-white" /></label>
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <label class="col-span-2 lg:col-span-1 text-xs text-[#60675e]">Parti adı (isteğe bağlı)<input id="shipmentName" type="text" maxlength="80" placeholder="Örn: Aralık alımı" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border bg-white" /></label>
             <label class="text-xs text-[#60675e]">Tedarik tarihi<input id="shipmentDate" type="date" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border bg-white" /></label>
             <label class="text-xs text-[#60675e]">Toplam nakliye (₺)<input id="shipmentShipCost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border bg-white" /></label>
-            <label class="text-xs text-[#60675e]">Toplam nakliye hamaliyesi (₺)<input id="shipmentHandlingCost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border bg-white" /></label>
-            <label class="text-xs text-[#60675e]">Vade tarihi (isteğe bağlı)<input id="shipmentDueDate" type="date" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border bg-white" /></label>
+            <label class="text-xs text-[#60675e]">Hamaliye (₺)<input id="shipmentHandlingCost" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border bg-white" /></label>
+            <label class="text-xs text-[#60675e]">Vade (isteğe bağlı)<input id="shipmentDueDate" type="date" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border bg-white" /></label>
           </div>
-          <p class="text-xs text-[#60675e]">Nakliye ve hamaliye ürünlere ağırlıklarına göre paylaştırılır. Bu partide olmayan ürünün satırını boş bırakabilirsiniz.</p>
+          <p class="text-xs text-[#60675e]">Nakliye ve hamaliye ürünlere ağırlıklarına göre paylaştırılır. Birden çok ürün aldıysanız “Ürün ekle” deyin.</p>
           <div id="shipmentLines" class="space-y-3"></div>
           <button id="addShipmentLine" type="button" class="px-4 py-2 text-sm font-medium rounded-xl border">Ürün ekle</button>
           <div class="overflow-x-auto">
@@ -1364,13 +1363,12 @@
           </table>
         </div>
       </div>
-      <div class="card p-5 space-y-3"><h3 class="font-semibold">Ambalaj Tedariki</h3><p class="text-xs text-[#60675e]">Ambalaj alımlarını adet, birim alış fiyatı ve tarih bilgisiyle kaydedin. Stok ve ağırlıklı ortalama maliyet güncellenir. Yanlış girilen alımı listeden düzenleyebilir veya silebilirsiniz.</p><form id="costPackageForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs text-[#60675e]">Ambalaj<select id="costPackageName" required class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"><option value="">Ambalaj seçin</option></select></label><label class="text-xs text-[#60675e]">Alış tarihi<input id="costPackageDate" type="date" required class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><label class="text-xs text-[#60675e]">Adet<input id="costPackageQty" type="number" min="1" step="1" required placeholder="Adet" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><label class="text-xs text-[#60675e]">Birim alış fiyatı (₺)<input id="costPackageUnitPrice" type="number" min="0.01" step="0.01" required placeholder="Birim alış fiyatı ₺" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><button class="sm:col-span-2 px-4 py-2 rounded-xl bg-olive-800 text-white" type="submit">Ambalaj alımını kaydet</button></form><div id="costPackageHistory" class="space-y-2 text-xs"></div></div>
+      <div class="card p-5 space-y-3"><h3 class="font-semibold">Ambalaj Tedariki</h3><p class="text-xs text-[#60675e]">Stok ve ortalama birim maliyet kendiliğinden güncellenir. Yanlış girdiğiniz alımı listeden düzeltebilir veya silebilirsiniz.</p><form id="costPackageForm" class="grid grid-cols-2 gap-3"><label class="text-xs text-[#60675e]">Ambalaj<select id="costPackageName" required class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"><option value="">Ambalaj seçin</option></select></label><label class="text-xs text-[#60675e]">Alış tarihi<input id="costPackageDate" type="date" required class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><label class="text-xs text-[#60675e]">Adet<input id="costPackageQty" type="number" min="1" step="1" required placeholder="Adet" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><label class="text-xs text-[#60675e]">Birim alış fiyatı (₺)<input id="costPackageUnitPrice" type="number" min="0.01" step="0.01" required placeholder="Birim alış fiyatı ₺" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><button class="col-span-2 px-4 py-2.5 text-sm font-semibold rounded-xl bg-olive-800 text-white" type="submit">Ambalaj alımını kaydet</button></form><div id="costPackageHistory" class="space-y-2 text-xs"></div></div>
     </section>
 <section id="panel-cost-management" class="hidden space-y-6">
-<div class="card p-5 space-y-3"><h2 class="text-xl font-bold">Maliyet Kayıtları ve İşletme Giderleri</h2><p class="text-sm text-[#60675e]">Tedarik kayıtları parti bazında listelenir. Yeni ambalaj alımları tarihçeye eklenir ve mevcut stok ile ağırlıklı ortalama birim maliyet güncellenir. Eski alım fiyatı kaydı olmayan ambalajların geçmiş fiyatı tahmin edilmez.</p><div id="costKpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div></div>
-<div class="grid grid-cols-1 xl:grid-cols-2 gap-5"><div class="card p-5"><h3 class="font-semibold mb-3">Tedarik partileri</h3><div id="costLotTable" class="overflow-x-auto text-sm"></div></div><div class="card p-5"><h3 class="font-semibold mb-3">Mevcut stok maliyeti</h3><div id="costStockTable" class="space-y-2 text-sm"></div></div></div>
+<div class="card p-5 space-y-3"><h2 class="text-base font-semibold">Maliyet ve Gider Özeti</h2><div id="costKpis" class="grid grid-cols-2 xl:grid-cols-4 gap-3"></div><details class="note-fold"><summary>Nasıl hesaplanır?</summary><p class="text-xs text-[#60675e]">Tedarik kayıtları parti bazında listelenir. Yeni ambalaj alımları tarihçeye eklenir ve mevcut stok ile ağırlıklı ortalama birim maliyet güncellenir. Eski alım fiyatı kaydı olmayan ambalajların geçmiş fiyatı tahmin edilmez.</p></details></div>
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
-<div class="card p-5 space-y-3"><h3 class="font-semibold">Sabit işletme giderleri</h3><p class="text-xs text-[#60675e]">Elektrik, telefon, depolama, araç vb. giderleri kaydedin. Bu kayıtlar olmadan net kâr iddiasında bulunulmaz.</p><form id="operatingExpenseForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-xs text-[#60675e]">Tarih<input id="operatingExpenseDate" type="date" required class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><label class="text-xs text-[#60675e]">Gider adı<input id="operatingExpenseName" required placeholder="Gider adı" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><label class="text-xs text-[#60675e]">Tutar (₺)<input id="operatingExpenseAmount" type="number" min="0.01" step="0.01" required placeholder="Tutar ₺" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><label class="text-xs text-[#60675e]">Açıklama (isteğe bağlı)<input id="operatingExpenseNote" placeholder="Açıklama (isteğe bağlı)" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><button class="sm:col-span-2 px-4 py-2 rounded-xl bg-olive-800 text-white" type="submit">Gideri kaydet</button></form><div id="operatingExpenseHistory" class="space-y-2 text-xs"></div></div></div></section>
+<div class="card p-5 space-y-3 xl:row-span-2"><h3 class="font-semibold">Sabit işletme giderleri</h3><p class="text-xs text-[#60675e]">Elektrik, telefon, depolama, araç vb. giderleri kaydedin. Bu kayıtlar olmadan net kâr iddiasında bulunulmaz.</p><form id="operatingExpenseForm" class="grid grid-cols-2 gap-3"><label class="text-xs text-[#60675e]">Tarih<input id="operatingExpenseDate" type="date" required class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><label class="text-xs text-[#60675e]">Gider adı<input id="operatingExpenseName" required placeholder="Gider adı" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><label class="text-xs text-[#60675e]">Tutar (₺)<input id="operatingExpenseAmount" type="number" min="0.01" step="0.01" required placeholder="Tutar ₺" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><label class="text-xs text-[#60675e]">Açıklama (isteğe bağlı)<input id="operatingExpenseNote" placeholder="Açıklama (isteğe bağlı)" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border"/></label><button class="col-span-2 px-4 py-2.5 text-sm font-semibold rounded-xl bg-olive-800 text-white" type="submit">Gideri kaydet</button></form><div id="operatingExpenseHistory" class="space-y-2 text-xs"></div></div><div class="card p-5"><h3 class="font-semibold mb-3">Tedarik partileri</h3><div id="costLotTable" class="overflow-x-auto text-sm"></div></div><div class="card p-5"><h3 class="font-semibold mb-3">Mevcut stok maliyeti</h3><div id="costStockTable" class="space-y-2 text-sm"></div></div></div></section>
 <section id="panel-smart-analysis" class="hidden space-y-5">
   <div class="an-bar">
     <div class="an-tabs" role="group" aria-label="Analiz bölümleri">
@@ -2774,6 +2772,9 @@
       setProductPackages([]);
       const submit = form?.querySelector?.('button[type="submit"]');
       if (submit) submit.textContent = 'Ürünü Kaydet';
+      document.getElementById('productFormTitle').textContent = 'Yeni ürün ekle';
+      document.getElementById('productAdvanced').open = false;
+      document.getElementById('productFormFold').open = false;
     }
 
     function renderProductCatalog() {
@@ -2787,12 +2788,18 @@
       rows.innerHTML = sorted.map(p => {
         const unitText = 'Alış ' + p.purchaseUnit + ' → Stok ' + p.stockUnit + ' · Satış ' + p.saleUnit;
         const action = p.active
-          ? '<button type="button" data-product-edit="' + escapeHtml(p.id) + '" class="px-2.5 py-1.5 rounded-lg border text-xs">Düzenle</button><button type="button" data-product-archive="' + escapeHtml(p.id) + '" class="px-2.5 py-1.5 rounded-lg border border-red-200 text-red-700 text-xs">Arşivle</button>'
-          : '<button type="button" data-product-restore="' + escapeHtml(p.id) + '" class="px-2.5 py-1.5 rounded-lg border text-xs text-olive-800">Yeniden etkinleştir</button>';
-        return '<tr><td class="py-3 pr-3"><div class="font-semibold">' + escapeHtml(p.name) + '</div><div class="text-[10px] text-[#778278]">' + (p.aliases.length ? 'Eski ad: ' + escapeHtml(p.aliases.join(', ')) : '') + '</div></td><td class="py-3 px-2 text-xs"><div>' + escapeHtml(unitText) + '</div><div class="text-[10px] text-[#778278]">Alış × ' + p.purchaseToStockFactor + ' · Satış × ' + p.saleToStockFactor + ' · Adım ' + p.quantityStep + '</div></td><td class="py-3 px-2 text-right whitespace-nowrap">' + fmtTRY(p.price) + '</td><td class="py-3 px-2"><span class="rounded-full px-2 py-1 text-[10px] ' + (p.active ? 'bg-[#edf4ed] text-[#3e7148]' : 'bg-[#f2f2ef] text-[#788078]') + '">' + (p.active ? 'Aktif' : 'Arşiv') + '</span></td><td class="py-3 pl-2 text-right"><div class="flex justify-end flex-wrap gap-1">' + action + '</div></td></tr>';
+          ? '<button type="button" data-product-edit="' + escapeHtml(p.id) + '" class="row-cta">Düzenle</button><button type="button" data-product-archive="' + escapeHtml(p.id) + '" class="row-cta is-quiet">Arşivle</button>'
+          : '<button type="button" data-product-restore="' + escapeHtml(p.id) + '" class="row-cta">Yeniden etkinleştir</button>';
+        return '<tr><td class="py-3 pr-3"><div class="font-semibold">' + escapeHtml(p.name) + '</div><div class="text-xs font-normal text-[#778278]">' + (p.aliases.length ? 'Eski ad: ' + escapeHtml(p.aliases.join(', ')) : '') + '</div></td><td class="py-3 px-2 text-xs"><div>' + escapeHtml(unitText) + '</div><div class="text-xs text-[#778278]">Alış × ' + fmtNum(p.purchaseToStockFactor, 6) + ' · Satış × ' + fmtNum(p.saleToStockFactor, 6) + ' · Adım ' + fmtNum(p.quantityStep, 3) + '</div></td><td class="py-3 px-2 text-right whitespace-nowrap">' + fmtTRY(p.price) + '</td><td class="py-3 px-2' + (p.active ? ' phone-hide' : '') + '"><span class="status-badge ' + (p.active ? 'is-done' : 'is-partial') + '">' + (p.active ? 'Aktif' : 'Arşiv') + '</span></td><td class="py-3 pl-2 text-right"><div class="catalog-actions">' + action + '</div></td></tr>';
       }).join('') || '<tr><td colspan="5" class="py-4 text-xs text-[#60675e]">Henüz ürün tanımı yok.</td></tr>';
     }
 
+    // Birimler farklıysa katsayı stoğu belirler; gizli kalmasın diye bölüm kendiliğinden açılır.
+    function openProductFactors() {
+      const units = ['productPurchaseUnit', 'productSaleUnit', 'productStockUnit'].map(id => document.getElementById(id).value);
+      if (new Set(units).size > 1) document.getElementById('productAdvanced').open = true;
+    }
+    ['productPurchaseUnit', 'productSaleUnit', 'productStockUnit'].forEach(id => document.getElementById(id).addEventListener('change', openProductFactors));
     function editProductDefinition(product) {
       if (!product) return;
       editingProductId = product.id;
@@ -2812,7 +2819,12 @@
       setProductPackages(product.packages || []);
       const submit = document.querySelector('#productForm button[type="submit"]');
       if (submit) submit.textContent = 'Ürün Tanımını Güncelle';
-      document.getElementById('productName')?.focus?.();
+      document.getElementById('productFormTitle').textContent = 'Ürünü düzenle: ' + product.name;
+      const fold = document.getElementById('productFormFold');
+      fold.open = true;
+      openProductFactors();
+      fold.scrollIntoView?.({ block: 'start' });
+      document.getElementById('productName')?.focus?.({ preventScroll: true });
     }
 
     // Ambalaj satırları ekranda düzenlenir; gizli alandaki JSON, kaydedilecek asıl tanımdır.
@@ -3192,7 +3204,7 @@
       if(stockComposition){const raw=Math.max(0,rawStockVal),total=raw+Math.max(0,pkgCatalogVal),pct=total>0?raw/total*100:100;stockComposition.innerHTML='<div class="h-full bg-[#5f7f3e] rounded-full" style="width:'+pct.toFixed(1)+'%"></div>';stockComposition.title='Ürün stok değeri '+fmtTRY(raw)+' · Ambalaj stok değeri '+fmtTRY(pkgCatalogVal);}
       renderKpiTrendSparklines();
       const stockSummary=document.getElementById('stockSummaryGrid');
-      if(stockSummary){const lotCount=(state.stock||[]).filter(item=>Number(item.qty)>0.0005).length,stockQty=(state.stock||[]).reduce((sum,item)=>sum+(Number(item.qty)||0),0),avgCost=stockQty>0?rawStockVal/stockQty:0;stockSummary.innerHTML=[['Stoktaki parti',String(lotCount)],['Toplam stok',stockQty.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg'],['Ortalama maliyet',fmtTRY(avgCost)+' / kg']].map(([label,value])=>'<div class="rounded-xl border border-[#e7e9e1] bg-[#fbfcf9] p-3"><p class="text-[11px] text-[#758071]">'+label+'</p><p class="mt-1 text-base font-semibold text-[#26382b]">'+value+'</p></div>').join('');}
+      if(stockSummary){const lotCount=(state.stock||[]).filter(item=>Number(item.qty)>0.0005).length,stockQty=(state.stock||[]).reduce((sum,item)=>sum+(Number(item.qty)||0),0);stockSummary.innerHTML=[['Stoktaki parti',String(lotCount)],['Toplam stok',stockQty.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg'],['Ürün stok değeri',fmtTRY(rawStockVal)]].map(([label,value])=>'<div class="rounded-xl border border-[#e7e9e1] bg-[#fbfcf9] p-3"><p class="text-[11px] text-[#758071]">'+label+'</p><p class="mt-1 text-base font-semibold text-[#26382b]">'+value+'</p></div>').join('');}
       const productStockSummary=document.getElementById('productStockSummaryGrid');
       if(productStockSummary){
         const groups=new Map();
@@ -3231,7 +3243,7 @@
         const isLow = lowProducts.has(String(item.productId || item.category));
         return `
           <tr data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button" class="cursor-pointer hover:bg-[#f7f8f4]">
-            <td class="py-3 pr-4 font-medium">${escapeHtml(fmtDate(item.name))}<span class="block text-[10px] font-normal text-[#758071]">Parti ayrıntısı için dokun</span></td>
+            <td class="py-3 pr-4 font-medium">${escapeHtml(fmtDate(item.name))}</td>
             <td class="py-3 px-3 text-[#60675e]">${escapeHtml(item.category)}</td>
             <td class="py-3 px-3 text-right ${isLow ? 'text-amberwarm-700 font-semibold' : ''}">${fmtNum(item.qty)} ${escapeHtml(item.unit || 'kg')}</td>
             <td class="py-3 px-3 text-right">${fmtTRY(item.cost)}</td>
@@ -3673,10 +3685,10 @@
       document.getElementById('orderCustomer').focus?.({ preventScroll: true });
     });
     // Kapalı bir bölümdeki geçersiz alan görünür olsun; yoksa tarayıcı kaydı sessizce engeller.
-    document.getElementById('orderForm').addEventListener('invalid', event => {
+    ['orderForm', 'productForm'].forEach(id => document.getElementById(id).addEventListener('invalid', event => {
       const fold = event.target.closest('details');
       if (fold) fold.open = true;
-    }, true);
+    }, true));
     document.querySelectorAll('[data-goto]').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.goto));
     });
@@ -4012,18 +4024,18 @@
         ['Depoda kullanılabilir', available, 'Yeni teslimata hazır'],
         ['Müşterilerde', withCustomers, 'İadesi bekleniyor']
       ];
-      panel.innerHTML = cards.map(([label, value, note]) => `
+      panel.innerHTML = !assets.length ? '<p class="sm:col-span-3 text-xs text-[#60675e]">Henüz iade bidonu kaydedilmedi.</p>' : cards.map(([label, value, note]) => `
         <div class="rounded-lg border border-[#e7e5de] bg-[#f8f7f4] p-3">
           <div class="text-[11px] text-[#60675e]">${label}</div>
           <div class="text-xl font-semibold text-[#30372f] tabular-nums">${value} adet</div>
-          <div class="text-[10px] text-[#737a70]">${note}</div>
-        </div>`).join('') + (assets.length ? `
+          <div class="text-xs text-[#737a70]">${note}</div>
+        </div>`).join('') + `
         <div class="sm:col-span-3 space-y-1.5 pt-1">${assets.map(asset => `
           <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e7e5de] px-3 py-2 text-xs">
             <span class="font-medium">${escapeHtml(asset.product || (asset.productId === 'prd_oil' ? 'Zeytinyağı' : 'Ürün'))} · ${escapeHtml(asset.package || '80L İade Bidon')} · ${escapeHtml(asset.id)}</span>
             <span class="${asset.status === 'with_customer' ? 'text-amber-700' : 'text-olive-800'}">${asset.status === 'with_customer' ? 'Müşteride' : 'Depoda'}</span>
             <span class="text-[#60675e]">${asset.status === 'with_customer' ? escapeHtml(asset.currentCustomer || 'Müşteri belirtilmemiş') : (asset.returnedAt ? 'Son iade: ' + escapeHtml(fmtDate(asset.returnedAt)) : 'Henüz kullanılmadı')}</span>
-          </div>`).join('')}</div>` : '<p class="sm:col-span-3 text-xs text-[#60675e]">Henüz iade bidonu kaydedilmedi.</p>');
+          </div>`).join('')}</div>`;
     }
 
     function addReturnableContainerAsset() {
@@ -4677,17 +4689,17 @@
             <span class="block text-xs font-semibold text-[#4b5249]">${escapeHtml(name)}</span>
             ${packageStockLabel(st)}
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="pkg-fields">
             <div>
-              <span class="block text-[11px] text-[#60675e] mb-1">Birim Maliyet (₺)</span>
+              <span class="block text-xs text-[#60675e] mb-1">Birim maliyet (₺)</span>
               <input type="number" step="1" min="0" data-pkg-cost="${escapeHtml(name)}" value="${Number(val) || 0}" aria-label="${escapeHtml(name)} birim maliyeti (₺)" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
             </div>
             <div>
-              <span class="block text-[11px] text-[#60675e] mb-1">Stok (Adet)</span>
+              <span class="block text-xs text-[#60675e] mb-1">Stok (adet)</span>
               <input type="number" step="1" min="0" data-pkg-stock="${escapeHtml(name)}" value="${escapeHtml(st)}" aria-label="${escapeHtml(name)} stok adedi" class="w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" />
             </div>
+            <button type="button" data-edit-package="${escapeHtml(name)}" aria-label="${escapeHtml(name)} düzenle" class="row-cta">Düzenle</button>
           </div>
-          <button type="button" data-edit-package="${escapeHtml(name)}" class="min-h-[36px] px-3 rounded-lg border border-[#dce5dc] text-xs font-semibold text-olive-800 bg-white hover:bg-olive-50">Düzenle</button>
         </div>
       `;
       };
@@ -6838,7 +6850,7 @@
         '<div class="text-xs text-[#60675e]">' + (party.records.length > 1 ? party.records.length + ' alım: ' : '') + escapeHtml(party.records.map(record => record.batchCode || record.product || 'Ürün').join(', ')) + '</div></td>' +
         cell(weights.every(weight => weight > 0) ? fmtNum(weights.reduce((a, b) => a + b, 0), 3) + ' kg' : party.records.length + ' ürün') +
         cell('<div class="font-semibold">' + fmtTRY(sum(procurementTotal)) + '</div>' + line('Nakliye', ship) + line('Hamaliye', handling) + line('Nakliye ambalajı', pkg)) +
-        cell('<span class="' + (debt > 0 ? 'text-amberwarm-700 font-semibold' : '') + '">' + fmtTRY(debt) + '</span>' + line('Ödenen tutarı girilmemiş alım:', sum(getLegacyUnallocatedBalance))) + cell((advance > 0 ? '+' + fmtTRY(advance) : '—') + line('Ek ödeme', sum(getSupplierExtra))) + cell('—') +
+        cell('<span class="' + (debt > 0 ? 'text-amberwarm-700 font-semibold' : '') + '">' + fmtTRY(debt) + '</span>' + line('Ödenen tutarı girilmemiş alım:', sum(getLegacyUnallocatedBalance))) + '<td class="text-right' + (advance > 0 || sum(getSupplierExtra) > 0 ? '' : ' phone-hide') + '">' + (advance > 0 ? '+' + fmtTRY(advance) : '—') + line('Ek ödeme', sum(getSupplierExtra)) + '</td>' + '<td class="text-right phone-hide">—</td>' +
         '<td class="text-right">' + '<button type="button" data-edit-shipment="' + escapeHtml(party.key) + '" class="text-xs text-olive-700 hover:underline">Partiyi düzelt</button>' + '</td></tr>';
     }
     // Yalnız duran kayıtlar bağlanabilir; hiç karara bağlanmamış aynı tarihli kayıtlar önerilir.
@@ -7397,12 +7409,15 @@
     function newShipmentLine(product, supplier = '') {
       return { product, qty: '', unitPrice: '', goodsCost: '', pkgCost: '', supplier, paid: '', weightKg: '' };
     }
-    function defaultShipmentLines() {
+    // Son partide alınan ürünler; form ilkiyle başlar, "Ürün ekle" sıradakini getirir.
+    function usualShipmentProducts() {
       const active = activeProductDefinitions();
       const last = (state.procurements || []).find(record => record.shipmentId);
       const ids = last ? (state.procurements || []).filter(record => record.shipmentId === last.shipmentId).map(record => record.productId).reverse() : ['prd_oil', 'prd_fig_duble', 'prd_walnut'];
-      const products = [...new Set(ids)].map(id => active.find(product => product.id === id)).filter(Boolean);
-      return (products.length ? products : active.slice(0, 1)).map(product => newShipmentLine(product.name));
+      return [...new Set([...[...new Set(ids)].map(id => active.find(product => product.id === id)).filter(Boolean), ...active])];
+    }
+    function defaultShipmentLines() {
+      return usualShipmentProducts().slice(0, 1).map(product => newShipmentLine(product.name));
     }
     function shipmentLineIsEmpty(line) {
       return ['qty', 'goodsCost', 'unitPrice', 'pkgCost', 'paid', 'weightKg'].every(key => String(line[key]).trim() === '');
@@ -7486,7 +7501,7 @@
     });
     ['shipmentShipCost', 'shipmentHandlingCost'].forEach(id => document.getElementById(id).addEventListener('input', renderShipmentPreview));
     document.getElementById('addShipmentLine').addEventListener('click', () => {
-      const used = shipmentDraft.map(line => line.product), active = activeProductDefinitions();
+      const used = shipmentDraft.map(line => line.product), active = usualShipmentProducts();
       const next = active.find(product => !used.includes(product.name)) || active[0];
       if (!next) { showToast('Önce Ürün Yönetimi bölümünden etkin bir ürün tanımlayın.'); return; }
       shipmentDraft.push(newShipmentLine(next.name, shipmentDraft.length ? shipmentDraft[shipmentDraft.length - 1].supplier : ''));
@@ -9279,6 +9294,7 @@
       const idleFold = document.querySelector('.pkg-unused');
       if (idleFold && !(state.pkgStock[name] > 0)) idleFold.open = true;
       e.target.reset();
+      document.getElementById('pkgAddFold').open = false;
       showToast('Ambalaj kalemi eklendi/güncellendi.');
     });
 

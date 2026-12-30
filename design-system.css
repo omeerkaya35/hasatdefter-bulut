@@ -413,6 +413,8 @@ canvas { filter: none; }
   header .tab-btn[aria-selected="true"], #navMoreBtn.is-current { color: var(--ds-grove); background: var(--ds-leaf); }
   .toast-dock { right: 14px; left: 14px; bottom: calc(var(--dock-h, calc(72px + env(safe-area-inset-bottom, 0px))) + 12px); }
   #toast { flex: 1; max-width: none; }
+  /* Pencere açıkken bildirim üstte durur; altta kaydet düğmesini örterdi. */
+  body:has(:is(#formDialog, #customerModal, #cloudModal):not(.hidden)) .toast-dock { top: 12px; bottom: auto; }
   #panel-overview > .grid:first-child > .card { padding: 16px; }
   #panel-overview > .grid:first-child > .card:nth-child(2) { order: -1; grid-column: 1 / -1; }
   #panel-overview > .grid:first-child > .card:nth-child(2) .text-2xl { font-size: 2rem; }

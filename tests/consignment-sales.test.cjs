@@ -222,3 +222,61 @@ test('eski haftalık kapanış değişmez; süren haftanın raporu bayi satış�
   assert.equal(h.getState().weeklyClosings[0].revenue, 100);
   assert.match(h.el('weekReceiptPreview').textContent, /Teslim edilen sipariş: 0\nBayi konsinye satışı: ₺800,00 \(ciroya dahil\)\nCiro: ₺800,00/);
 });
+
+const dealerOrder = (extra = {}) => ({ id: 'd1', customer: 'Örnek Bayi', dealerSale: true, dealerName: 'Örnek Bayi', note: 'Bayi net satışı', delivery: 'Teslim Edildi', deliveryDate: '2026-12-10', orderDate: '2026-12-10', stockDeducted: true,
+  product: 'Zeytinyağı', productId: 'prd_oil', saleTotal: 4000, collectedAmount: 1000, payment: 'Kısmen Ödendi', payments: [{ id: 'p1', date: '2026-12-11', amount: 1000 }], paymentTerm: 'Peşin', dueDate: '', pkgCost: 120, pkgCount: 2,
+  lines: [{ product: 'Zeytinyağı', productId: 'prd_oil', qty: 10, qtyUnit: 'L', saleUnitSnapshot: 'L', saleToStockFactorSnapshot: 0.91, pkg: '5L PET Şişe', pkgCount: 2, pkgCostSnapshot: 60 * 2, packageIsPackagingSnapshot: true, unitPrice: 400, listUnitPriceSnapshot: 425 }],
+  stockMovements: [{ stockId: 'a', category: 'Zeytinyağı', productId: 'prd_oil', qty: 9.1, cost: 200 }], ...extra });
+const dealerSeed = (orders, extra = {}) => seed(consignment(), { consignments: [], orders, customers: [{ id: 'c1', name: 'Örnek Bayi', note: 'Bayi' }], ...extra });
+const pkgNo = (_, name) => ({ '5L PET Şişe': '6', '5L Teneke': '7' })[name]; // Zeytinyağının ambalaj listesindeki sıra.
+const editDealer = (h, answers) => { h.setPromptResponses(answers); click(h, 'data-dealer-direct-edit', 'dealerDirectEdit', 'd1'); return h.getState(); };
+
+test('bayi net satışı: yanlış seçilen PET şişe tenekeye çevrilir; ambalaj stoğu ve maliyeti düzelir, ürün, tutar ve tahsilat aynı kalır', () => {
+  const h = createHarness(dealerSeed([dealerOrder()]), NOW);
+  assert.match(h.el('consList').innerHTML, /5L PET Şişe/);
+  assert.match(h.el('consList').innerHTML, /data-dealer-direct-edit="d1"/);
+  const s = editDealer(h, ['Örnek Bayi', '2026-12-10', pkgNo(h, '5L Teneke'), '2', '400', '1', '3', '1000']), o = s.orders[0];
+  assert.equal(h.el('toast').textContent, 'Bayi satışı düzeltildi; stok ve tutar güncellendi.');
+  assert.deepEqual([s.orders.length, o.id, o.lines[0].pkg, o.lines[0].qty, o.lines[0].unitPrice, o.saleTotal, o.pkgCost], [1, 'd1', '5L Teneke', 10, 400, 4000, 200]);
+  assert.deepEqual([s.pkgStock['5L PET Şişe'], s.pkgStock['5L Teneke'], s.stock[0].qty, s.stock[1].qty], [12, 8, 10, 30]);
+  assert.deepEqual([o.dealerSale, o.dealerName, o.delivery, o.deliveryDate, o.payment, o.collectedAmount, o.payments.map(p => p.date)], [true, 'Örnek Bayi', 'Teslim Edildi', '2026-12-10', 'Kısmen Ödendi', 1000, ['2026-12-11']]);
+  assert.equal(JSON.stringify(o).includes('sourceIndex'), false);
+  h.el('undoSaveBtn').handlers.click();
+  assert.deepEqual([h.getState().orders[0].lines[0].pkg, h.getState().pkgStock['5L Teneke']], ['5L PET Şişe', 10], 'geri al düzeltmeyi tümüyle geri alır');
+});
+
+test('bayi net satışı: yetersiz ambalajda hiçbir şey değişmez ve sonraki normal siparişe bayi bilgisi geçmez', () => {
+  const h = createHarness(dealerSeed([dealerOrder()], { pkgStock: { '5L Teneke': 1, '5L PET Şişe': 10 } }), NOW), before = JSON.stringify(h.getState());
+  editDealer(h, ['Yeni Bayi', '2026-12-10', pkgNo(h, '5L Teneke'), '2', '400', '1', '3', '1000']);
+  assert.match(h.el('toast').textContent, /5L Teneke ambalaj stoğu yetersiz \(1 \/ 2\).*Düzeltme uygulanmadı/);
+  assert.equal(JSON.stringify(h.getState()), before);
+  for (const answers of [['', '2026-12-10'], ['Örnek Bayi', 'dün'], ['Örnek Bayi', '2026-12-10', '99'], ['Örnek Bayi', '2026-12-10', '1', '0'], ['Örnek Bayi', '2026-12-10', '1', '2', '0'], ['Örnek Bayi', '2026-12-10', pkgNo(h, '5L PET Şişe'), '2', '400', '2', ''], ['Örnek Bayi', '2026-12-10', pkgNo(h, '5L PET Şişe'), '2', '400', '1', '3', '9000']]) {
+    editDealer(h, answers);
+    assert.equal(JSON.stringify(h.getState()), before, answers.join('|'));
+  }
+  h.el('orderCustomer').value = 'Örnek Bayi';
+  h.el('orderForm').handlers.submit({ preventDefault() {}, target: h.el('orderForm') });
+  const s = h.getState();
+  assert.deepEqual([s.orders.length, s.orders[0].dealerSale, s.orders[1].dealerSale], [2, undefined, true]);
+});
+
+test('bayi net satışı: ad, tarih, miktar, vade ve ödeme düzeltilir; silinince ürün ve ambalaj stoğa döner', () => {
+  const h = createHarness(dealerSeed([dealerOrder()]), NOW);
+  let s = editDealer(h, ['Yeni Bayi', '2026-12-08', pkgNo(h, '5L PET Şişe'), '3', '380', '2', '2027-01-15', '2']), o = s.orders[0];
+  assert.deepEqual([o.customer, o.dealerName, o.orderDate, o.deliveryDate, o.lines[0].qty, o.saleTotal, o.payment, o.collectedAmount, o.paymentTerm, o.dueDate], ['Yeni Bayi', 'Yeni Bayi', '2026-12-08', '2026-12-08', 15, 5700, 'Ödendi', 5700, 'Vadeli', '2027-01-15']);
+  assert.ok(s.customers.some(c => c.name === 'Yeni Bayi' && c.note === 'Bayi'));
+  assert.equal(s.pkgStock['5L PET Şişe'], 9);
+  near(s.stock[0].qty + s.stock[1].qty, 40 + 9.1 - 13.65);
+  click(h, 'data-dealer-direct-delete', 'dealerDirectDelete', 'd1');
+  s = h.getState();
+  assert.deepEqual([s.orders.length, s.pkgStock['5L PET Şişe']], [0, 12]);
+  near(s.stock[0].qty + s.stock[1].qty, 49.1);
+});
+
+test('konsinye: tenekeye çevirmede ambalaj yetmezse kaç adet eksik olduğu yazılır ve kayıt değişmez', () => {
+  const h = createHarness(seed(consignment({ package: '5L PET Şişe' }), { pkgStock: { '5L Teneke': 1, '5L PET Şişe': 0 } }), NOW), before = JSON.stringify(h.getState());
+  h.setPromptResponses(['Örnek Bayi', '2026-10-01', '7', '4', '0', '400', '1', '1', '1']);
+  click(h, 'data-cons-edit', 'consEdit', 'k1');
+  assert.match(h.el('toast').textContent, /5L Teneke stoğu yetersiz: 4 adet gerekiyor, stokta 1 var/);
+  assert.equal(JSON.stringify(h.getState()), before);
+});

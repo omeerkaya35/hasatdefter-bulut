@@ -1637,6 +1637,12 @@
     return (Number(purchase.unitPrice) || 0) + (qty > 0 ? Math.max(0, Number(purchase.shipCost) || 0) / qty : 0);
   }
 
+  // Birlikte alınan ambalajlar: toplam nakliye satırlara alış tutarlarına göre kuruşu kuruşuna dağıtılır.
+  function packageBatchRows(lines, freight) {
+    const shares = allocateByWeight(freight, lines.map(line => (Number(line.qty) || 0) * (Number(line.unitPrice) || 0)));
+    return lines.map((line, i) => { const row = { ...line, shipCost: shares[i] }; return { ...row, total: packagePurchaseTotal(row) }; });
+  }
+
   // Ambalaj alımı düzeltilince ortalama birim maliyet, o alımdan bugüne aynı sırayla yeniden yürütülür.
   // next null ise alım silinir. Alım öncesi durumu kayıtlı olmayan eski alımlarda durum, bugünkü stok ve
   // maliyetten geriye doğru bulunur (movedSince: alımdan sonra stoktan net çıkan adet). Arada elle
@@ -1737,6 +1743,7 @@
     averagePackageCost,
     packagePurchaseTotal,
     packagePurchaseUnitCost,
+    packageBatchRows,
     revisePackagePurchase,
     repricePackageUse,
     DEFAULT_OIL_KG_PER_LITRE,

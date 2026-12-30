@@ -1647,11 +1647,8 @@
   // next null ise alım silinir. Alım öncesi durumu kayıtlı olmayan eski alımlarda durum, bugünkü stok ve
   // maliyetten geriye doğru bulunur (movedSince: alımdan sonra stoktan net çıkan adet). Arada elle
   // yazılmış bir maliyet varsa o korunur ve kept true döner.
-  function revisePackagePurchase({ purchases, id, next, stock, cost, movedSince }) {
-    const rows = (Array.isArray(purchases) ? purchases : []), index = rows.findIndex(row => row.id === id);
-    if (index < 0) throw new Error('Ambalaj alımı bulunamadı.');
-    const number = value => Number(value) || 0, same = (a, b) => Math.abs(a - b) <= 0.0002;
-    const steps = [];
+  function packagePurchaseSteps(rows, stock, cost, movedSince) {
+    const number = value => Number(value) || 0, steps = [];
     let current = number(cost), later = 0;
     for (let i = rows.length - 1; i >= 0; i--) {
       const row = rows[i], qty = number(row.qty), price = packagePurchaseUnitCost(row);
@@ -1660,17 +1657,40 @@
       } else {
         const beforeQty = Math.max(0, number(stock) + number(movedSince && movedSince(row)) - later - qty);
         const beforeCost = beforeQty > 0 ? (current * (beforeQty + qty) - qty * price) / beforeQty : 0;
-        steps[i] = { known: beforeQty > 0 ? beforeCost >= -0.0002 : same(current, price), beforeQty, beforeCost: Math.max(0, beforeCost), after: current };
+        steps[i] = { known: beforeQty > 0 ? beforeCost >= -0.0002 : Math.abs(current - price) <= 0.0002, beforeQty, beforeCost: Math.max(0, beforeCost), after: current };
       }
       current = steps[i].beforeCost; later += qty;
     }
-    const target = rows[index], step = steps[index], qtyChange = (next ? number(next.qty) : 0) - number(target.qty);
+    return steps;
+  }
+
+  // Adedi stokta zaten sayılı olan eski alım (`stockPool`: alım günündeki toplam adet). Stoğa eklenmez; o adetlerin
+  // maliyetini düzeltir. Kayıt önce o günkü maliyetle, hiçbir şeyi değiştirmeden tarih sırasındaki yerine konur;
+  // gerçek fiyat ve nakliye ardından revisePackagePurchase ile işlenir.
+  function pastPackageBeforeQty(pool, qty, cost) { return cost > 0 ? Math.max(0, pool - qty) : 0; }
+  function pastPackagePurchase({ purchases, row, stock, cost, used, movedSince }) {
+    const rows = Array.isArray(purchases) ? purchases : [], day = item => String(item.date || '').slice(0, 10), qty = Number(row.qty) || 0;
+    const at = rows.findIndex(item => day(item) > day(row)), index = at < 0 ? rows.length : at;
+    const before = index < rows.length ? packagePurchaseSteps(rows, stock, cost, movedSince)[index].beforeCost : Number(cost) || 0;
+    const later = rows.slice(index).reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+    const stockPool = Math.max(0, (Number(stock) || 0) + (Number(used) || 0) - later), neutral = { ...row, unitPrice: before, shipCost: 0 };
+    return { nextId: index < rows.length ? rows[index].id : '', record: { ...neutral, total: packagePurchaseTotal(neutral), stockPool, beforeQty: pastPackageBeforeQty(stockPool, qty, before), beforeCost: before } };
+  }
+
+  function revisePackagePurchase({ purchases, id, next, stock, cost, movedSince }) {
+    const rows = (Array.isArray(purchases) ? purchases : []), index = rows.findIndex(row => row.id === id);
+    if (index < 0) throw new Error('Ambalaj alımı bulunamadı.');
+    const number = value => Number(value) || 0, same = (a, b) => Math.abs(a - b) <= 0.0002;
+    const steps = packagePurchaseSteps(rows, stock, cost, movedSince);
+    const target = rows[index], step = steps[index], past = Number.isFinite(target.stockPool);
+    const qtyChange = past ? 0 : (next ? number(next.qty) : 0) - number(target.qty);
+    const beforeQty = past && next ? pastPackageBeforeQty(target.stockPool, number(next.qty), step.beforeCost) : step.beforeQty;
     const result = { stock: number(stock) + qtyChange, cost: number(cost), kept: true, changes: [], snapshots: [] };
     if (!step.known) return result;
     let oldCost = step.after;
-    let newCost = next ? averagePackageCost(step.beforeQty, step.beforeCost, number(next.qty), packagePurchaseUnitCost(next)) : step.beforeCost;
+    let newCost = next ? averagePackageCost(beforeQty, step.beforeCost, number(next.qty), packagePurchaseUnitCost(next)) : step.beforeCost;
     if (!(newCost > 0)) return result; // Tek alım silinince dayanak kalmaz; eldeki maliyet durur.
-    if (next) result.snapshots.push({ id, beforeQty: step.beforeQty, beforeCost: step.beforeCost });
+    if (next) result.snapshots.push({ id, beforeQty, beforeCost: step.beforeCost });
     result.changes.push({ date: String(target.date || '').slice(0, 10), from: oldCost, to: newCost });
     for (let i = index + 1; i < rows.length; i++) {
       if (!steps[i].known || !same(steps[i].beforeCost, oldCost)) return result;
@@ -1744,6 +1764,7 @@
     packagePurchaseTotal,
     packagePurchaseUnitCost,
     packageBatchRows,
+    pastPackagePurchase,
     revisePackagePurchase,
     repricePackageUse,
     DEFAULT_OIL_KG_PER_LITRE,

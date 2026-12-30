@@ -885,8 +885,9 @@ button.an-bar-row:hover .an-bar-name { color: var(--ds-grove); text-decoration: 
 #productFormFold { scroll-margin-top: 104px; }
 .fold-body > form { padding: 6px 0 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
 .fold-body > form::before { content: none !important; }
-.pkg-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 8px; }
-.pkg-fields > .row-cta { min-height: 40px; }
+.pkg-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.pkg-row p { flex: 1 1 100%; }
+.pkg-row strong { color: var(--ds-ink); }
 .catalog-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .row-cta.is-quiet { border-color: transparent; background: transparent; color: #a13a2a; }
 .row-cta.is-quiet:hover { background: #fbeee8; }

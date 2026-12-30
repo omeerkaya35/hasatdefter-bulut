@@ -161,15 +161,14 @@ test('1L cam şişe: kapasite, 0 maliyet/stok ve özel ambalaj listesine bir kez
   const plain = createHarness({ schemaVersion: 12, orders: [], stock: [], customers: [{ id: 'c', name: 'A' }] });
   assert.match(plain.el('orderLinesContainer').innerHTML, /1L Cam Şişe/);
   const grid = plain.el('pkgCostGrid').innerHTML;
-  assert.match(grid, /data-pkg-cost="1L Cam Şişe" value="0"/);
-  assert.match(grid, /data-pkg-stock="1L Cam Şişe" value="0"/);
+  assert.match(grid, /data-pkg-card="1L Cam Şişe"[\s\S]*?>0 adet<[\s\S]*?Maliyet girilmemiş/);
   const own = [{ ...Catalog.LEGACY_PRODUCTS[0], packages: [{ id: 'p5', name: '5L Teneke', capacity: 5, unit: 'L', cost: 145 }] }];
   const h = createHarness(seed({ productCatalog: own }));
   assert.match(h.el('orderLinesContainer').innerHTML, /1L Cam Şişe/);
   const removed = createHarness(seed({ productCatalog: own, glassLitrePackageAdded: true }));
   assert.doesNotMatch(removed.el('orderLinesContainer').innerHTML, /1L Cam Şişe/);
   // Kullanıcının girdiği stok ve maliyet varsayılanla ezilmez.
-  assert.match(createHarness(seed()).el('pkgCostGrid').innerHTML, /data-pkg-stock="1L Cam Şişe" value="20"/);
+  assert.match(createHarness(seed()).el('pkgCostGrid').innerHTML, /data-pkg-card="1L Cam Şişe"[\s\S]*?>20 adet</);
 });
 
 test('iade bidonu uyarısı listede görünür, çözümlenemeyen eski kayıt listeyi bozmaz', () => {
@@ -196,9 +195,8 @@ test('1L cam şişe maliyeti sonradan girilince yalnız eksik satırlar tamamlan
     lines: [{ product: 'Zeytinyağı', productId: 'prd_oil', qty: 2, qtyUnit: 'L', pkg, pkgCount: 2, unitPrice: 400, pkgCostSnapshot: snapshot, saleToStockFactorSnapshot: 0.91 }],
     stockMovements: [{ stockId: 'b1', productId: 'prd_oil', product: 'Zeytinyağı', qty: 1.82, cost: 200 }] });
   const h = createHarness(seed({ orders: [done('a', '1L Cam Şişe', 0), done('b', '1L Cam Şişe', 60), done('c', '1L PET Şişe', 0)] }));
-  const target = { value: '45', dataset: { pkgCost: '1L Cam Şişe' } };
-  h.el('pkgCostGrid').handlers.input({ target });
-  h.el('pkgCostGrid').handlers.change({ target });
+  h.setPromptResponses(['45', '20', '1']);
+  h.el('pkgCostGrid').handlers.click({ target: { closest: () => ({ dataset: { editPackage: '1L Cam Şişe' } }) } });
   const s = h.getState();
   assert.deepEqual(s.orders.map(o => o.pkgCost), [90, 60, 0]);
   assert.equal(Logic.calculateSalesFinancials(s.orders.slice(0, 2)).costDataComplete, true);

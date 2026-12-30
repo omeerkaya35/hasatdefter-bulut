@@ -82,11 +82,14 @@ const staticIdReferences = [...html.matchAll(/getElementById\('([^']+)'\)/g)].ma
 const missingIdReferences = [...new Set(staticIdReferences.filter((id) => !idSet.has(id)))];
 assert.deepEqual(missingIdReferences, [], `getElementById references missing HTML ids: ${missingIdReferences.join(', ')}`);
 
-// Editing packaging costs must not recreate the inputs on every keystroke.
-const pkgInputHandler = html.match(/getElementById\('pkgCostGrid'\)\.addEventListener\('input', e => \{([\s\S]*?)\n    \}\);/);
-assert.ok(pkgInputHandler, 'Packaging cost input listener must exist');
-assert.doesNotMatch(pkgInputHandler[1], /renderPackagingCosts\(\)/, 'Packaging inputs must not be rebuilt while the user types');
-assert.match(html, /getElementById\('pkgCostGrid'\)\.addEventListener\('change'/, 'Packaging grid should refresh after editing finishes');
+// Packaging stock changes only through "Alım gir" and "Düzenle": cards hold no free inputs.
+const pkgCards = html.match(/function renderPackagingCosts\(\) \{([\s\S]*?)\n    \}\n/);
+assert.ok(pkgCards, 'Packaging card renderer must exist');
+assert.doesNotMatch(pkgCards[1], /<input/, 'Packaging cards must not contain free stock or cost inputs');
+// Typing a purchase must not rebuild the form or the page on every keystroke.
+const pkgBuyPreview = html.match(/function renderPackageBuyPreview\(\) \{([\s\S]*?)\n    \}\n/);
+assert.ok(pkgBuyPreview, 'Packaging purchase preview must exist');
+assert.doesNotMatch(pkgBuyPreview[1], /innerHTML|renderAll\(|renderPackagingCosts\(/, 'Packaging purchase form must not be rebuilt while the user types');
 
 // Verify every local PWA asset is present, including all precached files and icons.
 for (const icon of manifest.icons || []) {

@@ -1628,6 +1628,15 @@
     return total > 0 ? Number(((stockQty * stockCost + qty * unitPrice) / total).toFixed(4)) : stockCost;
   }
 
+  // Ambalaj alımının nakliyesi (`shipCost`, alımın toplamı) adetlere eşit paylaştırılır ve birim maliyete girer.
+  function packagePurchaseTotal(purchase) {
+    return roundMoney((Number(purchase.qty) || 0) * (Number(purchase.unitPrice) || 0) + Math.max(0, Number(purchase.shipCost) || 0));
+  }
+  function packagePurchaseUnitCost(purchase) {
+    const qty = Number(purchase.qty) || 0;
+    return (Number(purchase.unitPrice) || 0) + (qty > 0 ? Math.max(0, Number(purchase.shipCost) || 0) / qty : 0);
+  }
+
   // Ambalaj alımı düzeltilince ortalama birim maliyet, o alımdan bugüne aynı sırayla yeniden yürütülür.
   // next null ise alım silinir. Alım öncesi durumu kayıtlı olmayan eski alımlarda durum, bugünkü stok ve
   // maliyetten geriye doğru bulunur (movedSince: alımdan sonra stoktan net çıkan adet). Arada elle
@@ -1639,7 +1648,7 @@
     const steps = [];
     let current = number(cost), later = 0;
     for (let i = rows.length - 1; i >= 0; i--) {
-      const row = rows[i], qty = number(row.qty), price = number(row.unitPrice);
+      const row = rows[i], qty = number(row.qty), price = packagePurchaseUnitCost(row);
       if (Number.isFinite(row.beforeQty) && Number.isFinite(row.beforeCost)) {
         steps[i] = { known: true, beforeQty: row.beforeQty, beforeCost: row.beforeCost, after: averagePackageCost(row.beforeQty, row.beforeCost, qty, price) };
       } else {
@@ -1653,7 +1662,7 @@
     const result = { stock: number(stock) + qtyChange, cost: number(cost), kept: true, changes: [], snapshots: [] };
     if (!step.known) return result;
     let oldCost = step.after;
-    let newCost = next ? averagePackageCost(step.beforeQty, step.beforeCost, number(next.qty), number(next.unitPrice)) : step.beforeCost;
+    let newCost = next ? averagePackageCost(step.beforeQty, step.beforeCost, number(next.qty), packagePurchaseUnitCost(next)) : step.beforeCost;
     if (!(newCost > 0)) return result; // Tek alım silinince dayanak kalmaz; eldeki maliyet durur.
     if (next) result.snapshots.push({ id, beforeQty: step.beforeQty, beforeCost: step.beforeCost });
     result.changes.push({ date: String(target.date || '').slice(0, 10), from: oldCost, to: newCost });
@@ -1661,7 +1670,7 @@
       if (!steps[i].known || !same(steps[i].beforeCost, oldCost)) return result;
       const row = rows[i], beforeQty = Math.max(0, steps[i].beforeQty + qtyChange), beforeCost = newCost;
       oldCost = steps[i].after;
-      newCost = averagePackageCost(beforeQty, beforeCost, number(row.qty), number(row.unitPrice));
+      newCost = averagePackageCost(beforeQty, beforeCost, number(row.qty), packagePurchaseUnitCost(row));
       result.snapshots.push({ id: row.id, beforeQty, beforeCost });
       result.changes.push({ date: String(row.date || '').slice(0, 10), from: oldCost, to: newCost });
     }
@@ -1726,6 +1735,8 @@
 
   return Object.freeze({
     averagePackageCost,
+    packagePurchaseTotal,
+    packagePurchaseUnitCost,
     revisePackagePurchase,
     repricePackageUse,
     DEFAULT_OIL_KG_PER_LITRE,

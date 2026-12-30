@@ -610,6 +610,7 @@
         <div><h3>Tahsil edilecek <span id="todayReceivable">₺0,00</span></h3><ul id="todayReceivables"></ul></div>
         <div><h3>Stok uyarıları <span id="todayStockCount">0</span></h3><ul id="todayStock"></ul></div>
       </div>
+      <div id="todayCalls" class="today-calls hidden"><h3>Aramanın zamanı geldi <span id="todayCallCount">0</span></h3><ul id="todayCallList"></ul></div>
       <div id="todayBackup" class="today-backup hidden"><span id="todayBackupText"></span><button id="todayBackupBtn" type="button" class="row-cta">Yedek indir</button></div>
     </section>
 
@@ -970,6 +971,7 @@
             <div class="flex justify-end text-sm font-semibold text-olive-800">
               <span>Ürünler Toplamı: <span id="orderLinesTotal">₺0</span></span>
             </div>
+            <p id="orderProfit" class="order-profit" role="status"></p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1148,6 +1150,13 @@
           </div>
         </form></div></details>
         <div id="pkgCostGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        <details id="pkgCountFold" class="fold"><summary>Ambalaj sayımı <span>Eldeki adetleri tek listede yazın</span></summary><div class="fold-body">
+          <form id="packageCountForm" class="space-y-3" novalidate>
+            <p class="text-xs text-[#60675e]">Yalnız saydığınız ambalajı yazın; boş bıraktığınız değişmez. Yeni aldığınız ama henüz girmediğiniz ambalaj varsa önce “Alım gir” ile yazın.</p>
+            <div id="packageCountRows"></div>
+            <p id="packageCountSummary" class="text-sm font-semibold" role="status"></p>
+            <button type="submit" class="px-5 py-2.5 text-sm font-semibold rounded-xl bg-olive-800 text-white">Sayımı kaydet</button>
+          </form></div></details>
         <details id="pkgAddFold" class="fold"><summary>Yeni ambalaj türü ekle</summary><div class="fold-body">
         <form id="pkgAddForm" class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
           <label class="col-span-2 sm:col-span-1 text-xs text-[#60675e]">Ambalaj adı<input id="pkgNewName" type="text" required placeholder="Örn: 750 ml Cam Şişe" class="mt-1 w-full px-3 py-2 text-sm rounded-lg border border-[#dcd9cf] bg-white" /></label>
@@ -3033,7 +3042,7 @@
     window.addEventListener('storage', event => { if (event.key === STORAGE_KEY || event.key === null) adoptStoredState(); });
 
     const DIFF_COLLECTIONS=[{key:'productCatalog',label:'Ürün tanımı',name:x=>x.name||x.id||'Ürün'},{key:'orders',label:'Sipariş',name:x=>x.customer||x.product||x.id||'Sipariş'},{key:'procurements',label:'Tedarik',name:x=>(x.batchCode?x.batchCode+' · ':'')+(x.product||'Alım')+' · '+(x.supplier||'Tedarikçi')},{key:'stock',label:'Stok partisi',name:x=>x.batchCode||x.name||x.id||'Stok'},{key:'stockAuditIssues',label:'Stok denetim bulgusu',name:x=>x.title||x.message||x.id||'Stok bulgusu'},{key:'legacyPackagingBalances',label:'Eski ambalaj bakiyesi',name:x=>x.name||x.package||x.id||'Ambalaj bakiyesi'},{key:'customers',label:'Müşteri',name:x=>x.name||x.id||'Müşteri'},{key:'customerGroups',label:'Müşteri grubu',name:x=>x.name||x.id||'Grup'},{key:'consignments',label:'Bayi / konsinye',name:x=>(x.partner||x.location||'Bayi')+' · '+(x.product||'Ürün')},{key:'customerReturns',label:'Ürün iadesi',name:x=>(x.customer||'Müşteri')+' · '+x.summary+' · satıştan düşen '+fmtTRY(x.amount)+(x.refund>0?' · müşteriye geri ödenen '+fmtTRY(x.refund):'')},{key:'wasteLogs',label:'Satış dışı çıkış',name:x=>(x.type||'Çıkış')+' · '+(x.product||x.personName||'Ürün')},{key:'operatingExpenses',label:'İşletme gideri',name:x=>x.name||x.id||'Gider'},{key:'packagingPurchases',label:'Ambalaj alımı',name:x=>x.name||x.id||'Ambalaj'},{key:'packageStockAdjustments',label:'Ambalaj stok hareketi',name:x=>x.name||x.package||x.id||'Ambalaj'},{key:'weeklyClosings',label:'Haftalık kapanış',name:x=>x.week||x.id||'Haftalık kapanış'},{key:'reminders',label:'Hatırlatma',name:x=>x.product||x.groupName||x.id||'Hatırlatma'},{key:'tasks',label:'Görev',name:x=>x.text||x.id||'Görev'},{key:'returnableContainerAssets',label:'İade edilebilir kap',name:x=>x.name||x.id||'Kap'}];
-    const DIFF_FIELD_LABELS={stockPool:'Alım günündeki ambalaj adedi',beforeQty:'Alım öncesi stok',beforeCost:'Alım öncesi birim maliyet',harvestYear:'Hasat yılı',acidity:'Asit (%)',fillingDate:'Dolum tarihi',bestBefore:'Son tüketim tarihi',phone:'Telefon',address:'Adres',shipmentId:'Parti kimliği',shipmentName:'Parti alımı',shipmentWeightKg:'Ağırlık (kg)',shipmentFreightManual:'Nakliye payı elle girildi',shipmentOrigins:'Birleştirme geçmişi',customer:'Müşteri',supplier:'Tedarikçi',supplierAdvanceRecipient:'Fazla ödemenin alıcısı',supplierAdvanceConfirmed:'Fazla ödeme teyidi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri (hamaliye dahil)',handlingCost:'Nakliye hamaliyesi',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Bilinçli fazla ödeme / avans',supplierAdvanceNote:'Fazla ödeme açıklaması',supplierExtraAmount:'Ek ödeme',supplierExtraStatus:'Ek ödeme kararı',supplierExtraNote:'Ek ödeme açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',promisedDate:'Söz verilen teslim tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',payments:'Tahsilat geçmişi',orderGroupId:'Parçalı teslimat bağlantısı',awaitingDelivery:'Teslim bekliyor',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',stockQtyAdded:'Parti başlangıç miktarı',stockBatchId:'Stok parti bağlantısı',name:'Ad',amount:'Tutar',partner:'Bayi',sentQty:'Verilen miktar',soldQty:'Satılan miktar',returnedQty:'İade miktarı',paymentTerm:'Vade türü',paidAt:'Ödeme tarihi',discountPct:'İndirim oranı',pkg:'Ambalaj',pkgCount:'Ambalaj adedi',members:'Grup üyeleri',status:'Durum',region:'Bölge',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu',lines:'Sipariş kalemleri',stockMovements:'Stok hareketleri',returnedStockMovements:'İade edilen stok hareketleri',movements:'Hareket geçmişi',pkgStock:'Ambalaj stoğu',pkgCosts:'Ambalaj birim maliyeti',listPrices:'Liste fiyatı',calc:'Maliyet hesabı',raw:'Ham ürün',pack:'Ambalaj',label:'Etiket',shipping:'Kargo',price:'Fiyat',ZeytinyağıBulk:'Zeytinyağı (toplu)',shippingCost:'Kargo gideri',deliveryDate:'Teslim tarihi',stockDeducted:'Stoktan düşüldü',saleUnitSnapshot:'Satış birimi',saleToStockFactorSnapshot:'Satış → stok katsayısı',stockUnitSnapshot:'Stok birimi',productId:'Ürün kimliği',customerId:'Müşteri kimliği',procurementId:'Tedarik kimliği',mergeWindowStart:'Birleştirme başlangıcı',mergeWindowEnd:'Birleştirme bitişi',createdAt:'Kayıt zamanı',updatedAt:'Güncelleme zamanı',archivedAt:'Arşivlenme zamanı',active:'Etkin',packages:'Ambalaj tanımları',purchaseUnit:'Alış birimi',saleUnit:'Satış birimi',stockUnit:'Stok birimi',purchaseToStockFactor:'Alış → stok katsayısı',saleToStockFactor:'Satış → stok katsayısı',quantityStep:'Miktar adımı',bulkPrice:'Toplu satış fiyatı',bulkPriceThreshold:'Toplu fiyat eşiği',batchPrefix:'Parti öneki',family:'Ürün ailesi',aliases:'Eski adlar',unit:'Birim',category:'Kategori',supplierAdvanceApplications:'Avans mahsupları',supplierAdvanceAppliedAmount:'Mahsup edilen avans',done:'Tamamlandı',text:'Görev',groupName:'Grup',periodDays:'Tekrar (gün)',nextDate:'Sonraki tarih',type:'Tür',personName:'Kişi',package:'Ambalaj',packageCount:'Ambalaj adedi',stockQty:'Stok karşılığı',total:'Toplam',costImpact:'Maliyet etkisi',productCostImpact:'Ürün maliyeti etkisi',packageCostImpact:'Ambalaj maliyeti etkisi',returnedPackageCount:'İade ambalaj adedi',packageStockDeducted:'Ambalaj stoktan düşüldü',legacyPartialCollectedAmount:'Eski kısmi tahsilat',oilKgPerLiter:'Zeytinyağı katsayısı (kg/L)',currentCustomer:'Müşterideki kişi',returnedAt:'İade tarihi',issuedAt:'Teslim tarihi',activeWeek:'Etkin hafta',dealerName:'Bayi adı',dealerSale:'Bayi satışı'};
+    const DIFF_FIELD_LABELS={lastContactAt:'Son görüşme',stockPool:'Alım günündeki ambalaj adedi',beforeQty:'Alım öncesi stok',beforeCost:'Alım öncesi birim maliyet',harvestYear:'Hasat yılı',acidity:'Asit (%)',fillingDate:'Dolum tarihi',bestBefore:'Son tüketim tarihi',phone:'Telefon',address:'Adres',shipmentId:'Parti kimliği',shipmentName:'Parti alımı',shipmentWeightKg:'Ağırlık (kg)',shipmentFreightManual:'Nakliye payı elle girildi',shipmentOrigins:'Birleştirme geçmişi',customer:'Müşteri',supplier:'Tedarikçi',supplierAdvanceRecipient:'Fazla ödemenin alıcısı',supplierAdvanceConfirmed:'Fazla ödeme teyidi',product:'Ürün',qty:'Miktar',qtyUnit:'Birim',saleTotal:'Sipariş toplamı',goodsCost:'Ham ürün bedeli',shipCost:'Nakliye gideri (hamaliye dahil)',handlingCost:'Nakliye hamaliyesi',pkgCost:'Ambalaj gideri',supplierPaidAmount:'Üreticiye ödenen',supplierAdvanceAmount:'Bilinçli fazla ödeme / avans',supplierAdvanceNote:'Fazla ödeme açıklaması',supplierExtraAmount:'Ek ödeme',supplierExtraStatus:'Ek ödeme kararı',supplierExtraNote:'Ek ödeme açıklaması',paidAmount:'Toplam ödeme',payment:'Ödeme durumu',delivery:'Teslim durumu',date:'Tarih',orderDate:'Sipariş tarihi',procurementDate:'Tedarik tarihi',promisedDate:'Söz verilen teslim tarihi',dueDate:'Vade tarihi',unitPrice:'Birim fiyat',cost:'Birim maliyet',collectedAmount:'Tahsilat',payments:'Tahsilat geçmişi',orderGroupId:'Parçalı teslimat bağlantısı',awaitingDelivery:'Teslim bekliyor',note:'Not',batchName:'Parti adı',batchCode:'Parti kodu',stockQtyAdded:'Parti başlangıç miktarı',stockBatchId:'Stok parti bağlantısı',name:'Ad',amount:'Tutar',partner:'Bayi',sentQty:'Verilen miktar',soldQty:'Satılan miktar',returnedQty:'İade miktarı',paymentTerm:'Vade türü',paidAt:'Ödeme tarihi',discountPct:'İndirim oranı',pkg:'Ambalaj',pkgCount:'Ambalaj adedi',members:'Grup üyeleri',status:'Durum',region:'Bölge',minStockThreshold:'Asgari ürün stoğu',pkgAlertThreshold:'Asgari ambalaj stoğu',lines:'Sipariş kalemleri',stockMovements:'Stok hareketleri',returnedStockMovements:'İade edilen stok hareketleri',movements:'Hareket geçmişi',pkgStock:'Ambalaj stoğu',pkgCosts:'Ambalaj birim maliyeti',listPrices:'Liste fiyatı',calc:'Maliyet hesabı',raw:'Ham ürün',pack:'Ambalaj',label:'Etiket',shipping:'Kargo',price:'Fiyat',ZeytinyağıBulk:'Zeytinyağı (toplu)',shippingCost:'Kargo gideri',deliveryDate:'Teslim tarihi',stockDeducted:'Stoktan düşüldü',saleUnitSnapshot:'Satış birimi',saleToStockFactorSnapshot:'Satış → stok katsayısı',stockUnitSnapshot:'Stok birimi',productId:'Ürün kimliği',customerId:'Müşteri kimliği',procurementId:'Tedarik kimliği',mergeWindowStart:'Birleştirme başlangıcı',mergeWindowEnd:'Birleştirme bitişi',createdAt:'Kayıt zamanı',updatedAt:'Güncelleme zamanı',archivedAt:'Arşivlenme zamanı',active:'Etkin',packages:'Ambalaj tanımları',purchaseUnit:'Alış birimi',saleUnit:'Satış birimi',stockUnit:'Stok birimi',purchaseToStockFactor:'Alış → stok katsayısı',saleToStockFactor:'Satış → stok katsayısı',quantityStep:'Miktar adımı',bulkPrice:'Toplu satış fiyatı',bulkPriceThreshold:'Toplu fiyat eşiği',batchPrefix:'Parti öneki',family:'Ürün ailesi',aliases:'Eski adlar',unit:'Birim',category:'Kategori',supplierAdvanceApplications:'Avans mahsupları',supplierAdvanceAppliedAmount:'Mahsup edilen avans',done:'Tamamlandı',text:'Görev',groupName:'Grup',periodDays:'Tekrar (gün)',nextDate:'Sonraki tarih',type:'Tür',personName:'Kişi',package:'Ambalaj',packageCount:'Ambalaj adedi',stockQty:'Stok karşılığı',total:'Toplam',costImpact:'Maliyet etkisi',productCostImpact:'Ürün maliyeti etkisi',packageCostImpact:'Ambalaj maliyeti etkisi',returnedPackageCount:'İade ambalaj adedi',packageStockDeducted:'Ambalaj stoktan düşüldü',legacyPartialCollectedAmount:'Eski kısmi tahsilat',oilKgPerLiter:'Zeytinyağı katsayısı (kg/L)',currentCustomer:'Müşterideki kişi',returnedAt:'İade tarihi',issuedAt:'Teslim tarihi',activeWeek:'Etkin hafta',dealerName:'Bayi adı',dealerSale:'Bayi satışı'};
     const DIFF_MONEY_FIELDS=/cost|price|amount|total|advance|paid|debt|revenue|profit|balance/i;
     function diffNestedText(key,value){const rows=Array.isArray(value)?value:[];if(!rows.length)return 'boş';if(key==='lines')return rows.map((x,i)=>'Kalem '+(i+1)+': '+String(x.product||'Ürün')+' · '+diffValueText('qty',x.qty)+' '+String(x.qtyUnit||(x.product==='Zeytinyağı'?'L':'kg'))+' · '+diffValueText('unitPrice',x.unitPrice)+' / birim · '+String(x.pkg||'Ambalajsız')+(Number(x.pkgCostSnapshot)>0?' ('+diffValueText('unitPrice',x.pkgCostSnapshot)+')':'')+' · indirim %'+diffValueText('discountPct',x.discountPct)).join(' | ');if(key==='stockMovements'||key==='returnedStockMovements')return rows.map((x,i)=>'Parti '+(i+1)+': '+String(x.batchCode||x.name||x.stockId||x.category||'Stok')+' · '+diffValueText('qty',x.qty)+' · '+diffValueText('cost',x.cost)+' / birim'+(x.procurementDate?' · tedarik '+fmtDate(x.procurementDate):'')).join(' | ');if(key==='payments')return rows.map(x=>(x.date?fmtDate(x.date):'Tarihsiz')+' '+fmtTRY(x.amount)+(x.note?' ('+x.note+')':'')).join(' | ');if(key==='members')return rows.map(String).join(', ');return rows.slice(0,8).map((x,i)=>typeof x==='object'?(String(x.name||x.title||x.message||x.type||x.id||('Kayıt '+(i+1)))+' · '+Object.entries(x).filter(([k])=>k!=='id').slice(0,4).map(([k,v])=>(DIFF_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ')):String(x)).join(' | ')+(rows.length>8?' · +'+(rows.length-8)+' kayıt':'');}
     function diffValueText(key,value){if(value===null||value===undefined||value==='')return '—';if(typeof value==='boolean')return value?'Evet':'Hayır';if(Array.isArray(value))return diffNestedText(key,value);if(value&&typeof value==='object')return Object.entries(value).map(([k,v])=>(DIFF_FIELD_LABELS[k]||k)+': '+(v&&typeof v==='object'?'detay değişti':String(v))).join(', ');if(typeof value==='number'&&DIFF_MONEY_FIELDS.test(key))return fmtTRY(value);if(typeof value==='number')return value.toLocaleString('tr-TR',{maximumFractionDigits:3});const text=fmtDate(value);return text.length>120?text.slice(0,117)+'…':text;}
@@ -3663,11 +3672,41 @@
       document.getElementById('todayStockCount').textContent = String(low.length);
       fill('todayStock', low.map(item => ({ id: '', action: 'stock', label: 'Stok', ...item })), 'Stoklar yeterli.');
 
+      renderCallList();
+
       let last = '';
       try { last = localStorage.getItem(BACKUP_DATE_KEY) || ''; } catch (_) {}
       const days = last ? Math.round((Date.parse(HasatLogic.toLocalDateKey(new Date())) - Date.parse(last)) / 86400000) : NaN;
       document.getElementById('todayBackup').classList.toggle('hidden', !(state.orders || []).length || days < 30);
       document.getElementById('todayBackupText').textContent = Number.isFinite(days) ? 'Bu cihazdaki son yedek ' + days + ' gün önce alındı.' : 'Bu cihazda henüz yedek alınmamış görünüyor.';
+    }
+
+    let callListOpen = false;
+    function renderCallList() {
+      const rows = HasatLogic.customersToCall(state, HasatLogic.toLocalDateKey(new Date())), shown = callListOpen ? rows : rows.slice(0, 4);
+      document.getElementById('todayCalls').classList.toggle('hidden', !rows.length);
+      document.getElementById('todayCallCount').textContent = String(rows.length);
+      document.getElementById('todayCallList').innerHTML = shown.map(row => {
+        const contact = customerRecordOf(row.name), dial = HasatLogic.normalizePhone(contact?.phone), id = ' data-today-id="' + escapeHtml(row.key) + '"';
+        return '<li><div><strong>' + escapeHtml(row.name) + '</strong><small>Yaklaşık ' + row.usual + ' günde bir alır · ' + row.idle + ' gündür almadı</small><small>Son: ' + escapeHtml(fmtDate(row.lastDay) + ' · ' + orderProductsText(row.lastOrder)) + '</small></div><div class="call-actions">' +
+          (dial ? '<a class="row-cta is-primary" href="tel:+' + escapeHtml(dial) + '">Ara</a><button type="button" class="row-cta" data-today="message"' + id + '>Mesaj yaz</button>' : '<button type="button" class="row-cta" data-today="customer"' + id + '>Müşteriyi aç</button>') +
+          (contact ? '<button type="button" class="row-cta" data-today="called"' + id + '>Görüştüm</button>' : '') + '</div></li>';
+      }).join('') + (rows.length > 4 ? '<li><button type="button" class="an-link" data-today="calls">' + (callListOpen ? 'Listeyi kısalt' : 'Hepsini göster (' + rows.length + ')') + '</button></li>' : '');
+    }
+    const callRow = key => HasatLogic.customersToCall(state, HasatLogic.toLocalDateKey(new Date())).find(row => row.key === key);
+    function messageCustomer(key) {
+      const row = callRow(key);
+      if (row) openWhatsApp(row.name, 'Merhaba ' + row.name + ',\n' + fmtDate(row.lastDay) + ' tarihinde ' + orderProductsText(row.lastOrder) + ' almıştınız. Yeniden sipariş vermek isterseniz bu mesaja yanıt verebilirsiniz.');
+    }
+    // Görüşme günü müşteri kaydında durur; müşteri sipariş vermezse bir süre sonra yeniden listeye girer.
+    function markCustomerCalled(key) {
+      const row = callRow(key), contact = row && customerRecordOf(row.name);
+      if (!contact) return;
+      const previousState = structuredClone(state);
+      contact.lastContactAt = HasatLogic.toLocalDateKey(new Date());
+      if (!saveState()) { state = previousState; renderAll(); return; }
+      renderAll();
+      showToast(row.name + ' listeden çıktı. Sipariş vermezse ' + row.quiet + ' gün sonra yeniden görünür.');
     }
 
     function downloadText(text, name) {
@@ -3681,7 +3720,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.15.0',
+        appVersion: '5.16.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -3734,6 +3773,9 @@
       if (data?.today === 'deliver') openDeliveryDialog(data.todayId);
       else if (data?.today === 'list') { deliveryListDay = ''; renderDeliveryList(); switchTab('orders'); const list = document.getElementById('deliveryList'); list.open = true; list.scrollIntoView({ block: 'start' }); }
       else if (data?.today === 'stock' || data?.today === 'packaging') { switchTab(data.today); window.scrollTo?.(0, 0); }
+      else if (data?.today === 'message') messageCustomer(data.todayId);
+      else if (data?.today === 'called') markCustomerCalled(data.todayId);
+      else if (data?.today === 'calls') { callListOpen = !callListOpen; renderCallList(); }
       else if (data?.today === 'customer') { customerView.selected = data.todayId; switchTab('customers'); window.scrollTo?.(0, 0); }
     });
     document.getElementById('newOrderBtn').addEventListener('click', () => {
@@ -4720,6 +4762,7 @@
       for (const product of state.productCatalog || []) (product.packages || []).forEach(item => swap(item, 'name'));
       draftOrderLines.forEach(line => swap(line, 'pkg'));
       packageDraft.lines.forEach(line => swap(line, 'name'));
+      if (packageCountDraft.has(from)) { packageCountDraft.set(to, packageCountDraft.get(from)); packageCountDraft.delete(from); }
     }
     // Gider kaydı düzeltme ve silme: toplam gider, net kâr, analiz ve raporlar kayıttan okunduğu için birlikte değişir.
     function editOperatingExpense(id) {
@@ -4999,9 +5042,67 @@
       packageNamesKey = key;
       renderPackageLines();
     }
+    // Ambalaj sayımı: yazılanlar kaydedilene kadar taslakta durur, boş satır sayılmamış demektir.
+    let packageCountDraft = new Map(), packageCountKey = null;
+    const countValue = text => String(text ?? '').trim() === '' ? null : Number(text);
+    function packageCountRows() {
+      return [...packageCountDraft].filter(([name, text]) => Object.prototype.hasOwnProperty.call(state.pkgCosts || {}, name) && countValue(text) !== null)
+        .map(([name, text]) => ({ name, counted: countValue(text), stock: Number(state.pkgStock[name]) || 0, cost: Number(state.pkgCosts[name]) || 0 }));
+    }
+    const countDifference = value => (value > 0 ? '+' : '−') + fmtNum(Math.abs(value));
+    function renderPackageCount() {
+      const names = Object.keys(state.pkgCosts || {}), key = JSON.stringify(names.map(name => [name, Number(state.pkgStock[name]) || 0]));
+      if (key === packageCountKey) return;
+      packageCountKey = key;
+      const used = HasatLogic.usedPackageNames(state);
+      const row = name => '<label class="count-row"><span><strong>' + escapeHtml(name) + '</strong><small>Programda ' + fmtNum(Number(state.pkgStock[name]) || 0) + ' adet</small></span><em data-count-diff="' + escapeHtml(name) + '"></em>' +
+        '<input type="number" inputmode="numeric" min="0" step="1" data-count-name="' + escapeHtml(name) + '" value="' + escapeHtml(packageCountDraft.get(name) ?? '') + '" placeholder="Sayılan" aria-label="' + escapeHtml(name) + ', sayılan adet" class="px-3 py-2 text-sm rounded-lg border bg-white" /></label>';
+      const idle = names.filter(name => !used.has(name));
+      document.getElementById('packageCountRows').innerHTML = names.filter(name => used.has(name)).map(row).join('') + (idle.length ? '<details class="fold mt-3"><summary>Kullanılmayan ambalajlar <span>' + idle.length + ' tür</span></summary><div class="fold-body">' + idle.map(row).join('') + '</div></details>' : '');
+      renderPackageCountSummary();
+    }
+    function renderPackageCountSummary() {
+      const rows = packageCountRows(), different = rows.filter(row => row.counted !== row.stock);
+      document.querySelectorAll('[data-count-diff]').forEach(node => {
+        const item = rows.find(entry => entry.name === node.dataset.countDiff);
+        node.textContent = !item ? '' : item.counted === item.stock ? 'Tutuyor' : countDifference(item.counted - item.stock);
+        node.classList.toggle('is-off', !!item && item.counted !== item.stock);
+      });
+      document.getElementById('packageCountSummary').textContent = !rows.length ? '' : rows.length + ' ambalaj sayıldı' + (different.length ? ', ' + different.length + ' tanesinde fark var (değeri ' + fmtTRY(different.reduce((sum, row) => sum + (row.counted - row.stock) * row.cost, 0)) + ').' : ', hepsi tutuyor.');
+    }
+    document.getElementById('packageCountRows').addEventListener('input', event => {
+      const name = event.target.dataset.countName;
+      if (!name) return;
+      packageCountDraft.set(name, event.target.value);
+      renderPackageCountSummary();
+    });
+    // Telefon klavyesindeki "Git" yarım sayımı kaydetmesin; sıradaki kutuya geçer.
+    document.getElementById('packageCountRows').addEventListener('keydown', event => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      const boxes = [...document.querySelectorAll('[data-count-name]')].filter(box => box.offsetParent);
+      (boxes[boxes.indexOf(event.target) + 1] || event.target).focus();
+    });
+    document.getElementById('packageCountForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const rows = packageCountRows(), different = rows.filter(row => row.counted !== row.stock);
+      if (!rows.length) { showToast('Saydığınız en az bir ambalajın adedini yazın.'); return; }
+      const wrong = rows.find(row => !Number.isInteger(row.counted) || row.counted < 0);
+      if (wrong) { showToast(wrong.name + ': adet sıfır veya daha büyük bir tam sayı olmalı.'); return; }
+      const done = () => { packageCountDraft = new Map(); packageCountKey = null; renderPackageCount(); document.getElementById('pkgCountFold').open = false; };
+      if (!different.length) { done(); showToast(rows.length + ' ambalaj sayıldı, hepsi tutuyor. Stok değişmedi.'); return; }
+      const previousState = structuredClone(state), now = Date.now(), date = new Date(now).toISOString();
+      state.packageStockAdjustments = [...(Array.isArray(state.packageStockAdjustments) ? state.packageStockAdjustments : []), ...different.map((row, i) => ({
+        id: 'pkg_adj_' + now + '_' + i, date, name: row.name, previousQty: row.stock, newQty: row.counted, delta: row.counted - row.stock, source: 'stock_count' }))];
+      for (const row of different) state.pkgStock[row.name] = row.counted;
+      const text = different.slice(0, 3).map(row => row.name + ' ' + countDifference(row.counted - row.stock)).join(', ') + (different.length > 3 ? ' ve ' + (different.length - 3) + ' ambalaj daha' : '');
+      if (commitPackageChange(previousState, 'Sayım kaydedildi: ' + rows.length + ' ambalaj sayıldı, ' + different.length + ' fark düzeltildi (' + text + ').')) done();
+    });
+
     const packageStockLabel = count => `<span data-pkg-left class="text-xs font-medium ${count <= (Number(state.pkgAlertThreshold) || 0) ? 'text-amberwarm-700' : 'text-olive-800'}">${fmtNum(count, 0)} adet</span>`;
     function renderPackagingCosts() {
       renderPackageChoices();
+      renderPackageCount();
       const grid = document.getElementById('pkgCostGrid');
       if (!grid) return;
       const entries = Object.entries(state.pkgCosts || DEFAULT_STATE.pkgCosts);
@@ -5808,10 +5909,37 @@
           '</div></div>' + (orderDeliveryMode() === 'partial'
             ? '<label class="sm:col-span-6 flex flex-wrap items-center gap-2 text-xs font-semibold text-olive-800">Şimdi teslim edilen (' + escapeHtml(saleUnit) + ')' +
               '<input type="number" step="' + step + '" min="0" max="' + escapeHtml(line.qty) + '" inputmode="decimal" data-line-idx="' + idx + '" data-line-field="deliverNow" value="' + escapeHtml(line.deliverNow ?? '') + '" class="w-28 px-2.5 py-2 text-xs rounded-lg border border-[#dcd9cf] bg-white" />' +
-              '<span class="font-normal text-[#60675e]" data-line-rest="' + idx + '">' + draftLineRestText(line, saleUnit) + '</span></label>' : '') + '</div>';
+              '<span class="font-normal text-[#60675e]" data-line-rest="' + idx + '">' + draftLineRestText(line, saleUnit) + '</span></label>' : '') + '<p class="line-loss sm:col-span-6" data-line-loss="' + idx + '"></p></div>';
       }).join('');
       const totEl = document.getElementById('orderLinesTotal');
       if (totEl) totEl.textContent = fmtTRY(sum);
+      renderOrderProfit();
+    }
+    // Formdaki siparişin tahmini kârı; kayıtta kullanılacak miktar çevrimi, FIFO sırası ve ambalaj hesabıyla aynıdır.
+    function draftOrderEstimate() {
+      const editing = editingOrderId ? state.orders.find(order => order.id === editingOrderId) : null;
+      return HasatLogic.estimateOrderProfit({
+        stock: state.stock, shipping: Number(document.getElementById('orderShipping').value) || 0, returned: editing && editing.stockDeducted ? editing.stockMovements : [],
+        lines: draftOrderLines.map(line => {
+          const reference = line.productId || line.product, pack = calcOrderPkgCost(line.product, line.qty, line.pkg), saved = editing && Number.isFinite(line.pkgCostSnapshot);
+          const packageCost = saved ? line.pkgCostSnapshot : pack.totalPkg, spent = pack.packageKey && !pack.returnable && pack.count > 0;
+          return { product: productStockReference(reference), label: productCatalogEntry(reference, { includeArchived: true })?.name || line.product, qty: Number(line.qty) || 0, stockQty: orderLineStockQty(line),
+            revenue: (Number(line.qty) || 0) * (Number(line.unitPrice) || 0), packageLabel: line.pkg, packageCost: spent && !(packageCost > 0) ? null : packageCost };
+        })
+      });
+    }
+    function renderOrderProfit() {
+      const box = document.getElementById('orderProfit'), ready = draftOrderLines.length > 0 && draftOrderLines.every(line => Number(line.qty) > 0 && Number.isFinite(Number(line.unitPrice)) && line.unitPrice !== '');
+      const estimate = ready ? draftOrderEstimate() : null, loss = !!estimate && estimate.known && estimate.profit < -0.005;
+      box.classList.toggle('is-loss', loss);
+      box.textContent = !estimate ? '' : !estimate.known ? 'Tahmini kâr gösterilemiyor: ' + estimate.missing.join(', ') + ' girilmemiş.'
+        : (loss ? 'Zararına satış: maliyet ' + fmtTRY(estimate.cost) + ', satış ' + fmtTRY(estimate.revenue) + '. Zarar ' + fmtTRY(-estimate.profit) + '.'
+          : 'Tahmini kâr ' + fmtTRY(estimate.profit) + (estimate.revenue > 0 ? ' (%' + fmtNum(estimate.profit / estimate.revenue * 100, 1) + ')' : '') + ' · maliyet ' + fmtTRY(estimate.cost)) +
+          (estimate.short ? ' Stok yetmediği için kalan kısım son alım maliyetiyle hesaplandı.' : '');
+      document.querySelectorAll('[data-line-loss]').forEach((node, i) => {
+        const row = estimate && estimate.lines[i], line = draftOrderLines[i];
+        node.textContent = row && row.known && row.profit < -0.005 ? 'Maliyetin altında. Zarar etmemek için en az ' + fmtTRY(row.floor) + ' / ' + (line.qtyUnit || productSaleUnit(line.product)) + ' olmalı.' : '';
+      });
     }
     const draftLineInput = (idx, field) => document.querySelector(`[data-line-idx="${idx}"][data-line-field="${field}"]`);
     // Satır yeniden çizilirse kullanıcının o anda geçtiği alan silinir ve yazdığı kaybolur; değerler yerinde yazılır.
@@ -5836,8 +5964,10 @@
       });
       const totalEl = document.getElementById('orderLinesTotal');
       if (totalEl) totalEl.textContent = fmtTRY(sum);
+      renderOrderProfit();
     }
 
+    document.getElementById('orderShipping').addEventListener('input', renderOrderProfit);
     document.getElementById('orderDeliveryMode').addEventListener('change', syncOrderDeliveryForm);
     document.getElementById('addOrderLineBtn').addEventListener('click', () => {
       const product = activeProductDefinitions().find(item => item.id === 'prd_oil') || activeProductDefinitions()[0];
@@ -6220,7 +6350,8 @@
           if (mergeAnswer.merge) { mergeIndex = recentIndex; oldOrder = recent; }
         }
       }
-      const previousState = structuredClone(state);
+      const previousState = structuredClone(state), estimate = draftOrderEstimate();
+      const lossNote = estimate.known && estimate.profit < -0.005 ? ' Dikkat: bu satış ' + fmtTRY(-estimate.profit) + ' zararına.' : '';
       const incomingSaleTotal = Number(lineCopies.reduce((sum, line) => sum + (Number(line.qty) || 0) * (Number(line.unitPrice) || 0), 0).toFixed(2));
       const allLinesHavePackageSnapshots = lineCopies.every(line =>
         line.pkgCostSnapshot !== null && line.pkgCostSnapshot !== '' &&
@@ -6347,11 +6478,11 @@
       setOrderFormOpen(false);
       const wasDealerSale = !!(dealerDirectSaleMeta && dealerDirectSaleMeta.dealerSale);
       dealerDirectSaleMeta = null;
-      showToast(remainingOrder ? 'Teslim edilen kısım stoktan düşüldü; kalan kısım bekleyen teslimat olarak kaydedildi.'
+      showToast((remainingOrder ? 'Teslim edilen kısım stoktan düşüldü; kalan kısım bekleyen teslimat olarak kaydedildi.'
         : deliveryMode === 'none' ? 'Sipariş, teslim bekliyor olarak kaydedildi; stok düşülmedi.'
         : !oldOrder ? (wasDealerSale ? 'Bayi net satışı sipariş olarak kaydedildi.' : 'Sipariş kaydedildi; stok güncellendi.')
         : mergeIndex >= 0 ? (wasDealerSale ? 'Bayi net satışı, bayinin önceki siparişine eklendi.' : 'Kalemler, müşterinin önceki siparişine eklendi.')
-        : wasDealerSale ? 'Bayi satışı düzeltildi; stok ve tutar güncellendi.' : 'Sipariş güncellendi.');
+        : wasDealerSale ? 'Bayi satışı düzeltildi; stok ve tutar güncellendi.' : 'Sipariş güncellendi.') + lossNote);
     });
 
     const orderPeriodEl = document.getElementById('orderPeriodFilter');

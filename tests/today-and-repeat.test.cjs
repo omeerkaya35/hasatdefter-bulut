@@ -186,3 +186,95 @@ test('ürün formunda birimler farklıysa stok katsayısı gizli kalmaz', () => 
   h.el('productSaleUnit').handlers.change();
   assert.equal(h.el('productAdvanced').open, true);
 });
+
+const typeLine = (h, lineField, value, lineIdx = '0') => h.el('orderLinesContainer').handlers.input({ target: { value: String(value), dataset: { lineIdx, lineField } } });
+
+test('tahmini kâr FIFO sırasıyla hesaplanır; eksik stok son maliyetle, bilinmeyen maliyet kârsız gösterilir', () => {
+  const stock = [{ id: 'y', category: 'Ceviz', qty: 10, cost: 500, procurementDate: '2026-12-01' }, { id: 'e', category: 'Ceviz', qty: 2, cost: 400, procurementDate: '2026-11-01' }];
+  const line = extra => ({ product: 'Ceviz', label: 'Ceviz', qty: 4, stockQty: 4, revenue: 2000, packageCost: 40, packageLabel: 'Poşet', ...extra });
+  const one = Logic.estimateOrderProfit({ stock, lines: [line()], shipping: 60 });
+  // 2 kg × 400 + 2 kg × 500 + 40 ambalaj + 60 kargo = 1.900
+  assert.deepEqual([one.known, one.cost, one.profit, one.lines[0].cost, one.lines[0].floor, one.short], [true, 1900, 100, 1840, 460, false]);
+  assert.deepEqual(stock.map(item => item.qty), [10, 2], 'gerçek stok değişmez');
+  // İkinci satır birincinin bıraktığı yerden düşer; 12 kg'dan fazlası son alım maliyetiyle sayılır.
+  const two = Logic.estimateOrderProfit({ stock, lines: [line(), line({ qty: 10, stockQty: 10, revenue: 4000 })] });
+  assert.deepEqual([two.lines[1].cost, two.short, two.profit], [5040, true, -880]);
+  // Düzenlenen siparişin kendi malı önce geri konur.
+  const edit = Logic.estimateOrderProfit({ stock: [{ ...stock[1], qty: 0 }, stock[0]], lines: [line()], returned: [{ stockId: 'e', qty: 2 }] });
+  assert.equal(edit.cost, 1840);
+  const unknown = Logic.estimateOrderProfit({ stock: [{ id: 'z', category: 'Ceviz', qty: 10, cost: 0 }], lines: [line({ packageCost: null })] });
+  assert.deepEqual([unknown.known, unknown.profit, unknown.missing], [false, null, ['Ceviz stok maliyeti', 'Poşet birim maliyeti']]);
+});
+
+test('sipariş formu maliyetin altına inince uyarır ama kaydı engellemez; form tahmini kayıttaki kârla aynıdır', () => {
+  const h = createHarness(seed(), NOW), text = () => h.el('orderProfit').textContent;
+  h.el('orderCustomer').value = 'Veli';
+  typeLine(h, 'qty', 5); typeLine(h, 'unitPrice', 400);
+  // 5 L = 4,55 kg × 200 = 910 + 145 teneke = 1.055
+  assert.match(text(), /Tahmini kâr ₺945,00 \(%47,3\) · maliyet ₺1\.055,00/);
+  h.el('orderShipping').value = '45'; h.el('orderShipping').handlers.input({});
+  assert.match(text(), /₺900,00/);
+  typeLine(h, 'unitPrice', 200);
+  assert.match(text(), /Zararına satış: maliyet ₺1\.100,00, satış ₺1\.000,00\. Zarar ₺100,00/);
+  assert.ok(h.el('orderProfit').classList.contains('is-loss'));
+  h.el('orderDate').value = '2026-12-23';
+  h.el('orderForm').handlers.submit({ preventDefault() {} });
+  const saved = h.getState().orders.find(o => o.customer === 'Veli');
+  assert.equal(saved.saleTotal, 1000);
+  assert.match(h.el('toast').textContent, /Sipariş kaydedildi.*Dikkat: bu satış ₺100,00 zararına/);
+  const cost = saved.stockMovements.reduce((sum, m) => sum + m.qty * m.cost, 0) + saved.pkgCost + saved.shippingCost;
+  assert.equal(Math.round(cost * 100) / 100, 1100);
+  assert.ok(!h.el('orderProfit').classList.contains('is-loss'), 'yeni form temiz açılır');
+  // Ambalaj maliyeti 0 ise kâr söylenmez.
+  const zero = createHarness(seed({ pkgCosts: { '5L Teneke': 0 } }), NOW);
+  typeLine(zero, 'qty', 5);
+  assert.match(zero.el('orderProfit').textContent, /gösterilemiyor: 5L Teneke birim maliyeti girilmemiş/);
+});
+
+test('ambalaj sayımı yalnız yazılan satırları düzeltir, iz bırakır, maliyete dokunmaz', () => {
+  const h = createHarness(seed({ pkgStock: { '5L Teneke': 40, '3L Teneke': 12, 'Poşet': 100 }, pkgCosts: { '5L Teneke': 145, '3L Teneke': 90, 'Poşet': 1.5 } }), NOW);
+  const count = (name, value) => h.el('packageCountRows').handlers.input({ target: { value, dataset: { countName: name } } });
+  const submit = () => { h.el('packageCountForm').handlers.submit({ preventDefault() {} }); return h.getState(); };
+  const before = h.getState();
+  assert.match(h.el('packageCountRows').innerHTML, /5L Teneke<\/strong><small>Programda 40 adet/);
+  assert.deepEqual(submit(), before);
+  count('5L Teneke', '37'); count('3L Teneke', '2.5');
+  assert.deepEqual(submit(), before);
+  assert.match(h.el('toast').textContent, /3L Teneke: .*tam sayı/);
+  count('3L Teneke', '12');
+  assert.match(h.el('packageCountSummary').textContent, /2 ambalaj sayıldı, 1 tanesinde fark var \(değeri -₺435,00\)/);
+  const after = submit();
+  assert.deepEqual([after.pkgStock['5L Teneke'], after.pkgStock['3L Teneke'], after.pkgStock['Poşet']], [37, 12, 100]);
+  assert.deepEqual(['5L Teneke', '3L Teneke', 'Poşet'].map(name => after.pkgCosts[name]), [145, 90, 1.5]);
+  assert.deepEqual(after.packageStockAdjustments.map(row => [row.name, row.previousQty, row.newQty, row.delta, row.source]), [['5L Teneke', 40, 37, -3, 'stock_count']]);
+  count('Poşet', '100');
+  assert.deepEqual(submit(), after);
+  assert.match(h.el('toast').textContent, /hepsi tutuyor/);
+});
+
+test('arama listesi müşterinin kendi alışkanlığına bakar; bekleyen, bayi, seyrek ve yeni aranan çıkmaz', () => {
+  const buys = (customer, days, extra = {}) => days.map((day, i) => order(customer + i, day, 5, 400, { customer, ...extra }));
+  const state = { customers: [{ name: 'Düzenli' }, { name: 'Arandı', lastContactAt: '2026-12-20' }, { name: 'Eskiden arandı', lastContactAt: '2026-11-25' }], orders: [
+    ...buys('Düzenli', ['2026-08-12', '2026-09-12', '2026-09-14', '2026-10-12', '2026-11-11']),
+    ...buys('Zamanı var', ['2026-10-01', '2026-11-01', '2026-12-01']), ...buys('İki kez', ['2026-09-01', '2026-10-01']),
+    ...buys('Arandı', ['2026-09-10', '2026-10-10', '2026-11-10']), ...buys('Eskiden arandı', ['2026-09-10', '2026-10-10', '2026-11-10']),
+    ...buys('Bayi', ['2026-09-10', '2026-10-10', '2026-11-10'], { dealerSale: true }), ...buys('Bıraktı', ['2026-01-10', '2026-02-10', '2026-03-10']),
+    ...buys('Bekliyor', ['2026-09-10', '2026-10-10']), order('b', '2026-11-10', 5, 400, { customer: 'Bekliyor', ...waiting })
+  ] };
+  const rows = Logic.customersToCall(state, '2026-12-23');
+  assert.deepEqual(rows.map(row => [row.name, row.usual, row.idle]), [['Düzenli', 30, 42], ['Eskiden arandı', 31, 43]]);
+});
+
+test('Bugün: aranacak müşteri çıkar, "Görüştüm" süreli gizler, geri alınır; telefon mesaja yazılmaz', () => {
+  const orders = ['2026-09-10', '2026-10-10', '2026-11-10'].map((day, i) => order('a' + i, day, 5, 400, { customer: 'Ayşe' }));
+  const h = createHarness(seed({ customers: [{ id: 'c1', name: 'Ayşe', phone: '0532 000 00 00' }], orders }), NOW), list = () => h.el('todayCallList').innerHTML;
+  assert.equal(hidden(h, 'todayCalls'), false);
+  assert.match(list(), /Ayşe<\/strong><small>Yaklaşık 31 günde bir alır · 43 gündür almadı/);
+  assert.match(list(), /href="tel:\+905320000000"/);
+  const press = today => h.el('panel-today').handlers.click({ target: { closest: () => ({ dataset: { today, todayId: 'ayşe' } }) } });
+  press('called');
+  assert.equal(h.getState().customers[0].lastContactAt, '2026-12-23');
+  assert.equal(hidden(h, 'todayCalls'), true);
+  assert.match(h.el('toast').textContent, /16 gün sonra yeniden/);
+  assert.equal(hidden(createHarness(seed(), NOW), 'todayCalls'), true, 'aranacak kimse yoksa bölüm görünmez');
+});

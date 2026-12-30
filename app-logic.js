@@ -1608,6 +1608,68 @@
     return true;
   }
 
+  // Kaydedilmemiş siparişin tahmini kârı. Ürün maliyeti, kayıtta düşecek partilerle aynı FIFO sırasından okunur;
+  // stok yetmezse eksik kısım son partinin maliyetiyle sayılır (short). Maliyeti bilinmeyen kalem varsa kâr söylenmez.
+  // returned: düzenlenen siparişin stoktan düşmüş hareketleri; kayıtta önce geri konduğu için burada da geri konur.
+  function estimateOrderProfit({ stock, lines, shipping, returned }) {
+    const batches = (Array.isArray(stock) ? stock : []).map(item => ({ ...item })), missing = new Set();
+    for (const movement of Array.isArray(returned) ? returned : []) {
+      const batch = batches.find(item => item.id === movement.stockId);
+      if (batch) batch.qty = Number(((Number(batch.qty) || 0) + (Number(movement.qty) || 0)).toFixed(3));
+    }
+    const dated = item => String(item.procurementDate || item.receivedAt || item.createdAt || '');
+    let short = false;
+    const rows = (Array.isArray(lines) ? lines : []).map(line => {
+      const need = Math.max(0, Number(line.stockQty) || 0), matches = stockMatches(batches, line.product);
+      const available = matches.reduce((sum, item) => sum + Math.max(0, Number(item.qty) || 0), 0), take = Math.min(need, available), log = [];
+      if (take > 0) applyFifoStockDelta(batches, line.product, take, -1, log);
+      const rest = Number((need - take).toFixed(6)), latest = matches.filter(item => Number(item.cost) > 0).sort((a, b) => dated(b).localeCompare(dated(a)))[0];
+      if (rest > 0.0005) short = true;
+      const productKnown = log.every(item => item.cost > 0) && (rest <= 0.0005 || !!latest), packageKnown = line.packageCost !== null && Number.isFinite(line.packageCost);
+      if (!productKnown) missing.add(line.label + ' stok maliyeti');
+      if (!packageKnown) missing.add(line.packageLabel + ' birim maliyeti');
+      const revenue = roundMoney(line.revenue), known = productKnown && packageKnown;
+      const cost = known ? roundMoney(log.reduce((sum, item) => sum + item.qty * item.cost, 0) + (rest > 0.0005 ? rest * Number(latest.cost) : 0) + line.packageCost) : null;
+      return { known, revenue, cost, profit: known ? roundMoney(revenue - cost) : null, floor: known && Number(line.qty) > 0 ? Math.ceil(cost / Number(line.qty) * 100 - 0.000001) / 100 : null };
+    });
+    const revenue = roundMoney(rows.reduce((sum, row) => sum + row.revenue, 0)), known = rows.length > 0 && !missing.size;
+    const cost = known ? roundMoney(rows.reduce((sum, row) => sum + row.cost, 0) + Math.max(0, Number(shipping) || 0)) : null;
+    return { lines: rows, known, short, missing: [...missing], revenue, cost, profit: known ? roundMoney(revenue - cost) : null };
+  }
+
+  // Alışılmış aralığı geçtiği hâlde yeniden sipariş vermeyen müşteriler. Aralık, sipariş günleri arasındaki ortanca
+  // süredir (en az üç ayrı alışveriş). Bekleyen siparişi olan, çok uzun süredir almayan ve yeni aranmış müşteri çıkmaz.
+  function customersToCall(state, todayKey) {
+    const source = state || {}, number = key => Math.round(Date.parse(key + 'T00:00:00Z') / 86400000), valid = key => /^\d{4}-\d{2}-\d{2}$/.test(key);
+    const today = number(todayKey), rows = new Map();
+    for (const order of Array.isArray(source.orders) ? source.orders : []) {
+      const key = customerKey(order && order.customer), day = String(order && (order.orderDate || order.deliveryDate || order.createdAt) || '').slice(0, 10);
+      if (!key || order.dealerSale || !valid(day)) continue;
+      if (!rows.has(key)) rows.set(key, { key, name: String(order.customer).trim(), total: 0, days: [], lastOrder: null, waiting: false });
+      const row = rows.get(key);
+      if (order.delivery !== 'Teslim Edildi') row.waiting = true;
+      row.total = roundMoney(row.total + (Number(order.saleTotal) || 0));
+      row.days.push(day);
+      if (!row.lastOrder || day > row.lastDay) { row.lastOrder = order; row.lastDay = day; }
+    }
+    const result = [];
+    for (const row of rows.values()) {
+      // Üç gün içindeki siparişler tek alışveriş sayılır; ek sipariş aralığı kısaltmasın.
+      const visits = [...new Set(row.days)].sort().map(number).filter((day, i, all) => !i || day - all[i - 1] > 3);
+      const gaps = visits.slice(1).map((day, i) => day - visits[i]).slice(-6).sort((a, b) => a - b), middle = gaps.length / 2;
+      const idle = today - number(row.lastDay);
+      if (row.waiting || gaps.length < 2 || idle < 0) continue;
+      const usual = Math.max(7, Math.round(gaps.length % 2 ? gaps[Math.floor(middle)] : (gaps[middle - 1] + gaps[middle]) / 2));
+      if (idle < usual + Math.max(3, usual * 0.25) || idle > Math.max(120, usual * 3)) continue;
+      const contact = (Array.isArray(source.customers) ? source.customers : []).find(item => customerKey(item && item.name) === row.key), called = String(contact && contact.lastContactAt || '').slice(0, 10);
+      const quiet = callQuietDays(usual);
+      if (valid(called) && called >= row.lastDay && today - number(called) < quiet) continue;
+      result.push({ key: row.key, name: row.name, total: row.total, usual, idle, quiet, lastDay: row.lastDay, lastOrder: row.lastOrder });
+    }
+    return result.sort((a, b) => b.total - a.total || b.idle - a.idle);
+  }
+  const callQuietDays = usual => Math.min(30, Math.max(7, Math.round(usual / 2)));
+
   // Ortak gideri ağırlığa göre kuruşuna kadar böler; yuvarlama artığı en büyük kesirli paylara gider.
   function allocateByWeight(total, weights) {
     const list = (Array.isArray(weights) ? weights : []).map(value => Math.max(0, Number(value) || 0));
@@ -1761,6 +1823,8 @@
 
   return Object.freeze({
     averagePackageCost,
+    estimateOrderProfit,
+    customersToCall,
     packagePurchaseTotal,
     packagePurchaseUnitCost,
     packageBatchRows,

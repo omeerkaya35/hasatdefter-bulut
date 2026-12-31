@@ -50,7 +50,7 @@
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.19.0',
+        appVersion: '5.20.0',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -96,52 +96,30 @@
     document.getElementById('presetSelect').addEventListener('change', e => {
       const p = PRESETS[e.target.value];
       if (!p) return;
-      state.calc = { ...p };
-      saveState();
-      renderAll();
+      commitResult(HasatLedger.setCalculator(state, p), null, renderAll);
     });
 
     
 
     document.getElementById('saveCalcTaskBtn').addEventListener('click', () => {
-      const res = computeCalc();
-      state.tasks.unshift({
-        id: 't_' + Date.now(),
-        text: `Fiyat kontrolü: Hedef ${fmtTRY(state.calc.price)} · Net kâr ${fmtTRY(res.netProfit)}`,
-        done: false
-      });
-      saveState();
-      renderAll();
-      showToast('Fiyat kontrol görevi eklendi.');
+      const text = `Fiyat kontrolü: Hedef ${fmtTRY(state.calc.price)} · Net kâr ${fmtTRY(computeCalc().netProfit)}`;
+      commitResult(HasatLedger.addTask(state, text, 'Fiyat kontrol görevi eklendi.', new Date()), null, renderAll);
     });
 
     document.getElementById('taskForm').addEventListener('submit', e => {
       e.preventDefault();
       const inp = document.getElementById('taskInput');
-      const text = inp.value.trim();
-      if (!text) return;
-      state.tasks.unshift({ id: 't_' + Date.now(), text, done: false });
-      inp.value = '';
-      saveState();
-      renderAll();
-      showToast('Görev eklendi.');
+      commitResult(HasatLedger.addTask(state, inp.value, 'Görev eklendi.', new Date()), () => { inp.value = ''; }, renderAll);
     });
 
     document.getElementById('taskList').addEventListener('change', e => {
       const id = e.target.dataset.toggleTask;
-      if (!id) return;
-      const item = state.tasks.find(t => t.id === id);
-      if (item) item.done = e.target.checked;
-      saveState();
-      renderAll();
+      if (id) commitResult(HasatLedger.setTaskDone(state, id, e.target.checked), null, renderAll);
     });
 
     document.getElementById('taskList').addEventListener('click', e => {
       const id = e.target.dataset.delTask;
-      if (!id) return;
-      state.tasks = state.tasks.filter(t => t.id !== id);
-      saveState();
-      renderAll();
+      if (id) commitResult(HasatLedger.deleteTask(state, id), null, renderAll);
     });
 
     document.querySelectorAll('.task-filter').forEach(btn => {

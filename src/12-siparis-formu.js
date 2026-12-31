@@ -62,18 +62,18 @@
       { product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', unitPrice: 400, listUnitPriceSnapshot: 400, discountPct: 0 }
     ];
 
+    const listPriceBindings = [
+      ['lpOil', 'Zeytinyağı'],
+      ['lpOilBulk', 'ZeytinyağıBulk'],
+      ['lpFigDuble', 'Kuru İncir Duble Premium'],
+      ['lpFigA3', 'Kuru İncir A3'],
+      ['lpWalnut', 'Ceviz']
+    ];
+    // Kutuda, siparişe gerçekten uygulanan fiyat görünür.
     function syncListPriceInputs() {
-      const lp = state.listPrices || {};
-      const values = {
-        lpOil: lp['Zeytinyağı'] ?? 425,
-        lpOilBulk: lp['ZeytinyağıBulk'] ?? 400,
-        lpFigDuble: lp['Kuru İncir Duble Premium'] ?? 890,
-        lpFigA3: lp['Kuru İncir A3'] ?? 620,
-        lpWalnut: lp['Ceviz'] ?? 690
-      };
-      for (const [id, value] of Object.entries(values)) {
+      for (const [id, product] of listPriceBindings) {
         const input = document.getElementById(id);
-        if (input) input.value = String(value);
+        if (input) input.value = String(HasatLedger.listPriceOf(state, product));
       }
     }
 
@@ -278,32 +278,15 @@
     const oilFactorInput = document.getElementById('oilKgPerLiterInput');
     if (oilFactorInput) {
       oilFactorInput.addEventListener('change', e => {
-        const factor = Number(e.target.value);
-        if (!Number.isFinite(factor) || factor < 0.5 || factor > 1.0) {
-          e.target.value = Number(state.oilKgPerLiter || DEFAULT_OIL_KG_PER_LITRE).toFixed(3);
-          showToast('Dönüşüm katsayısı 0,500–1,000 kg/L arasında olmalıdır.');
-          return;
-        }
-        state.oilKgPerLiter = Number(factor.toFixed(3));
-        if (saveState()) {
-          renderAnalyticsSummary();
-          showToast(`Zeytinyağı dönüşüm katsayısı ${state.oilKgPerLiter.toFixed(3)} kg/L olarak kaydedildi.`);
-        }
+        if (!commitResult(HasatLedger.setOilFactor(state, Number(e.target.value)), null, renderAll)) syncOilFactorInput(true);
       });
     }
 
-    const listPriceBindings = [
-      ['lpOil', 'Zeytinyağı'],
-      ['lpOilBulk', 'ZeytinyağıBulk'],
-      ['lpFigDuble', 'Kuru İncir Duble Premium'],
-      ['lpFigA3', 'Kuru İncir A3'],
-      ['lpWalnut', 'Ceviz']
-    ];
     listPriceBindings.forEach(([id, product]) => {
       const el = document.getElementById(id);
       if (!el) return;
       el.addEventListener('change', () => {
-        state.listPrices[product] = Math.max(0, parseFloat(el.value) || 0);
+        if (!commitResult(HasatLedger.setListPrice(state, product, parseFloat(el.value)), renderProductCatalog, syncListPriceInputs)) return;
         draftOrderLines.forEach((line, idx) => {
           if (line.product !== (product === 'ZeytinyağıBulk' ? 'Zeytinyağı' : product)) return;
           line.listUnitPriceSnapshot = getOrderListUnitPrice(line.product, line.pkg, line.qty);
@@ -311,14 +294,13 @@
           const priceInput = document.querySelector(`[data-line-idx="${idx}"][data-line-field="unitPrice"]`);
           if (priceInput) priceInput.value = String(line.unitPrice);
         });
-        saveState();
         updateDraftOrderTotals();
       });
     });
 
-    function syncOilFactorInput() {
+    function syncOilFactorInput(always) {
       const oilFactorInput = document.getElementById('oilKgPerLiterInput');
-      if (oilFactorInput && document.activeElement !== oilFactorInput) oilFactorInput.value = Number(state.oilKgPerLiter || DEFAULT_OIL_KG_PER_LITRE).toFixed(3);
+      if (oilFactorInput && (always || document.activeElement !== oilFactorInput)) oilFactorInput.value = Number(state.oilKgPerLiter || DEFAULT_OIL_KG_PER_LITRE).toFixed(3);
     }
 
     function syncOrderPaymentForm() {

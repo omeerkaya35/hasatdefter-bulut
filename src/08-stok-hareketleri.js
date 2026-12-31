@@ -83,8 +83,6 @@
     function orderLineStockQty(line) { return HasatLedger.orderLineStockQty(state, line); }
 
     document.getElementById('alertProductMin').addEventListener('change', e => {
-      state.minStockThreshold = Math.max(0, parseFloat(e.target.value) || 0);
-      saveState();
-      renderAll();
+      commitResult(HasatLedger.setAlertThreshold(state, 'minStockThreshold', e.target.value), null, renderAll);
     });
     function findProcurementStockBatch(record) { return HasatLedger.findProcurementStockBatch(state, record); }

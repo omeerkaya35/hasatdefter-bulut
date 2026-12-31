@@ -12,28 +12,12 @@
           { key: 'amount', label: 'Tutar (₺)', type: 'number', value: Number(record.amount) || 0 },
           { key: 'note', label: 'Not (isteğe bağlı)', value: record.note || '', required: false }
         ]
-      }, ask => {
-        const name = ask('Gider adı:', record.name || '', 'name');
-        const date = name === null ? null : ask('Tarih (YYYY-AA-GG):', record.date || '', 'date');
-        const amountText = date === null ? null : ask('Tutar (₺):', String(record.amount), 'amount');
-        const note = amountText === null ? null : ask('Not:', record.note || '', 'note');
-        if (note === null) return;
-        const amount = parseDecimal(amountText);
-        if (!name.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(amount) || amount <= 0) { showToast('Gider adı, tarih ve tutarı kontrol edin.'); return; }
-        const previousState = structuredClone(state);
-        Object.assign(state.operatingExpenses.find(item => item.id === id), { name: name.trim(), date, amount: Number(amount.toFixed(2)), note: note.trim() });
-        const saved = commitOrderChange(previousState, 'Gider düzeltildi.');
-        renderCostManagement();
-        return saved;
-      });
+      }, ask => commitResult(HasatLedger.correctExpense(state, id, (key, fallback) => ask(key, fallback, key))));
     }
     function deleteOperatingExpense(id) {
       const record = (state.operatingExpenses || []).find(item => item.id === id);
       if (!record || !confirm(fmtDate(record.date) + ' · ' + record.name + ' · ' + fmtTRY(record.amount) + ' gideri silinecek. Net kâr bu gider olmadan hesaplanır. Devam edilsin mi?')) return;
-      const previousState = structuredClone(state);
-      state.operatingExpenses = state.operatingExpenses.filter(item => item.id !== id);
-      commitOrderChange(previousState, 'Gider silindi.');
-      renderCostManagement();
+      commitResult(HasatLedger.deleteExpense(state, id));
     }
     document.getElementById('operatingExpenseHistory').addEventListener('click', event => {
       const button = event.target.closest('[data-edit-expense],[data-del-expense]');
@@ -48,7 +32,12 @@
       document.getElementById('costStockTable').innerHTML=stock.map(x=>'<div class="flex justify-between border-b py-2"><span>'+escapeHtml(fmtDate(x.name))+' · '+fmtNum(x.qty)+' '+escapeHtml(x.unit||'kg')+' × '+fmtTRY(Number(x.cost)||0)+'</span><strong>'+fmtTRY((Number(x.qty)||0)*(Number(x.cost)||0))+'</strong></div>').join('')||'<p>Stok kaydı yok.</p>';
       document.getElementById('operatingExpenseHistory').innerHTML=(state.operatingExpenses||[]).slice().reverse().map(x=>'<div class="flex flex-wrap items-center justify-between gap-2 border-b py-2"><div class="min-w-0"><p class="text-sm font-semibold">'+escapeHtml(x.name)+' · '+fmtTRY(x.amount)+'</p><p class="text-[#60675e]">'+escapeHtml(fmtDate(x.date))+(x.note?' · '+escapeHtml(x.note):'')+'</p></div><div class="flex gap-2"><button type="button" data-edit-expense="'+escapeHtml(x.id)+'" class="min-h-[36px] px-3 rounded-lg border border-[#dce5dc] text-xs font-semibold text-olive-800 bg-white hover:bg-olive-50">Düzenle</button><button type="button" data-del-expense="'+escapeHtml(x.id)+'" class="min-h-[36px] px-3 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-50">Sil</button></div></div>').join('')||'<p>Henüz gider kaydı yok.</p>';
     }
-    function bindCostManagement(){
-      const e=document.getElementById('operatingExpenseDate');if(e&&!e.value)e.value=HasatLogic.toLocalDateKey(new Date());
-      const ef=document.getElementById('operatingExpenseForm');if(ef&&!ef.dataset.bound){ef.dataset.bound='1';ef.addEventListener('submit',e=>{e.preventDefault();const date=document.getElementById('operatingExpenseDate').value,name=document.getElementById('operatingExpenseName').value.trim(),amount=Number(document.getElementById('operatingExpenseAmount').value),note=document.getElementById('operatingExpenseNote').value.trim();if(!date||!name||amount<=0)return showToast('Gider bilgilerini kontrol edin.');const prev=structuredClone(state);state.operatingExpenses=state.operatingExpenses||[];state.operatingExpenses.push({id:'expense_'+Date.now(),date,name,amount,note});if(!saveState()){state=prev;return;}ef.reset();document.getElementById('operatingExpenseDate').value=today;renderAll();renderCostManagement();showToast('Gider kaydedildi.');});}
+    function bindCostManagement() {
+      const value = id => document.getElementById(id).value, form = document.getElementById('operatingExpenseForm'), day = document.getElementById('operatingExpenseDate'), today = () => HasatLogic.toLocalDateKey(new Date());
+      if (!day.value) day.value = today();
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const input = { date: day.value, name: value('operatingExpenseName'), amount: value('operatingExpenseAmount'), note: value('operatingExpenseNote'), now: new Date() };
+        commitResult(HasatLedger.addExpense(state, input), () => { form.reset(); day.value = today(); });
+      });
     }

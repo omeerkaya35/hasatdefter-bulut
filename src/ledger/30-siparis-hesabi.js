@@ -5,6 +5,12 @@
     return [{ product: order.product, qty: order.qty, pkg: order.pkg, effectiveQty: order.effectiveQty }];
   }
 
+  // Satış, ürün teslim edilince (konsinyede bayi satışı bildirince) doğar; bütün ekranlar ciro ve alacakta bu tek kuralı kullanır.
+  // Konsinye satırları kayıttan türetilir: kayıtta yoktur, kimlikleriyle sipariş aranmaz.
+  function salesOrders(state) {
+    return HasatLogic.salesRecords(state).filter(order => order.delivery === 'Teslim Edildi');
+  }
+
   function orderParts(state, order) {
     return order.orderGroupId ? state.orders.filter(item => item.orderGroupId === order.orderGroupId) : [order];
   }

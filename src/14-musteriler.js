@@ -4,21 +4,12 @@
     document.getElementById('closeCustomerBtn').addEventListener('click', () => { setModalOpen('customerModal', false); });
     document.getElementById('customerForm').addEventListener('submit', e => {
       e.preventDefault();
-      const name = document.getElementById('newCustomerName').value.trim();
-      const note = document.getElementById('newCustomerNote').value.trim();
-      if (!name) return;
-      // Siparişler müşteriye adıyla bağlıdır; aynı adla ikinci kayıt alacakları birbirine karıştırır.
-      const sameName = (state.customers || []).find(customer => String(customer.name || '').trim().toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
-      if (sameName) { showToast('Bu adla kayıtlı bir müşteri var. Listeden seçin veya ayırt edici bir ad yazın.'); return; }
-      const phone = document.getElementById('newCustomerPhone').value.trim(), address = document.getElementById('newCustomerAddress').value.trim();
-      if (phone && !HasatLogic.normalizePhone(phone)) { showToast('Telefon numarası tanınmadı. Örnek: 0532 123 45 67'); return; }
-      state.customers.push({ id: 'c_' + Date.now(), name, note, ...(phone && { phone }), ...(address && { address }) });
-      saveState();
-      renderCustomerSelect(name);
-      renderAll();
-      e.target.reset();
-      setModalOpen('customerModal', false);
-      showToast('Müşteri kaydedildi.');
+      const value = id => document.getElementById(id).value, name = value('newCustomerName').trim();
+      commitResult(HasatLedger.addCustomer(state, { name, note: value('newCustomerNote'), phone: value('newCustomerPhone'), address: value('newCustomerAddress'), now: new Date() }), () => {
+        renderCustomerSelect(name);
+        e.target.reset();
+        setModalOpen('customerModal', false);
+      }, renderAll);
     });
     
     
@@ -128,26 +119,14 @@
 
     // Siparişler müşteriye adıyla bağlı olduğu için ad burada değiştirilmez.
     function editCustomer(row) {
-      const record = row.record || {}, isDealer = String(record.note || '').trim() === 'Bayi';
+      const record = row.record || {};
       editWithDialog({
         title: 'Müşteri bilgileri', intro: row.name + ' · Bilgiler yalnız kendi hesabınızda saklanır.', submitLabel: 'Kaydet',
         fields: [{ key: 'phone', type: 'tel', required: false, label: 'Telefon', value: record.phone || '' },
-          ...(isDealer ? [] : [{ key: 'note', required: false, label: 'Not / Bölge', value: record.note || '' }]),
+          ...(HasatLedger.isDealer(record) ? [] : [{ key: 'note', required: false, label: 'Not / Bölge', value: record.note || '' }]),
           { key: 'address', wide: true, required: false, label: 'Adres', value: record.address || '' }]
-      }, ask => {
-        const phone = ask('Telefon', record.phone || '', 'phone');
-        const note = isDealer ? record.note : ask('Not / Bölge', record.note || '', 'note');
-        const address = ask('Adres', record.address || '', 'address');
-        if (phone === null || note === null || address === null) return false;
-        if (phone.trim() && !HasatLogic.normalizePhone(phone)) { showToast('Telefon numarası tanınmadı. Örnek: 0532 123 45 67'); return false; }
-        let target = customerRecordOf(row.name);
-        if (!target) { target = { id: 'c_' + Date.now(), name: row.name }; state.customers.push(target); }
-        Object.assign(target, { phone: phone.trim(), note: note.trim(), address: address.trim() });
-        if (!saveState()) return false;
-        renderCustomerSelect(document.getElementById('orderCustomer').value);
-        renderAll();
-        return true;
-      });
+      }, ask => commitResult(HasatLedger.correctCustomer(state, row.name, (key, fallback) => ask(key, fallback, key), new Date()),
+        () => renderCustomerSelect(document.getElementById('orderCustomer').value), renderAll));
     }
 
     document.getElementById('customerSearch').addEventListener('input', e => { customerView.search = e.target.value; renderCustomers(); });
@@ -243,42 +222,19 @@
     document.getElementById('groupForm').addEventListener('submit', e => {
       e.preventDefault();
       const inp = document.getElementById('groupNameInput');
-      const name = inp.value.trim();
-      if (!name) return;
-      if ((state.customerGroups || []).some(group => String(group.name || '').trim().toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'))) { showToast('Bu adla bir müşteri grubu zaten var.'); return; }
-      state.customerGroups.push({ id: 'g_' + Date.now(), name, members: [] });
-      inp.value = '';
-      saveState();
-      renderRemindersUI();
-      showToast('Grup eklendi.');
+      commitResult(HasatLedger.addCustomerGroup(state, inp.value, new Date()), () => { inp.value = ''; }, renderRemindersUI);
     });
 
     document.getElementById('groupAssignments').addEventListener('change', e => {
       const gId = e.target.dataset.grpMember;
       const cName = e.target.dataset.custName;
-      if (!gId || !cName) return;
-      const grp = state.customerGroups.find(g => g.id === gId);
-      if (!grp) return;
-      grp.members = grp.members || [];
-      if (e.target.checked) {
-        if (!grp.members.includes(cName)) grp.members.push(cName);
-      } else {
-        grp.members = grp.members.filter(m => m !== cName);
-      }
-      saveState();
-      renderRemindersUI();
+      if (gId && cName) commitResult(HasatLedger.setGroupMember(state, gId, cName, e.target.checked), null, renderRemindersUI);
     });
 
     document.getElementById('reminderForm').addEventListener('submit', e => {
       e.preventDefault();
-      const groupName = document.getElementById('remGroupSelect').value || 'Genel';
-      const product = document.getElementById('remProduct').value;
-      const periodDays = parseInt(document.getElementById('remPeriodDays').value, 10) || 30;
-      const nextDate = HasatLogic.toLocalDateKey(new Date(Date.now() + periodDays * 86400000));
-      state.reminders.unshift({ id: 'r_' + Date.now(), groupName, product, periodDays, nextDate });
-      saveState();
-      renderRemindersUI();
-      showToast('Hatırlatma eklendi.');
+      const value = id => document.getElementById(id).value;
+      commitResult(HasatLedger.addReminder(state, { groupName: value('remGroupSelect'), product: value('remProduct'), periodDays: value('remPeriodDays'), now: new Date() }), null, renderRemindersUI);
     });
 
     document.getElementById('reminderList').addEventListener('click', e => {
@@ -304,10 +260,5 @@
         copyText(msg, 'Hatırlatma mesajı kopyalandı.');
         return;
       }
-      if (delId) {
-        state.reminders = state.reminders.filter(r => r.id !== delId);
-        saveState();
-        renderRemindersUI();
-        showToast('Hatırlatma silindi.');
-      }
+      if (delId) commitResult(HasatLedger.deleteReminder(state, delId), null, renderRemindersUI);
     });

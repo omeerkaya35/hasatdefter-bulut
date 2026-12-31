@@ -307,16 +307,7 @@
       const row = callRow(key);
       if (row) openWhatsApp(row.name, 'Merhaba ' + row.name + ',\n' + fmtDate(row.lastDay) + ' tarihinde ' + orderProductsText(row.lastOrder) + ' almıştınız. Yeniden sipariş vermek isterseniz bu mesaja yanıt verebilirsiniz.');
     }
-    // Görüşme günü müşteri kaydında durur; müşteri sipariş vermezse bir süre sonra yeniden listeye girer.
-    function markCustomerCalled(key) {
-      const row = callRow(key), contact = row && customerRecordOf(row.name);
-      if (!contact) return;
-      const previousState = structuredClone(state);
-      contact.lastContactAt = HasatLogic.toLocalDateKey(new Date());
-      if (!saveState()) { state = previousState; renderAll(); return; }
-      renderAll();
-      showToast(row.name + ' listeden çıktı. Sipariş vermezse ' + row.quiet + ' gün sonra yeniden görünür.');
-    }
+    function markCustomerCalled(key) { commitResult(HasatLedger.markCustomerCalled(state, key, new Date()), null, renderAll); }
 
     document.getElementById('panel-today').addEventListener('click', event => {
       const data = event.target.closest('button')?.dataset;

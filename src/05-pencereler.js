@@ -168,6 +168,7 @@
       renderConsignments();
       renderWasteLog();
       renderRemindersUI();
+      renderCostManagement();
     }
 
 

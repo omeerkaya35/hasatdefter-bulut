@@ -25,6 +25,277 @@
   const isRecordedCost = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
   const addPackages = (book, name, count) => { book.pkgStock[name] = (Number(book.pkgStock[name]) || 0) + count; };
 
+  // Boş kayıt ve veri göçü: eski sürümlerin, yedeklerin ve bulutun kaydını bugünkü düzene çevirir. Yazılmış miktar ve tutarı korur.
+  // Her adım ya bir kez çalışır (şema numarasına bakar) ya da yinelenince sonucu değiştirmez.
+
+  const LAST_SCHEMA = 12;
+  const LIST_KEYS = ['stock', 'stockAuditIssues', 'legacyPackagingBalances', 'tasks', 'customers', 'orders', 'weeklyClosings', 'consignments', 'procurements', 'packagingPurchases',
+    'packageStockAdjustments', 'operatingExpenses', 'wasteLogs', 'customerGroups', 'reminders', 'returnableContainerAssets'];
+  const listOf = value => Array.isArray(value) ? value : [];
+
+  function defaultState(now) {
+    const pkgCosts = { '750 ml Cam Şişe': 48, '1L Cam Şişe': 0, '1L PET Şişe': 26, '3L PET Şişe': 55, '3L Teneke': 110, '5L PET Şişe': 75, '5L Teneke': 145,
+      '500g Sızdırmaz Kap': 22, '1 kg Sızdırmaz Kap': 34, '2 kg Sızdırmaz Kap': 52, 'Poşet': 8 };
+    return {
+      productCatalog: [], stock: [], stockAuditIssues: [], legacyPackagingBalances: [],
+      calc: { raw: 1550, pack: 145, label: 18, shipping: 135, price: 2350 },
+      tasks: [], taskFilter: 'all',
+      pkgCosts, pkgStock: Object.fromEntries(Object.keys(pkgCosts).map(name => [name, 0])),
+      oilKgPerLiter: HasatLogic.DEFAULT_OIL_KG_PER_LITRE,
+      listPrices: { 'Zeytinyağı': 425, 'ZeytinyağıBulk': 400, 'Kuru İncir Duble Premium': 890, 'Kuru İncir A3': 620, 'Ceviz': 690 },
+      customers: [], minStockThreshold: 25, pkgAlertThreshold: 25,
+      activeWeek: HasatLogic.getISOWeekKey(now), weekReceiptPrinted: false, weeklyClosings: [],
+      consignments: [], procurements: [], packagingPurchases: [], packageStockAdjustments: [], operatingExpenses: [], wasteLogs: [],
+      customerGroups: [], reminders: [], orderPeriod: 'all', orders: [], returnableContainerAssets: []
+    };
+  }
+
+  // Verilen kayda dokunmaz. Daha yeni bir şemanın kaydını çevirmeye çalışmaz, hata verir.
+  function normalizeState(parsed, now) {
+    const isRecord = value => value && typeof value === 'object' && !Array.isArray(value), from = Number(isRecord(parsed) && parsed.schemaVersion) || 0;
+    if (from > LAST_SCHEMA) throw new Error('Bu yedek ' + from + '. veri şemasını kullanıyor; bu uygulama yalnızca ' + LAST_SCHEMA + '. şemayı destekliyor. Veri geriye dönük dönüştürülmedi.');
+    const source = isRecord(parsed) ? structuredClone(parsed) : {}, base = defaultState(now), book = { ...base, ...source };
+    for (const key of ['calc', 'pkgCosts', 'pkgStock', 'listPrices']) book[key] = { ...base[key], ...(source[key] && typeof source[key] === 'object' ? source[key] : {}) };
+    for (const key of LIST_KEYS) book[key] = listOf(source[key]).filter(isRecord);
+    const factor = Number(book.oilKgPerLiter);
+    book.oilKgPerLiter = Number.isFinite(factor) && factor >= 0.5 && factor <= 1.0 ? factor : HasatLogic.DEFAULT_OIL_KG_PER_LITRE;
+    book.productCatalog = HasatProductCatalog.seedCatalog(source.productCatalog, { oilKgPerLiter: book.oilKgPerLiter, listPrices: book.listPrices });
+    addNewPackagesOnce(book);
+    // Ürün kimliği, tek kalemli siparişin başlığı değişmeden önce ilk yazılan adlardan bağlanır.
+    HasatProductCatalog.attachProductIds(book, book.productCatalog);
+    book.minStockThreshold = positive(book.minStockThreshold);
+    book.pkgAlertThreshold = positive(book.pkgAlertThreshold);
+    book.orders = book.orders.map(order => normalizeOrder(book, order, from));
+
+    const consignmentPackagingMigration = deductConsignmentPackages(book), orderCount = book.orders.length;
+    if (from < 6) book.orders = HasatLogic.mergeHistoricalOrders(book.orders, 3);
+    const historicalOrderGroupingMigration = book.orders.length < orderCount, procurementStockLinkMigration = linkProcurementStock(book);
+    if (from < 7) separateFigGrades(book);
+    const returnableContainerMigration = from < 8 && !listOf(source.returnableContainerAssets).length;
+    if (returnableContainerMigration) book.returnableContainerAssets = containersFromOrders(book);
+    const procurementBatchCodeMigration = from < 10 && book.procurements.length > 0;
+    if (procurementBatchCodeMigration) assignBatchCodes(book);
+    HasatProductCatalog.attachProductIds(book, book.productCatalog);
+    return Object.assign(book, { schemaVersion: LAST_SCHEMA, consignmentPackagingMigration, historicalOrderGroupingMigration, inventoryClassificationMigration: from < 7,
+      returnableContainerMigration, procurementBatchCodeMigration, procurementStockLinkMigration });
+  }
+
+  // Göç işaretlerini ve eski bağlantı alanlarını ayıklar; migrated, çevrilmiş kaydın buluta yazılması gerektiğini söyler.
+  function settleMigration(state) {
+    const { consignmentPackagingMigration, historicalOrderGroupingMigration, inventoryClassificationMigration, returnableContainerMigration,
+      procurementBatchCodeMigration, procurementStockLinkMigration, cloudLabel, supabaseUrl, lastCloudSync, ...book } = state;
+    return { state: book, migrated: [consignmentPackagingMigration, historicalOrderGroupingMigration, inventoryClassificationMigration, returnableContainerMigration,
+      procurementBatchCodeMigration, procurementStockLinkMigration].includes(true) };
+  }
+
+  // Sonradan gelen hazır ambalaj, kendi listesi olan ürüne bir kez eklenir; kullanıcı kaldırırsa geri gelmez.
+  function addNewPackagesOnce(book) {
+    const add = (id, item) => { book.productCatalog = HasatProductCatalog.ensurePackage(book.productCatalog, id, item); };
+    if (book.glassLitrePackageAdded !== true) {
+      add('prd_oil', { id: 'pkg_oil_glass_1l', name: '1L Cam Şişe', capacity: 1, unit: 'L', cost: 0 });
+      book.glassLitrePackageAdded = true;
+    }
+    if (book.figBagPackageAdded !== true) {
+      for (const id of ['prd_fig_duble', 'prd_fig_a3']) add(id, { id: 'pkg_fig_bag', name: 'Poşet', capacity: 5, unit: 'kg', cost: positive(book.pkgCosts.Poşet) });
+      book.figBagPackageAdded = true;
+    }
+  }
+
+  // ---- Sipariş: kalemler, birim, tahsilat ve teslim durumu ----
+
+  function normalizeOrder(book, original, from) {
+    const order = { ...original }, prices = book.listPrices;
+    order.lines = (listOf(order.lines).length ? order.lines.map(line => ({ ...line })) : [{
+      product: order.product, qty: order.qty, qtyUnit: order.qtyUnit, pkg: order.pkg, effectiveQty: order.effectiveQty,
+      unitPrice: order.unitPrice, pkgCount: order.pkgCount, listUnitPriceSnapshot: order.listUnitPriceSnapshot, discountPct: order.discountPct
+    }]).map(line => {
+      const product = line.product || order.product;
+      // Zeytinyağı siparişte litre, stokta kilogramdır (şema 4).
+      if (product === 'Zeytinyağı') return Object.assign(line, HasatLogic.migrateOilOrderLine(line, order, from, prices));
+      // Adetle satılan özel ürünün birimi her açılışta kg'a çevrilmesin.
+      line.qtyUnit = line.saleUnitSnapshot || 'kg';
+      line.qty = positive(line.qty);
+      if (!(Number(line.listUnitPriceSnapshot) > 0)) line.listUnitPriceSnapshot = Number(prices[product]) || Number(line.unitPrice) || 0;
+      return line;
+    });
+    if (order.lines.length === 1) {
+      const [line] = order.lines;
+      order.product = line.product || order.product;
+      order.qty = line.qty;
+      order.qtyUnit = line.qtyUnit || (order.product === 'Zeytinyağı' ? 'L' : 'kg');
+      if (line.pkg !== undefined) order.pkg = line.pkg;
+      if (line.pkgCount !== undefined) order.pkgCount = line.pkgCount;
+    }
+    normalizeOrderPayment(order);
+    if (!['Teslim Edildi', 'Teslim Edilmedi'].includes(order.delivery)) {
+      order.delivery = order.delivery === 'Kısmen Teslim' && Number(order.deliveredQty) >= Number(order.qty) ? 'Teslim Edildi' : 'Teslim Edilmedi';
+    }
+    return order;
+  }
+
+  // Şema 9: eski sürümün ayrı alanda tuttuğu kısmi tahsilat asıl alana geçer; tahsil edilen toplam değişmez.
+  function normalizeOrderPayment(order) {
+    const total = positive(order.saleTotal), written = positive(order.collectedAmount), legacy = positive(order.legacyPartialCollectedAmount);
+    if (order.payment === 'Ödendi') order.collectedAmount = total;
+    else {
+      const partial = Math.min(total, order.payment === 'Kısmen Ödendi' ? (written || legacy) : (legacy || written));
+      order.payment = HasatLogic.normalizePayment(partial > 0 ? 'Kısmen Ödendi' : 'Ödenmedi', total, partial);
+      order.collectedAmount = order.payment === 'Ödendi' ? total : order.payment === 'Kısmen Ödendi' ? Number(partial.toFixed(2)) : 0;
+    }
+    delete order.legacyPartialCollectedAmount;
+  }
+
+  // ---- Stok bağlantıları ----
+
+  // Şema 5: eski konsinye çıkışının ambalajı stoktan bir kez düşülür; stok yetmezse bekler.
+  function deductConsignmentPackages(book) {
+    let changed = false;
+    for (const consignment of book.consignments) {
+      if (consignment.packageStockDeducted === true) continue;
+      const label = String(consignment.package || ''), count = Math.floor(positive(consignment.packageCount));
+      if (label && count > 0) {
+        const available = positive(book.pkgStock[label]);
+        if (available < count) { consignment.packageStockMigrationPending = true; continue; }
+        book.pkgStock[label] = available - count;
+      }
+      consignment.packageStockDeducted = true;
+      delete consignment.packageStockMigrationPending;
+      changed = true;
+    }
+    return changed;
+  }
+
+  // Eski tedarik ile stok partisi yalnız ilişki tekse bağlanır; çelişen bağlantıya dokunulmaz.
+  function linkProcurementStock(book) {
+    const { procurements, stock } = book;
+    let changed = false;
+    for (const record of procurements) {
+      if (!record.id) continue;
+      const owned = stock.filter(item => String(item.procurementId || '') === String(record.id)), named = record.stockBatchId ? stock.find(item => String(item.id) === String(record.stockBatchId)) : null;
+      const conflict = owned.length > 1 || (owned.length === 1 && named && owned[0].id !== named.id) ||
+        (!owned.length && named && named.procurementId && String(named.procurementId) !== String(record.id));
+      const batch = owned[0] || named;
+      if (conflict || !batch) continue;
+      if (!record.stockBatchId) { record.stockBatchId = batch.id; changed = true; }
+      if (record.stockQtyAdded === undefined || record.stockQtyAdded === null || record.stockQtyAdded === '') { record.stockQtyAdded = positive(record.qty); changed = true; }
+      if (!batch.procurementId) { batch.procurementId = record.id; changed = true; }
+      if (record.product && batch.category !== record.product) batch.category = record.product;
+    }
+    // Kimliği hiç yazılmamış eski stok: üründe tek alım ve tek stok satırı varsa birbirinindir.
+    const categoryOf = record => HasatLogic.getStockCategory(record.product);
+    for (const record of procurements) {
+      const category = categoryOf(record);
+      if (record.stockBatchId || procurements.filter(item => categoryOf(item) === category).length !== 1) continue;
+      const rows = stock.filter(item => item.category === category);
+      if (rows.length !== 1 || !rows[0].id) continue;
+      record.stockBatchId = rows[0].id;
+      record.stockQtyAdded = Number(record.qty) || 0;
+      rows[0].procurementId = record.id;
+    }
+    return changed;
+  }
+
+  // ---- Şema 7: incir cinsleri ayrılır, cevize kendiliğinden yazılmış poşet kalkar ----
+
+  function separateFigGrades(book) {
+    const sold = book.orders.map(order => ({ id: order.id, qty: returnA3Stock(book, order) })).filter(item => item.qty > 0);
+    for (const order of book.orders) removeWalnutBags(book, order);
+    if (sold.length && !book.procurements.some(record => record.product === 'Kuru İncir A3') && !book.stock.some(item => item.category === 'Kuru İncir A3' && Number(item.qty) > 0)) {
+      book.stockAuditIssues.push({
+        id: 'audit_a3_stock_shortage_schema7', product: 'Kuru İncir A3', shortageQty: Number(sold.reduce((sum, item) => sum + item.qty, 0).toFixed(3)), unit: 'kg',
+        orderIds: sold.map(item => item.id).filter(Boolean),
+        reason: 'A3 satışı kaydedilmiş ancak A3 tedariki/stok partisi bulunmuyor. Premium stoktan yapılan eski düşümler geri alındı; A3 maliyeti doğrulanana kadar kâr hesabı kesinleştirilmez.'
+      });
+    }
+    for (const waste of book.wasteLogs) if (!waste.qtyUnit) waste.qtyUnit = 'kg';
+    const bulk = 'Ambalajsız Zeytinyağı';
+    if ([book.pkgStock, book.pkgCosts].some(map => Object.prototype.hasOwnProperty.call(map, bulk))) {
+      book.legacyPackagingBalances.push({ name: bulk, quantity: Number(book.pkgStock[bulk]) || 0, unitCost: Number(book.pkgCosts[bulk]) || 0,
+        note: 'Fiziksel ambalaj olmayan eski sanal stok kalemi; kullanılabilir ambalaj stoğundan çıkarıldı.' });
+      delete book.pkgStock[bulk];
+      delete book.pkgCosts[bulk];
+    }
+  }
+
+  // A3 satışının Premium stoktan yapılmış yanlış düşümünü geri koyar; siparişteki A3 miktarını döndürür.
+  function returnA3Stock(book, order) {
+    const qty = listOf(order.lines).filter(line => line.product === 'Kuru İncir A3').reduce((sum, line) => sum + positive(line.qty), 0);
+    if (!(qty > 0)) return 0;
+    let remaining = qty;
+    order.stockMovements = listOf(order.stockMovements).filter(movement => {
+      const ungraded = String(movement.category || '').startsWith('Kuru İncir') && movement.product !== 'Kuru İncir Duble Premium' && movement.product !== 'Kuru İncir A3';
+      const moved = positive(movement.qty), restored = ungraded ? Math.min(moved, remaining) : 0;
+      if (restored > 0) {
+        const batch = book.stock.find(item => item.id === movement.stockId);
+        if (batch) batch.qty = Number(((Number(batch.qty) || 0) + restored).toFixed(3));
+        movement.qty = Number((moved - restored).toFixed(3));
+        remaining = Number((remaining - restored).toFixed(3));
+      }
+      return Number(movement.qty) > 0.000001;
+    });
+    order.costExceptions = [...listOf(order.costExceptions),
+      { product: 'Kuru İncir A3', qty, reason: 'A3 satışı geçmişte Premium stoktan düşülmüş; A3 için tedarik partisi ve maliyet kaydı bulunmuyor.' }];
+    return qty;
+  }
+
+  // Poşet yalnız sipariş onu gerçekten düşmüşse stoğa döner.
+  function removeWalnutBags(book, order) {
+    let bags = 0, cost = 0;
+    for (const line of listOf(order.lines).filter(item => item.product === 'Ceviz')) {
+      const count = HasatLogic.getWalnutBagCount(positive(line.qty));
+      cost += count * positive(book.pkgCosts.Poşet);
+      bags += count;
+      Object.assign(line, { pkg: '', pkgCount: 0 });
+    }
+    if (cost > 0) order.pkgCost = positive(((Number(order.pkgCost) || 0) - cost).toFixed(2));
+    if (bags > 0 && order.delivery === 'Teslim Edildi' && order.stockDeducted === true) addPackages(book, 'Poşet', bags);
+    HasatLogic.applyOrderHeaderSummary(order);
+  }
+
+  // ---- Şema 8: müşterideki iade bidonları işletme varlığı olarak kurulur; gider veya ambalaj stoğu değildir ----
+
+  function containersFromOrders(book) {
+    const assets = [], note = 'İlk nakliye sırasında işletme adına edinilen tekrar kullanılabilir taşıma bidonu. İlk tedarik/nakliye gideriyle ilişkisi ayrıca doğrulanmalı; bu geçişte ikinci kez maliyet kaydedilmedi.';
+    for (const order of book.orders.filter(item => item.delivery === 'Teslim Edildi' && item.stockDeducted === true)) {
+      const customer = order.customer || '', orderId = order.id || null, issuedAt = order.deliveryDate || order.orderDate || null;
+      for (const line of orderLinesOf(order)) {
+        const product = line.product || order.product, label = String(line.pkg || '');
+        if (product !== 'Zeytinyağı' || !HasatLogic.isReturnableContainer(label)) continue;
+        for (let left = HasatLogic.getPackageCount(product, Number(line.qty) || 0, label); left > 0; left--) assets.push({
+          id: 'rc_80l_migrated_' + String(assets.length + 1).padStart(3, '0'), package: label, capacityL: HasatLogic.getOilPkgCapacity(label), status: 'with_customer',
+          acquisitionDate: null, acquisitionCost: null, acquisitionNote: note, currentCustomer: customer, currentOrderId: orderId, issuedAt,
+          lastCustomer: customer, lastOrderId: orderId, returnedAt: null,
+          movements: [{ type: 'acquired', date: null, note }, { type: 'issued', date: issuedAt, customer, orderId, note: 'Mevcut teslim edilmiş siparişten geçmiş hareket olarak aktarıldı.' }]
+        });
+      }
+    }
+    return assets;
+  }
+
+  // ---- Şema 10: kalıcı parti kodu. İki incir cinsi aynı sırayı paylaşır; miktar ve tutar değişmez ----
+
+  function legacyBatchPrefix(product) {
+    const known = { 'Zeytinyağı': 'ZY', 'Kuru İncir Duble Premium': 'İNC', 'Kuru İncir A3': 'İNC', 'Ceviz': 'CVZ' };
+    if (Object.prototype.hasOwnProperty.call(known, product)) return known[product];
+    return String(product || 'URUN').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '').toUpperCase().slice(0, 8) || 'URUN';
+  }
+
+  function assignBatchCodes(book) {
+    const counters = Object.create(null), codes = new Map(), dayOf = record => String(record.procurementDate || record.date || '0000-00-00');
+    const ordered = [...book.procurements].sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || String(a.id || '').localeCompare(String(b.id || ''), 'en'));
+    for (const record of ordered) {
+      const prefix = legacyBatchPrefix(record.product), code = prefix + String(counters[prefix] = (counters[prefix] || 0) + 1).padStart(2, '0');
+      record.batchCode = code;
+      const batch = book.stock.find(item => (record.stockBatchId && item.id === record.stockBatchId) || (record.id && item.procurementId === record.id));
+      if (!batch) continue;
+      batch.batchCode = code;
+      batch.batchName = record.batchName || batch.batchName || record.supplier || 'Üretici';
+      batch.name = code + ' · ' + batch.batchName;
+      codes.set(batch.id, code);
+    }
+    for (const movement of book.orders.flatMap(order => listOf(order.stockMovements))) if (codes.has(movement.stockId)) movement.batchCode = codes.get(movement.stockId);
+  }
+
   // Ürün ve ambalaj tanımları, fiyat ve ambalaj maliyeti.
 
   // Ürün tanımında ambalaj listesi olmayan eski kayıtlar için.
@@ -156,6 +427,82 @@
     const totalPkg = packageKey && !(chosen.returnable || HasatLogic.isReturnableContainer(chosen.name))
       ? Number((count * unitCost).toFixed(2)) : 0;
     return { bags: count, totalPkg, packageKey, count, returnable: !!(chosen && (chosen.returnable || HasatLogic.isReturnableContainer(chosen.name))) };
+  }
+
+  // Ürün tanımı, liste fiyatı ve zeytinyağı katsayısı. Aynı değer iki yerde durduğu için hepsi birlikte yazılır:
+  // fiyat `listPrices` ile ürün tanımında, katsayı `oilKgPerLiter` ile zeytinyağı tanımında.
+
+  // Ürün tanımı kuralları hata atar; defterde bu, gerekçeli rettir.
+  function changeCatalog(state, work) {
+    return change(state, book => {
+      book.productCatalog = book.productCatalog || [];
+      book.listPrices = book.listPrices || {};
+      try { return work(book); } catch (error) { return refuse(error.message || 'Ürün tanımı kaydedilemedi.'); }
+    });
+  }
+
+  // id boşsa yeni ürün açılır. Adı değişen ürünün eski ada yazılmış fiyatı geçmiş için kalır.
+  function saveProduct(state, id, fields) {
+    if (id === 'prd_oil' && !isOilFactor(fields.saleToStockFactor)) {
+      return refuse('Zeytinyağında "Satış → Stok" katsayısı 1 litrenin kaç kg olduğunu gösterir; 0,500 ile 1,000 arasında yazın. Ürün kaydedilmedi.');
+    }
+    return changeCatalog(state, book => {
+      book.productCatalog = id ? HasatProductCatalog.updateProduct(book.productCatalog, id, fields) : HasatProductCatalog.createProduct(book.productCatalog, fields);
+      const product = productCatalogEntry(book, id || fields.name);
+      if (product) book.listPrices[product.name] = product.price;
+      if (product && product.id === 'prd_oil') {
+        book.oilKgPerLiter = product.saleToStockFactor;
+        book.listPrices.ZeytinyağıBulk = product.bulkPrice;
+      }
+      return done(id ? 'Ürün tanımı güncellendi; ürün kimliği korundu.' : 'Yeni ürün tanımı oluşturuldu.');
+    });
+  }
+
+  function archiveProduct(state, id) {
+    return changeCatalog(state, book => {
+      book.productCatalog = HasatProductCatalog.archiveProduct(book.productCatalog, id);
+      return done('Ürün arşivlendi; geçmiş kayıtları korunuyor.');
+    });
+  }
+
+  function restoreProduct(state, id) {
+    return changeCatalog(state, book => {
+      book.productCatalog = HasatProductCatalog.updateProduct(book.productCatalog, id, { active: true, archivedAt: null });
+      return done('Ürün yeniden etkinleştirildi.');
+    });
+  }
+
+  const isOilFactor = value => value >= 0.5 && value <= 1;
+
+  // Yalnız yeni siparişlere uygulanır; eski kayıtlar kendi katsayısını saklar.
+  function setOilFactor(state, value) {
+    if (!isOilFactor(value)) return refuse('Dönüşüm katsayısı 0,500–1,000 kg/L arasında olmalıdır.');
+    return changeCatalog(state, book => {
+      book.oilKgPerLiter = Number(value.toFixed(3));
+      if (productCatalogEntry(book, 'prd_oil', { includeArchived: true })) book.productCatalog = HasatProductCatalog.updateProduct(book.productCatalog, 'prd_oil', { saleToStockFactor: book.oilKgPerLiter });
+      return done('Zeytinyağı dönüşüm katsayısı ' + num(book.oilKgPerLiter, 3, 3) + ' kg/L olarak kaydedildi.');
+    });
+  }
+
+  // key: ürün adı veya zeytinyağının toptan fiyatı için "ZeytinyağıBulk".
+  const priceOwner = (state, key) => productCatalogEntry(state, key === 'ZeytinyağıBulk' ? 'prd_oil' : key, { includeArchived: true });
+
+  // Fiyat kutusunda, siparişe gerçekten uygulanan fiyat görünür.
+  function listPriceOf(state, key) {
+    const product = priceOwner(state, key);
+    if (!product || key !== 'ZeytinyağıBulk') return getOrderListUnitPrice(state, key, '', 0);
+    return product.bulkPrice > 0 && product.bulkPriceThreshold > 0 ? product.bulkPrice : getOrderListUnitPrice(state, 'prd_oil', '', 0);
+  }
+
+  function setListPrice(state, key, value) {
+    return changeCatalog(state, book => {
+      const price = positive(value), product = priceOwner(book, key), bulk = key === 'ZeytinyağıBulk';
+      book.listPrices[key] = price;
+      if (!product) return done();
+      if (!bulk) book.listPrices[product.name] = price;
+      book.productCatalog = HasatProductCatalog.updateProduct(book.productCatalog, product.id, bulk ? { bulkPrice: price, bulkPriceThreshold: product.bulkPriceThreshold || 3 } : { price });
+      return done();
+    });
   }
 
   // Stok hareketi ve geri dönüşlü bidonlar.
@@ -342,6 +689,12 @@
   function orderLinesOf(order) {
     if (Array.isArray(order.lines) && order.lines.length) return order.lines;
     return [{ product: order.product, qty: order.qty, pkg: order.pkg, effectiveQty: order.effectiveQty }];
+  }
+
+  // Satış, ürün teslim edilince (konsinyede bayi satışı bildirince) doğar; bütün ekranlar ciro ve alacakta bu tek kuralı kullanır.
+  // Konsinye satırları kayıttan türetilir: kayıtta yoktur, kimlikleriyle sipariş aranmaz.
+  function salesOrders(state) {
+    return HasatLogic.salesRecords(state).filter(order => order.delivery === 'Teslim Edildi');
   }
 
   function orderParts(state, order) {
@@ -3001,8 +3354,219 @@
     });
   }
 
+  // İşletme giderleri: ekleme, düzeltme, silme.
+
+  function readExpense({ name, date, amount, note }) {
+    const expense = { date: String(date), name: String(name).trim(), amount: cents(Number(amount)), note: String(note || '').trim() };
+    return expense.name && isDay(expense.date) && expense.amount > 0 ? expense : null;
+  }
+
+  function addExpense(state, input) {
+    return change(state, book => {
+      const expense = readExpense(input);
+      if (!expense) return refuse('Gider bilgilerini kontrol edin.');
+      (book.operatingExpenses = listOf(book.operatingExpenses)).push({ id: 'expense_' + input.now.getTime(), ...expense });
+      return done('Gider kaydedildi.');
+    });
+  }
+
+  function correctExpense(state, id, read) {
+    return change(state, book => {
+      const record = listOf(book.operatingExpenses).find(item => item.id === id), answers = {};
+      if (!record) return refuse('Bu kayıt artık yok; değişiklik uygulanmadı.');
+      for (const [key, fallback] of [['name', record.name || ''], ['date', record.date || ''], ['amount', String(record.amount)], ['note', record.note || '']]) {
+        answers[key] = read(key, fallback);
+        if (answers[key] === null) return refuse('');
+      }
+      const expense = readExpense({ ...answers, amount: HasatLogic.parseDecimal(answers.amount) });
+      if (!expense) return refuse('Gider adı, tarih ve tutarı kontrol edin.');
+      Object.assign(record, expense);
+      return done('Gider düzeltildi.');
+    });
+  }
+
+  function deleteExpense(state, id) {
+    return change(state, book => {
+      const list = listOf(book.operatingExpenses);
+      if (!list.some(item => item.id === id)) return refuse('');
+      book.operatingExpenses = list.filter(item => item.id !== id);
+      return done('Gider silindi.');
+    });
+  }
+
+  // Haftalık toplamlar ve hafta kapanışı. Satışın haftası teslim gününe göredir; geç teslim edilen sipariş kapanmış haftada kaybolmaz.
+
+  function weekTotals(state, week) {
+    const rows = salesOrders(state).filter(order => { const day = HasatLogic.saleDateKey(order); return day && HasatLogic.getISOWeekKey(day) === week; });
+    const sum = (list, read) => list.reduce((total, order) => total + read(order), 0), sale = order => Number(order.saleTotal) || 0;
+    const revenue = sum(rows, sale), collected = sum(rows, HasatLogic.getOrderCollected), dealer = rows.filter(order => order.consignmentSale);
+    return { week, revenue, collected, receivable: Math.max(0, revenue - collected),
+      // Kasaya giren paraya, satışın haftasına değil ödemenin gününe göre bakılır.
+      cashReceived: HasatLogic.sumReceipts(HasatLogic.cashRecords(state), day => HasatLogic.getISOWeekKey(day) === week),
+      orderCount: rows.length - dealer.length, dealerSaleCount: dealer.length, dealerRevenue: sum(dealer, sale) };
+  }
+
+  const isClosed = closing => !!closing && closing.voided !== true;
+
+  function closedWeeks(state, currentWeek) {
+    return listOf(state.weeklyClosings).filter(item => isClosed(item) && item.week < currentWeek);
+  }
+
+  // Biten haftaları kapatır; kapanmış hafta yeniden hesaplanmaz. Yapılacak iş yoksa boş ret döner.
+  function closeElapsedWeeks(state, now) {
+    const currentWeek = HasatLogic.getISOWeekKey(now), isEarly = closing => isClosed(closing) && closing.week >= currentWeek;
+    if (!currentWeek || (state.activeWeek === currentWeek && state.weekReceiptPrinted === false && !listOf(state.weeklyClosings).some(isEarly))) return refuse('');
+    return change(state, book => {
+      const closings = book.weeklyClosings = listOf(book.weeklyClosings);
+      for (const closing of closings.filter(isEarly)) Object.assign(closing, { voided: true, voidReason: 'Hafta bitmeden manuel geçişle oluşturulmuş kayıt' });
+      const last = closedWeeks(book, currentWeek).map(item => item.week).sort().pop();
+      let week = book.activeWeek;
+      if (!/^\d{4}-W\d{2}$/.test(String(week || '')) || week > currentWeek) week = last ? HasatLogic.addISOWeeks(last, 1) : currentWeek;
+      for (; week < currentWeek; week = HasatLogic.addISOWeeks(week, 1)) {
+        if (closings.some(item => isClosed(item) && item.week === week)) continue;
+        const { revenue, collected, receivable, cashReceived, orderCount } = weekTotals(book, week);
+        closings.push({ week, revenue, collected, receivable, cashReceived, orderCount, autoClosed: true, forced: false, basis: 'delivery', closedAt: now.toISOString() });
+      }
+      Object.assign(book, { activeWeek: currentWeek, weekReceiptPrinted: false });
+      return done();
+    });
+  }
+
+  // Geçen hafta kapandıktan sonra o haftaya girilen veya düzeltilen satışın tutarı; cari raporda ayrı yazılır.
+  function lateChangeOfLastWeek(state, currentWeek) {
+    const last = closedWeeks(state, currentWeek).find(item => item.basis === 'delivery' && item.week === HasatLogic.addISOWeeks(currentWeek, -1));
+    const change = last ? cents(weekTotals(state, last.week).revenue - (Number(last.revenue) || 0)) : 0;
+    return Math.abs(change) > 0.01 ? { week: last.week, change } : null;
+  }
+
+  // Müşteri, grup, hatırlatma, görev ve uyarı sınırları. Siparişler müşteriye adıyla bağlıdır; ad burada değişmez.
+
+  const sameText = (a, b) => String(a || '').trim().toLocaleLowerCase('tr-TR') === String(b || '').trim().toLocaleLowerCase('tr-TR');
+  const customerOf = (state, name) => listOf(state.customers).find(item => HasatLogic.customerKey(item.name) === HasatLogic.customerKey(name));
+  const PHONE_PROBLEM = 'Telefon numarası tanınmadı. Örnek: 0532 123 45 67';
+  const badPhone = phone => !!phone && !HasatLogic.normalizePhone(phone);
+
+  function addCustomer(state, input) {
+    return change(state, book => {
+      const [name, note, phone, address] = ['name', 'note', 'phone', 'address'].map(key => String(input[key] || '').trim());
+      if (!name) return refuse('');
+      // Aynı adla ikinci kayıt alacakları birbirine karıştırır.
+      if (listOf(book.customers).some(item => sameText(item.name, name))) return refuse('Bu adla kayıtlı bir müşteri var. Listeden seçin veya ayırt edici bir ad yazın.');
+      if (badPhone(phone)) return refuse(PHONE_PROBLEM);
+      book.customers.push({ id: 'c_' + input.now.getTime(), name, note, ...(phone && { phone }), ...(address && { address }) });
+      return done('Müşteri kaydedildi.');
+    });
+  }
+
+  // Yalnız siparişte adı geçen kişi, bilgileri yazılınca müşteri olarak kaydedilir. Bayi işareti nottadır; bayinin notu sorulmaz.
+  function isDealer(customer) { return String(customer && customer.note || '').trim() === 'Bayi'; }
+
+  function correctCustomer(state, name, read, now) {
+    return change(state, book => {
+      const record = customerOf(book, name) || {}, answers = {};
+      for (const key of isDealer(record) ? ['phone', 'address'] : ['phone', 'note', 'address']) {
+        const answer = read(key, record[key] || '');
+        if (answer === null) return refuse('');
+        answers[key] = answer.trim();
+      }
+      if (badPhone(answers.phone)) return refuse(PHONE_PROBLEM);
+      if (!record.id && !record.name) book.customers.push(Object.assign(record, { id: 'c_' + now.getTime(), name }));
+      Object.assign(record, { phone: answers.phone, note: answers.note ?? String(record.note).trim(), address: answers.address });
+      return done();
+    });
+  }
+
+  // key, "Aramanın zamanı geldi" listesindeki satırdır. Müşteri sipariş vermezse bir süre sonra yeniden listeye girer.
+  function markCustomerCalled(state, key, now) {
+    return change(state, book => {
+      const today = HasatLogic.toLocalDateKey(now), row = HasatLogic.customersToCall(book, today).find(item => item.key === key), customer = row && customerOf(book, row.name);
+      if (!customer) return refuse('');
+      customer.lastContactAt = today;
+      return done(row.name + ' listeden çıktı. Sipariş vermezse ' + row.quiet + ' gün sonra yeniden görünür.');
+    });
+  }
+
+  function addCustomerGroup(state, name, now) {
+    return change(state, book => {
+      const text = String(name || '').trim(), groups = book.customerGroups = listOf(book.customerGroups);
+      if (!text) return refuse('');
+      if (groups.some(group => sameText(group.name, text))) return refuse('Bu adla bir müşteri grubu zaten var.');
+      groups.push({ id: 'g_' + now.getTime(), name: text, members: [] });
+      return done('Grup eklendi.');
+    });
+  }
+
+  function setGroupMember(state, groupId, customer, isMember) {
+    return change(state, book => {
+      const group = listOf(book.customerGroups).find(item => item.id === groupId);
+      if (!group) return refuse('');
+      const others = listOf(group.members).filter(name => name !== customer), had = others.length < listOf(group.members).length;
+      if (!isMember || !had) group.members = isMember ? [...others, customer] : others;
+      return done();
+    });
+  }
+
+  function addReminder(state, { groupName, product, periodDays, now }) {
+    return change(state, book => {
+      const days = parseInt(periodDays, 10) || 30, nextDate = HasatLogic.toLocalDateKey(new Date(now.getTime() + days * 86400000));
+      book.reminders.unshift({ id: 'r_' + now.getTime(), groupName: groupName || 'Genel', product, periodDays: days, nextDate });
+      return done('Hatırlatma eklendi.');
+    });
+  }
+
+  function deleteReminder(state, id) {
+    return change(state, book => { book.reminders = book.reminders.filter(item => item.id !== id); return done('Hatırlatma silindi.'); });
+  }
+
+  // ---- Görevler, hesaplayıcı ve uyarı sınırları ----
+
+  function addTask(state, text, message, now) {
+    return change(state, book => {
+      const line = String(text || '').trim();
+      if (!line) return refuse('');
+      book.tasks.unshift({ id: 't_' + now.getTime(), text: line, done: false });
+      return done(message);
+    });
+  }
+
+  function setTaskDone(state, id, isDone) {
+    return change(state, book => {
+      const task = book.tasks.find(item => item.id === id);
+      if (!task) return refuse('');
+      task.done = isDone;
+      return done();
+    });
+  }
+
+  function deleteTask(state, id) {
+    return change(state, book => { book.tasks = book.tasks.filter(item => item.id !== id); return done(); });
+  }
+
+  function setCalculator(state, values) {
+    return change(state, book => { book.calc = { ...values }; return done(); });
+  }
+
+  // key: minStockThreshold (ürün) veya pkgAlertThreshold (ambalaj).
+  function setAlertThreshold(state, key, value) {
+    return change(state, book => { book[key] = Math.max(0, parseFloat(value) || 0); return done(); });
+  }
+
   return Object.freeze({
     change,
+    defaultState,
+    normalizeState,
+    settleMigration,
+    addNewPackagesOnce,
+    normalizeOrder,
+    normalizeOrderPayment,
+    deductConsignmentPackages,
+    linkProcurementStock,
+    separateFigGrades,
+    returnA3Stock,
+    removeWalnutBags,
+    containersFromOrders,
+    legacyBatchPrefix,
+    assignBatchCodes,
     productCatalogEntry,
     activeProductDefinitions,
     productStockReference,
@@ -3016,6 +3580,13 @@
     productPackageCapacity,
     getOrderListUnitPrice,
     calcOrderPkgCost,
+    changeCatalog,
+    saveProduct,
+    archiveProduct,
+    restoreProduct,
+    setOilFactor,
+    listPriceOf,
+    setListPrice,
     getStockMatches,
     orderLineStockQty,
     applyFifoStockDelta,
@@ -3026,6 +3597,7 @@
     hasOutstandingReturnableContainersForOrder,
     assignReturnableContainersForOrder,
     orderLinesOf,
+    salesOrders,
     orderParts,
     applyOrderStockDelta,
     deliveryQuantityProblem,
@@ -3192,6 +3764,27 @@
     packageFormRows,
     packagePurchaseStamp,
     packageFormProblem,
-    recordPackagePurchase
+    recordPackagePurchase,
+    readExpense,
+    addExpense,
+    correctExpense,
+    deleteExpense,
+    weekTotals,
+    closedWeeks,
+    closeElapsedWeeks,
+    lateChangeOfLastWeek,
+    addCustomer,
+    isDealer,
+    correctCustomer,
+    markCustomerCalled,
+    addCustomerGroup,
+    setGroupMember,
+    addReminder,
+    deleteReminder,
+    addTask,
+    setTaskDone,
+    deleteTask,
+    setCalculator,
+    setAlertThreshold
   });
 });

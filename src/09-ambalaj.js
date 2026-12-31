@@ -378,10 +378,7 @@
     if (addReturnableContainerBtn) addReturnableContainerBtn.addEventListener('click', addReturnableContainerAsset);
 
     document.getElementById('alertPkgMin').addEventListener('change', e => {
-      state.pkgAlertThreshold = Math.max(0, parseFloat(e.target.value) || 0);
-      saveState();
-      renderAll();
-      renderPackagingCosts();
+      commitResult(HasatLedger.setAlertThreshold(state, 'pkgAlertThreshold', e.target.value), null, () => { renderAll(); renderPackagingCosts(); });
     });
 
 

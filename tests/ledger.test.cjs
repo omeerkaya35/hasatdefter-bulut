@@ -455,3 +455,117 @@ test('ambalaj sayımı yalnız yazılan satırı değiştirir ve iz bırakır; t
   no(/tam sayı/, 'countPackages', base, [['5L Teneke', '2.5']], NOW);
   no(/en az bir/, 'countPackages', base, [], NOW);
 });
+
+const migrate = (record, now = NOW) => Ledger.normalizeState(freeze(record), now);
+
+test('veri göçü verilen kayda dokunmaz; ikinci kez çevirmek hiçbir şeyi değiştirmez', () => {
+  const old = { schemaVersion: 3, stock: [{ id: 's1', name: 'Yağ', category: 'Zeytinyağı', qty: 91, cost: 200 }], pkgStock: { '5L Teneke': 7 },
+    orders: [{ id: 'o1', customer: 'Ali', product: 'Zeytinyağı', qty: 10, pkg: '5L Teneke', delivery: 'Teslim Edildi', stockDeducted: true, payment: 'Kısmen Ödendi', legacyPartialCollectedAmount: 500, saleTotal: 4000, orderDate: '2026-12-01' }],
+    procurements: [{ id: 'p1', product: 'Zeytinyağı', qty: 100, goodsCost: 20000, supplier: 'Üretici A', procurementDate: '2026-10-05', stockBatchId: 's1' }] };
+  const book = migrate(old), [order] = book.orders;
+  assert.deepEqual([book.schemaVersion, book.stock[0].qty, book.pkgStock['5L Teneke']], [12, 91, 7]);
+  assert.deepEqual([order.saleTotal, order.collectedAmount, order.payment, 'legacyPartialCollectedAmount' in order], [4000, 500, 'Kısmen Ödendi', false]);
+  assert.deepEqual([book.stock[0].batchCode, book.procurements[0].batchCode, book.stock[0].productId], ['ZY01', 'ZY01', 'prd_oil']);
+  const { state, migrated } = Ledger.settleMigration(book);
+  assert.equal(migrated, true);
+  assert.equal(Object.keys(state).some(key => key.endsWith('Migration')), false);
+  const again = Ledger.settleMigration(migrate(state));
+  assert.deepEqual([again.state, again.migrated], [state, false]);
+});
+
+test('veri göçü bozuk kaydı boş düzene çevirir, daha yeni şemayı reddeder', () => {
+  for (const broken of [null, [], 'x', { orders: null, stock: {}, customers: [null, 3] }]) {
+    const book = migrate(broken);
+    assert.deepEqual([book.orders, book.stock, book.customers, book.schemaVersion], [[], [], [], 12]);
+  }
+  assert.throws(() => migrate({ schemaVersion: 13, orders: [] }), /13\. veri şemasını kullanıyor/);
+});
+
+test('veri göçü: A3 satışı Premium stoktan geri alınır, eski konsinyenin ambalajı bir kez düşer', () => {
+  const book = migrate({ schemaVersion: 4, pkgStock: { '5L Teneke': 10 }, stock: [{ id: 's1', name: 'Premium', category: 'Kuru İncir Duble Premium', qty: 40, cost: 300 }],
+    consignments: [{ id: 'c1', partner: 'Bayi', product: 'Zeytinyağı', package: '5L Teneke', packageCount: 4 }, { id: 'c2', partner: 'Bayi', product: 'Zeytinyağı', package: '5L Teneke', packageCount: 9 }],
+    orders: [{ id: 'o1', customer: 'Ali', delivery: 'Teslim Edildi', stockDeducted: true, saleTotal: 620, lines: [{ product: 'Kuru İncir A3', qty: 5 }], stockMovements: [{ stockId: 's1', qty: 5, category: 'Kuru İncir' }] }] });
+  assert.deepEqual([book.stock[0].qty, book.orders[0].stockMovements, book.stockAuditIssues.length], [45, [], 1]);
+  assert.deepEqual([book.pkgStock['5L Teneke'], book.consignments[0].packageStockDeducted, book.consignments[1].packageStockMigrationPending], [6, true, true]);
+  assert.equal(migrate(Ledger.settleMigration(book).state).pkgStock['5L Teneke'], 6);
+});
+
+test('biten hafta bir kez kapanır; sonradan girilen satış ayrı fark olarak görünür', () => {
+  const sale = (id, day, total) => ({ id, customer: 'Ali', delivery: 'Teslim Edildi', orderDate: day, deliveryDate: day, saleTotal: total, payment: 'Ödenmedi', collectedAmount: 0, lines: [] });
+  const state = book({ activeWeek: '2026-W50', weekReceiptPrinted: true, weeklyClosings: [], orders: [sale('o1', '2026-12-09', 1000)] });
+  const closed = ok('closeElapsedWeeks', state, NOW);
+  assert.deepEqual(closed.weeklyClosings.map(item => [item.week, item.revenue, item.receivable, item.orderCount]), [['2026-W50', 1000, 1000, 1]]);
+  assert.deepEqual([closed.activeWeek, closed.weekReceiptPrinted], ['2026-W51', false]);
+  no(/^$/, 'closeElapsedWeeks', closed, NOW);
+  const late = { ...closed, orders: [...closed.orders, sale('o2', '2026-12-10', 250)] };
+  assert.deepEqual(Ledger.lateChangeOfLastWeek(late, '2026-W51'), { week: '2026-W50', change: 250 });
+  assert.equal(Ledger.lateChangeOfLastWeek(closed, '2026-W51'), null);
+  assert.deepEqual(ok('closeElapsedWeeks', late, new Date('2026-12-22T10:00:00')).weeklyClosings.map(item => item.revenue), [1000, 0]);
+});
+
+test('gider eklenir, düzeltilir, silinir; eksik bilgi yazılmaz', () => {
+  const expense = extra => ({ date: '2026-12-19', name: ' Kira ', amount: '500.456', note: '', now: NOW, ...extra });
+  const state = ok('addExpense', book(), expense()), [record] = state.operatingExpenses;
+  assert.deepEqual([record.name, record.amount, record.date], ['Kira', 500.46, '2026-12-19']);
+  for (const wrong of [{ name: ' ' }, { amount: '0' }, { amount: '' }, { date: '' }]) no(/Gider bilgilerini/, 'addExpense', book(), expense(wrong));
+  assert.equal(ok('correctExpense', state, record.id, answers({ amount: '750,5' })).operatingExpenses[0].amount, 750.5);
+  no(/tutarı kontrol/, 'correctExpense', state, record.id, answers({ amount: 'abc' }));
+  no(/^$/, 'correctExpense', state, record.id, answers({ note: null }));
+  no(/artık yok/, 'correctExpense', state, 'yok', answers({}));
+  assert.deepEqual(ok('deleteExpense', state, record.id).operatingExpenses, []);
+});
+
+test('fiyat kutusuna yazılan fiyat siparişe uygulanır; ürün tanımı da birlikte değişir', () => {
+  const price = (state, capacity) => Ledger.getOrderListUnitPrice(state, 'Zeytinyağı', '', capacity);
+  const base = book(), bulk = ok('setListPrice', base, 'ZeytinyağıBulk', 450);
+  assert.deepEqual([price(bulk, 5), price(bulk, 1), Ledger.listPriceOf(bulk, 'ZeytinyağıBulk')], [450, price(base, 1), 450]);
+  const single = ok('setListPrice', bulk, 'Zeytinyağı', 500);
+  assert.deepEqual([price(single, 1), price(single, 5), Ledger.listPriceOf(single, 'Zeytinyağı')], [500, 450, 500]);
+  assert.equal(single.productCatalog.find(item => item.id === 'prd_oil').price, 500);
+  const reopened = migrate(single);
+  assert.deepEqual([price(reopened, 1), price(reopened, 5)], [500, 450]);
+  assert.equal(base.listPrices['Zeytinyağı'], 400);
+});
+
+test('zeytinyağı katsayısı ve ürün tanımı birlikte değişir; sınır dışı değer yazılmaz', () => {
+  const factor = state => [state.oilKgPerLiter, state.productCatalog.find(item => item.id === 'prd_oil').saleToStockFactor];
+  assert.deepEqual(factor(ok('setOilFactor', book(), 0.92)), [0.92, 0.92]);
+  for (const wrong of [0.4, 1.1, NaN]) no(/0,500/, 'setOilFactor', book(), wrong);
+  const { id, ...oilProduct } = book().productCatalog.find(item => item.id === 'prd_oil');
+  assert.deepEqual(factor(ok('saveProduct', book(), id, { ...oilProduct, saleToStockFactor: 0.915 })), [0.915, 0.915]);
+  no(/Ürün kaydedilmedi/, 'saveProduct', book(), id, { ...oilProduct, saleToStockFactor: 1.2 });
+});
+
+test('ürün eklenir, adı değişince kimliği kalır, arşivlenip geri açılır', () => {
+  const fields = { name: 'Bal', family: 'general', purchaseUnit: 'kg', saleUnit: 'kg', stockUnit: 'kg', quantityStep: 1, purchaseToStockFactor: 1, saleToStockFactor: 1, price: 300, packages: [] };
+  const state = ok('saveProduct', book(), '', fields), find = (value, name) => value.productCatalog.find(item => item.name === name), { id } = find(state, 'Bal');
+  const renamed = ok('saveProduct', state, id, { ...fields, name: 'Çam Balı', price: 350 });
+  assert.deepEqual([find(renamed, 'Çam Balı').id, renamed.listPrices], [id, { 'Zeytinyağı': 400, Bal: 300, 'Çam Balı': 350 }]);
+  const archived = ok('archiveProduct', renamed, id);
+  assert.deepEqual([archived, ok('restoreProduct', archived, id)].map(value => find(value, 'Çam Balı').active), [false, true]);
+  assert.equal(run('saveProduct', state, '', { ...fields, quantityStep: 0 }).ok, false);
+});
+
+test('müşteri: aynı ad ve bozuk telefon reddedilir; bayinin notu sorulmaz', () => {
+  const state = book({ customers: [{ id: 'c1', name: 'Ali' }, { id: 'c2', name: 'Örnek Bayi', note: 'Bayi' }] });
+  const added = ok('addCustomer', state, { name: ' Veli ', note: '', phone: '0532 123 45 67', address: '', now: NOW }).customers[2];
+  assert.deepEqual([added.name, added.phone, 'address' in added], ['Veli', '0532 123 45 67', false]);
+  no(/kayıtlı bir müşteri/, 'addCustomer', state, { name: 'ALİ', now: NOW });
+  no(/tanınmadı/, 'addCustomer', state, { name: 'Veli', phone: '12', now: NOW });
+  const asked = [], fixed = ok('correctCustomer', state, 'Örnek Bayi', (key, fallback) => { asked.push(key); return key === 'address' ? 'Çarşı' : fallback; }, NOW);
+  assert.deepEqual([asked, fixed.customers[1].note, fixed.customers[1].address], [['phone', 'address'], 'Bayi', 'Çarşı']);
+  assert.equal(ok('correctCustomer', state, 'Yeni Kişi', answers({ note: 'Bölge' }), NOW).customers[2].name, 'Yeni Kişi');
+});
+
+test('grup, hatırlatma, görev ve uyarı sınırı yazılır', () => {
+  const empty = book({ customers: [], customerGroups: [], reminders: [], tasks: [] });
+  const grouped = ok('addCustomerGroup', empty, ' Köy ', NOW), { id } = grouped.customerGroups[0];
+  no(/zaten var/, 'addCustomerGroup', grouped, 'köy', NOW);
+  const joined = ok('setGroupMember', ok('setGroupMember', grouped, id, 'Ali', true), id, 'Ali', true);
+  assert.deepEqual([joined.customerGroups[0].members, ok('setGroupMember', joined, id, 'Ali', false).customerGroups[0].members], [['Ali'], []]);
+  const reminded = ok('addReminder', empty, { groupName: '', product: 'Ceviz', periodDays: '15', now: NOW }).reminders[0];
+  assert.deepEqual([reminded.groupName, reminded.periodDays, reminded.nextDate], ['Genel', 15, '2027-01-04']);
+  const task = ok('addTask', empty, ' Ara ', 'Görev eklendi.', NOW), done = ok('setTaskDone', task, task.tasks[0].id, true);
+  assert.deepEqual([done.tasks[0].text, done.tasks[0].done, ok('deleteTask', done, done.tasks[0].id).tasks], ['Ara', true, []]);
+  assert.deepEqual(['10', '-3', ''].map(value => ok('setAlertThreshold', empty, 'minStockThreshold', value).minStockThreshold), [10, 0, 0]);
+});

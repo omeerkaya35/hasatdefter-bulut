@@ -19,11 +19,7 @@
         'Bu görünüm salt okunurdur; sipariş kaydını değiştirmez.'
       ],/^Sipariş cirosu$/);
     }
-    // Satış, ürün teslim edilince (konsinyede bayi satışı bildirince) doğar; bütün ekranlar ciro ve alacakta bu tek kuralı kullanır.
-    // Konsinye satırları kayıttan türetilir: state içinde yoktur, kimlikleriyle sipariş aranmaz.
-    function salesOrders() {
-      return HasatLogic.salesRecords(state).filter(order => order.delivery === 'Teslim Edildi');
-    }
+    function salesOrders() { return HasatLedger.salesOrders(state); }
     function saleCountText(rows) {
       const dealer = rows.filter(order => order.consignmentSale).length, orders = rows.length - dealer;
       return [orders || !dealer ? orders + ' sipariş' : '', dealer ? dealer + ' bayi satışı' : ''].filter(Boolean).join(', ');
@@ -82,12 +78,6 @@
         cell('<span class="status-badge ' + (sum.pendingParts ? 'is-partial">Kısmen teslim' : 'is-done">Tamamı teslim edildi') + '</span>') +
         cell('<div class="font-semibold">' + fmtTRY(sum.total) + '</div><div class="text-xs text-[#60675e]">Tahsil: ' + fmtTRY(sum.collected) + '</div><div class="text-xs text-[#60675e]">Kalan: ' + fmtTRY(sum.receivable) + '</div>') + cell('—') +
         '<td class="py-3 pl-3 text-right">' + (sum.receivable > 0.004 ? '<button type="button" data-add-payment="' + escapeHtml(first.id) + '" class="row-cta">Tahsilat ekle</button>' : '') + '</td></tr>';
-    }
-    function commitOrderChange(previousState, message) {
-      if (!saveState()) { state = previousState; renderAll(); renderOrders(); return false; }
-      renderAll(); renderOrders(); renderPackagingCosts();
-      showToast(message);
-      return true;
     }
     function openDeliveryDialog(orderId) {
       const order = state.orders.find(item => item.id === orderId);

@@ -12,7 +12,16 @@ const HasatLedger = require('../ledger.js');
 const root = path.resolve(__dirname, '..');
 const html = require('../scripts/page.cjs').readPage(root);
 const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
-  .map((match) => match[1]).filter((source) => source.trim());
+  .map((match) => match[1]).filter((source) => source.trim()).map((source) => lockRecord(source));
+
+// Kaydı yalnız defter işlemleri değiştirir. Testlerde uygulanan kayıt kilitlidir: ekran kodu bir siparişe, partiye veya listeye yazarsa hata verir.
+function lockRecord(source) {
+  if (!source.includes('let state = loadState();')) return source;
+  let count = 0;
+  const locked = source.replace(/^( +(?:let )?state = )(loadState\(\)|result\.state);/gm, (match, left, value) => { count++; return left + '__lock(' + value + ');'; });
+  assert.equal(count, 3, 'kaydın uygulandığı yerler değişmiş; kilit yenilenmeli');
+  return "'use strict';\nfunction __lock(book) { const lock = value => { if (value && typeof value === 'object') { Object.values(value).forEach(lock); Object.freeze(value); } }; Object.values(book).forEach(lock); return book; }\n" + locked;
+}
 
 function createHarness(seedState = {}, now = new Date(), options = {}) {
   const elements = new Map();

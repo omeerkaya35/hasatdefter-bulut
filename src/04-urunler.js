@@ -178,18 +178,18 @@
       if (row) setProductPackages(readProductPackages().filter((item, i) => i !== Number(row.dataset.packageRow)));
     });
 
+    function renderProductLists() {
+      renderProductCatalog();
+      renderProductSelectors();
+      renderDraftOrderLines();
+      syncListPriceInputs();
+    }
     const productForm = document.getElementById('productForm');
     if (productForm && !productForm.dataset.bound) {
       productForm.dataset.bound = '1';
       productForm.addEventListener('submit', event => {
         event.preventDefault();
         const id = document.getElementById('productId').value.trim();
-        const saleFactor = Number(document.getElementById('productSaleFactor').value);
-        if (id === 'prd_oil' && !(saleFactor >= 0.5 && saleFactor <= 1)) {
-          showToast('Zeytinyağında "Satış → Stok" katsayısı 1 litrenin kaç kg olduğunu gösterir; 0,500 ile 1,000 arasında yazın. Ürün kaydedilmedi.');
-          return;
-        }
-        const previous = structuredClone(state);
         const fields = {
           name: document.getElementById('productName').value.trim(),
           family: familyKey(document.getElementById('productFamily').value.trim()) || 'general',
@@ -210,29 +210,7 @@
             return parsed;
           })()
         };
-        try {
-          if (id && fields.name !== productCatalogEntry(id, { includeArchived: true })?.name) {
-            // Retain historical list-price keys while giving the renamed product
-            // a current price entry under its new display name.
-            state.listPrices[fields.name] = fields.price;
-          }
-          state.productCatalog = id
-            ? HasatProductCatalog.updateProduct(state.productCatalog || [], id, fields)
-            : HasatProductCatalog.createProduct(state.productCatalog || [], fields);
-          const product = productCatalogEntry(id || fields.name);
-          if (product) state.listPrices[product.name] = product.price;
-          if (product && product.id === 'prd_oil') state.oilKgPerLiter = product.saleToStockFactor;
-          if (!saveState()) { state = previous; return; }
-          resetProductForm();
-          renderProductCatalog();
-          renderProductSelectors();
-          renderDraftOrderLines();
-          renderAll();
-          showToast(id ? 'Ürün tanımı güncellendi; ürün kimliği korundu.' : 'Yeni ürün tanımı oluşturuldu.');
-        } catch (error) {
-          state = previous;
-          showToast(error.message || 'Ürün tanımı kaydedilemedi.');
-        }
+        commitResult(HasatLedger.saveProduct(state, id, fields), () => { resetProductForm(); renderProductLists(); });
       });
     }
 
@@ -251,27 +229,11 @@
         if (archive) {
           const product = productCatalogEntry(archive.dataset.productArchive);
           if (!product || !confirm(product.name + ' arşivlenecek. Geçmiş kayıtlar korunacak; yeni işlemlerde seçilemeyecek. Devam edilsin mi?')) return;
-          const previous = structuredClone(state);
-          state.productCatalog = HasatProductCatalog.archiveProduct(state.productCatalog, product.id);
-          if (!saveState()) { state = previous; return; }
-          renderProductCatalog();
-          renderProductSelectors();
-          renderDraftOrderLines();
-          showToast('Ürün arşivlendi; geçmiş kayıtları korunuyor.');
+          commitResult(HasatLedger.archiveProduct(state, product.id), renderProductLists);
           return;
         }
         if (restore) {
-          const product = productCatalogEntry(restore.dataset.productRestore, { includeArchived: true });
-          if (!product) return;
-          const previous = structuredClone(state);
-          try {
-            state.productCatalog = HasatProductCatalog.updateProduct(state.productCatalog, product.id, { active: true, archivedAt: null });
-            if (!saveState()) { state = previous; return; }
-            renderProductCatalog();
-            renderProductSelectors();
-            renderDraftOrderLines();
-            showToast('Ürün yeniden etkinleştirildi.');
-          } catch (error) { state = previous; showToast(error.message || 'Ürün etkinleştirilemedi.'); }
+          commitResult(HasatLedger.restoreProduct(state, restore.dataset.productRestore), renderProductLists);
         }
       });
     }

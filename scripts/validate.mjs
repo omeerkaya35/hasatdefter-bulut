@@ -56,6 +56,12 @@ for (const [name, source] of [['app-logic.js', logic], ['product-catalog.js', pr
   const code = source.replace(/\/\/.*$/gm, '');
   assert.doesNotMatch(code, /\b(?:document|localStorage|sessionStorage)\s*[.[]|\bwindow\.(?!Hasat)|\b(?:showToast|saveState|renderAll|alert|confirm|prompt)\(/, name + ' ekrana veya depoya dokunmamalıdır');
 }
+// Para ve stok hesabı ekrana geri sızmasın: kayıt yalnız kayıt, yedek ve açılış dosyalarında yer değiştirir; içine hiçbir ekran yazmaz.
+for (const file of pageTools.sourceFiles(root)) {
+  const code = file.text.replace(/(^|\s)\/\/.*$/gm, '$1'), where = 'src/' + file.name + ': ';
+  assert.doesNotMatch(code, /\bstate(?:\??\.\w+|\[[^\]]*\])+\s*(?:=(?![=>])|[-+*/|&?]{1,2}=|\+\+|--)|(?:\+\+|--|\bdelete\s+)state\b[.[]|\bObject\.assign\(\s*state\b|\bstate(?:\??\.\w+|\[[^\]]*\])+\.(?:push|unshift|splice|sort|pop|shift|reverse|fill)\(/, where + 'kayıt ekranda değiştirilmez; işlem src/ledger/ altına yazılır ve commitResult ile uygulanır');
+  if (!['01-kayit.js', '07-yedek-ve-gorevler.js', '21-baslangic.js'].includes(file.name)) assert.doesNotMatch(code, /(?:^|[;{}(]\s*)state\s*=(?!=)|\bsaveState\(/m, where + 'kayıt yalnız commitResult ile yazılır');
+}
 assert.match(html, /id="orderForm"/, 'Order form must exist');
 assert.match(html, /id="procForm"/, 'Procurement form must exist');
 assert.match(html, /id="analyticsTrendGranularity"/, 'Analytics trend must expose daily, weekly and monthly views');
@@ -67,11 +73,11 @@ assert.match(html, /data-order-collected=/, 'Order list must support inline coll
 assert.match(html, /function syncOrderPaymentForm\(\)/, 'Order form must synchronize partial payment amount visibility');
 assert.match(html, /Yerel güvenlik kopyası oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud state must not replace local data if the local safety backup fails');
 assert.match(html, /Bulut geçiş yedeği oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud schema migration must fail closed if its backup cannot be created');
-assert.match(html, /merged\.schemaVersion = 12/, 'Schema 12 stable product-ID migration must be present');
+assert.match(ledger, /const LAST_SCHEMA = 12;/, 'Schema 12 stable product-ID migration must be present');
 assert.match(html, /id="productPackages"/, 'Product management must allow custom packaging definitions');
 assert.match(ledger, /purchaseToStockFactorSnapshot/, 'Procurement stock conversion must be snapshotted per batch');
 assert.match(html, /saleToStockFactorSnapshot/, 'Sales, waste and consignment conversion must be snapshotted per movement');
-assert.match(html, /HasatProductCatalog\.attachProductIds\(merged, merged\.productCatalog\)/, 'Existing operational records must be linked to stable product IDs');
+assert.match(ledger, /HasatProductCatalog\.attachProductIds\(book, book\.productCatalog\)/, 'Existing operational records must be linked to stable product IDs');
 assert.match(logic, /if \(order && order\.payment === 'Kısmen Ödendi'\)/, 'Collected total must honor partial payment amount');
 
 assert.match(html, /function getSupplierPayable\(record\)/, 'Supplier debt must use a single explicit payment-basis helper');

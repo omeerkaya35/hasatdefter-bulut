@@ -255,3 +255,30 @@ test('ambalaj hacmi tek tablodan okunur; poşet fire çıkışında elle, konsin
   assert.equal(h.context.wastePackageCapacity('Poşet'), 0);
   assert.equal(Logic.knownPackageCapacity(undefined), 0);
 });
+
+test('gider kaydedilince liste ve bildirim hemen görünür; kayıt yazılamazsa form boşalmaz', () => {
+  const h = boot(), put = values => { for (const [id, value] of Object.entries(values)) h.el(id).value = value; };
+  const submit = () => h.el('operatingExpenseForm').handlers.submit({ preventDefault() {} });
+  put({ operatingExpenseDate: '2026-12-22', operatingExpenseName: 'Kira', operatingExpenseAmount: '500', operatingExpenseNote: '' });
+  submit();
+  assert.deepEqual([h.getState().operatingExpenses.length, toast(h), h.el('operatingExpenseDate').value], [1, 'Gider kaydedildi.', '2026-12-23']);
+  assert.match(h.el('operatingExpenseHistory').innerHTML, /Kira/);
+  h.localStorage.full = true;
+  put({ taskInput: 'Ara' });
+  h.el('taskForm').handlers.submit({ preventDefault() {} });
+  assert.equal(h.el('taskInput').value, 'Ara');
+  assert.match(toast(h), /kaydedilmedi/);
+});
+
+test('fiyat ve katsayı kutuları uygulanan değeri gösterir; ürün tanımı geride kalmaz', () => {
+  const h = boot(), change = (id, value) => { h.el(id).value = value; h.el(id).handlers.change({ target: h.el(id) }); };
+  const oil = () => h.getState().productCatalog.find(item => item.id === 'prd_oil');
+  change('lpOilBulk', '450');
+  change('lpOil', '500');
+  assert.deepEqual([oil().bulkPrice, oil().price, h.el('lpOilBulk').value, h.el('lpOil').value], [450, 500, '450', '500']);
+  assert.equal(h.context.getOrderListUnitPrice('Zeytinyağı', '5L Teneke', 5), 450);
+  change('oilKgPerLiterInput', '0.92');
+  assert.deepEqual([h.getState().oilKgPerLiter, oil().saleToStockFactor], [0.92, 0.92]);
+  change('oilKgPerLiterInput', '3');
+  assert.deepEqual([h.getState().oilKgPerLiter, h.el('oilKgPerLiterInput').value], [0.92, '0.920']);
+});

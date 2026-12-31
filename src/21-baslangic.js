@@ -67,28 +67,14 @@
               }
               throw error;
             }
-            state = normalizedCloudState;
+            const { state: cloudState, migrated } = HasatLedger.settleMigration(normalizedCloudState);
+            state = cloudState;
             committedStateSnapshot = structuredClone(state);
             if (meta && (meta.source === 'cloud' || meta.source === 'realtime')) window.__hasatStateRecoveryNeeded = stateUnreadable = false;
-            const needsConsignmentPackagingSave = state.consignmentPackagingMigration === true;
-            const needsHistoricalOrderGroupingSave = state.historicalOrderGroupingMigration === true;
-            const needsInventoryClassificationSave = state.inventoryClassificationMigration === true;
-            const needsReturnableContainerSave = state.returnableContainerMigration === true;
-            const needsProcurementBatchCodeSave = state.procurementBatchCodeMigration === true;
-            const needsProcurementStockLinkSave = state.procurementStockLinkMigration === true;
-            delete state.consignmentPackagingMigration;
-            delete state.historicalOrderGroupingMigration;
-            delete state.inventoryClassificationMigration;
-            delete state.returnableContainerMigration;
-            delete state.procurementBatchCodeMigration;
-            delete state.procurementStockLinkMigration;
-            delete state.cloudLabel;
-            delete state.supabaseUrl;
-            delete state.lastCloudSync;
             dropUndo();
             try { writeStoredState(JSON.stringify(state)); } catch (error) { console.error('Bulut verisi yerel kopyaya yazılamadı:', error); }
             renderAfterCloudLoad();
-            if ((needsConsignmentPackagingSave || needsHistoricalOrderGroupingSave || needsInventoryClassificationSave || needsReturnableContainerSave || needsProcurementBatchCodeSave || needsProcurementStockLinkSave) && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
+            if (migrated && window.hasatCloudSync) window.hasatCloudSync.scheduleSave();
             if (meta && meta.source === 'cloud') showToast('Bulut kayıtları bu cihaza yüklendi.');
           },
           onStatus: status => updateCloudUI(status),

@@ -133,7 +133,7 @@ test('Realtime: eski veya yinelenen revizyon uygulanmaz, yeni revizyon uygulanı
 });
 
 test('index.html: kayıt kimlikleri data-* özniteliklerine ham yazılmaz', () => {
-  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const html = require('../scripts/page.cjs').readPage(root);
   const rawIdAttribute = /data-[a-z-]+="\$\{(?!escapeHtml\()[A-Za-z_.]*[iI]d\}"/g;
   const hits = html.match(rawIdAttribute) || [];
   assert.deepEqual(hits, [], `Ham kimlik öznitelikleri: ${hits.join(' | ')}`);

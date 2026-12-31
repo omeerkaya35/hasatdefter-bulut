@@ -1,7 +1,7 @@
 'use strict';
 
 const CACHE_PREFIX = 'hasatdefter-';
-const CACHE_NAME = `${CACHE_PREFIX}app-v5.16.0`;
+const CACHE_NAME = `${CACHE_PREFIX}app-v5.16.1`;
 const APP_SHELL = [
   './',
   './design-system.css',
@@ -16,6 +16,7 @@ const APP_SHELL = [
   './vendor/fonts/fraunces-latin-opsz-normal.woff2',
   './vendor/fonts/inter-latin-ext-wght-normal.woff2',
   './vendor/fonts/inter-latin-wght-normal.woff2',
+  './app.js',
   './app-logic.js',
   './product-catalog.js',
   './analytics-engine.js',

@@ -51,5 +51,5 @@ Aşağıdakiler kod ile değil, GitHub ve Supabase panellerinden yapılır; her 
 - Supabase Auth: yeni kullanıcı kaydını (signup) panelden kapatın. Uygulamadaki kayıt formunun kapalı olması tek başına yeterli değildir; publishable anahtar herkese açıktır.
 - Supabase Auth: sızdırılmış parola korumasını (planınız destekliyorsa) açın.
 - Supabase şeması: tablolar, RLS politikaları ve `save_hasat_state` fonksiyonu `supabase/migrations/` altında SQL olarak tutulmalıdır (henüz depoda yok).
-- `Content-Security-Policy` zorunlu kipte çalışır ve satır içi betikleri SHA-256 özetiyle tanır. `index.html` değiştiyse yayından önce `npm run build` çalıştırın; aksi halde tarayıcı betiği engeller.
+- `Content-Security-Policy` zorunlu kipte çalışır ve satır içi betikleri SHA-256 özetiyle tanır. `index.html` veya `src/` değiştiyse yayından önce `npm run build` çalıştırın; aksi halde tarayıcı betiği engeller veya eski `app.js` yayınlanır.
 - Uygulama kabuğunu değiştirdiğinizde `service-worker.js` içindeki `app-vN` sürüm numarasını artırın.

@@ -2,7 +2,8 @@
  * HasatDefter derleme adımı (npm run build).
  *
  * Uygulama hiçbir CDN'e bağlı değildir. Bu betik:
- *  1. index.html içinde kullanılan Tailwind sınıflarını vendor/tailwind.css dosyasına derler,
+ *  0. src/ altındaki ekran betiklerini ad sırasıyla app.js dosyasında birleştirir,
+ *  1. index.html ve app.js içinde kullanılan Tailwind sınıflarını vendor/tailwind.css dosyasına derler,
  *  2. Chart.js, supabase-js ve yazı tiplerini vendor/ altına kopyalar,
  *  3. yalnızca kullanılan Lucide simgelerini vendor/icons.js dosyasına yazar,
  *  4. satır içi betiklerin SHA-256 özetlerini firebase.json içindeki güvenlik politikasına işler.
@@ -14,6 +15,7 @@ import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { contentSecurityPolicy } from './csp.mjs';
+import pageTools from './page.cjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -22,7 +24,11 @@ const vendor = path.join(root, 'vendor');
 const write = (name, content) => fs.writeFileSync(path.join(vendor, name), content);
 fs.mkdirSync(path.join(vendor, 'fonts'), { recursive: true });
 
+// 0. Ekran betikleri: src/*.js → app.js (elle düzenlenmez)
+fs.writeFileSync(path.join(root, 'app.js'), pageTools.readSource(root));
+
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const page = pageTools.readPage(root);
 
 // 1. Tailwind
 const input = path.join(vendor, '.input.css');
@@ -61,7 +67,7 @@ write('fonts.css', fontCss);
 
 // 3. Simgeler
 const { icons } = require(path.join(modules, 'lucide/dist/cjs/lucide.js'));
-const names = [...new Set([...html.matchAll(/data-lucide="([a-z0-9-]+)"/g)].map(match => match[1]))].sort();
+const names = [...new Set([...page.matchAll(/data-lucide="([a-z0-9-]+)"/g)].map(match => match[1]))].sort();
 const nodes = {};
 for (const name of names) {
   const key = name.replace(/(^|-)([a-z0-9])/g, (_, __, letter) => letter.toUpperCase());
@@ -105,4 +111,4 @@ if (header.value !== policy) {
   fs.writeFileSync(firebasePath, source.replace(JSON.stringify(header.value), () => JSON.stringify(policy)));
 }
 
-console.log(`Derleme tamam: ${names.length} simge, ${fonts.length} yazı tipi, tailwind.css ${fs.statSync(path.join(vendor, 'tailwind.css')).size} bayt.`);
+console.log(`Derleme tamam: app.js ${pageTools.sourceFiles(root).length} parça, ${names.length} simge, ${fonts.length} yazı tipi, tailwind.css ${fs.statSync(path.join(vendor, 'tailwind.css')).size} bayt.`);

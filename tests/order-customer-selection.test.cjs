@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const html = require('../scripts/page.cjs').readPage(path.join(__dirname, '..'));
 
 test('new orders require an explicit customer selection', () => {
   assert.match(html, /<select id="orderCustomer" required/);

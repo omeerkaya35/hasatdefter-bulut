@@ -51,7 +51,7 @@ Tarayıcıda `http://localhost:8000` adresini açın. Bulut hesabı için intern
 
 ## Derleme
 
-Uygulama çalışırken dış CDN kullanmaz. Grafik, simge, Supabase istemcisi, yazı tipleri ve Tailwind sınıfları `vendor/` altında sürüm sabitlenmiş olarak tutulur. `index.html` içinde betik, simge veya Tailwind sınıfı değiştiğinde:
+Uygulama çalışırken dış CDN kullanmaz. Grafik, simge, Supabase istemcisi, yazı tipleri ve Tailwind sınıfları `vendor/` altında sürüm sabitlenmiş olarak tutulur. Arayüz betiği `src/` altında ekranlara göre parçalıdır; derleme bunları `app.js` dosyasında birleştirir. `src/` veya `index.html` değiştiğinde:
 
 ```bash
 npm ci --ignore-scripts

@@ -7,7 +7,9 @@
 2. Uygulama Yapısı ve Mimari:
    - HasatDefter'in dosya organizasyonunu ve her dosyanın (index.html, app-logic.js, cloud-sync.js, product-catalog.js, analytics-engine.js, design-system.css, manifest.webmanifest, service-worker.js, firestore.rules vb.) görevini belgeleyerek sabit referans hâline getir.
    - Dosya referansı:
-     - `index.html`: Tüm ekranlar, formlar ve arayüz betiği; durum (state), kayıt ve geri alma (`saveState`, `undoLastSave`), veri göçü (`normalizeState`) buradadır.
+     - `index.html`: Tüm ekranların ve formların HTML'i.
+     - `src/`: Arayüz betiği, ekranlara göre numaralı parçalar hâlinde. Durum (state), kayıt ve geri alma (`saveState`, `undoLastSave`), veri göçü (`normalizeState`) `01-kayit.js` içindedir.
+     - `app.js`: `src/` parçalarının `npm run build` ile birleştirilmiş hâli; tarayıcıya bu gider, elle düzenlenmez.
      - `app-logic.js`: Saf hesaplama: birim dönüşümü, FIFO, tahsilat geçmişi, kısmi teslimat bölme, finansal toplamlar.
      - `product-catalog.js`: Ürün ve ambalaj tanımları, birim dönüşümü, kayıtları kalıcı ürün kimliğine bağlama.
      - `analytics-engine.js`: Analiz Merkezi hesapları, veri denetimi ve soru yanıtları.
@@ -17,7 +19,7 @@
      - `service-worker.js`: Çevrimdışı önbellek (`CACHE_NAME`, `APP_SHELL`).
      - `firestore.rules`, `firebase.json`, `.firebaserc`: Firebase kuralları, barındırma ve içerik güvenlik politikası (CSP).
      - `vendor/`: `npm run build` ile üretilen kütüphane, simge, yazı tipi ve Tailwind dosyaları; elle düzenlenmez.
-     - `scripts/`: `build.mjs` derler, `validate.mjs` doğrular, `csp.mjs` CSP özetlerini hesaplar.
+     - `scripts/`: `build.mjs` derler, `validate.mjs` doğrular, `csp.mjs` CSP özetlerini hesaplar, `page.cjs` parçaları birleştirir ve testlere sayfayı betiğiyle birlikte verir.
      - `tests/`: Node.js regresyon testleri.
      - `.github/workflows/firebase-hosting.yml`: `main` dalını test edip canlıya yayınlar.
 
@@ -41,7 +43,8 @@
 7. Ek Bulgular ve Kritik Notlar:
    - Tarama sırasında fark ettiğin kritik dosya, bağımlılık veya potansiyel riskleri mantığıyla birlikte bu bölüme belgeleyip koru.
    - Bulut verisi Supabase'dedir (`hasat_user_state`); uygulama Firestore kullanmaz, Firebase yalnızca barındırma içindir. Veri güvenliği Supabase RLS kurallarına bağlıdır.
-   - `index.html` içindeki betik değişince `npm run build` şarttır; CSP özeti eski kalırsa canlı uygulama açılmaz.
+   - `src/` değişince `npm run build` şarttır; yoksa `app.js` eski kalır. `index.html` içindeki küçük betik değişince de şarttır; CSP özeti eski kalırsa o betik çalışmaz.
+   - `src/` parçaları tek kapsamı paylaşır ve ad sırasıyla birleşir; ES modülü değildir. Sıra değiştirmek açılış davranışını değiştirebilir. Betik içeriğini arayan test `index.html` yerine `readPage` kullanır, yoksa boş yere geçer.
    - `main` dalına gönderilen kod testlerden geçince otomatik canlıya çıkar.
    - Uygulama en fazla 12. veri şemasını açar; şema numarası artarsa eski sürümlü cihazlar veriyi reddeder.
    - Kısmi teslimat, `orderGroupId` ile bağlı ayrı kayıtlardır. Teslim edilmeyen hiçbir sipariş ciroya ve alacağa girmez; satış toplamlarında `salesOrders()` kullanılır.

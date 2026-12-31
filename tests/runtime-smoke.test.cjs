@@ -9,7 +9,7 @@ const HasatLogic = require('../app-logic.js');
 const HasatProductCatalog = require('../product-catalog.js');
 
 const root = path.resolve(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = require('../scripts/page.cjs').readPage(root);
 const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
   .map((match) => match[1]).filter((source) => source.trim());
 

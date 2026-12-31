@@ -95,7 +95,7 @@ test('müşteri adları ekrana güvenli yazılır', () => {
 });
 
 test('telefon ve adres yapay zekâ analiz dosyasına yazılmaz', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const html = require('../scripts/page.cjs').readPage(path.join(__dirname, '..'));
   assert.match(html, /customers: customers\.map\(\(\{ phone, address, \.\.\.rest \}\) => rest\)/);
   assert.doesNotMatch(html, /^\s+customers,\r?\n\s+consignments,\r?\n\s+wasteGift/m);
 });

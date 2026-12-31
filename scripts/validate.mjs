@@ -4,11 +4,13 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { contentSecurityPolicy } from './csp.mjs';
+import pageTools from './page.cjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
 
-const html = read('index.html');
+const document = read('index.html');
+const html = pageTools.readPage(root); // index.html ile app.js birlikte denetlenir
 const manifest = JSON.parse(read('manifest.webmanifest'));
 const firebaseConfig = JSON.parse(read('firebase.json'));
 const worker = read('service-worker.js');
@@ -25,7 +27,11 @@ assert.ok(html.indexOf('./vendor/tailwind.css') > html.indexOf('./design-system.
 assert.doesNotMatch(html, /<(?:script|link|img)[^>]+(?:src|href)="https?:/i, 'The app must not depend on any remote asset');
 // Every inline script must be allowed by the enforced policy; a stale hash would leave the live app blank.
 const enforcedPolicy = firebaseConfig.hosting.headers.flatMap(entry => entry.headers).find(entry => entry.key === 'Content-Security-Policy');
-assert.equal(enforcedPolicy?.value, contentSecurityPolicy(html), 'Content-Security-Policy is stale: run "npm run build"');
+assert.equal(enforcedPolicy?.value, contentSecurityPolicy(document), 'Content-Security-Policy is stale: run "npm run build"');
+// Telefona app.js gider; src/ düzenlenip derleme unutulursa değişiklik canlıya çıkmaz.
+assert.ok(read('app.js') === pageTools.readSource(root), 'app.js is stale: run "npm run build"');
+for (const file of pageTools.sourceFiles(root)) new vm.Script(file.text, { filename: 'src/' + file.name });
+assert.ok(firebaseConfig.hosting.ignore.includes('src/**'), 'Hosting must not publish the unbundled sources');
 // "**/.*" yalnız gizli klasörün adını kapsar; içindekiler (ör. .git/config) ayrı kuralla dışarıda kalır.
 assert.ok(firebaseConfig.hosting.ignore.includes('**/.*/**'), 'Hosting must not publish files inside hidden folders such as .git');
 assert.match(html, /<script src="\.\/cloud-sync\.js"><\/script>/, 'Cloud sync adapter must load');
@@ -100,10 +106,11 @@ for (const icon of manifest.icons || []) {
 const shellMatch = worker.match(/const APP_SHELL = \[([\s\S]*?)\];/);
 assert.ok(shellMatch, 'Service worker app shell declaration must exist');
 const shellAssets = [...shellMatch[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
+assert.ok(shellAssets.includes('./app.js'), 'Screen code must be precached for offline startup');
 assert.ok(shellAssets.includes('./app-logic.js'), 'App logic must be precached for offline startup');
 assert.ok(shellAssets.includes('./analytics-engine.js'), 'Analytics engine must be precached for offline startup');
 assert.ok(shellAssets.includes('./product-catalog.js'), 'Product catalog must be precached for offline startup');
-for (const [, asset] of html.matchAll(/<(?:script src|link rel="stylesheet" href)="(\.\/[^"]+)"/g)) {
+for (const [, asset] of document.matchAll(/<(?:script src|link rel="stylesheet" href)="(\.\/[^"]+)"/g)) {
   assert.ok(shellAssets.includes(asset), `${asset} must be precached for offline startup`);
 }
 for (const [, font] of read('vendor/fonts.css').matchAll(/url\(\.\/([^)]+)\)/g)) {

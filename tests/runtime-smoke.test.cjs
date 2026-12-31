@@ -167,17 +167,14 @@ test('app boot, order create/delivery/payment and oil kg-litre stock movement wo
   assert.equal(state.pkgStock['5L Teneke'], 59);
 
   const orderId = state.orders[0].id;
-  harness.el('orderTableBody').handlers.change({
-    target: { value: 'Teslim Edilmedi', dataset: { orderDelivery: orderId } }
-  });
+  harness.context.undoDelivery(orderId);
   state = harness.getState();
   assert.equal(state.stock[0].qty, 10);
   assert.equal(state.pkgStock['5L Teneke'], 60);
   assert.equal(state.orders[0].stockDeducted, false);
 
-  harness.el('orderTableBody').handlers.change({
-    target: { value: 'Teslim Edildi', dataset: { orderDelivery: orderId } }
-  });
+  harness.setPromptResponses(['5', '2026-12-14']);
+  harness.context.openDeliveryDialog(orderId);
   state = harness.getState();
   assert.equal(state.stock[0].qty, 5.45);
   assert.equal(state.pkgStock['5L Teneke'], 59);
@@ -1110,6 +1107,7 @@ test('ürün analizinde karma ürünlü eski siparişin cirosu ve kârı ürünl
     }],
     procurements: []
   });
+  harness.context.renderAnalyticsSummary(); // Tablo, Analiz Merkezi'nde bölümü açılınca çizilir.
   const report = harness.el('analyticsTableBody').innerHTML;
   assert.match(report, /Zeytinyağı/);
   assert.match(report, /Ceviz/);
@@ -1146,12 +1144,7 @@ test('consignment deducts package inventory, records sold quantity, and returns 
   assert.equal(state.consignments[0].packageStockDeducted, true);
 
   harness.setPromptResponses(['Bayi A', '2026-12-14', '6', '2', '3', '400', '1', '1']);
-  harness.el('consList').handlers.click({
-    target: { closest(selector) {
-      if (selector === '[data-cons-edit]') return { dataset: { consEdit: id } };
-      return null;
-    } }
-  });
+  harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consEdit: id } }) } });
   state = harness.getState();
   assert.equal(state.consignments[0].soldQty, 3);
   assert.equal(state.consignments[0].package, '5L PET Şişe');
@@ -1159,13 +1152,7 @@ test('consignment deducts package inventory, records sold quantity, and returns 
   assert.equal(state.pkgStock['5L PET Şişe'], 6);
   assert.equal(state.stock[0].qty, 10.9);
 
-  harness.el('consList').handlers.click({
-    target: { closest(selector) {
-      if (selector === '[data-cons-edit]') return null;
-      if (selector === '[data-cons-return]') return { dataset: { consReturn: id } };
-      return null;
-    } }
-  });
+  harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consReturn: id } }) } });
   state = harness.getState();
   assert.equal(state.consignments[0].returnedQty, 7);
   assert.equal(state.consignments[0].returnedPackageCount, 1);
@@ -1203,21 +1190,11 @@ test('consignment return restores only the unsold source FIFO batch after record
   assert.equal(state.consignments[0].stockMovements.length, 2);
 
   harness.setPromptResponses(['6']);
-  harness.el('consList').handlers.click({
-    target: { closest(selector) {
-      if (selector === '[data-cons-sold]') return { dataset: { consSold: id } };
-      return null;
-    } }
-  });
+  harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consSold: id } }) } });
   state = harness.getState();
   assert.equal(state.consignments[0].soldQty, 6);
 
-  harness.el('consList').handlers.click({
-    target: { closest(selector) {
-      if (selector === '[data-cons-return]') return { dataset: { consReturn: id } };
-      return null;
-    } }
-  });
+  harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consReturn: id } }) } });
   state = harness.getState();
   assert.equal(state.consignments[0].returnedQty, 4);
   assert.equal(state.stock.find(row => row.id === 'oil-old').qty, 0,
@@ -1575,6 +1552,7 @@ test('ürün analizinde Premium FIFO maliyeti doğru eşleşir, A3 maliyeti eksi
       costExceptions: [{ product: 'Kuru İncir A3', qty: 1, reason: 'A3 tedariki yok' }]
     }]
   });
+  harness.context.renderAnalyticsSummary(); // Tablo, Analiz Merkezi'nde bölümü açılınca çizilir.
   const html = harness.el('analyticsTableBody').innerHTML;
   assert.match(html, /Kuru İncir Duble Premium/);
   assert.match(html, /Kuru İncir A3/);
@@ -1664,9 +1642,7 @@ test('teslim edilmiş sipariş teslim edilmediye çevrilince ürün ve ambalaj s
   harness.el('orderForm').handlers.submit({ preventDefault() {} });
   const id = harness.getState().orders[0].id;
 
-  harness.el('orderTableBody').handlers.change({
-    target: { value: 'Teslim Edilmedi', dataset: { orderDelivery: id } }
-  });
+  harness.context.undoDelivery(id);
   const state = harness.getState();
   assert.equal(state.orders[0].delivery, 'Teslim Edilmedi');
   assert.equal(state.orders[0].stockDeducted, false);
@@ -1818,11 +1794,11 @@ test('consignment sold quantity can be entered; deleting keeps the reported sale
     orders:[],procurements:[],oilKgPerLiter:0.91
   });
   harness.setPromptResponses(['3']);
-  harness.el('consList').handlers.click({target:{closest(selector){return selector==='[data-cons-sold]'?{dataset:{consSold:'cn-delete'}}:null;}}});
+  harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consSold:'cn-delete' } }) } });
   let state=harness.getState();
   assert.equal(state.consignments[0].soldQty,3);
   // Satış bildirilmiş kayıt silinirken sorulur: 1 = satış doğru (yalnız kalan döner), 2 = kayıt yanlış.
-  const remove=()=>harness.el('consList').handlers.click({target:{closest(selector){return selector==='[data-cons-delete]'?{dataset:{consDelete:'cn-delete'}}:null;}}});
+  const remove=()=>harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consDelete:'cn-delete' } }) } });
   harness.setPromptResponses(['1']);
   remove();
   state=harness.getState();
@@ -1883,19 +1859,11 @@ test('new catalog product consignment uses sale conversion and unit-aware packag
   assert.equal(state.pkgStock['750 g Kilitli Poşet'], 8);
 
   harness.setPromptResponses(['0.5']);
-  harness.el('consList').handlers.click({
-    target: { closest(selector) {
-      return selector === '[data-cons-sold]' ? { dataset: { consSold: id } } : null;
-    } }
-  });
+  harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consSold: id } }) } });
   state = harness.getState();
   assert.equal(state.consignments[0].soldQty, 0.5);
 
-  harness.el('consList').handlers.click({
-    target: { closest(selector) {
-      return selector === '[data-cons-return]' ? { dataset: { consReturn: id } } : null;
-    } }
-  });
+  harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consReturn: id } }) } });
   state = harness.getState();
   assert.equal(state.consignments[0].returnedQty, 1);
   assert.equal(state.stock[0].qty, 7900);
@@ -1948,12 +1916,7 @@ test('consignment edit preserves sale-time conversion for a renamed custom produ
     'Bayi Toz Güncel', '2026-12-20',
     '1', '3', '0.5', '100', '1', '1'
   ]);
-  harness.el('consList').handlers.click({
-    target: { closest(selector) {
-      return selector === '[data-cons-edit]'
-        ? { dataset: { consEdit: 'powder-edit-consignment' } } : null;
-    } }
-  });
+  harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consEdit: 'powder-edit-consignment' } }) } });
   let state = harness.getState();
   const edited = state.consignments[0];
   assert.equal(edited.productId, 'prd_powder');
@@ -1965,12 +1928,7 @@ test('consignment edit preserves sale-time conversion for a renamed custom produ
   assert.equal(state.stock[0].qty, 6150);
   assert.equal(state.pkgStock['750 g Kilitli Poşet'], 7);
 
-  harness.el('consList').handlers.click({
-    target: { closest(selector) {
-      return selector === '[data-cons-return]'
-        ? { dataset: { consReturn: 'powder-edit-consignment' } } : null;
-    } }
-  });
+  harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consReturn: 'powder-edit-consignment' } }) } });
   state = harness.getState();
   assert.equal(state.consignments[0].returnedQty, 1.75);
   assert.equal(state.stock[0].qty, 7900);
@@ -3316,7 +3274,7 @@ test('incirde poşet cevizdeki gibi sayılır: 5 kg için bir poşet, maliyet ve
   assert.deepEqual([sent.sentQty, sent.packageCount, dealer.getState().pkgStock.Poşet], [7, 2, 18]);
   // Düzeltme: Poşet, miktar 4 kg → tek poşet; biri stoğa döner.
   dealer.setPromptResponses(['Bayi', '2026-12-14', '4', '4', '0', '600', '1', '1']);
-  dealer.el('consList').handlers.click({ target: { closest: s => s === '[data-cons-edit]' ? { dataset: { consEdit: sent.id } } : null } });
+  dealer.el('consList').handlers.click({ target: { closest: () => ({ dataset: { consEdit: sent.id } }) } });
   sent = dealer.getState().consignments[0];
   assert.deepEqual([sent.sentQty, sent.packageCount, dealer.getState().pkgStock.Poşet, dealer.getState().stock[0].qty], [4, 1, 19, 36]);
 });

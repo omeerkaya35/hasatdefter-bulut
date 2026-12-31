@@ -1,4 +1,4 @@
-# HasatDefter 5.17 — Bulut senkronizasyonlu sürüm
+# HasatDefter 5.18 — Bulut senkronizasyonlu sürüm
 
 HasatDefter; zeytinyağı, kuru incir ve ceviz için stok, tedarik, sipariş, ambalaj ve kârlılık takibi yapan tek sayfalı bir web uygulamasıdır. Uygulama yerel çalışmayı sürdürür; HasatDefter hesabıyla giriş yapıldığında veriler Supabase üzerinde kullanıcıya özel olarak saklanır ve diğer cihazlarla canlı eşitlenir.
 
@@ -51,7 +51,7 @@ Tarayıcıda `http://localhost:8000` adresini açın. Bulut hesabı için intern
 
 ## Derleme
 
-Uygulama çalışırken dış CDN kullanmaz. Grafik, simge, Supabase istemcisi, yazı tipleri ve Tailwind sınıfları `vendor/` altında sürüm sabitlenmiş olarak tutulur. Arayüz betiği `src/` altında ekranlara göre parçalıdır; derleme bunları `app.js` dosyasında birleştirir. `src/` veya `index.html` değiştiğinde:
+Uygulama çalışırken dış CDN kullanmaz. Grafik, simge, Supabase istemcisi, yazı tipleri ve Tailwind sınıfları `vendor/` altında sürüm sabitlenmiş olarak tutulur. Arayüz betiği `src/` altında ekranlara göre parçalıdır; derleme bunları `app.js`, `src/ledger/` altındaki para ve stok hesaplarını `ledger.js` dosyasında birleştirir. `src/` veya `index.html` değiştiğinde:
 
 ```bash
 npm ci --ignore-scripts

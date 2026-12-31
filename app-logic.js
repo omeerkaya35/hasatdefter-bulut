@@ -178,6 +178,21 @@
     return (Number(value) || 0).toLocaleString('tr-TR', { minimumFractionDigits: minDigits, maximumFractionDigits: maxDigits });
   }
 
+  function formatMoney(value) {
+    return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number.isFinite(value) ? value : 0);
+  }
+
+  // Kayıtlarda ISO saklanan tarihleri (2026-12-10) metin içinde 10.12.2026 olarak gösterir.
+  function formatDate(value) {
+    return String(value ?? '').replace(/(^|[^\d-])(\d{4})-(\d{2})-(\d{2})(?![\d-])/g, '$1$4.$3.$2');
+  }
+
+  // Türkçe klavyede yazılan "2,5" ile "2.5" aynı sayıdır.
+  function parseDecimal(value) {
+    const text = String(value ?? '').trim();
+    return text === '' ? NaN : Number(text.replace(',', '.'));
+  }
+
   function toLocalDateKey(input = new Date()) {
     if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
     const date = input instanceof Date ? input : new Date(input);
@@ -1867,6 +1882,9 @@
     normalizePayment,
     stockMatches,
     formatNumber,
+    formatMoney,
+    formatDate,
+    parseDecimal,
     toLocalDateKey,
     getISOWeekKey,
     getIstanbulDateTime,

@@ -2,7 +2,7 @@
  * HasatDefter derleme adımı (npm run build).
  *
  * Uygulama hiçbir CDN'e bağlı değildir. Bu betik:
- *  0. src/ altındaki ekran betiklerini ad sırasıyla app.js dosyasında birleştirir,
+ *  0. src/ altındaki ekran betiklerini app.js, src/ledger/ altındaki hesapları ledger.js dosyasında birleştirir,
  *  1. index.html ve app.js içinde kullanılan Tailwind sınıflarını vendor/tailwind.css dosyasına derler,
  *  2. Chart.js, supabase-js ve yazı tiplerini vendor/ altına kopyalar,
  *  3. yalnızca kullanılan Lucide simgelerini vendor/icons.js dosyasına yazar,
@@ -26,6 +26,7 @@ fs.mkdirSync(path.join(vendor, 'fonts'), { recursive: true });
 
 // 0. Ekran betikleri: src/*.js → app.js (elle düzenlenmez)
 fs.writeFileSync(path.join(root, 'app.js'), pageTools.readSource(root));
+fs.writeFileSync(path.join(root, 'ledger.js'), pageTools.readLedger(root));
 
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const page = pageTools.readPage(root);
@@ -111,4 +112,4 @@ if (header.value !== policy) {
   fs.writeFileSync(firebasePath, source.replace(JSON.stringify(header.value), () => JSON.stringify(policy)));
 }
 
-console.log(`Derleme tamam: app.js ${pageTools.sourceFiles(root).length} parça, ${names.length} simge, ${fonts.length} yazı tipi, tailwind.css ${fs.statSync(path.join(vendor, 'tailwind.css')).size} bayt.`);
+console.log(`Derleme tamam: app.js ${pageTools.sourceFiles(root).length} parça, ledger.js ${pageTools.ledgerFiles(root).length} parça, ${names.length} simge, ${fonts.length} yazı tipi, tailwind.css ${fs.statSync(path.join(vendor, 'tailwind.css')).size} bayt.`);

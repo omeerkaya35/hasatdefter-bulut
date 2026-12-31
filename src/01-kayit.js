@@ -467,8 +467,6 @@
 
     // Yerel kayıt okunamadıysa ekrandaki boş durum gerçek kayıt değildir: yedeklenmez, buluta gönderilmez.
     let stateUnreadable = false;
-    let dealerDirectSaleMeta = null;
-    let dealerSaleNewBuyerId = null, orderMergeOpen = false;
     let committedStateSnapshot = null;
     // Bu sekmenin bildiği son yerel kayıt. Depodaki metin farklıysa başka sekme yazmıştır; üzerine yazılmaz.
     let storedStateText = null;
@@ -557,6 +555,18 @@
         undoPoint = { before };
         setTimeout(closeSaveTurn, 0);
       }
+      return true;
+    }
+    // Defterin (HasatLedger) yanıtını uygular: reddin gerekçesini gösterir veya yeni kaydı yazıp ekranı tazeler.
+    // Kayıt yazılamazsa önceki kayda döner. saved, yalnız kayıt yazıldıysa ekran tazelenmeden önce çalışır.
+    function commitResult(result, saved) {
+      if (!result.ok) { if (result.message) showToast(result.message); return false; }
+      const previousState = state;
+      state = result.state;
+      if (!saveState()) { state = previousState; renderRecords(); return false; }
+      if (saved) saved();
+      renderRecords();
+      if (result.message) showToast(result.message);
       return true;
     }
     function closeSaveTurn() {

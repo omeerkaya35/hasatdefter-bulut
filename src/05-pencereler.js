@@ -157,6 +157,17 @@
       renderTasks();
       renderSalesFinancialSummary();
     }
+    // Kayıttan okunan bütün listeler: bir işlem stoğu, ambalajı ve alacağı birlikte değiştirir; hiçbir bölüm eski sayıda kalmaz.
+    // Maliyet bölümü ve Analiz Merkezi açılırken çizilir (switchTab); Analiz Merkezi açıksa renderAll içinde tazelenir.
+    function renderRecords() {
+      renderAll();
+      renderOrders();
+      renderProcurements();
+      renderPackagingCosts();
+      renderConsignments();
+      renderWasteLog();
+      renderRemindersUI();
+    }
 
 
     // Dashboard detail drill-down: read-only presentation, no business data mutation.

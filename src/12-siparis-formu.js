@@ -78,7 +78,6 @@
     }
 
     function orderDeliveryMode() {
-      if (dealerDirectSaleMeta) return 'full';
       const mode = document.getElementById('orderDeliveryMode').value;
       return ['partial', 'none'].includes(mode) ? mode : 'full';
     }
@@ -139,16 +138,7 @@
     }
     // Formdaki siparişin tahmini kârı; kayıtta kullanılacak miktar çevrimi, FIFO sırası ve ambalaj hesabıyla aynıdır.
     function draftOrderEstimate() {
-      const editing = editingOrderId ? state.orders.find(order => order.id === editingOrderId) : null;
-      return HasatLogic.estimateOrderProfit({
-        stock: state.stock, shipping: Number(document.getElementById('orderShipping').value) || 0, returned: editing && editing.stockDeducted ? editing.stockMovements : [],
-        lines: draftOrderLines.map(line => {
-          const reference = line.productId || line.product, pack = calcOrderPkgCost(line.product, line.qty, line.pkg), saved = editing && Number.isFinite(line.pkgCostSnapshot);
-          const packageCost = saved ? line.pkgCostSnapshot : pack.totalPkg, spent = pack.packageKey && !pack.returnable && pack.count > 0;
-          return { product: productStockReference(reference), label: productCatalogEntry(reference, { includeArchived: true })?.name || line.product, qty: Number(line.qty) || 0, stockQty: orderLineStockQty(line),
-            revenue: (Number(line.qty) || 0) * (Number(line.unitPrice) || 0), packageLabel: line.pkg, packageCost: spent && !(packageCost > 0) ? null : packageCost };
-        })
-      });
+      return HasatLedger.estimateOrder(state, { lines: draftOrderLines, shippingCost: document.getElementById('orderShipping').value, editingOrderId });
     }
     function renderOrderProfit() {
       const box = document.getElementById('orderProfit'), ready = draftOrderLines.length > 0 && draftOrderLines.every(line => Number(line.qty) > 0 && Number.isFinite(Number(line.unitPrice)) && line.unitPrice !== '');
@@ -393,47 +383,30 @@
     }
     document.getElementById('cancelOrderEditBtn')?.addEventListener('click', () => {
       setOrderEditMode(null);
-      dealerDirectSaleMeta = null;
       resetOrderForm();
       setOrderFormOpen(false);
       showToast('Düzenleme bırakıldı; sipariş değişmedi.');
     });
-    // Yakın tarihli sipariş sorusunun yanıtı; yalnız hemen ardından gelen kayıtta bir kez kullanılır.
-    let orderMergeAnswer = null;
-    // Bayi net satışı sipariş formundan geçer. Kayıt olmadıysa form ve yeni eklenen bayi geri alınır;
-    // yoksa bayi bilgisi sonraki normal siparişe geçerdi.
-    function settleDealerSale(message) {
-      const failed = !!dealerDirectSaleMeta;
-      if (failed) {
-        dealerDirectSaleMeta = null;
-        if (dealerSaleNewBuyerId) { state.customers = (state.customers || []).filter(item => item.id !== dealerSaleNewBuyerId); renderCustomerSelect(''); }
-        const reason = [DEALER_SALE_FAILED, DEALER_EDIT_FAILED].includes(message) ? document.getElementById('toast').textContent : '';
-        resetOrderForm();
-        renderDraftOrderLines();
-        showToast(reason ? reason + (message === DEALER_EDIT_FAILED ? ' Düzeltme uygulanmadı.' : ' Bayi satışı kaydedilmedi.') : message);
-      }
-      dealerSaleNewBuyerId = null;
-    }
-    const DEALER_SALE_FAILED = 'Net bayi satışı siparişe aktarılamadı; stok ve konsinye kaydı oluşturulmadı.';
-    const DEALER_EDIT_FAILED = 'Bayi satışı düzeltilemedi; kayıt ve stok değişmedi.';
-    function askOrderMerge(recent, sameDay) {
-      const day = fmtDate(recent.orderDate || (recent.createdAt || '').slice(0, 10));
-      const answer = merge => {
-        orderMergeOpen = false;
-        setModalOpen('formDialog', false);
-        orderMergeAnswer = { id: recent.id, merge };
-        document.getElementById('toast').textContent = '';
-        document.getElementById('orderForm').requestSubmit();
-        if (!orderMergeOpen) settleDealerSale(DEALER_SALE_FAILED);
-        return true;
+    // Sipariş formu ile bayi satışı aynı yoldan kaydedilir. place(yanıt) defter sonucunu verir;
+    // yakın tarihli sipariş varsa kullanıcıya sorulur ve yanıtla yeniden denenir.
+    function submitOrder(place, saved, onCancel) {
+      const attempt = mergeAnswer => {
+        const result = place(mergeAnswer);
+        if (result.ask) { askOrderMerge(result.ask, attempt, onCancel); return false; }
+        if (result.field === 'collected') document.getElementById('orderCollectedAmount').focus();
+        return commitResult(result, saved);
       };
-      const intro = recent.customer + ' için ' + (sameDay ? 'aynı gün' : 'bir gün önce') + ' (' + day + ') ' + fmtTRY(Number(recent.saleTotal) || 0) +
-        ' tutarında sipariş var: ' + orderProductsText(recent) + '. Birleştirirseniz yeni ürünler o siparişe eklenir ve satış ' + day + ' tarihinde görünür.';
+      return attempt(null);
+    }
+    function askOrderMerge({ order, sameDay }, attempt, onCancel) {
+      const day = fmtDate(order.orderDate || (order.createdAt || '').slice(0, 10));
+      let answered = false;
+      const answer = merge => { answered = true; setModalOpen('formDialog', false); attempt({ id: order.id, merge }); };
+      const intro = order.customer + ' için ' + (sameDay ? 'aynı gün' : 'bir gün önce') + ' (' + day + ') ' + fmtTRY(Number(order.saleTotal) || 0) +
+        ' tutarında sipariş var: ' + orderProductsText(order) + '. Birleştirirseniz yeni ürünler o siparişe eklenir ve satış ' + day + ' tarihinde görünür.';
       if (typeof HTMLElement === 'undefined') { answer(confirm(intro)); return; }
-      orderMergeOpen = true;
-      const onClose = () => { if (orderMergeOpen) { orderMergeOpen = false; settleDealerSale('Bayi satışı kaydedilmedi; stok değişmedi.'); } };
-      openFormDialog({ title: 'Önceki siparişe eklensin mi?', intro, onClose, submitLabel: 'Ayrı kaydet', fields: [], onSubmit: () => answer(false),
-        alternate: { label: 'Birleştir', run: () => answer(true) } });
+      openFormDialog({ title: 'Önceki siparişe eklensin mi?', intro, onClose: () => { if (!answered && onCancel) onCancel(); }, submitLabel: 'Ayrı kaydet', fields: [],
+        onSubmit: () => answer(false), alternate: { label: 'Birleştir', run: () => answer(true) } });
     }
 
     // Formda yazılanlar; denetim ve hesap HasatLedger.placeOrder içindedir.
@@ -444,75 +417,29 @@
         deliveryMode: orderDeliveryMode(), deliveryDate: value('orderDeliveryDate'), promisedDate: value('orderPromisedDate'),
         payment: value('orderPayment'), partialCollected: value('orderCollectedAmount'),
         shippingCost: value('orderShipping'), typedOrderDate: value('orderDate'),
-        editingOrderId, dealerMeta: dealerDirectSaleMeta, now: new Date()
+        editingOrderId, now: new Date()
       };
-    }
-    function orderSavedText({ outcome, remaining }, deliveryMode, dealerSale) {
-      if (remaining) return 'Teslim edilen kısım stoktan düşüldü; kalan kısım bekleyen teslimat olarak kaydedildi.';
-      if (deliveryMode === 'none') return 'Sipariş, teslim bekliyor olarak kaydedildi; stok düşülmedi.';
-      if (outcome === 'new') return dealerSale ? 'Bayi net satışı sipariş olarak kaydedildi.' : 'Sipariş kaydedildi; stok güncellendi.';
-      if (outcome === 'merged') return dealerSale ? 'Bayi net satışı, bayinin önceki siparişine eklendi.' : 'Kalemler, müşterinin önceki siparişine eklendi.';
-      return dealerSale ? 'Bayi satışı düzeltildi; stok ve tutar güncellendi.' : 'Sipariş güncellendi.';
     }
     document.getElementById('orderForm').addEventListener('submit', e => {
       e.preventDefault();
-      const form = { ...readOrderForm(), mergeAnswer: orderMergeAnswer };
-      orderMergeAnswer = null;
-      const result = HasatLedger.placeOrder(state, form);
-      if (result.ask) { askOrderMerge(result.ask.order, result.ask.sameDay); return; }
-      if (!result.ok) {
-        if (result.message) showToast(result.message);
-        if (result.field === 'collected') document.getElementById('orderCollectedAmount').focus();
-        return;
-      }
-      const estimate = draftOrderEstimate(), previousState = state;
-      const lossNote = estimate.known && estimate.profit < -0.005 ? ' Dikkat: bu satış ' + fmtTRY(-estimate.profit) + ' zararına.' : '';
-      state = result.state;
-      if (!saveState()) {
-        state = previousState;
-        renderAll(); renderOrders();
-        return;
-      }
-      setOrderEditMode(null);
-      renderAll();
-      renderOrders();
-      renderConsignments();
-      resetOrderForm();
-      setOrderFormOpen(false);
-      dealerDirectSaleMeta = null;
-      showToast(orderSavedText(result, form.deliveryMode, !!(form.dealerMeta && form.dealerMeta.dealerSale)) + lossNote);
+      submitOrder(mergeAnswer => HasatLedger.placeOrder(state, { ...readOrderForm(), mergeAnswer }), () => {
+        setOrderEditMode(null);
+        resetOrderForm();
+        setOrderFormOpen(false);
+      });
     });
 
-    // Sipariş düzenleme ile bayi net satışını düzeltme aynı yüklemeyi kullanır.
-    function loadOrderIntoForm(o) {
-        if (hasOutstandingReturnableContainersForOrder(o)) {
-          showToast('Bu siparişteki 80L iade bidonu henüz müşteride. Önce bidon iadesini kaydedin; sonra siparişi düzenleyebilirsiniz.');
-          return false;
-        }
-        const oldLines = orderLinesOf(o);
-        // Fiyatı yazılmamış eski kalem, toplamın açıklanmayan kısmını alır; toplam tamsa 0 TL hediye fiyatıdır.
-        const unpricedTotal = (Number(o.saleTotal) || 0) - oldLines.reduce((sum, line) => sum + (Number(line.qty) || Number(o.qty) || 1) * (Number(line.unitPrice) || 0), 0);
-        draftOrderLines = oldLines.map((line, sourceIndex) => {
-          const product = line.product || o.product;
-          const qty = Number(line.qty) || Number(o.qty) || 1;
-          const pkg = line.pkg || '';
-          const listUnitPriceSnapshot = Number(line.listUnitPriceSnapshot) || getOrderListUnitPrice(product, pkg, qty);
-          const unitPrice = Number(line.unitPrice) || (unpricedTotal > 0.01 ? unpricedTotal / Math.max(1, qty) : 0);
-          return { ...line, sourceIndex, product, qty, qtyUnit: line.qtyUnit || (product === 'Zeytinyağı' ? 'L' : 'kg'), pkg, unitPrice, listUnitPriceSnapshot, discountPct: unitPrice === 0 ? 100 : Number(line.discountPct) || 0 };
-        });
-        setOrderEditMode(o.id);
-        renderCustomerSelect(o.customer);
-        document.getElementById('orderCustomer').value = o.customer || '';
-        document.getElementById('orderNote').value = o.note || '';
-        document.getElementById('orderPayment').value = o.payment || 'Ödenmedi';
-        document.getElementById('orderCollectedAmount').value = String(getOrderCollected(o).toFixed(2));
-        syncOrderPaymentForm();
-        document.getElementById('orderShipping').value = String(o.shippingCost || 0);
-        document.getElementById('orderDate').value = o.orderDate || (o.createdAt || '').slice(0, 10);
-        document.getElementById('orderDeliveryDate').value = o.deliveryDate || '';
-        document.getElementById('orderPromisedDate').value = HasatLogic.promisedDay(o);
-        renderOrderExtras();
-        document.getElementById('orderDeliveryMode').value = o.delivery === 'Teslim Edildi' ? 'full' : 'none';
-        syncOrderDeliveryForm();
-        return true;
+    function loadOrderIntoForm(order) {
+      const draft = HasatLedger.orderDraft(state, order);
+      if (!draft.ok) { showToast(draft.message); return false; }
+      draftOrderLines = draft.lines;
+      setOrderEditMode(order.id);
+      renderCustomerSelect(draft.customer);
+      const values = { orderCustomer: draft.customer, orderNote: draft.note, orderPayment: draft.payment, orderCollectedAmount: draft.partialCollected, orderShipping: String(draft.shippingCost),
+        orderDate: draft.typedOrderDate, orderDeliveryDate: draft.deliveryDate, orderPromisedDate: draft.promisedDate, orderDeliveryMode: draft.deliveryMode };
+      for (const [id, value] of Object.entries(values)) document.getElementById(id).value = value;
+      syncOrderPaymentForm();
+      renderOrderExtras();
+      syncOrderDeliveryForm();
+      return true;
     }

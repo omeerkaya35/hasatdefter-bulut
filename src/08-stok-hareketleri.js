@@ -86,14 +86,6 @@
     function getStockMatches(product) { return HasatLedger.getStockMatches(state, product); }
     function calcOrderPkgCost(product, qty, pkgLabel) { return HasatLedger.calcOrderPkgCost(state, product, qty, pkgLabel); }
     function orderLineStockQty(line) { return HasatLedger.orderLineStockQty(state, line); }
-    function applyFifoStockDelta(product, qty, sign, movementLog) { return HasatLedger.applyFifoStockDelta(state, product, qty, sign, movementLog); }
-    function restoreOrderStockMovements(movements) { return HasatLedger.restoreOrderStockMovements(state, movements); }
-
-    function applyOrderStockDelta(order, sign) {
-      const result = HasatLedger.applyOrderStockDelta(state, order, sign);
-      if (result.message) showToast(result.message);
-      return result.ok;
-    }
 
     document.getElementById('alertProductMin').addEventListener('change', e => {
       state.minStockThreshold = Math.max(0, parseFloat(e.target.value) || 0);

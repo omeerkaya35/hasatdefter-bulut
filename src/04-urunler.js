@@ -2,9 +2,7 @@
 
     function productCatalogEntry(value, options) { return HasatLedger.productCatalogEntry(state, value, options); }
 
-    function activeProductDefinitions() {
-      return HasatProductCatalog.validateCatalog(state.productCatalog || []).filter(product => product.active);
-    }
+    function activeProductDefinitions() { return HasatLedger.activeProductDefinitions(state); }
 
     function productStockReference(value) { return HasatLedger.productStockReference(state, value); }
     function productSaleUnit(value) { return HasatLedger.productSaleUnit(state, value); }

@@ -31,12 +31,17 @@ const enforcedPolicy = firebaseConfig.hosting.headers.flatMap(entry => entry.hea
 assert.equal(enforcedPolicy?.value, contentSecurityPolicy(document), 'Content-Security-Policy is stale: run "npm run build"');
 // Telefona app.js gider; src/ düzenlenip derleme unutulursa değişiklik canlıya çıkmaz.
 assert.ok(read('app.js') === pageTools.readSource(root), 'app.js is stale: run "npm run build"');
-for (const file of pageTools.sourceFiles(root)) new vm.Script(file.text, { filename: 'src/' + file.name });
-// Parçalar tek kapsamda birleşir: aynı adlı ikinci işlev ilkini sessizce ezer.
-const functionHomes = new Map();
-for (const file of pageTools.sourceFiles(root)) for (const [, name] of file.text.matchAll(/^    (?:async )?function\*? *(\w+)/gm)) {
-  assert.ok(!functionHomes.has(name), `${name} işlevi iki kez tanımlı: src/${functionHomes.get(name)} ve src/${file.name}`);
-  functionHomes.set(name, file.name);
+assert.ok(ledger === pageTools.readLedger(root), 'ledger.js is stale: run "npm run build"');
+// Parçalar tek kapsamda birleşir: aynı adlı ikinci işlev ilkini sessizce ezer. Ekran ile defter ayrı kapsamdır.
+for (const [folder, files] of [['src/', pageTools.sourceFiles(root)], ['src/ledger/', pageTools.ledgerFiles(root)]]) {
+  const functionHomes = new Map();
+  for (const file of files) {
+    new vm.Script(file.text, { filename: folder + file.name });
+    for (const [, name] of file.text.matchAll(folder === 'src/' ? /^    (?:async )?function\*? *(\w+)/gm : /^  (?:async )?function\*? *(\w+)/gm)) {
+      assert.ok(!functionHomes.has(name), `${name} işlevi iki kez tanımlı: ${folder}${functionHomes.get(name)} ve ${folder}${file.name}`);
+      functionHomes.set(name, file.name);
+    }
+  }
 }
 assert.ok(firebaseConfig.hosting.ignore.includes('src/**'), 'Hosting must not publish the unbundled sources');
 // "**/.*" yalnız gizli klasörün adını kapsar; içindekiler (ör. .git/config) ayrı kuralla dışarıda kalır.

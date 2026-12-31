@@ -290,14 +290,7 @@
       }
       const overdueOrderId = e.target.dataset.overdueOrder;
       if (overdueOrderId) {
-        const item = (state.orders || []).find(x => x.id === overdueOrderId);
-        if (!item) return;
-        const previousState = structuredClone(state);
-        HasatLogic.setOrderCollected(item, Number(item.saleTotal) || 0);
-        item.paidAt = HasatLogic.toLocalDateKey(new Date());
-        if (!saveState()) { state = previousState; renderAll(); return; }
-        renderAll(); renderRemindersUI(); renderOrders();
-        showToast('Bayi net satış tahsilatı alındı olarak kaydedildi.');
+        collectDealerSale(overdueOrderId);
         return;
       }
       const overdueId = e.target.dataset.overdueConsignment;

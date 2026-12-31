@@ -5,27 +5,6 @@
     function hasOutstandingReturnableContainersForOrder(order) { return HasatLedger.hasOutstandingReturnableContainersForOrder(state, order); }
     function returnableAssetMatchesRequirement(asset, requirement) { return HasatLedger.returnableAssetMatchesRequirement(asset, requirement); }
 
-    function markReturnableContainersReturned(orderId) {
-      const order = (state.orders || []).find(item => item.id === orderId);
-      if (!order) return false;
-      const assets = returnableAssetsForOrder(order);
-      if (!assets.length) return false;
-      const returnedAt = HasatLogic.toLocalDateKey(new Date());
-      for (const asset of assets) {
-        asset.status = 'available';
-        asset.returnedAt = returnedAt;
-        asset.lastCustomer = asset.currentCustomer || order.customer || '';
-        asset.lastOrderId = order.id;
-        asset.currentCustomer = null;
-        asset.currentOrderId = null;
-        asset.issuedAt = null;
-        asset.movements = Array.isArray(asset.movements) ? asset.movements : [];
-        asset.movements.push({ type: 'returned', date: returnedAt, customer: order.customer || '',
-          orderId: order.id, note: 'Müşteriden fiziksel iade alındı.' });
-      }
-      return true;
-    }
-
     function renderReturnableContainerPanel() {
       const panel = document.getElementById('returnableContainerPanel');
       if (!panel) return;
@@ -329,7 +308,7 @@
     function renamePackage(from, to) {
       const swap = (row, field) => { if (row && row[field] === from) row[field] = to; };
       const marked = (state.customerReturns || []).filter(item => item.undo && item.undo.kept).map(item => ({ undo: item.undo, order: state.orders.find(order => order.id === item.orderId) }))
-        .filter(item => item.order && orderMark(item.order) === item.undo.kept.mark);
+        .filter(item => item.order && HasatLedger.orderMark(item.order) === item.undo.kept.mark);
       const fixOrder = order => { swap(order, 'pkg'); swap(order, 'package'); (order.lines || []).forEach(line => swap(line, 'pkg')); };
       for (const map of [state.pkgCosts, state.pkgStock]) if (Object.prototype.hasOwnProperty.call(map, from)) { map[to] = map[from]; delete map[from]; }
       (state.orders || []).forEach(fixOrder);
@@ -337,7 +316,7 @@
         if (item.undo.order) fixOrder(item.undo.order);
         (item.undo.packages || []).forEach(pair => { if (pair[0] === from) pair[0] = to; });
       }
-      for (const item of marked) item.undo.kept.mark = orderMark(item.order);
+      for (const item of marked) item.undo.kept.mark = HasatLedger.orderMark(item.order);
       for (const row of [...(state.consignments || []), ...(state.wasteLogs || []), ...(state.returnableContainerAssets || [])]) swap(row, 'package');
       for (const row of [...(state.packagingPurchases || []), ...(state.packageStockAdjustments || [])]) swap(row, 'name');
       for (const product of state.productCatalog || []) (product.packages || []).forEach(item => swap(item, 'name'));

@@ -131,7 +131,7 @@ test('bütün toplamlar aynı ciroyu gösterir: ürün, müşteri, gün, göster
   }
 });
 
-const click = (harness, attribute, key, id) => harness.el('consList').handlers.click({ target: { closest: selector => selector === '[' + attribute + ']' ? { dataset: { [key]: id } } : null } });
+const click = (harness, key, id) => harness.el('consList').handlers.click({ target: { closest: () => ({ dataset: { [key]: id } }) } });
 const seed = (c, extra = {}) => ({ stock: [{ id: 'a', name: 'Parti A', category: 'Zeytinyağı', qty: 10, cost: 200 }, { id: 'b', name: 'Parti B', category: 'Zeytinyağı', qty: 30, cost: 210 }],
   pkgStock: { '5L Teneke': 10, '5L PET Şişe': 10 }, pkgCosts: { '5L Teneke': 100, '5L PET Şişe': 60 }, consignments: [c], orders: [], procurements: [], customers: [], oilKgPerLiter: 0.91, ...extra });
 
@@ -139,19 +139,19 @@ test('ekran: satış girişi ciroyu, alacağı ve müşteri hesabını birlikte 
   const h = createHarness(seed(consignment()), NOW);
   assert.match(h.el('kpiRevenue').textContent, /₺0,00/);
   h.setPromptResponses(['5', '2026-12-10']);
-  click(h, 'data-cons-sold', 'consSold', 'k1');
+  click(h, 'consSold', 'k1');
   assert.deepEqual(h.getState().consignments[0].sales, [{ date: '2026-12-10', qty: 5 }]);
   assert.match(h.el('kpiRevenue').textContent, /2\.000,00/);
   assert.match(h.el('todayReceivable').textContent, /2\.000,00/);
   assert.match(h.el('consList').innerHTML, /Kalan alacak: <strong>₺2\.000,00/);
-  click(h, 'data-cons-paid', 'consPaid', 'k1');
+  click(h, 'consPaid', 'k1');
   const paid = h.getState().consignments[0];
   assert.deepEqual([paid.payment, paid.payments.map(p => p.amount)], ['Ödendi', [2000]]);
   assert.match(h.el('kpiCollected').textContent, /Tahsilat: ₺2\.000,00 · Kalan: ₺0,00/);
-  click(h, 'data-cons-paid', 'consPaid', 'k1');
+  click(h, 'consPaid', 'k1');
   assert.equal(h.getState().consignments[0].payments.length, 1, 'ikinci dokunuş ikinci ödeme yazmaz');
   h.setPromptResponses(['8', '2026-09-01']);
-  click(h, 'data-cons-sold', 'consSold', 'k1');
+  click(h, 'consSold', 'k1');
   assert.equal(h.getState().consignments[0].soldQty, 5, 'satış, teslim tarihinden önce olamaz');
 });
 
@@ -160,7 +160,7 @@ test('ekran: ambalaj değişince bayiden dönen ambalaj ikinci kez stoğa eklenm
   const h = createHarness(seed(consignment({ soldQty: 5, returnedQty: 15, returnedPackageCount: 3, returnedStockMovements: [{ stockId: 'a', category: 'Zeytinyağı', qty: 0.45, cost: 200 }, { stockId: 'b', category: 'Zeytinyağı', qty: 13.2, cost: 210 }] })), NOW);
   const names = ['Örnek Bayi', '2026-10-01'];
   h.setPromptResponses([...names, '6', '4', '5', '400', '1', '1', '1']);
-  click(h, 'data-cons-edit', 'consEdit', 'k1');
+  click(h, 'consEdit', 'k1');
   const s = h.getState();
   assert.equal(s.consignments[0].package, '5L PET Şişe');
   assert.deepEqual([s.pkgStock['5L Teneke'], s.pkgStock['5L PET Şişe'], s.consignments[0].returnedPackageCount], [11, 9, 3]);
@@ -172,7 +172,7 @@ test('ekran: düzeltmede satış artarsa yeni bölüm ödenmiş sayılmaz, fiyat
   const edit = (sold, price, ...payment) => {
     const h = start();
     h.setPromptResponses(['Örnek Bayi', '2026-10-01', '7', '4', sold, price, '1', ...payment, '1']);
-    click(h, 'data-cons-edit', 'consEdit', 'k1');
+    click(h, 'consEdit', 'k1');
     assert.equal(h.getState().consignments[0].package, '5L Teneke');
     const money = L.consignmentMoney(h.getState().consignments[0]);
     return [money.paid, money.due, money.status];
@@ -186,10 +186,10 @@ test('ekran: düzeltmede satış artarsa yeni bölüm ödenmiş sayılmaz, fiyat
 
 test('ekran: yanlış kayıt silinince satış, ürün ve ambalaj tümüyle geri alınır; doğru satış ciroda kalır', () => {
   const start = () => createHarness(seed(consignment({ soldQty: 12, sales: [{ date: '2026-11-15', qty: 12 }] })), NOW);
-  const wrong = start(); wrong.setPromptResponses(['2']); click(wrong, 'data-cons-delete', 'consDelete', 'k1');
+  const wrong = start(); wrong.setPromptResponses(['2']); click(wrong, 'consDelete', 'k1');
   let s = wrong.getState();
   assert.deepEqual([s.consignments.length, s.stock[0].qty, s.stock[1].qty, s.pkgStock['5L Teneke']], [0, 15, 43.2, 14]);
-  const right = start(); right.setPromptResponses(['1']); click(right, 'data-cons-delete', 'consDelete', 'k1');
+  const right = start(); right.setPromptResponses(['1']); click(right, 'consDelete', 'k1');
   s = right.getState();
   assert.deepEqual([s.consignments[0].soldQty, s.consignments[0].returnedQty, s.stock[0].qty, s.stock[1].qty, s.pkgStock['5L Teneke']], [12, 8, 10, 37.28, 11]);
   assert.match(right.el('kpiRevenue').textContent, /4\.800,00/);
@@ -199,19 +199,19 @@ test('ekran: kurtarılmış kayıt tek dokunuşla ciroya katılır ve çıkarıl
   const h = createHarness(seed(consignment({ soldQty: 20, historicalRecovered: true, payment: 'Ödendi', payments: undefined })), NOW);
   assert.match(h.el('kpiRevenue').textContent, /₺0,00/);
   assert.match(h.el('consList').innerHTML, /Bu satış ciroya katılmıyor/);
-  click(h, 'data-cons-count', 'consCount', 'k1');
+  click(h, 'consCount', 'k1');
   assert.match(h.el('kpiRevenue').textContent, /8\.000,00/);
-  click(h, 'data-cons-count', 'consCount', 'k1');
+  click(h, 'consCount', 'k1');
   assert.match(h.el('kpiRevenue').textContent, /₺0,00/);
 });
 
 test('ekran: iadeden sonra satış azaltılırsa kalan ürün ikinci iadede bütün ambalajıyla döner', () => {
   const h = createHarness(seed(consignment({ soldQty: 10, sales: [{ date: '2026-11-15', qty: 10 }] })), NOW);
-  click(h, 'data-cons-return', 'consReturn', 'k1');
+  click(h, 'consReturn', 'k1');
   assert.deepEqual([h.getState().consignments[0].returnedPackageCount, h.getState().pkgStock['5L Teneke']], [2, 12]);
   h.setPromptResponses(['0', '2026-12-10']);
-  click(h, 'data-cons-sold', 'consSold', 'k1');
-  click(h, 'data-cons-delete', 'consDelete', 'k1');
+  click(h, 'consSold', 'k1');
+  click(h, 'consDelete', 'k1');
   const s = h.getState();
   assert.deepEqual([s.consignments.length, s.pkgStock['5L Teneke'], s.stock[0].qty, s.stock[1].qty], [0, 14, 15, 43.2]);
 });
@@ -229,7 +229,7 @@ const dealerOrder = (extra = {}) => ({ id: 'd1', customer: 'Örnek Bayi', dealer
   stockMovements: [{ stockId: 'a', category: 'Zeytinyağı', productId: 'prd_oil', qty: 9.1, cost: 200 }], ...extra });
 const dealerSeed = (orders, extra = {}) => seed(consignment(), { consignments: [], orders, customers: [{ id: 'c1', name: 'Örnek Bayi', note: 'Bayi' }], ...extra });
 const pkgNo = (_, name) => ({ '5L PET Şişe': '6', '5L Teneke': '7' })[name]; // Zeytinyağının ambalaj listesindeki sıra.
-const editDealer = (h, answers) => { h.setPromptResponses(answers); click(h, 'data-dealer-direct-edit', 'dealerDirectEdit', 'd1'); return h.getState(); };
+const editDealer = (h, answers) => { h.setPromptResponses(answers); click(h, 'dealerDirectEdit', 'd1'); return h.getState(); };
 
 test('bayi net satışı: yanlış seçilen PET şişe tenekeye çevrilir; ambalaj stoğu ve maliyeti düzelir, ürün, tutar ve tahsilat aynı kalır', () => {
   const h = createHarness(dealerSeed([dealerOrder()]), NOW);
@@ -267,7 +267,7 @@ test('bayi net satışı: ad, tarih, miktar, vade ve ödeme düzeltilir; silinin
   assert.ok(s.customers.some(c => c.name === 'Yeni Bayi' && c.note === 'Bayi'));
   assert.equal(s.pkgStock['5L PET Şişe'], 9);
   near(s.stock[0].qty + s.stock[1].qty, 40 + 9.1 - 13.65);
-  click(h, 'data-dealer-direct-delete', 'dealerDirectDelete', 'd1');
+  click(h, 'dealerDirectDelete', 'd1');
   s = h.getState();
   assert.deepEqual([s.orders.length, s.pkgStock['5L PET Şişe']], [0, 12]);
   near(s.stock[0].qty + s.stock[1].qty, 49.1);
@@ -276,7 +276,7 @@ test('bayi net satışı: ad, tarih, miktar, vade ve ödeme düzeltilir; silinin
 test('konsinye: tenekeye çevirmede ambalaj yetmezse kaç adet eksik olduğu yazılır ve kayıt değişmez', () => {
   const h = createHarness(seed(consignment({ package: '5L PET Şişe' }), { pkgStock: { '5L Teneke': 1, '5L PET Şişe': 0 } }), NOW), before = JSON.stringify(h.getState());
   h.setPromptResponses(['Örnek Bayi', '2026-10-01', '7', '4', '0', '400', '1', '1', '1']);
-  click(h, 'data-cons-edit', 'consEdit', 'k1');
+  click(h, 'consEdit', 'k1');
   assert.match(h.el('toast').textContent, /5L Teneke stoğu yetersiz: 4 adet gerekiyor, stokta 1 var/);
   assert.equal(JSON.stringify(h.getState()), before);
 });

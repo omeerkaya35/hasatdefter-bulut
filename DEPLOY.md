@@ -1,4 +1,4 @@
-# HasatDefter 5.18 — yayın ve bulut kurulumu
+# HasatDefter 5.19 — yayın ve bulut kurulumu
 
 ## Mevcut kurulum
 

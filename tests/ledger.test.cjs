@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Ledger = require('../ledger.js');
 const Catalog = require('../product-catalog.js');
+const Logic = require('../app-logic.js');
 
 const NOW = new Date('2026-12-20T10:00:00');
 const book = extra => ({
@@ -307,4 +308,150 @@ test('zararına satış bildirimde söylenir; maliyeti bilinmeyen satışta tahm
   assert.match(placed(book(), { lines: [oil({ unitPrice: 100 })] }).message, /Dikkat: bu satış ₺555,00 zararına/);
   assert.doesNotMatch(placed(book(), {}).message, /Dikkat/);
   assert.doesNotMatch(placed(book({ pkgCosts: {} }), { lines: [oil({ unitPrice: 100 })] }).message, /Dikkat/);
+});
+
+// ---- Tedarik ve ambalaj ----
+const buying = extra => ({ product: 'Zeytinyağı', supplier: 'Üretici A', qty: '100', goodsCost: '20000', shipCost: '500', pkgCost: '', paid: '', overpaid: '', extraChoice: 'advance', note: '', dueDate: '', date: '2026-12-01', batchName: '', now: NOW, ...extra });
+const shipLine = extra => ({ product: 'Zeytinyağı', qty: '100', goodsCost: '20000', unitPrice: '', pkgCost: '', paid: '', weightKg: '', supplier: 'Üretici A', ...extra });
+const shipping = extra => ({ lines: [shipLine(), shipLine({ product: 'Ceviz', qty: '50', goodsCost: '15000', supplier: 'Üretici B' })], freight: '900', handling: '90', name: 'Aralık', date: '2026-12-01', dueDate: '', now: NOW, ...extra });
+const market = extra => book({ stock: [], procurements: [], ...extra });
+const buyOrder = state => { const result = Ledger.placeOrder(freeze(state), request()); assert.equal(result.ok, true, result.message); return result.state; };
+const worth = state => Number(state.stock.reduce((sum, item) => sum + item.qty * item.cost, 0).toFixed(2));
+const batchOf = (state, record) => state.stock.find(item => item.id === record.stockBatchId);
+
+test('tek ürün alımı kendi stok partisini açar; düzeltme maliyeti yeniler, ret hâlinde kayıt değişmez', () => {
+  const state = ok('recordProcurement', market(), buying({ paid: '5000' })), record = state.procurements[0], batch = batchOf(state, record);
+  assert.deepEqual([record.batchCode, record.stockQtyAdded, record.supplierPaidAmount, batch.qty, batch.cost], ['ZY01', 100, 5000, 100, 205]);
+  assert.equal(Ledger.getSupplierPayable(record), 15000);
+  const fixed = ok('recordProcurement', state, buying({ editingId: record.id, qty: '80', paid: '5000' }));
+  assert.deepEqual([fixed.procurements.length, fixed.stock.length, batchOf(fixed, record).qty, batchOf(fixed, record).cost], [1, 1, 80, 256.25]);
+  for (const [extra, message, field] of [[{ qty: '0' }, /miktar/, 'qty'], [{ goodsCost: '' }, /Ham ürün bedeli/, 'goodsCost'], [{ shipCost: '-1' }, /pozitif/], [{ paid: '20001' }, /aşamaz/], [{ overpaid: '100' }, /açıklama/, 'note'], [{ product: 'Yok' }, /aktif ürün/]]) {
+    no(message, 'recordProcurement', market(), buying(extra));
+    assert.equal(run('recordProcurement', market(), buying(extra)).field || undefined, field);
+  }
+});
+
+test('satışı yapılmış partinin maliyeti formdan değişmez ve alımı silinmez; ödeme yine yazılır', () => {
+  const sold = buyOrder(ok('recordProcurement', market(), buying())), id = sold.procurements[0].id;
+  no(/satış veya çıkış yapılmış/, 'recordProcurement', sold, buying({ editingId: id, goodsCost: '21000' }));
+  no(/tüketilmiş/, 'deleteProcurement', sold, id);
+  const paid = ok('recordProcurement', sold, buying({ editingId: id, paid: '20000' }));
+  assert.deepEqual([Ledger.getSupplierPayable(paid.procurements[0]), paid.stock[0].qty, paid.stock[0].cost], [0, sold.stock[0].qty, 205]);
+  const unsold = ok('recordProcurement', market(), buying()), empty = ok('deleteProcurement', unsold, unsold.procurements[0].id);
+  assert.deepEqual([empty.procurements, empty.stock], [[], []]);
+});
+
+test('avans yalnız aynı üreticinin sonraki alımından düşer; ek ödeme hiçbir borca karışmaz', () => {
+  const first = ok('recordProcurement', market(), buying({ paid: '20000', overpaid: '3000', note: 'avans' })), id = first.procurements[0].id;
+  assert.equal(Ledger.getAvailableSupplierAdvance(first, 'üretici a'), 3000);
+  const other = ok('recordProcurement', first, buying({ supplier: 'Üretici B' }));
+  assert.equal(Ledger.getSupplierPayable(other.procurements[0]), 20000);
+  const second = ok('recordProcurement', first, buying({ goodsCost: '10000' }));
+  assert.deepEqual([Ledger.getSupplierPayable(second.procurements[0]), Ledger.getAvailableSupplierAdvance(second, 'Üretici A')], [7000, 0]);
+  no(/altına indirilemez/, 'recordProcurement', second, buying({ editingId: id, paid: '20000', overpaid: '1000', note: 'avans' }));
+  no(/avans bulunuyor/, 'deleteProcurement', second, id);
+
+  const extra = ok('recordProcurement', market(), buying({ paid: '20000', overpaid: '3000', extraChoice: 'Geri istenmeyecek', note: 'not' })), record = extra.procurements[0];
+  assert.deepEqual([record.supplierExtraAmount, record.supplierAdvanceAmount, Ledger.getAvailableSupplierAdvance(extra, 'Üretici A'), extra.stock[0].cost], [3000, 0, 0, 205]);
+});
+
+test('partinin nakliyesi ve hamaliyesi ağırlığa göre kuruşu kuruşuna bölünür; silinen ürünün payı kalanlara geçer', () => {
+  const state = ok('recordShipment', market(), shipping()), oilRow = state.procurements.find(item => item.product === 'Zeytinyağı'), walnut = state.procurements.find(item => item.product === 'Ceviz');
+  assert.deepEqual([oilRow.shipCost, oilRow.handlingCost, walnut.shipCost, walnut.handlingCost], [660, 60, 330, 30]);
+  assert.equal(oilRow.shipmentId, walnut.shipmentId);
+  assert.equal(worth(state), 35990);
+  const odd = ok('recordShipment', market(), shipping({ freight: '1000.01', handling: '' }));
+  assert.equal(Number(odd.procurements.reduce((sum, item) => sum + item.shipCost, 0).toFixed(2)), 1000.01);
+  const left = ok('deleteProcurement', state, walnut.id).procurements;
+  assert.deepEqual([left.length, left[0].shipCost, left[0].handlingCost], [1, 990, 90]);
+  no(/En az bir ürün/, 'recordShipment', market(), shipping({ lines: [shipLine({ qty: '', goodsCost: '' })] }));
+  no(/^Ceviz: miktar/, 'recordShipment', market(), shipping({ lines: [shipLine(), shipLine({ product: 'Ceviz', qty: '-1' })] }));
+  no(/ürün bedelini aşamaz/, 'recordShipment', market(), shipping({ lines: [shipLine({ paid: '20001' })] }));
+});
+
+test('parti düzeltmesi stokla birlikte geçmiş satışın maliyetine de işler; satılan miktar değişmez', () => {
+  const sold = buyOrder(ok('recordShipment', market(), shipping())), oilRow = sold.procurements.find(item => item.product === 'Zeytinyağı'), key = oilRow.shipmentId;
+  const usage = state => state.orders[0].stockMovements.map(item => [item.qty, item.cost]), cost = state => batchOf(state, state.procurements.find(item => item.id === oilRow.id)).cost;
+  assert.deepEqual([cost(sold), usage(sold)], [206.6, [[4.55, 206.6]]]);
+  const fixed = ok('correctParty', sold, key, answers({ ['goods_' + oilRow.id]: '25000' }), NOW);
+  assert.deepEqual([cost(fixed), usage(fixed)], [256.6, [[4.55, 256.6]]]);
+  assert.deepEqual([fixed.stock.map(item => item.qty), fixed.orders[0].saleTotal], [sold.stock.map(item => item.qty), sold.orders[0].saleTotal]);
+  no(/ileri olamaz/, 'correctParty', sold, key, answers({ date: '2027-01-01' }), NOW);
+  no(/miktar/, 'correctParty', sold, key, answers({ ['qty_' + oilRow.id]: '1' }), NOW);
+  no(/^$/, 'correctParty', sold, key, answers({ handling: null }), NOW);
+});
+
+test('parti taşıma, birleştirme, çözme ve ad verme miktara, tutara ve stoğa dokunmaz', () => {
+  const state = ok('recordProcurement', ok('recordShipment', market(), shipping()), buying({ supplier: 'Üretici C' })), key = state.procurements.find(item => item.shipmentId).shipmentId;
+  const single = 'single:' + state.procurements.find(item => !item.shipmentId).id, money = value => JSON.stringify([worth(value), value.procurements.map(item => [item.id, item.qty, item.goodsCost, item.shipCost, item.procurementDate]).sort()]);
+  const merged = run('moveParty', state, single, null, answers({ target: key, name: 'Birleşik' }), NOW), joined = merged.state;
+  assert.deepEqual([Ledger.procurementParties(joined.procurements).length, merged.openKey], [1, key]);
+  const split = ok('splitParty', joined, key, Logic.partyMergedGroups(joined.procurements, key)[0].id);
+  assert.equal(Ledger.procurementParties(split.procurements).length, 2);
+  const named = ok('renameParty', joined, key, () => 'Yeni ad'), detached = ok('detachFromParty', state, state.procurements.find(item => item.shipmentId).id, NOW);
+  assert.ok(named.procurements.every(item => item.shipmentName === 'Yeni ad'));
+  for (const next of [joined, split, named, detached]) assert.equal(money(next), money(state));
+});
+
+test('parti bilgisi: geçersiz yıl, asit ve tarih reddedilir, boş yanıt alanı siler', () => {
+  const state = ok('recordProcurement', market(), buying()), id = state.procurements[0].id;
+  const filled = ok('setBatchInfo', state, id, answers({ harvestYear: '2026', acidity: '0,4', fillingDate: '2026-11-10', bestBefore: '2027-11-10' }), NOW);
+  assert.deepEqual([filled.procurements[0].harvestYear, filled.procurements[0].acidity], [2026, 0.4]);
+  assert.equal('acidity' in ok('setBatchInfo', filled, id, answers({ acidity: '' }), NOW).procurements[0], false);
+  for (const [values, message] of [[{ harvestYear: '1990' }, /Hasat yılı/], [{ acidity: '25' }, /Asit/], [{ fillingDate: '2026-11-10', bestBefore: '2026-11-01' }, /Son tüketim/]]) no(message, 'setBatchInfo', state, id, answers(values), NOW);
+});
+
+const packLine = extra => ({ id: '', name: '5L Teneke', qty: '10', unitPrice: '155', amount: '', by: 'unitPrice', past: false, picked: false, ...extra });
+const packing = extra => ({ ids: [], stamp: '[]', shipmentId: '', deleted: [], lines: [packLine()], title: '', date: '2026-12-10', freight: '', reflect: true, now: NOW, ...extra });
+const tins = state => [state.pkgStock['5L Teneke'], state.pkgCosts['5L Teneke']];
+
+test('ambalaj alımı stoğu artırır, nakliye birim maliyete girer; silinince ikisi de eskisine döner', () => {
+  const state = ok('recordPackagePurchase', book(), packing({ freight: '100' })), id = state.packagingPurchases[0].id;
+  assert.deepEqual([tins(state), state.packagingPurchases[0].total], [[20, 155], 1650]); // (10 × 145 + 10 × 165) / 20
+  assert.deepEqual(tins(ok('correctPackagePurchase', state, id, answers({ ship: '0' }))), [20, 150]);
+  assert.deepEqual(tins(ok('deletePackagePurchases', state, [id], true, 'Ambalaj alımı silindi.')), [10, 145]);
+  for (const [extra, message] of [[{ lines: [packLine({ qty: '', unitPrice: '' })] }, /En az bir ambalaj/], [{ lines: [packLine({ qty: '2.5' })] }, /tam sayı/], [{ freight: '-1' }, /nakliyeyi/], [{ date: '' }, /Alış tarihini/]]) no(message, 'recordPackagePurchase', book(), packing(extra));
+  const spent = { ...state, pkgStock: { '5L Teneke': 4 } };
+  no(/eksiye düşürüyor/, 'deletePackagePurchases', spent, [id], true, '');
+});
+
+test('ambalaj partisi nakliyeyi tutara göre böler; form açıkken değişen alım ezilmez', () => {
+  const base = book({ pkgStock: { '5L Teneke': 0, '3L Teneke': 0 }, pkgCosts: { '5L Teneke': 0, '3L Teneke': 0 } });
+  const state = ok('recordPackagePurchase', base, packing({ lines: [packLine({ unitPrice: '150' }), packLine({ name: '3L Teneke', by: 'amount', unitPrice: '', amount: '500' })], freight: '200', title: 'Aralık' }));
+  assert.deepEqual([state.packagingPurchases.map(item => item.shipCost), state.pkgCosts], [[150, 50], { '5L Teneke': 165, '3L Teneke': 55 }]);
+  const [group] = Ledger.packagePurchaseGroups(state);
+  assert.deepEqual([group.party, Ledger.packageGroupTotals(group)], [true, { goods: 2000, freight: 200, total: 2200 }]);
+  const ids = group.records.map(item => item.id), lines = group.records.map(item => packLine({ id: item.id, name: item.name, unitPrice: String(item.unitPrice) }));
+  const edit = { ids, stamp: Ledger.packagePurchaseStamp(group.records), shipmentId: group.key, lines, freight: '400', title: 'Aralık' };
+  assert.deepEqual(ok('recordPackagePurchase', state, packing(edit)).packagingPurchases.map(item => item.shipCost), [300, 100]);
+  const elsewhere = ok('deletePackagePurchases', state, [ids[0]], true, '');
+  no(/siz düzeltirken değişmiş/, 'recordPackagePurchase', elsewhere, packing(edit));
+  assert.equal(run('recordPackagePurchase', elsewhere, packing(edit)).field, 'stale');
+  const apart = ok('dissolvePackageParty', state, group.key);
+  assert.deepEqual([Ledger.packagePurchaseGroups(apart).length, apart.pkgCosts], [2, state.pkgCosts]);
+});
+
+test('sonradan girilen eski alım stoğu değiştirmez, yalnız maliyeti düzeltir', () => {
+  const state = ok('recordPackagePurchase', book(), packing({ lines: [packLine({ past: true, picked: true, unitPrice: '160' })], date: '2026-10-01' }));
+  assert.deepEqual(tins(state), [10, 160]);
+  assert.equal(ok('deletePackagePurchases', state, [state.packagingPurchases[0].id], true, '').pkgStock['5L Teneke'], 10);
+});
+
+test('ambalaj kartı: maliyet yalnız istenirse eski siparişe işler; ad değişince bağlı kayıtlar birlikte değişir', () => {
+  const sold = buyOrder(book()), fix = values => ok('correctPackage', sold, '5L Teneke', false, answers(values), NOW);
+  assert.deepEqual([sold.orders[0].pkgCost, fix({ cost: '150' }).orders[0].pkgCost, fix({ cost: '150', reflect: '3' }).orders[0].pkgCost], [145, 145, 150]);
+  const named = fix({ name: 'Büyük Teneke' });
+  assert.deepEqual([named.orders[0].lines[0].pkg, named.pkgStock, named.pkgCosts], ['Büyük Teneke', { 'Büyük Teneke': 9 }, { 'Büyük Teneke': 145 }]);
+  const counted = fix({ stock: '7' });
+  assert.deepEqual([counted.pkgStock['5L Teneke'], counted.packageStockAdjustments.length], [7, 1]);
+  no(/kontrol edin/, 'correctPackage', sold, '5L Teneke', true, answers({ stock: '1,5' }), NOW);
+});
+
+test('ambalaj sayımı yalnız yazılan satırı değiştirir ve iz bırakır; tutan sayım kayıt açmaz', () => {
+  const base = book({ pkgStock: { '5L Teneke': 10, '3L Teneke': 4 }, pkgCosts: { '5L Teneke': 145, '3L Teneke': 60 } });
+  const counted = ok('countPackages', base, [['5L Teneke', '8'], ['3L Teneke', '']], NOW);
+  assert.deepEqual([counted.pkgStock, counted.pkgCosts, counted.packageStockAdjustments.length], [{ '5L Teneke': 8, '3L Teneke': 4 }, base.pkgCosts, 1]);
+  assert.equal(run('countPackages', base, [['5L Teneke', '10']], NOW).matches, true);
+  no(/tam sayı/, 'countPackages', base, [['5L Teneke', '2.5']], NOW);
+  no(/en az bir/, 'countPackages', base, [], NOW);
 });

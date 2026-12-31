@@ -36,12 +36,7 @@
         'Parti geçmişi salt okunur gösterilir; satışta önce giren parti önce çıkar.'
       ],/^Kalan stok değeri$/);
     }
-    function stockWorth() {
-      return {
-        products: state.stock.reduce((acc, item) => acc + item.qty * item.cost, 0),
-        packages: Object.keys(state.pkgCosts || {}).reduce((a, k) => a + (Number(state.pkgCosts[k]) || 0) * (Number((state.pkgStock || {})[k]) || 0), 0)
-      };
-    }
+    function stockWorth() { return HasatLedger.stockWorth(state); }
     function renderStockPanel(alerts) {
       const lowProducts = new Set(alerts.products.map(row => row.key)), rawStockVal = stockWorth().products;
       const alertProdEl = document.getElementById('alertProductMin');
@@ -92,26 +87,4 @@
       saveState();
       renderAll();
     });
-    function findProcurementStockBatch(record) {
-      if (!record || !record.id) return null;
-      const ownerMatches = (state.stock || []).filter(item =>
-        item && String(item.procurementId || '') === String(record.id));
-      const explicitMatch = record.stockBatchId
-        ? (state.stock || []).find(item => item && String(item.id) === String(record.stockBatchId))
-        : null;
-      if (ownerMatches.length > 1 ||
-          (ownerMatches.length === 1 && explicitMatch && ownerMatches[0].id !== explicitMatch.id) ||
-          (ownerMatches.length === 0 && explicitMatch && explicitMatch.procurementId &&
-            String(explicitMatch.procurementId) !== String(record.id))) return null;
-      return ownerMatches[0] || explicitMatch || null;
-    }
-
-    function getBatchMovementQuantity(records, batchId, field = 'stockMovements') {
-      if (!batchId) return 0;
-      return (Array.isArray(records) ? records : []).reduce((total, record) => {
-        const movements = Array.isArray(record && record[field]) ? record[field] : [];
-        return total + movements.reduce((sum, movement) =>
-          String(movement && movement.stockId || '') === String(batchId)
-            ? sum + Math.max(0, Number(movement && movement.qty) || 0) : sum, 0);
-      }, 0);
-    }
+    function findProcurementStockBatch(record) { return HasatLedger.findProcurementStockBatch(state, record); }

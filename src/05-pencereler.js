@@ -136,7 +136,8 @@
       document.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
       if (tabName === 'customers') renderCustomers();
       if (tabName === 'products') renderProductCatalog();
-      if (tabName === 'packaging' || tabName === 'cost-management') renderCostManagement();
+      if (tabName === 'packaging') renderPackageHistory();
+      if (tabName === 'cost-management') renderCostManagement();
       if (tabName === 'reports') renderAnalyticsCenter();
     }
 

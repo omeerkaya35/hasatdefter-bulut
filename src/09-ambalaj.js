@@ -31,131 +31,23 @@
     }
 
     function addReturnableContainerAsset() {
-      state.returnableContainerAssets = Array.isArray(state.returnableContainerAssets) ? state.returnableContainerAssets : [];
-      const eligible = activeProductDefinitions().flatMap(product =>
-        (product.packages || []).filter(item => item && item.active !== false &&
-          item.returnable === true && item.isPackaging !== false).map(item => ({
-            productId: product.id, product: product.name,
-            packageId: item.id, package: item.name,
-            capacity: Number(item.capacity), capacityUnit: item.unit || product.saleUnit
-          }))
-      );
-      const options = eligible.slice();
-      if (!options.some(item => item.package === '80L İade Bidon' && item.productId === 'prd_oil')) {
-        options.push({
-          productId: 'prd_oil', product: productCatalogEntry('prd_oil', { includeArchived: true })?.name || 'Zeytinyağı',
-          packageId: null, package: '80L İade Bidon', capacity: 80, capacityUnit: 'L', legacy: true
-        });
-      }
-      const defaultOption = String(Math.max(0, options.findIndex(item => item.package === '80L İade Bidon' && item.productId === 'prd_oil')) + 1);
+      const { choices, initial } = HasatLedger.returnablePackageChoices(state);
       editWithDialog({
         title: 'Geri dönüşlü varlık kaydet', intro: 'İşletmeye ait bidon, kasa veya kaplar. Bu kayıt gider ya da stok maliyeti oluşturmaz.',
         fields: [
-          { key: 'package', label: 'Ambalaj', type: 'select', value: defaultOption, options: () => options.map((item, i) => ({ value: i + 1, label: item.product + ' · ' + item.package })) },
+          { key: 'package', label: 'Ambalaj', type: 'select', value: initial, options: () => choices.map((item, i) => ({ value: i + 1, label: item.product + ' · ' + item.package })) },
           { key: 'count', label: 'Adet', type: 'number', min: 1, step: () => 1, value: 1 }
         ]
-      }, ask => {
-      const selectedInput = ask('Kaydedilecek geri dönüşlü ambalajı seçin:\n' +
-        options.map((item, index) => (index + 1) + ' = ' + item.product + ' · ' + item.package).join('\n'),
-        defaultOption, 'package');
-      if (selectedInput === null) return;
-      const selectedIndex = Number(selectedInput) - 1;
-      if (!Number.isInteger(selectedIndex) || !options[selectedIndex]) {
-        showToast('Geçersiz geri dönüşlü ambalaj seçimi.'); return;
-      }
-      const selected = options[selectedIndex];
-      const countInput = ask('Eklenecek fiziksel varlık adedi:', '1', 'count');
-      if (countInput === null) return;
-      const count = parseDecimal(countInput);
-      if (!Number.isInteger(count) || count < 1 || count > 500) {
-        showToast('Varlık adedi 1 ile 500 arasında tam sayı olmalıdır.'); return;
-      }
-      const existing = (state.returnableContainerAssets || []).filter(asset =>
-        returnableAssetMatchesRequirement(asset, selected)
-      ).length;
-      const date = HasatLogic.toLocalDateKey(new Date());
-      for (let index = 0; index < count; index++) {
-        const sequence = existing + index + 1;
-        const id = 'rc_' + String(selected.productId).replace(/[^A-Za-z0-9_-]/g, '') + '_' +
-          String(selected.packageId || 'legacy').replace(/[^A-Za-z0-9_-]/g, '') + '_' +
-          Date.now().toString(36) + '_' + sequence;
-        state.returnableContainerAssets.push({
-          id, productId: selected.productId, packageId: selected.packageId || null,
-          product: selected.product, package: selected.package,
-          capacity: selected.capacity, capacityUnit: selected.capacityUnit,
-          ...(selected.package === '80L İade Bidon' ? { capacityL: 80 } : {}),
-          status: 'available', acquisitionDate: date, acquisitionCost: null,
-          acquisitionNote: 'İşletmeye ait geri dönüşlü ambalaj fiziksel varlığı. Kayıt tek başına yeni gider veya stok maliyeti oluşturmaz.',
-          currentCustomer: null, currentOrderId: null, issuedAt: null, returnedAt: null,
-          movements: [{ type: 'acquired', date, note: 'İşletme varlığı olarak kaydedildi; ayrıca maliyet yazılmadı.' }]
-        });
-      }
-      if (!saveState()) return;
-      renderReturnableContainerPanel();
-      showToast(count + ' adet ' + selected.package + ' işletme varlığı olarak kaydedildi.');
-        return true;
-      });
-    }
-
-    // 1L cam şişe 0 TL ile tanımlandı. Gerçek maliyet girilince yalnızca maliyeti 0 kalmış
-    // 1L cam şişe satırları tamamlanır; başka ambalajın veya dolu bir maliyetin kaydı değişmez.
-    function fillMissingGlassLitreCost() {
-      const name = '1L Cam Şişe', unitCost = Number((state.pkgCosts || {})[name]) || 0;
-      if (!(unitCost > 0)) return;
-      for (const order of state.orders) {
-        let added = 0;
-        for (const line of (Array.isArray(order.lines) ? order.lines : [])) {
-          if (line.pkg !== name || line.pkgCostSnapshot !== 0 || !(Number(line.pkgCount) > 0)) continue;
-          line.pkgCostSnapshot = Number((Number(line.pkgCount) * unitCost).toFixed(2));
-          added += line.pkgCostSnapshot;
-        }
-        if (added > 0) order.pkgCost = Number(((Number(order.pkgCost) || 0) + added).toFixed(2));
-      }
+      }, ask => commitResult(HasatLedger.addReturnableAssets(state, (key, fallback) => ask(key, fallback, key), new Date())));
     }
 
     // Ambalaj düzeltmeleri: alım, birim maliyet, stok ve ad tek yerden değişir; istenirse siparişlere de işlenir.
-    function packageUsedSince(name, purchase) {
-      const day = String(purchase.date || '').slice(0, 10);
-      const since = value => String(value || '').slice(0, 10) >= day, count = value => Math.max(0, Number(value) || 0);
-      let moved = 0;
-      for (const order of state.orders || []) if (order.stockDeducted === true && since(order.deliveryDate || order.orderDate)) {
-        for (const line of orderLinesOf(order)) if (line.pkg === name) moved += count(line.pkgCount);
-      }
-      for (const log of state.wasteLogs || []) if (log.package === name && since(log.date)) moved += count(log.packageCount);
-      for (const c of state.consignments || []) if (c.package === name && since(c.date)) moved += Math.max(0, consignmentPackageStockCount(c) - count(c.returnedPackageCount));
-      return moved;
-    }
-    function packageMovedSince(name, purchase) {
-      const stamp = Number((/^pkg_(\d{13})/.exec(purchase.id) || [])[1]) || Date.parse(String(purchase.date || '').slice(0, 10)) || 0;
-      return (state.packageStockAdjustments || []).reduce((moved, row) => row.name === name && Date.parse(row.date) > stamp ? moved - (Number(row.delta) || 0) : moved, packageUsedSince(name, purchase));
-    }
-    function repricePackage(name, unitOf) {
-      return HasatLogic.repricePackageUse(state, name, unitOf, line => calcOrderPkgCost(line.productId || line.product, line.qty, name).count);
-    }
-    function packageEffectText(effect) {
-      const parts = [effect.orders && effect.orders + ' sipariş', effect.waste && effect.waste + ' fire/hediye kaydı', effect.consignments && effect.consignments + ' konsinye kaydı'].filter(Boolean);
-      return (parts.length ? ' ' + parts.join(' ve ') + ' güncellendi (ambalaj maliyeti ' + (effect.difference > 0 ? '+' : '') + fmtTRY(effect.difference) + ').' : '') +
-        (effect.skipped ? ' Satır maliyeti kayıtlı olmayan ' + effect.skipped + ' eski sipariş değişmedi.' : '');
-    }
-    function commitPackageChange(previousState, message) {
-      fillMissingGlassLitreCost();
-      const saved = commitOrderChange(previousState, message);
-      renderWasteLog(); renderCostManagement();
-      return saved;
-    }
-    // Alımın eski ortalamasıyla yazılmış kullanımları bulur; başka fiyatla yazılmış kayda dokunmaz.
-    function purchaseUnitOf(changes) {
-      return (date, old, count) => {
-        const match = changes.filter(change => date >= change.date && Math.abs(old - count * change.from) <= 0.011).pop();
-        return match ? match.to : null;
-      };
-    }
     const PACKAGE_REFLECT_CHOICES = ['Evet, bu alımla yazılanlar', 'Hayır, yalnız yeni siparişler'];
     const packageChoiceField = (key, label, labels, current, extra) => ({ key, label, type: 'select', value: Math.max(0, labels.indexOf(current)) + 1, options: () => labels.map((text, i) => ({ value: i + 1, label: text })), ...extra });
     function editPackagePurchase(id) {
       const record = (state.packagingPurchases || []).find(item => item.id === id);
       if (!record) return;
-      const names = [...new Set([...Object.keys(state.pkgCosts || {}), record.name])];
+      const names = HasatLedger.purchasePackageNames(state, record);
       editWithDialog({
         title: 'Ambalaj alımını düzelt',
         intro: 'Stok ve ortalama birim maliyet bu alımdan başlayarak yeniden hesaplanır. Kapanmış haftalar değişmez.',
@@ -168,18 +60,7 @@
           { key: 'ship', label: 'Toplam nakliye (₺)', type: 'number', value: Number(record.shipCost) || 0 },
           packageChoiceField('reflect', 'Eski siparişlere yansısın mı?', PACKAGE_REFLECT_CHOICES, '', { wide: true })
         ]
-      }, ask => {
-        const picked = ask('Ambalaj:\n' + names.map((name, i) => (i + 1) + ' = ' + name).join('\n'), String(names.indexOf(record.name) + 1), 'name');
-        const date = picked === null ? null : ask('Alış tarihi (YYYY-AA-GG):', record.date || '', 'date');
-        const qtyText = date === null ? null : ask('Adet:', String(record.qty), 'qty');
-        const priceText = qtyText === null ? null : ask('Birim alış fiyatı (₺):', String(record.unitPrice), 'price');
-        const shipText = priceText === null ? null : ask('Toplam nakliye (₺):', String(Number(record.shipCost) || 0), 'ship');
-        const reflect = shipText === null ? null : ask('Eski siparişlere yansısın mı? 1 = Evet, 2 = Hayır', '1', 'reflect');
-        if (reflect === null) return;
-        const name = names[Number(picked) - 1], qty = parseDecimal(qtyText), unitPrice = parseDecimal(priceText), shipCost = String(shipText).trim() === '' ? 0 : parseDecimal(shipText);
-        if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isInteger(qty) || qty < 1 || !Number.isFinite(unitPrice) || unitPrice <= 0 || !Number.isFinite(shipCost) || shipCost < 0) { showToast('Ambalaj, tarih, adet (tam sayı), alış fiyatı ve nakliyeyi kontrol edin.'); return; }
-        return revisePackageRecords([{ id, next: { name, date, qty, unitPrice, shipCost } }], String(reflect) === '1', 'Ambalaj alımı düzeltildi.');
-      });
+      }, ask => commitResult(HasatLedger.correctPackagePurchase(state, id, (key, fallback) => ask(key, fallback, key))));
     }
     function deletePackagePurchase(id) {
       const record = (state.packagingPurchases || []).find(item => item.id === id);
@@ -191,76 +72,8 @@
         fields: [packageChoiceField('reflect', 'Eski siparişlere yansısın mı?', PACKAGE_REFLECT_CHOICES, '', { wide: true })]
       }, ask => {
         const reflect = ask('Alım silinecek. Eski siparişlere yansısın mı? 1 = Evet, 2 = Hayır', '1', 'reflect');
-        return reflect === null ? undefined : revisePackageRecords([{ id, next: null }], String(reflect) === '1', 'Ambalaj alımı silindi.');
+        return reflect !== null && commitResult(HasatLedger.deletePackagePurchases(state, [id], String(reflect) === '1', 'Ambalaj alımı silindi.'));
       });
-    }
-    function addPackagePurchase(row) {
-      const { name } = row, beforeQty = Number(state.pkgStock[name]) || 0, beforeCost = Number(state.pkgCosts[name]) || 0;
-      state.packagingPurchases = state.packagingPurchases || [];
-      state.packagingPurchases.push({ ...row, total: HasatLogic.packagePurchaseTotal(row), beforeQty, beforeCost });
-      state.pkgStock[name] = beforeQty + row.qty;
-      state.pkgCosts[name] = HasatLogic.averagePackageCost(beforeQty, beforeCost, row.qty, HasatLogic.packagePurchaseUnitCost(row));
-    }
-    // Adedi stokta zaten sayılı olan eski alımı tarih sırasındaki yerine koyar; stok ve maliyet henüz değişmez.
-    function placePastPackagePurchase(row) {
-      const { name } = row, list = state.packagingPurchases = state.packagingPurchases || [];
-      const { record, nextId } = HasatLogic.pastPackagePurchase({ purchases: list.filter(item => item.name === name), row, stock: Number(state.pkgStock[name]) || 0, cost: Number(state.pkgCosts[name]) || 0,
-        used: packageUsedSince(name, row), movedSince: purchase => packageMovedSince(name, purchase) });
-      const index = nextId ? list.findIndex(item => item.id === nextId && item.name === name) : list.length;
-      list.splice(index, 0, record);
-    }
-    // Alım değişikliklerini kaydetmeden işler. next null ise alım silinir; ambalaj türü değiştiyse yeni türe eklenir,
-    // eski türden çıkar. Stok ara adımda eksiye inmesin diye artanlar önce, azalanlar sonra uygulanır.
-    function applyPackageChanges(changes, reflect) {
-      const find = (id, name) => state.packagingPurchases.find(item => item.id === id && item.name === name), kept = new Set(), skipped = new Map(), others = new Set();
-      let difference = 0;
-      const steps = changes.flatMap(({ id, next }) => {
-        const record = state.packagingPurchases.find(item => item.id === id), name = record.name;
-        if (next && next.name !== name) {
-          const past = Number.isFinite(record.stockPool), leave = { id, name, next: null, delta: past ? 0 : -record.qty };
-          if (!past) { addPackagePurchase({ ...record, ...next }); return leave; }
-          placePastPackagePurchase({ ...record, ...next });
-          return [leave, { id, name: next.name, next, delta: 0 }];
-        }
-        const same = next && next.date === record.date && ['qty', 'unitPrice', 'shipCost'].every(key => (Number(next[key]) || 0) === (Number(record[key]) || 0));
-        return same ? [] : { id, name, next, delta: Number.isFinite(record.stockPool) ? 0 : (next ? next.qty : 0) - record.qty };
-      }).sort((a, b) => b.delta - a.delta);
-      for (const { id, name, next } of steps) {
-        const record = find(id, name);
-        const result = HasatLogic.revisePackagePurchase({ purchases: state.packagingPurchases.filter(item => item.name === name), id, next,
-          stock: Number(state.pkgStock[name]) || 0, cost: Number(state.pkgCosts[name]) || 0, movedSince: purchase => packageMovedSince(name, purchase) });
-        state.pkgStock[name] = result.stock;
-        state.pkgCosts[name] = result.cost;
-        for (const snapshot of result.snapshots) Object.assign(find(snapshot.id, name), { beforeQty: snapshot.beforeQty, beforeCost: snapshot.beforeCost });
-        if (result.kept) kept.add(name);
-        if (reflect) { const effect = repricePackage(name, purchaseUnitOf(result.changes)); difference += effect.difference; skipped.set(name, effect.skipped); }
-        // Eski alım girilirken başka birim maliyetle yazılmış siparişler değişmez; sayısı kullanıcıya söylenir.
-        if (reflect && next && Number.isFinite(record.stockPool) && result.changes.length) for (const order of state.orders) {
-          if (String(order.orderDate || order.deliveryDate || '').slice(0, 10) >= next.date && (order.lines || []).some(line => line.pkg === name && Number(line.pkgCount) > 0 && Number.isFinite(line.pkgCostSnapshot) &&
-            !result.changes.some(change => Math.abs(line.pkgCostSnapshot - line.pkgCount * change.to) <= 0.011))) others.add(order.id);
-        }
-        if (next) Object.assign(record, next, { total: HasatLogic.packagePurchaseTotal(next) });
-        else state.packagingPurchases = state.packagingPurchases.filter(item => item !== record);
-      }
-      return { kept, difference, others: others.size, skipped: [...skipped.values()].reduce((sum, count) => sum + count, 0), names: [...new Set(steps.map(step => step.name))] };
-    }
-    function packageShortageText(names) {
-      const name = names.find(item => state.pkgStock[item] < 0);
-      return name ? name + ': bu alımın bir kısmı kullanılmış, değişiklik stoğu ' + fmtNum(-state.pkgStock[name]) + ' adet eksiye düşürüyor. Adedi artırın veya önce ambalajın yanındaki Düzenle ile stoğu düzeltin.' : '';
-    }
-    function packageChangeText(previousState, done) {
-      const cost = (source, name) => Number((source.pkgCosts || {})[name]) || 0, differs = (list, old, key) => (list || []).filter((row, i) => row[key] !== (old || [])[i]?.[key]).length;
-      const moved = Object.keys(state.pkgCosts).filter(name => Math.abs(cost(state, name) - cost(previousState, name)) >= 0.005), kept = [...done.kept].filter(name => !moved.includes(name));
-      return (moved.length > 3 ? ' ' + moved.length + ' ambalajın birim maliyeti yeniden hesaplandı.' : moved.map(name => ' ' + name + ' birim maliyeti ' + (cost(previousState, name) > 0 ? fmtTRY(cost(previousState, name)) + ' → ' : '') + fmtTRY(cost(state, name)) + '.').join('')) +
-        (kept.length ? ' ' + kept.map(name => name + ' (' + fmtTRY(cost(state, name)) + ')').join(', ') + ' birim maliyeti olduğu gibi kaldı; ambalajın yanındaki Düzenle ile değiştirebilirsiniz.' : '') +
-        packageEffectText({ orders: differs(state.orders, previousState.orders, 'pkgCost'), waste: differs(state.wasteLogs, previousState.wasteLogs, 'packageCostImpact'),
-          consignments: differs(state.consignments, previousState.consignments, 'packageUnitCostSnapshot'), difference: done.difference, skipped: done.skipped }) +
-        (done.others ? ' ' + done.others + ' sipariş başka bir birim maliyetle yazıldığı için değişmedi; ambalajın yanındaki Düzenle ile seçtiğiniz tarihten sonrasına işleyebilirsiniz.' : '');
-    }
-    function revisePackageRecords(changes, reflect, message) {
-      const previousState = structuredClone(state), done = applyPackageChanges(changes, reflect), shortage = packageShortageText(done.names);
-      if (shortage) { state = previousState; showToast(shortage); return; }
-      return commitPackageChange(previousState, message + packageChangeText(previousState, done));
     }
     function editPackage(name) {
       if (!Object.prototype.hasOwnProperty.call(state.pkgCosts || {}, name)) return;
@@ -280,72 +93,23 @@
           { key: 'from', label: 'Hangi tarihten itibaren', type: 'date', value: today, visible: values => values.reflect === '2' }
         ]
       }, ask => {
-        const nextName = fixedName ? name : ask('Ambalaj adı:', name, 'name');
-        const costText = nextName === null ? null : ask('Birim maliyet (₺):', String(cost), 'cost');
-        const stockText = costText === null ? null : ask('Stok (adet):', String(stock), 'stock');
-        const reflect = stockText === null ? null : ask('Eski siparişlere yansısın mı? 1 = Hayır, 2 = Tarihten sonrakiler, 3 = Tümü', '1', 'reflect');
-        const from = reflect === '2' ? ask('Hangi tarihten itibaren (YYYY-AA-GG):', today, 'from') : '';
-        if (reflect === null || from === null) return;
-        const target = nextName.trim(), newCost = parseDecimal(costText), newStock = parseDecimal(stockText);
-        if (!target || !Number.isFinite(newCost) || newCost < 0 || !Number.isInteger(newStock) || newStock < 0 || (reflect === '2' && !/^\d{4}-\d{2}-\d{2}$/.test(from))) { showToast('Ad, birim maliyet, stok adedi ve tarihi kontrol edin.'); return; }
-        const key = text => text.toLocaleLowerCase('tr-TR');
-        if (target !== name && (target === 'Ambalajsız' || Object.keys(state.pkgCosts).some(other => other !== name && key(other) === key(target)))) { showToast('Bu adla başka bir ambalaj var.'); return; }
-        if (reflect !== '1' && !(newCost > 0)) { showToast('Eski siparişlere yansıtmak için birim maliyet sıfırdan büyük olmalı.'); return; }
-        const previousState = structuredClone(state);
-        state.pkgCosts[name] = Number(newCost.toFixed(4));
-        if (newStock !== stock) {
-          state.pkgStock[name] = newStock;
-          state.packageStockAdjustments = [...(Array.isArray(state.packageStockAdjustments) ? state.packageStockAdjustments : []), {
-            id: 'pkg_adj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), date: new Date().toISOString(), name,
-            previousQty: stock, newQty: newStock, delta: newStock - stock, source: 'manual_stock_adjustment' }];
-        }
-        const effect = reflect === '1' ? { orders: 0, waste: 0, skipped: 0, difference: 0 } : repricePackage(name, date => reflect === '3' || date >= from ? newCost : null);
-        if (target !== name) renamePackage(name, target);
-        return commitPackageChange(previousState, target + ' güncellendi.' + packageEffectText(effect));
+        const result = HasatLedger.correctPackage(state, name, fixedName, (key, fallback) => ask(key, fallback, key), new Date());
+        return commitResult(result, () => renamePackageDrafts(name, result.name));
       });
     }
-    // Siparişler ambalaja adıyla bağlıdır; ad değişince bağlı kayıtların hepsi birlikte değişir.
-    function renamePackage(from, to) {
-      const swap = (row, field) => { if (row && row[field] === from) row[field] = to; };
-      const marked = (state.customerReturns || []).filter(item => item.undo && item.undo.kept).map(item => ({ undo: item.undo, order: state.orders.find(order => order.id === item.orderId) }))
-        .filter(item => item.order && HasatLedger.orderMark(item.order) === item.undo.kept.mark);
-      const fixOrder = order => { swap(order, 'pkg'); swap(order, 'package'); (order.lines || []).forEach(line => swap(line, 'pkg')); };
-      for (const map of [state.pkgCosts, state.pkgStock]) if (Object.prototype.hasOwnProperty.call(map, from)) { map[to] = map[from]; delete map[from]; }
-      (state.orders || []).forEach(fixOrder);
-      for (const item of state.customerReturns || []) if (item.undo) {
-        if (item.undo.order) fixOrder(item.undo.order);
-        (item.undo.packages || []).forEach(pair => { if (pair[0] === from) pair[0] = to; });
-      }
-      for (const item of marked) item.undo.kept.mark = HasatLedger.orderMark(item.order);
-      for (const row of [...(state.consignments || []), ...(state.wasteLogs || []), ...(state.returnableContainerAssets || [])]) swap(row, 'package');
-      for (const row of [...(state.packagingPurchases || []), ...(state.packageStockAdjustments || [])]) swap(row, 'name');
-      for (const product of state.productCatalog || []) (product.packages || []).forEach(item => swap(item, 'name'));
-      draftOrderLines.forEach(line => swap(line, 'pkg'));
-      packageDraft.lines.forEach(line => swap(line, 'name'));
+    // Açık formlarda yazılanlar da yeni ada geçer.
+    function renamePackageDrafts(from, to) {
+      if (from === to) return;
+      draftOrderLines.forEach(line => { if (line.pkg === from) line.pkg = to; });
+      packageDraft.lines.forEach(line => { if (line.name === from) line.name = to; });
       if (packageCountDraft.has(from)) { packageCountDraft.set(to, packageCountDraft.get(from)); packageCountDraft.delete(from); }
     }
-    // Partideki alımlar ortak `shipmentId` taşır; her satır ayrı kayıttır ve nakliye payını kendi üstünde tutar.
-    function packagePurchaseGroups() {
-      const groups = new Map();
-      for (const record of state.packagingPurchases || []) {
-        const key = record.shipmentId || record.id;
-        if (!groups.has(key)) groups.set(key, { key, party: !!record.shipmentId, records: [] });
-        groups.get(key).records.push(record);
-      }
-      return [...groups.values()];
-    }
+    function packagePurchaseGroups() { return HasatLedger.packagePurchaseGroups(state); }
     const packageGroup = key => packagePurchaseGroups().find(group => group.key === key);
     function packageGroupText(group) {
-      const sum = of => group.records.reduce((total, record) => total + of(record), 0), ship = sum(record => Number(record.shipCost) || 0), total = sum(HasatLogic.packagePurchaseTotal);
+      const { goods, freight, total } = HasatLedger.packageGroupTotals(group);
       const days = [...new Set(group.records.map(record => String(record.date || '').slice(0, 10)))].sort(), name = group.records.find(record => record.shipmentName)?.shipmentName;
-      return { title: name || 'Ambalaj partisi', detail: fmtDate(days[0]) + (days.length > 1 ? ' – ' + fmtDate(days.at(-1)) : '') + ' · ' + group.records.length + ' ambalaj · ' + fmtTRY(total - ship) + (ship > 0 ? ' + ' + fmtTRY(ship) + ' nakliye' : '') + ' = ' + fmtTRY(total) };
-    }
-    function dissolvePackageParty(key) {
-      const group = packageGroup(key);
-      if (!group) return;
-      const previousState = structuredClone(state);
-      group.records.forEach(record => { delete record.shipmentId; delete record.shipmentName; });
-      commitPackageChange(previousState, 'Parti dağıtıldı. Alımlar ve nakliye payları aynen kaldı.');
+      return { title: name || 'Ambalaj partisi', detail: fmtDate(days[0]) + (days.length > 1 ? ' – ' + fmtDate(days.at(-1)) : '') + ' · ' + group.records.length + ' ambalaj · ' + fmtTRY(goods) + (freight > 0 ? ' + ' + fmtTRY(freight) + ' nakliye' : '') + ' = ' + fmtTRY(total) };
     }
     function deletePackageParty(key) {
       const group = packageGroup(key);
@@ -358,17 +122,13 @@
         fields: [packageChoiceField('reflect', 'Eski siparişlere yansısın mı?', PACKAGE_REFLECT_CHOICES, '', { wide: true })]
       }, ask => {
         const reflect = ask('Parti silinecek. Eski siparişlere yansısın mı? 1 = Evet, 2 = Hayır', '1', 'reflect');
-        return reflect === null ? undefined : revisePackageRecords(ids.map(id => ({ id, next: null })), String(reflect) === '1', 'Ambalaj partisi silindi.');
+        return reflect !== null && commitResult(HasatLedger.deletePackagePurchases(state, ids, String(reflect) === '1', 'Ambalaj partisi silindi.'));
       });
     }
     // Stoğu eskiden elle yazılmış ambalajlar: kullanılıyor ya da stokta duruyor ama hiç alım kaydı yok.
     const UNRECORDED = 'kayitsiz:';
-    function unrecordedPackages() {
-      const recorded = new Set((state.packagingPurchases || []).map(record => record.name)), used = HasatLogic.usedPackageNames(state);
-      return Object.keys(state.pkgCosts || {}).filter(name => used.has(name) && !recorded.has(name));
-    }
     function renderPackageHistory() {
-      const groups = packagePurchaseGroups().reverse(), picking = packagePick !== null, missing = unrecordedPackages();
+      const groups = packagePurchaseGroups().reverse(), picking = packagePick !== null, missing = HasatLedger.unrecordedPackages(state);
       if (picking) packagePick = new Set([...packagePick].filter(key => groups.some(group => group.key === key) || missing.some(name => UNRECORDED + name === key)));
       const tick = (key, body) => '<label class="flex items-start gap-3 border-b py-3 cursor-pointer"><input type="checkbox" data-pick-package="' + escapeHtml(key) + '"' + (packagePick.has(key) ? ' checked' : '') + ' class="mt-1 w-5 h-5 flex-none" />' + body + '</label>';
       const button = (attribute, key, label, danger) => '<button type="button" ' + attribute + '="' + escapeHtml(key) + '" class="min-h-[36px] px-3 rounded-lg ' + (danger ? 'text-xs font-semibold text-red-700 hover:bg-red-50' : 'border border-[#dce5dc] text-xs font-semibold text-olive-800 bg-white hover:bg-olive-50') + '">' + label + '</button>';
@@ -404,7 +164,7 @@
       if (data.editPackageBuy) editPackagePurchase(data.editPackageBuy);
       else if (data.delPackageBuy) deletePackagePurchase(data.delPackageBuy);
       else if (data.editPackageParty) editPackageGroups([data.editPackageParty]);
-      else if (data.splitPackageParty) dissolvePackageParty(data.splitPackageParty);
+      else if (data.splitPackageParty) commitResult(HasatLedger.dissolvePackageParty(state, data.splitPackageParty));
       else if (data.delPackageParty) deletePackageParty(data.delPackageParty);
       else if (data.pickStart || data.pickCancel) { packagePick = data.pickStart ? new Set() : null; renderPackageHistory(); }
       else if (data.pickGo && packagePick?.size) editPackageGroups([...packagePick]);
@@ -418,17 +178,7 @@
     // Ambalaj alımı formu: yeni alım da, kayıtlı alımların düzeltilip tek partide toplanması da aynı satırları kullanır.
     // past: adedi stokta zaten sayılı eski alım. picked: listeden seçildiği için boş bırakılırsa sessizce atlanmaz.
     const newPackageLine = (name = '', past = false, picked = false) => ({ id: '', name, qty: '', unitPrice: '', amount: '', by: 'unitPrice', past, picked });
-    const packageLineIsEmpty = line => !line.id && !line.picked && ['qty', 'unitPrice', 'amount'].every(key => String(line[key]).trim() === '');
-    const packageStamp = records => JSON.stringify(records.map(record => [record.id, record.name, record.date, record.qty, record.unitPrice, record.shipCost, record.shipmentId, record.shipmentName]));
-    // Son yazılan alan esastır: tutar yazıldıysa birim fiyat ondan bulunur.
-    function packageLineUnit(line) {
-      if (line.by !== 'amount') return Number(line.unitPrice) || 0;
-      return Number(line.qty) > 0 ? Number(((Number(line.amount) || 0) / Number(line.qty)).toFixed(8)) : 0;
-    }
-    function packageDraftRows() {
-      return HasatLogic.packageBatchRows(packageDraft.lines.filter(line => !packageLineIsEmpty(line)).map(line => ({ line, id: line.id, past: !line.id && line.past, name: line.name, qty: Number(line.qty) || 0, unitPrice: packageLineUnit(line) })),
-        Number(document.getElementById('costPackageShip').value) || 0);
-    }
+    function packageDraftRows() { return HasatLedger.packageFormRows(packageDraft.lines, document.getElementById('costPackageShip').value); }
     function showPackageForm(index) {
       const fold = document.getElementById('pkgBuyFold');
       fold.open = true;
@@ -437,7 +187,7 @@
     }
     function openPackageBuy(name) {
       if (packageDraft.ids.length || packageDraft.collecting) { showPackageForm(0); showToast('Önce açık olan düzeltmeyi kaydedin veya Vazgeç’e basın.'); return; }
-      let index = packageDraft.lines.findIndex(packageLineIsEmpty);
+      let index = packageDraft.lines.findIndex(line => HasatLedger.packageLineIsEmpty(line));
       if (index < 0) index = packageDraft.lines.push(newPackageLine()) - 1;
       packageDraft.lines[index].name = name;
       renderPackageLines();
@@ -445,11 +195,11 @@
     }
     function editPackageGroups(keys) {
       const records = packagePurchaseGroups().filter(group => keys.includes(group.key)).flatMap(group => group.records).sort((a, b) => String(a.date).localeCompare(String(b.date)));
-      const missing = unrecordedPackages().filter(name => keys.includes(UNRECORDED + name));
+      const missing = HasatLedger.unrecordedPackages(state).filter(name => keys.includes(UNRECORDED + name));
       if (!records.length && !missing.length) return;
       const days = [...new Set(records.map(record => String(record.date || '').slice(0, 10)))], collecting = keys.length > 1 || !records[0]?.shipmentId;
       const ship = Number(records.reduce((sum, record) => sum + (Number(record.shipCost) || 0), 0).toFixed(2));
-      packageDraft = { ids: records.map(record => record.id), stamp: packageStamp(records), shipmentId: records.find(record => record.shipmentId)?.shipmentId || '', deleted: [], collecting,
+      packageDraft = { ids: records.map(record => record.id), stamp: HasatLedger.packagePurchaseStamp(records), shipmentId: records.find(record => record.shipmentId)?.shipmentId || '', deleted: [], collecting,
         lines: missing.map(name => newPackageLine(name, true, true)).concat(records.map(record => ({ id: record.id, name: record.name, qty: String(record.qty), unitPrice: String(record.unitPrice), amount: ((Number(record.qty) || 0) * (Number(record.unitPrice) || 0)).toFixed(2), by: 'unitPrice' }))) };
       document.getElementById('costPackageTitle').value = records.find(record => record.shipmentName)?.shipmentName || '';
       document.getElementById('costPackageDate').value = days.length === 1 ? days[0] : '';
@@ -525,33 +275,11 @@
     document.getElementById('costPackageCancel').addEventListener('click', () => { resetPackageForm(); document.getElementById('pkgBuyFold').open = false; });
     document.getElementById('costPackageForm').addEventListener('submit', event => {
       event.preventDefault();
-      const title = document.getElementById('costPackageTitle').value.trim(), date = document.getElementById('costPackageDate').value, shipText = String(document.getElementById('costPackageShip').value).trim(), ship = Number(shipText);
-      const { ids, deleted } = packageDraft, rows = packageDraftRows(), records = ids.map(id => (state.packagingPurchases || []).find(record => record.id === id));
-      if (ids.length && (records.some(record => !record) || packageStamp(records) !== packageDraft.stamp)) { resetPackageForm(); showToast('Bu alımlar siz düzeltirken değişmiş. Listeden yeniden açın.'); return; }
-      if (!rows.length) { showToast(ids.length ? 'Partide en az bir ambalaj kalmalı. Tümünü silmek için listedeki Sil’i kullanın.' : 'En az bir ambalaj, adet ve fiyat yazın.'); return; }
-      if (rows.some(row => !row.name || !Number.isInteger(row.qty) || row.qty < 1 || !(row.unitPrice > 0) || !Number.isFinite(row.unitPrice))) { showToast('Her satırda ambalajı seçin; adedi (tam sayı) ve fiyatı yazın.'); return; }
-      if (!Number.isFinite(ship) || ship < 0) { showToast('Toplam nakliyeyi kontrol edin.'); return; }
-      if (date ? !/^\d{4}-\d{2}-\d{2}$/.test(date) : !ids.length || rows.some(row => !row.id)) { showToast('Alış tarihini seçin.'); return; }
-      const previousState = structuredClone(state), now = Date.now(), fresh = rows.filter(row => !row.id), byId = new Map(rows.map(row => [row.id, row]));
-      const values = row => ({ name: row.name, qty: row.qty, unitPrice: row.unitPrice, shipCost: row.shipCost });
-      fresh.forEach((row, i) => { row.id = 'pkg_' + now + (i ? '_' + i : ''); if (!row.past) addPackagePurchase({ id: row.id, date, ...values(row) }); });
-      const past = fresh.filter(row => row.past);
-      past.forEach(row => { row.id = 'pkgs_' + row.id.slice(4); placePastPackagePurchase({ id: row.id, date, ...values(row) }); });
-      const done = applyPackageChanges(past.map(row => ({ id: row.id, next: { ...values(row), date } })).concat(records.map(record => ({ id: record.id, next: byId.has(record.id) ? { ...values(byId.get(record.id)), date: date || record.date }
-        : deleted.includes(record.id) ? null : { name: record.name, date: record.date, qty: record.qty, unitPrice: record.unitPrice, shipCost: 0 } }))), document.getElementById('costPackageReflect').value !== 'no');
-      const shortage = packageShortageText(done.names);
-      if (shortage) { state = previousState; showToast(shortage); return; }
-      const party = rows.length > 1 || title ? packageDraft.shipmentId || 'pkgp_' + now : '', members = new Set(rows.map(row => row.id));
-      for (const record of state.packagingPurchases) {
-        if (!members.has(record.id) && !ids.includes(record.id)) continue;
-        delete record.shipmentId; delete record.shipmentName;
-        if (party && members.has(record.id)) Object.assign(record, { shipmentId: party }, title ? { shipmentName: title } : {});
-      }
-      const total = rows.reduce((sum, row) => sum + row.total, 0), first = rows[0];
-      const message = ids.length ? 'Ambalaj partisi düzeltildi.' : past.length === rows.length ? 'Eski ambalaj alımı kaydedildi: toplam ' + fmtTRY(total) + '. Stok sayısı değişmedi.' : rows.length > 1 ? 'Ambalaj partisi kaydedildi: ' + rows.length + ' ambalaj, toplam ' + fmtTRY(total) + '.' : first.name + ' alımı kaydedildi: stok ' + fmtNum(state.pkgStock[first.name]) + ' adet.';
-      if (!commitPackageChange(previousState, message + packageChangeText(previousState, done))) return;
-      resetPackageForm();
-      document.getElementById('pkgBuyFold').open = false;
+      const value = id => document.getElementById(id).value, { ids, stamp, shipmentId, deleted, lines } = packageDraft;
+      const result = HasatLedger.recordPackagePurchase(state, { ids, stamp, shipmentId, deleted, lines, title: value('costPackageTitle'), date: value('costPackageDate'),
+        freight: value('costPackageShip'), reflect: value('costPackageReflect') !== 'no', now: new Date() });
+      if (result.field === 'stale') resetPackageForm();
+      commitResult(result, () => { resetPackageForm(); document.getElementById('pkgBuyFold').open = false; });
     });
 
     // Yazılanlar taslakta durur; satırlar yalnız ambalaj listesi değişince yeniden çizilir.
@@ -563,12 +291,7 @@
     }
     // Ambalaj sayımı: yazılanlar kaydedilene kadar taslakta durur, boş satır sayılmamış demektir.
     let packageCountDraft = new Map(), packageCountKey = null;
-    const countValue = text => String(text ?? '').trim() === '' ? null : Number(text);
-    function packageCountRows() {
-      return [...packageCountDraft].filter(([name, text]) => Object.prototype.hasOwnProperty.call(state.pkgCosts || {}, name) && countValue(text) !== null)
-        .map(([name, text]) => ({ name, counted: countValue(text), stock: Number(state.pkgStock[name]) || 0, cost: Number(state.pkgCosts[name]) || 0 }));
-    }
-    const countDifference = value => (value > 0 ? '+' : '−') + fmtNum(Math.abs(value));
+    function packageCountRows() { return HasatLedger.packageCountRows(state, [...packageCountDraft]); }
     function renderPackageCount() {
       const names = Object.keys(state.pkgCosts || {}), key = JSON.stringify(names.map(name => [name, Number(state.pkgStock[name]) || 0]));
       if (key === packageCountKey) return;
@@ -584,7 +307,7 @@
       const rows = packageCountRows(), different = rows.filter(row => row.counted !== row.stock);
       document.querySelectorAll('[data-count-diff]').forEach(node => {
         const item = rows.find(entry => entry.name === node.dataset.countDiff);
-        node.textContent = !item ? '' : item.counted === item.stock ? 'Tutuyor' : countDifference(item.counted - item.stock);
+        node.textContent = !item ? '' : item.counted === item.stock ? 'Tutuyor' : HasatLedger.countDifference(item.counted - item.stock);
         node.classList.toggle('is-off', !!item && item.counted !== item.stock);
       });
       document.getElementById('packageCountSummary').textContent = !rows.length ? '' : rows.length + ' ambalaj sayıldı' + (different.length ? ', ' + different.length + ' tanesinde fark var (değeri ' + fmtTRY(different.reduce((sum, row) => sum + (row.counted - row.stock) * row.cost, 0)) + ').' : ', hepsi tutuyor.');
@@ -604,18 +327,10 @@
     });
     document.getElementById('packageCountForm').addEventListener('submit', event => {
       event.preventDefault();
-      const rows = packageCountRows(), different = rows.filter(row => row.counted !== row.stock);
-      if (!rows.length) { showToast('Saydığınız en az bir ambalajın adedini yazın.'); return; }
-      const wrong = rows.find(row => !Number.isInteger(row.counted) || row.counted < 0);
-      if (wrong) { showToast(wrong.name + ': adet sıfır veya daha büyük bir tam sayı olmalı.'); return; }
-      const done = () => { packageCountDraft = new Map(); packageCountKey = null; renderPackageCount(); document.getElementById('pkgCountFold').open = false; };
-      if (!different.length) { done(); showToast(rows.length + ' ambalaj sayıldı, hepsi tutuyor. Stok değişmedi.'); return; }
-      const previousState = structuredClone(state), now = Date.now(), date = new Date(now).toISOString();
-      state.packageStockAdjustments = [...(Array.isArray(state.packageStockAdjustments) ? state.packageStockAdjustments : []), ...different.map((row, i) => ({
-        id: 'pkg_adj_' + now + '_' + i, date, name: row.name, previousQty: row.stock, newQty: row.counted, delta: row.counted - row.stock, source: 'stock_count' }))];
-      for (const row of different) state.pkgStock[row.name] = row.counted;
-      const text = different.slice(0, 3).map(row => row.name + ' ' + countDifference(row.counted - row.stock)).join(', ') + (different.length > 3 ? ' ve ' + (different.length - 3) + ' ambalaj daha' : '');
-      if (commitPackageChange(previousState, 'Sayım kaydedildi: ' + rows.length + ' ambalaj sayıldı, ' + different.length + ' fark düzeltildi (' + text + ').')) done();
+      const finish = () => { packageCountDraft = new Map(); packageCountKey = null; document.getElementById('pkgCountFold').open = false; };
+      const result = HasatLedger.countPackages(state, [...packageCountDraft], new Date());
+      if (result.matches) { finish(); renderPackageCount(); }
+      commitResult(result, finish);
     });
 
     const packageStockLabel = count => `<span data-pkg-left class="text-xs font-medium ${count <= (Number(state.pkgAlertThreshold) || 0) ? 'text-amberwarm-700' : 'text-olive-800'}">${fmtNum(count, 0)} adet</span>`;
@@ -626,6 +341,7 @@
 
     function renderPackagingCosts() {
       renderPackageChoices();
+      renderPackageHistory();
       renderPackageCount();
       const grid = document.getElementById('pkgCostGrid');
       if (!grid) return;
@@ -650,7 +366,7 @@
       };
       const idle = entries.filter(([name]) => !used.has(name));
       const figures = [['Stoktaki ambalaj türü', String(Object.values(stockMap).filter(count => Number(count) > 0).length)],
-        ['Ambalaj stok değeri', fmtTRY(Object.keys(stockMap).reduce((sum, name) => sum + (Number(stockMap[name]) || 0) * (Number((state.pkgCosts || {})[name]) || 0), 0))],
+        ['Ambalaj stok değeri', fmtTRY(stockWorth().packages)],
         ['Azalan ambalaj', String(HasatLogic.stockAlerts(state).packages.length)]];
       document.getElementById('pkgSummaryGrid').innerHTML = figures.map(([label, value]) => '<div class="rounded-xl border p-3"><p class="text-xs text-[#60675e]">' + label + '</p><p class="mt-1 font-semibold">' + value + '</p></div>').join('');
       grid.innerHTML = entries.filter(([name]) => used.has(name)).map(card).join('') + (idle.length
@@ -671,32 +387,11 @@
 
     document.getElementById('pkgAddForm').addEventListener('submit', e => {
       e.preventDefault();
-      const name = document.getElementById('pkgNewName').value.trim();
-      const cost = Math.max(0, parseFloat(document.getElementById('pkgNewCost').value) || 0);
-      const qty = Math.max(0, parseInt(document.getElementById('pkgNewQty').value, 10) || 0);
-      if (!name) return;
-      state.pkgCosts[name] = cost;
-      fillMissingGlassLitreCost();
-      const previousQty = Number(state.pkgStock[name]) || 0;
-      state.pkgStock[name] = previousQty + qty;
-      if (qty > 0) {
-        state.packageStockAdjustments = Array.isArray(state.packageStockAdjustments) ? state.packageStockAdjustments : [];
-        state.packageStockAdjustments.push({
-          id: 'pkg_adj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          date: new Date().toISOString(),
-          name,
-          previousQty,
-          newQty: state.pkgStock[name],
-          delta: qty,
-          source: 'package_type_opening_or_addition'
-        });
-      }
-      saveState();
-      renderAll();
-      renderPackagingCosts();
+      const value = id => document.getElementById(id).value, name = value('pkgNewName').trim();
+      commitResult(HasatLedger.addPackageType(state, { name, cost: value('pkgNewCost'), qty: value('pkgNewQty'), now: new Date() }), () => {
+        e.target.reset();
+        document.getElementById('pkgAddFold').open = false;
+      });
       const idleFold = document.querySelector('.pkg-unused');
-      if (idleFold && !(state.pkgStock[name] > 0)) idleFold.open = true;
-      e.target.reset();
-      document.getElementById('pkgAddFold').open = false;
-      showToast('Ambalaj kalemi eklendi/güncellendi.');
+      if (idleFold && name && !(state.pkgStock[name] > 0)) idleFold.open = true;
     });

@@ -11,7 +11,7 @@
       const revenue = soldOrders.reduce((sum, o) => sum + (Number(o.saleTotal) || 0), 0);
       const collected = soldOrders.reduce((sum, o) => sum + getOrderCollected(o), 0);
       const receivable = Math.max(0, revenue - collected);
-      const procurementTotal = procurements.reduce((sum, p) => sum + (Number(p.goodsCost)||0) + (Number(p.shipCost)||0) + (Number(p.pkgCost)||0), 0);
+      const procurementTotal = procurements.reduce((sum, p) => sum + HasatLedger.procurementTotal(p), 0);
       const supplierDebt = procurements.reduce((sum, p) => {
         return sum + getSupplierPayable(p);
       }, 0);
@@ -20,8 +20,7 @@
       const wasteCost = wasteLogs.reduce((sum, w) => sum + (Number(w.costImpact)||0), 0);
       const operatingExpenses = Array.isArray(state.operatingExpenses) ? state.operatingExpenses : [];
       const salesFinancials = HasatLogic.calculateSalesFinancials(HasatLogic.salesRecords(state), operatingExpenses, wasteLogs);
-      const stockValue = stock.reduce((sum, x) => sum + (Number(x.qty)||0) * (Number(x.cost)||0), 0);
-      const packageValue = Object.entries(state.pkgStock || {}).reduce((sum, [name, qty]) => sum + (Number(qty)||0) * (Number((state.pkgCosts||{})[name])||0), 0);
+      const { products: stockValue, packages: packageValue } = stockWorth();
       const paidOrders = orders.filter(o => o.payment === 'Ödendi').length;
       const deliveredOrderRows = orders.filter(o => o.delivery === 'Teslim Edildi');
       const deliveredOrders = deliveredOrderRows.length;

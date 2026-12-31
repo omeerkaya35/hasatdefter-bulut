@@ -69,7 +69,7 @@ assert.match(html, /Yerel güvenlik kopyası oluşturulamadı; bulut verisi yük
 assert.match(html, /Bulut geçiş yedeği oluşturulamadı; bulut verisi yüklenmedi/, 'Cloud schema migration must fail closed if its backup cannot be created');
 assert.match(html, /merged\.schemaVersion = 12/, 'Schema 12 stable product-ID migration must be present');
 assert.match(html, /id="productPackages"/, 'Product management must allow custom packaging definitions');
-assert.match(html, /purchaseToStockFactorSnapshot/, 'Procurement stock conversion must be snapshotted per batch');
+assert.match(ledger, /purchaseToStockFactorSnapshot/, 'Procurement stock conversion must be snapshotted per batch');
 assert.match(html, /saleToStockFactorSnapshot/, 'Sales, waste and consignment conversion must be snapshotted per movement');
 assert.match(html, /HasatProductCatalog\.attachProductIds\(merged, merged\.productCatalog\)/, 'Existing operational records must be linked to stable product IDs');
 assert.match(logic, /if \(order && order\.payment === 'Kısmen Ödendi'\)/, 'Collected total must honor partial payment amount');
@@ -160,10 +160,10 @@ assert.match(analytics, /supplierAdvanceTotal/, 'Analytics must total supplier a
 for (const key of ['weeklyClosings', 'customerGroups', 'stockAuditIssues', 'consignments', 'wasteLogs']) {
   assert.ok(html.includes("key:'" + key + "'"), key + ' iki cihaz karşılaştırmasında gösterilmelidir');
 }
-assert.match(html, /supplierAdvanceApplications/, 'Every consumed advance must retain a source application ledger');
-assert.match(html, /supplierAdvanceAppliedAmount/, 'Procurement must retain the applied advance total');
-assert.match(html, /function buildSupplierAdvanceApplications/, 'Supplier advances must be applied by supplier and source balance');
-assert.match(html, /getSupplierAdvanceUsed/, 'Advance sources used by later procurements must remain protected');
+assert.match(ledger, /supplierAdvanceApplications/, 'Every consumed advance must retain a source application ledger');
+assert.match(ledger, /supplierAdvanceAppliedAmount/, 'Procurement must retain the applied advance total');
+assert.match(ledger, /function buildSupplierAdvanceApplications/, 'Supplier advances must be applied by supplier and source balance');
+assert.match(ledger, /getSupplierAdvanceUsed/, 'Advance sources used by later procurements must remain protected');
 assert.match(html, /id="procAdvanceAppliedPreview"/, 'Procurement must preview the automatic advance offset');
 assert.match(html, /Üreticiye Fazla Verilen \(₺\)/, 'New intentional overpayment must have its own labeled field');
 for (const choice of ['Sonraki alımdan düş (avans)', 'Karar vermedim, geri isteyebilirim', 'Geri istemiyorum']) {

@@ -1,3 +1,27 @@
+    // Müşteriler, gruplar ve hatırlatmalar.
+
+    document.getElementById('addCustomerBtn').addEventListener('click', () => { setModalOpen('customerModal', true); });
+    document.getElementById('closeCustomerBtn').addEventListener('click', () => { setModalOpen('customerModal', false); });
+    document.getElementById('customerForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('newCustomerName').value.trim();
+      const note = document.getElementById('newCustomerNote').value.trim();
+      if (!name) return;
+      // Siparişler müşteriye adıyla bağlıdır; aynı adla ikinci kayıt alacakları birbirine karıştırır.
+      const sameName = (state.customers || []).find(customer => String(customer.name || '').trim().toLocaleLowerCase('tr-TR') === name.toLocaleLowerCase('tr-TR'));
+      if (sameName) { showToast('Bu adla kayıtlı bir müşteri var. Listeden seçin veya ayırt edici bir ad yazın.'); return; }
+      const phone = document.getElementById('newCustomerPhone').value.trim(), address = document.getElementById('newCustomerAddress').value.trim();
+      if (phone && !HasatLogic.normalizePhone(phone)) { showToast('Telefon numarası tanınmadı. Örnek: 0532 123 45 67'); return; }
+      state.customers.push({ id: 'c_' + Date.now(), name, note, ...(phone && { phone }), ...(address && { address }) });
+      saveState();
+      renderCustomerSelect(name);
+      renderAll();
+      e.target.reset();
+      setModalOpen('customerModal', false);
+      showToast('Müşteri kaydedildi.');
+    });
+    
+    
     /* ---------- Müşteriler: kart, hesap özeti, alacak listesi, WhatsApp ---------- */
     const customerView = { selected: '', search: '', debtOnly: false };
     const customerRecordOf = name => (state.customers || []).find(c => HasatLogic.customerKey(c.name) === HasatLogic.customerKey(name));
@@ -26,79 +50,6 @@
       window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
       if (!phone) showToast('Bu müşterinin telefonu kayıtlı değil. WhatsApp’ta kişiyi siz seçin.');
     }
-
-    function orderReceiptText(o) {
-      const total = Number(o.saleTotal) || 0, collected = getOrderCollected(o);
-      return ['Merhaba ' + (o.customer || '') + ',', 'Sipariş bilgileriniz (' + fmtDate(o.orderDate || (o.createdAt || '').slice(0, 10)) + '):', '',
-        ...orderLinesOf(o).map(line => {
-          const product = line.product || o.product || 'Ürün';
-          return '• ' + product + ' – ' + fmtNum(Number(line.qty) || 0, 2) + ' ' + (line.qtyUnit || productSaleUnit(product)) + (line.pkg ? ', ' + line.pkg : '');
-        }), '',
-        'Toplam: ' + fmtTRY(total), 'Ödenen: ' + fmtTRY(collected), 'Kalan: ' + fmtTRY(Math.max(0, total - collected)),
-        'Teslimat: ' + (o.delivery === 'Teslim Edildi' ? 'Teslim edildi' : HasatLogic.promisedDay(o) >= HasatLogic.toLocalDateKey(new Date()) ? fmtDate(HasatLogic.promisedDay(o)) : 'Hazırlanıyor')].join('\n');
-    }
-
-    function customerStatementText(row) {
-      const s = row.statement, open = s.openOrders.slice(0, 10);
-      return ['Merhaba ' + row.name + ',', 'Hesap özetiniz (' + fmtDate(HasatLogic.toLocalDateKey(new Date())) + '):', '',
-        ...(open.length ? ['Ödemesi tamamlanmamış siparişler:', ...open.map(x => '• ' + fmtDate(x.date) + ' – ' + orderProductsText(x.order) + ': kalan ' + fmtTRY(x.remaining) + (x.dueDate ? ' (vade ' + fmtDate(x.dueDate) + ')' : ''))] : []),
-        ...(s.openOrders.length > open.length ? ['• ve ' + (s.openOrders.length - open.length) + ' sipariş daha'] : []), ...(open.length ? [''] : []),
-        'Toplam alışveriş: ' + fmtTRY(s.sales), 'Toplam ödeme: ' + fmtTRY(s.collected), 'Kalan borç: ' + fmtTRY(s.balance),
-        ...(s.advance > 0 ? ['Teslim edilecek sipariş için ön ödeme: ' + fmtTRY(s.advance)] : [])].join('\n');
-    }
-
-    /* ---------- Yazdırma / PDF: sipariş özeti, fiyat teklifi, hesap özeti ---------- */
-    const DOCUMENT_HEADER_KEY = 'hasatdefter_document_header';
-    // Belge başlığı cihazda saklanır; iş kaydına karışmaz. Müşterinin telefonu ve adresi belgeye yazılmaz.
-    function printDocument(title, customer, build, extraFields = [], subtitle = '') {
-      let header = {};
-      try { header = JSON.parse(localStorage.getItem(DOCUMENT_HEADER_KEY) || '{}') || {}; } catch (_) {}
-      const fields = [{ key: 'name', label: 'İşletme / satıcı adı', value: header.name || '' }, { key: 'contact', required: false, label: 'İletişim bilginiz (isteğe bağlı)', value: header.contact || '' }, ...extraFields];
-      editWithDialog({ title: title + ' yazdır', intro: 'Açılan pencerede yazıcı yerine “PDF olarak kaydet” seçebilirsiniz.', submitLabel: 'Devam et', fields }, ask => {
-        const values = {};
-        for (const field of fields) { const value = ask(field.label, field.value, field.key); if (value === null) return false; values[field.key] = String(value).trim(); }
-        if (!values.name) { showToast('Belgede görünecek adı yazın.'); return false; }
-        try { localStorage.setItem(DOCUMENT_HEADER_KEY, JSON.stringify({ name: values.name, contact: values.contact })); } catch (_) {}
-        const today = fmtDate(HasatLogic.toLocalDateKey(new Date()));
-        document.getElementById('printSheet').innerHTML = '<div class="print-head"><div><strong>' + escapeHtml(values.name) + '</strong>' + (values.contact ? '<span>' + escapeHtml(values.contact) + '</span>' : '') + '</div><div><h1>' + escapeHtml(title) + '</h1><span>' + escapeHtml(today) + '</span></div></div>' +
-          (subtitle ? '<p>' + escapeHtml(subtitle) + '</p>' : '<p>Sayın <strong>' + escapeHtml(customer || 'müşterimiz') + '</strong></p>') + build(values) + '<p class="print-note">Bu belge bilgilendirme amaçlıdır, fatura yerine geçmez.</p>';
-        const pageTitle = document.title;
-        document.title = [title, customer, today].filter(Boolean).join(' - ');
-        document.body.classList.add('is-printing');
-        // Telefonda baskı önizlemesi geç hazırlanır; ekran, kullanıcı uygulamaya dönünce eski hâline alınır.
-        window.addEventListener('pointerdown', () => { document.body.classList.remove('is-printing'); document.title = pageTitle; }, { once: true });
-        setTimeout(() => window.print(), 80);
-        return true;
-      });
-    }
-    const printTable = (heads, rows) => '<table><thead><tr>' + heads.map(head => '<th>' + head + '</th>').join('') + '</tr></thead><tbody>' + rows.map(cells => '<tr>' + cells.map(cell => '<td>' + escapeHtml(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
-    const printTotals = rows => '<dl>' + rows.map(([label, value]) => '<div><dt>' + label + '</dt><dd>' + escapeHtml(value) + '</dd></div>').join('') + '</dl>';
-    const printLines = (lines, fallback = '') => printTable(['Ürün', 'Ambalaj', 'Miktar', 'Birim fiyat', 'Tutar'], lines.map(line => {
-      const product = line.product || fallback, qty = Number(line.qty) || 0, price = Number(line.unitPrice) || 0;
-      return [product, line.pkg || 'Ambalajsız', fmtNum(qty, 3) + ' ' + (line.qtyUnit || productSaleUnit(product)), fmtTRY(price), fmtTRY(Math.round(qty * price * 100) / 100)];
-    }));
-    function printOrder(o) {
-      if (!o) return;
-      const total = Number(o.saleTotal) || 0, collected = getOrderCollected(o);
-      printDocument('Sipariş özeti', o.customer, () => '<p>Sipariş tarihi: ' + escapeHtml(fmtDate(o.orderDate || (o.createdAt || '').slice(0, 10) || '—')) + ' · ' + (o.delivery === 'Teslim Edildi' ? 'Teslim edildi' + (o.deliveryDate ? ': ' + escapeHtml(fmtDate(o.deliveryDate)) : '') : 'Teslim edilecek' + (HasatLogic.promisedDay(o) >= HasatLogic.toLocalDateKey(new Date()) ? ': ' + escapeHtml(fmtDate(HasatLogic.promisedDay(o))) : '')) + '</p>' +
-        printLines(orderLinesOf(o), o.product) + printTotals([['Toplam', fmtTRY(total)], ['Ödenen', fmtTRY(collected)], ['Kalan', fmtTRY(Math.max(0, total - collected))]]));
-    }
-    function printStatement(row) {
-      const s = row.statement;
-      printDocument('Hesap özeti', row.name, () => printTable(['Tarih', 'Açıklama', 'Satış', 'Ödeme', 'Bakiye'], s.entries.map(x => [x.date ? fmtDate(x.date) : 'Tarihsiz', x.type === 'sale' ? orderProductsText(x.order) : 'Tahsilat' + (x.note ? ' · ' + x.note : ''),
-        x.type === 'sale' ? fmtTRY(x.amount) : '', x.type === 'sale' ? '' : fmtTRY(x.amount), fmtTRY(x.balance)])) +
-        printTotals([['Toplam alışveriş', fmtTRY(s.sales)], ['Toplam ödeme', fmtTRY(s.collected)], ['Kalan borç', fmtTRY(s.balance)]]));
-    }
-    // Teklif formdaki satırlardan hazırlanır; sipariş oluşturmaz, stok ve kayıtları değiştirmez.
-    function printQuote() {
-      const lines = draftOrderLines.filter(line => Number(line.qty) > 0);
-      if (!lines.length) { showToast('Teklif için en az bir ürün ve miktar girin.'); return; }
-      const until = new Date(); until.setDate(until.getDate() + 7);
-      const total = lines.reduce((sum, line) => sum + Math.round((Number(line.qty) || 0) * (Number(line.unitPrice) || 0) * 100), 0) / 100;
-      printDocument('Fiyat teklifi', document.getElementById('orderCustomer').value, values => printLines(lines) + printTotals([['Toplam', fmtTRY(total)]]) + (values.until ? '<p>Teklif ' + escapeHtml(fmtDate(values.until)) + ' tarihine kadar geçerlidir.</p>' : ''),
-        [{ key: 'until', type: 'date', required: false, label: 'Geçerlilik tarihi', value: HasatLogic.toLocalDateKey(until) }]);
-    }
-    document.getElementById('printQuoteBtn').addEventListener('click', printQuote);
 
     function renderCustomers() {
       const body = document.getElementById('customerTableBody'), detail = document.getElementById('customerDetail');
@@ -367,159 +318,3 @@
         showToast('Hatırlatma silindi.');
       }
     });
-
-
-    function getOrdersForWeek(weekKey) {
-      return salesOrders().filter(order => {
-        // Satış, teslim edildiği haftaya yazılır; geç teslim edilen sipariş kapanmış haftada kaybolmaz.
-        const dateValue = HasatLogic.saleDateKey(order);
-        return dateValue && HasatLogic.getISOWeekKey(dateValue) === weekKey;
-      });
-    }
-
-    // Hafta içinde kasaya giren para: siparişin haftasına değil, ödemenin gününe bakılır.
-    function cashReceivedInWeek(weekKey) {
-      return HasatLogic.sumReceipts(HasatLogic.cashRecords(state), day => HasatLogic.getISOWeekKey(day) === weekKey);
-    }
-
-    // Hafta kapanışı siparişlerden türetilen bir sistem kaydıdır: kullanıcıdan onay istemez ve bulut
-    // yazımı başlatmaz (iki cihaz aynı anda kapanış yaparsa çakışma oluşurdu); sonraki kayıtla eşitlenir.
-    function closeElapsedWeeks() {
-      const currentWeek = HasatLogic.getISOWeekKey(new Date());
-      if (!currentWeek) return false;
-      let changed = false;
-      state.weeklyClosings = Array.isArray(state.weeklyClosings) ? state.weeklyClosings : [];
-
-      // Future/current-week manual closings from the old control are invalid.
-      state.weeklyClosings.forEach(closing => {
-        if (closing && closing.week >= currentWeek && closing.voided !== true) {
-          closing.voided = true;
-          closing.voidReason = 'Hafta bitmeden manuel geçişle oluşturulmuş kayıt';
-          changed = true;
-        }
-      });
-
-      const validClosings = state.weeklyClosings.filter(item => item && item.voided !== true && item.week < currentWeek);
-      const lastClosed = validClosings.map(item => item.week).sort().pop();
-      let cursor = state.activeWeek;
-      if (!/^\d{4}-W\d{2}$/.test(String(cursor || '')) || cursor > currentWeek) {
-        cursor = lastClosed ? HasatLogic.addISOWeeks(lastClosed, 1) : currentWeek;
-        changed = true;
-      }
-
-      while (cursor < currentWeek) {
-        const alreadyClosed = state.weeklyClosings.some(item => item && item.week === cursor && item.voided !== true);
-        if (!alreadyClosed) {
-          const weeklyOrders = getOrdersForWeek(cursor);
-          const revenue = weeklyOrders.reduce((sum, order) => sum + (Number(order.saleTotal) || 0), 0);
-          const collected = weeklyOrders.reduce((sum, order) => sum + getOrderCollected(order), 0);
-          state.weeklyClosings.push({
-            week: cursor, revenue, collected,
-            receivable: Math.max(0, revenue - collected),
-            cashReceived: cashReceivedInWeek(cursor),
-            orderCount: weeklyOrders.filter(order => !order.consignmentSale).length,
-            autoClosed: true, forced: false, basis: 'delivery',
-            closedAt: new Date().toISOString()
-          });
-          changed = true;
-        }
-        cursor = HasatLogic.addISOWeeks(cursor, 1);
-      }
-
-      if (state.activeWeek !== currentWeek) {
-        state.activeWeek = currentWeek;
-        changed = true;
-      }
-      if (state.weekReceiptPrinted !== false) {
-        state.weekReceiptPrinted = false;
-        changed = true;
-      }
-      if (changed) {
-        committedStateSnapshot = structuredClone(state);
-        persistCommittedLocally();
-      }
-      return changed;
-    }
-
-    // Kapanmış hafta değiştirilmez; o haftaya sonradan girilen veya düzeltilen satış tutarı cari raporda ayrı yazılır.
-    function lateChangeOfLastWeek(currentWeek) {
-      const last = (state.weeklyClosings || []).find(item => item && item.voided !== true && item.basis === 'delivery' && item.week === HasatLogic.addISOWeeks(currentWeek, -1));
-      if (!last) return null;
-      const change = Number((getOrdersForWeek(last.week).reduce((sum, order) => sum + (Number(order.saleTotal) || 0), 0) - (Number(last.revenue) || 0)).toFixed(2));
-      return Math.abs(change) > 0.01 ? { week: last.week, change } : null;
-    }
-
-    function buildWeeklyReceiptText() {
-      const currentWeek = HasatLogic.getISOWeekKey(new Date());
-      const weeklyOrders = getOrdersForWeek(currentWeek);
-      const rev = weeklyOrders.reduce((a, o) => a + (Number(o.saleTotal) || 0), 0);
-      const col = weeklyOrders.reduce((a, o) => a + getOrderCollected(o), 0);
-      const rem = Math.max(0, rev - col), late = lateChangeOfLastWeek(currentWeek);
-      return [
-        'HASATDEFTER — HAFTALIK RAPOR',
-        `Hafta: ${currentWeek}`,
-        `Dönem: ${fmtDate(HasatLogic.toLocalDateKey(new Date()))} itibarıyla devam ediyor`,
-        `Teslim edilen sipariş: ${weeklyOrders.filter(o => !o.consignmentSale).length}`,
-        ...(weeklyOrders.some(o => o.consignmentSale) ? [`Bayi konsinye satışı: ${fmtTRY(weeklyOrders.reduce((a, o) => a + (o.consignmentSale ? Number(o.saleTotal) || 0 : 0), 0))} (ciroya dahil)`] : []),
-        `Ciro: ${fmtTRY(rev)} | Bu satışlardan tahsil edilen: ${fmtTRY(col)} | Kalan: ${fmtTRY(rem)}`,
-        `Bu hafta alınan ödemeler (eski borçlar ve ön ödemeler dahil): ${fmtTRY(cashReceivedInWeek(currentWeek))}`,
-        ...(late ? [`Geçen hafta (${late.week}) kapandıktan sonra o haftanın satışında ${late.change > 0 ? 'artış' : 'azalış'}: ${fmtTRY(Math.abs(late.change))} (bu haftanın cirosuna dahil değil)`] : []),
-        'Kapanış: Pazar 23.59 (Europe/Istanbul) · Otomatik'
-      ].join('\n');
-    }
-
-    function renderWeeklyClosing() {
-      closeElapsedWeeks();
-      renderWeeklyPreview();
-    }
-
-    // Yalnızca görüntüler; hafta kapatmaz ve kayıt yazmaz. Her veri değişikliğinde renderAll çağırır.
-    function renderWeeklyPreview() {
-      const st = document.getElementById('weekStatusText');
-      const pre = document.getElementById('weekReceiptPreview');
-      if (!st || !pre) return;
-      const currentWeek = HasatLogic.getISOWeekKey(new Date());
-      const doneCount = (state.weeklyClosings || []).filter(item => item && item.voided !== true && item.week < currentWeek).length;
-      st.textContent = `${currentWeek} haftası, bugüne kadar · ${doneCount} hafta kapandı`;
-      pre.textContent = buildWeeklyReceiptText();
-      // Kutular kopyalanan metnin kendisinden okunur; ayrı hesap yapılmaz.
-      document.getElementById('weekFigures').innerHTML = pre.textContent.split('\n').slice(3, -1).flatMap(line => line.split(' | ')).map(line => {
-        const at = line.lastIndexOf(': '), [, value, note] = line.slice(at + 2).match(/^(.*?)(?: \((.*)\))?$/);
-        const [, label, more] = line.slice(0, at).match(/^(.*?)(?: \(([^()]*)\))?$/);
-        return '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(value) + '</dd>' + (note || more ? '<small>' + escapeHtml(note || more) + '</small>' : '') + '</div>';
-      }).join('');
-    }
-
-    document.getElementById('printWeekReceiptBtn').addEventListener('click', () => {
-      const txt = buildWeeklyReceiptText();
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).then(
-          () => showToast('Haftalık rapor kopyalandı.'),
-          () => showToast('Rapor ekranda hazır; kopyalama başarısız.')
-        );
-      } else showToast('Haftalık rapor ekranda hazır.');
-    });
-
-    // Check on startup, tab visibility, focus and periodically while the app remains open.
-    function refreshWeeklyCalendar() {
-      renderWeeklyClosing();
-    }
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) refreshWeeklyCalendar();
-    });
-    window.addEventListener('focus', refreshWeeklyCalendar);
-    setInterval(refreshWeeklyCalendar, 30000);
-
-    document.getElementById('alertProductMin').addEventListener('change', e => {
-      state.minStockThreshold = Math.max(0, parseFloat(e.target.value) || 0);
-      saveState();
-      renderAll();
-    });
-    document.getElementById('alertPkgMin').addEventListener('change', e => {
-      state.pkgAlertThreshold = Math.max(0, parseFloat(e.target.value) || 0);
-      saveState();
-      renderAll();
-      renderPackagingCosts();
-    });
-
-

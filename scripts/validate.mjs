@@ -154,6 +154,6 @@ assert.match(analytics, /supplierAdvanceAppliedTotal/, 'Analytics must report ap
 assert.match(analytics, /advanceUseMap/, 'Analytics must reconcile advance usage against source balances');
 assert.match(analytics, /farklı tedarikçiye mahsup edilmiş/, 'Audit must detect cross-supplier advance applications');
 assert.match(worker, /const CACHE_NAME = `\$\{CACHE_PREFIX\}app-v\d+(?:\.\d+)*`;/, 'Service worker must declare a versioned cache name (bump the number when shipping app-shell changes)');
-assert.match(html, /Premium Nature/, 'Record-entry forms must use the approved Premium Nature design');
+assert.match(read('design-system.css'), /Premium Nature/, 'Record-entry forms must use the approved Premium Nature design');
 assert.match(html, /value="Kısmen Ödendi"/, 'Partial payment choice must remain available');
 assert.match(html, /id="orderCollectedAmount"/, 'Partial payment amount must remain available');

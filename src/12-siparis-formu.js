@@ -1,3 +1,63 @@
+    // Sipariş formu: satırlar, tahmini kâr, birleştirme sorusu ve kayıt.
+
+    function syncOrderPackagingUI() { renderDraftOrderLines(); }
+
+    function renderCustomerSelect(selectedName) {
+      const sel = document.getElementById('orderCustomer');
+      if (!sel) return;
+      const list = Array.isArray(state.customers) ? state.customers : [];
+      sel.innerHTML = '<option value="">Müşteri seçin…</option>' + (list.length
+        ? list.map(c => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}${c.note ? ' (' + escapeHtml(c.note) + ')' : ''}</option>`).join('')
+        : '<option value="" disabled>Henüz müşteri yok — önce “+ Yeni” ile ekleyin</option>');
+      sel.value = selectedName && list.some(c => c.name === selectedName) ? selectedName : '';
+      renderOrderRepeat();
+    }
+
+    // Seçili müşterinin son siparişi. Parçalı teslimat tek sipariş sayılır, aynı kalemler birleşir.
+    function lastOrderLines(customer) {
+      const key = HasatLogic.customerKey(customer), dateOf = o => String(o.orderDate || o.createdAt || '').slice(0, 10);
+      const last = key ? (state.orders || []).filter(o => o && HasatLogic.customerKey(o.customer) === key).reduce((best, o) => !best || dateOf(o) > dateOf(best) ? o : best, null) : null;
+      if (!last) return null;
+      const lines = new Map();
+      orderParts(last).forEach(part => orderLinesOf(part).forEach(line => {
+        const product = line.product || part.product, id = [line.productId || product, line.pkg || '', line.unitPrice].join('|');
+        const row = lines.get(id) || { product, productId: line.productId, pkg: line.pkg || '', unitPrice: Number(line.unitPrice), qty: 0 };
+        row.qty = Number((row.qty + (Number(line.qty) || 0)).toFixed(3));
+        lines.set(id, row);
+      }));
+      return { date: dateOf(last), lines: [...lines.values()].filter(line => line.qty > 0) };
+    }
+    function renderOrderRepeat() {
+      const last = editingOrderId ? null : lastOrderLines(document.getElementById('orderCustomer').value);
+      document.getElementById('orderRepeat').classList.toggle('hidden', !last || !last.lines.length);
+      if (last) document.getElementById('orderRepeatText').textContent = 'Son sipariş ' + fmtDate(last.date) + ': ' + last.lines.map(line => line.product + ' ' + fmtNum(line.qty, 3) + ' ' + productSaleUnit(line.product) + (line.pkg ? ' (' + line.pkg + ')' : '')).join(' + ');
+    }
+    function repeatLastOrder() {
+      const last = lastOrderLines(document.getElementById('orderCustomer').value);
+      if (!last || editingOrderId) return;
+      const next = [];
+      let changed = false;
+      for (const line of last.lines) {
+        const definition = productCatalogEntry(line.productId || line.product);
+        if (!definition || definition.active === false) { changed = true; continue; }
+        const names = productPackageNames(definition.name), pkg = names.includes(line.pkg) ? line.pkg : (names[0] || '');
+        if (pkg !== line.pkg) changed = true;
+        const listUnit = getOrderListUnitPrice(definition.name, pkg, line.qty), unitPrice = pkg === line.pkg && Number.isFinite(line.unitPrice) ? line.unitPrice : listUnit;
+        next.push({ product: definition.name, productId: definition.id, qty: line.qty, qtyUnit: definition.saleUnit, pkg, unitPrice, listUnitPriceSnapshot: listUnit,
+          discountPct: listUnit > 0 ? Math.max(0, Math.min(100, (listUnit - unitPrice) / listUnit * 100)) : 0, pkgCostSnapshot: calcOrderPkgCost(definition.name, line.qty, pkg).totalPkg });
+      }
+      if (!next.length) { showToast('Son siparişteki ürünler artık katalogda yok.'); return; }
+      draftOrderLines = next;
+      renderDraftOrderLines();
+      updateDraftOrderTotals();
+      showToast(changed ? 'Son sipariş dolduruldu; değişen ürün veya ambalajı kontrol edin.' : 'Son sipariş, o günkü fiyatlarla dolduruldu. Fiyatı kontrol edin.');
+    }
+    function renderOrderExtras() {
+      const value = id => document.getElementById(id).value, shipping = Number(value('orderShipping')) || 0;
+      document.getElementById('orderExtrasSummary').textContent = ['Sipariş ' + fmtDate(value('orderDate') || HasatLogic.toLocalDateKey(new Date())),
+        value('orderDeliveryDate') ? 'teslim ' + fmtDate(value('orderDeliveryDate')) : '', shipping > 0 ? 'kargo ' + fmtTRY(shipping) : '', value('orderNote') ? 'not var' : ''].filter(Boolean).join(' · ');
+    }
+
     let draftOrderLines = [
       { product: 'Zeytinyağı', qty: 5, qtyUnit: 'L', pkg: '5L Teneke', unitPrice: 400, listUnitPriceSnapshot: 400, discountPct: 0 }
     ];
@@ -647,132 +707,6 @@
         : wasDealerSale ? 'Bayi satışı düzeltildi; stok ve tutar güncellendi.' : 'Sipariş güncellendi.') + lossNote);
     });
 
-    const orderPeriodEl = document.getElementById('orderPeriodFilter');
-    if (orderPeriodEl) {
-      orderPeriodEl.addEventListener('change', e => {
-        setViewPreference('orderPeriod', e.target.value);
-        renderOrders();
-      });
-    }
-
-    document.getElementById('orderTableBody').addEventListener('change', e => {
-      const previousOrderState = structuredClone(state);
-      const dId = e.target.dataset.orderDelivery;
-      const ddId = e.target.dataset.orderDeliveryDate;
-      const pId = e.target.dataset.orderPayment;
-      const collectedId = e.target.dataset.orderCollected;
-      if (dId) {
-        const item = state.orders.find(o => o.id === dId);
-        if (item) {
-          const nextStatus = e.target.value;
-          if (nextStatus === 'Teslim Edildi' && !item.stockDeducted) {
-            if (!applyOrderStockDelta(item, -1)) { renderOrders(); return; }
-            item.delivery = 'Teslim Edildi';
-          } else if (nextStatus === 'Teslim Edilmedi' && item.stockDeducted) {
-            if (!applyOrderStockDelta(item, 1)) { renderOrders(); return; }
-            item.delivery = 'Teslim Edilmedi';
-          } else item.delivery = nextStatus;
-          if (item.delivery === 'Teslim Edildi' && !item.deliveryDate) item.deliveryDate = HasatLogic.toLocalDateKey(new Date());
-        }
-      } else if (ddId) {
-        const item = state.orders.find(o => o.id === ddId);
-        if (item) item.deliveryDate = e.target.value;
-      } else if (pId) {
-        const item = state.orders.find(o => o.id === pId);
-        if (item) {
-          const requestedStatus = e.target.value;
-          const currentCollected = getOrderCollected(item);
-          if (requestedStatus === 'Kısmen Ödendi' &&
-              (currentCollected <= 0 || currentCollected + 0.005 >= (Number(item.saleTotal) || 0))) {
-            showToast('Kısmen ödendi durumunu seçmek için önce Tahsil Edilen alanına geçerli bir tutar girin.');
-            renderOrders();
-            return;
-          }
-          HasatLogic.setOrderCollected(item, requestedStatus === 'Ödendi'
-            ? (Number(item.saleTotal) || 0)
-            : (requestedStatus === 'Kısmen Ödendi' ? currentCollected : 0));
-          item.payment = requestedStatus;
-        }
-      } else if (collectedId) {
-        const item = state.orders.find(o => o.id === collectedId);
-        if (!item) return;
-        const amount = Number(e.target.value);
-        const total = Math.max(0, Number(item.saleTotal) || 0);
-        if (!Number.isFinite(amount) || amount < 0 || amount > total + 0.005) {
-          showToast('Tahsilat tutarı sıfır ile sipariş toplamı arasında olmalıdır.');
-          renderOrders();
-          return;
-        }
-        HasatLogic.setOrderCollected(item, amount);
-      } else return;
-      if (!saveState()) {
-        // Revert the in-memory edit if it could not be persisted.
-        state = previousOrderState;
-        renderAll(); renderOrders();
-        return;
-      }
-      renderAll();
-      renderOrders();
-    });
-
-    // Satırdaki "⋯" menüsü geniş ekranda düğmenin yanında açılır, kaydırınca kapanır; telefonda alttan gelir (design-system.css).
-    ['orderTableBody', 'procTableBody'].forEach(id => document.getElementById(id).addEventListener('beforetoggle', e => {
-      const menu = e.target, button = menu.previousElementSibling;
-      if (e.newState !== 'open' || !button) return;
-      const at = button.getBoundingClientRect(), up = at.bottom > window.innerHeight * .6;
-      menu.style.right = Math.max(8, document.documentElement.clientWidth - at.right) + 'px';
-      menu.style.top = up ? 'auto' : at.bottom + 6 + 'px';
-      menu.style.bottom = up ? window.innerHeight - at.top + 6 + 'px' : 'auto';
-      window.addEventListener('scroll', () => menu.hidePopover?.(), { once: true, passive: true });
-    }, true));
-    document.getElementById('orderTableBody').addEventListener('click', e => {
-      const action = e.target.closest('button');
-      if (!action) return;
-      action.closest?.('[popover]')?.hidePopover?.();
-      if (action.dataset.deliverOrder) { openDeliveryDialog(action.dataset.deliverOrder); return; }
-      if (action.dataset.promiseOrder) { openPromiseDialog(action.dataset.promiseOrder); return; }
-      if (action.dataset.returnOrder) { openReturnDialog(action.dataset.returnOrder); return; }
-      if (action.dataset.printOrder) { printOrder(state.orders.find(x => x.id === action.dataset.printOrder)); return; }
-      if (action.dataset.undoDelivery) { undoDelivery(action.dataset.undoDelivery); return; }
-      if (action.dataset.addPayment) { openPaymentDialog(action.dataset.addPayment); return; }
-      const copyId = action.dataset.copyOrder;
-      const editId = action.dataset.editOrder;
-      const delId = action.dataset.delOrder;
-      const returnContainerOrderId = action.dataset.returnableContainerOrder;
-      if (returnContainerOrderId) {
-        const previousState = structuredClone(state);
-        if (!markReturnableContainersReturned(returnContainerOrderId)) {
-          showToast('Bu siparişe bağlı, müşteride görünen iade bidonu bulunamadı.');
-          return;
-        }
-        if (!saveState()) {
-          state = previousState;
-          renderAll(); renderOrders(); renderPackagingCosts();
-          return;
-        }
-        renderAll(); renderOrders(); renderPackagingCosts();
-        showToast('İade bidonu depoya geri alındı olarak kaydedildi.');
-        return;
-      }
-      if (copyId) {
-        const o = state.orders.find(x => x.id === copyId);
-        if (!o) return;
-        const detail = orderLinesOf(o).map(line => `${line.product || o.product} (${line.qty} ${line.qtyUnit || ((line.product || o.product) === 'Zeytinyağı' ? 'L' : 'kg')}, ${line.pkg || 'ambalajsız'})`).join(' + ');
-        const text = `HasatDefter Fişi — ${o.customer} | ${detail} | Tutar: ${fmtTRY(o.saleTotal)} | Teslim: ${o.delivery} | Ödeme: ${o.payment} | Tahsil: ${fmtTRY(getOrderCollected(o))} | Kalan: ${fmtTRY(Math.max(0, (Number(o.saleTotal) || 0) - getOrderCollected(o)))}`;
-        copyText(text, 'Sipariş fişi panoya kopyalandı.', 'Fiş kopyalanamadı.');
-        return;
-      }
-      if (editId) {
-        const o = state.orders.find(x => x.id === editId);
-        if (!o || !loadOrderIntoForm(o)) return;
-        switchTab('orders');
-        setOrderFormOpen(true);
-        document.getElementById('orderForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
-      if (delId) deleteOrder(delId);
-    });
-
     // Sipariş düzenleme ile bayi net satışını düzeltme aynı yüklemeyi kullanır.
     function loadOrderIntoForm(o) {
         if (hasOutstandingReturnableContainersForOrder(o)) {
@@ -806,23 +740,3 @@
         syncOrderDeliveryForm();
         return true;
     }
-    function deleteOrder(delId) {
-        const previousDeleteState = structuredClone(state);
-        const item = state.orders.find(x => x.id === delId);
-        if (item && hasOutstandingReturnableContainersForOrder(item)) {
-          showToast('Sipariş silinemez: 80L iade bidonu hâlâ müşteride. Önce fiziksel iade kaydını yapın.');
-          return;
-        }
-        if (!item || !confirm((item.customer || 'Müşterisiz') + ' · ' + fmtTRY(item.saleTotal) + ' tutarındaki ' + (item.dealerSale ? 'bayi satışı' : 'sipariş') + ' silinsin mi?' + (item.stockDeducted ? ' Ürün ve ambalaj stoğa döner.' : ''))) return;
-        if (item.stockDeducted && !applyOrderStockDelta(item, 1)) {
-          showToast('Sipariş silinmedi; stok geri yükleme işlemi başarısız.');
-          return;
-        }
-        state.orders = state.orders.filter(x => x.id !== delId);
-        if (!saveState()) { state = previousDeleteState; renderAll(); renderOrders(); return; }
-        renderAll();
-        renderOrders();
-        showToast(item.dealerSale ? 'Bayi satışı silindi; ürün ve ambalaj stoğa geri alındı.' : 'Sipariş silindi.');
-    }
-
-

@@ -1,15 +1,20 @@
-    function downloadText(text, name) {
-      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    // Yedek alma ve yükleme, menü düğmeleri, görevler, maliyet hesaplayıcı, bulut penceresi.
+
+    function computeCalc() {
+      const c = state.calc;
+      const direct = (Number(c.raw) || 0) + (Number(c.pack) || 0) + (Number(c.label) || 0) + (Number(c.shipping) || 0);
+      const price = Number(c.price) || 0;
+      const deductions = 0;
+      const netProfit = price - direct;
+      const marginPct = price > 0 ? (netProfit / price) * 100 : 0;
+      const breakEven = direct;
+      return { direct, deductions, netProfit, marginPct, breakEven };
     }
+
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.16.1',
+        appVersion: '5.16.2',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -27,29 +32,6 @@
       downloadCsv(`hasatdefter-stok-${HasatLogic.toLocalDateKey(new Date())}.csv`, [header, ...rows]);
       showToast('Stok listesi indirildi; Excel ile açabilirsiniz.');
     }
-    function downloadCsv(filename, rows) {
-      // Türkçe Excel noktalı virgül ve ondalık virgül bekler; formül gibi başlayan metinler etkisizleştirilir.
-      const cell = value => {
-        const text = String(value);
-        return `"${(/^[=+\-@\t\r]/.test(text) && !/^-?[\d,]+$/.test(text) ? "'" + text : text).replace(/"/g, '""')}"`;
-      };
-      const csv = rows.map(row => row.map(cell).join(';')).join('\r\n');
-      downloadBlob(filename, new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
-    }
-    function downloadBlob(filename, blob) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-
-    // Event bindings
-    function setNavOpen(open) {
-      document.getElementById('mainNav').classList.toggle('is-open', open);
-      document.getElementById('navMoreBtn').setAttribute('aria-expanded', String(open));
-    }
     document.querySelectorAll('[role="tab"]').forEach(btn => {
       btn.addEventListener('click', () => { switchTab(btn.dataset.tab); setNavOpen(false); window.scrollTo?.(0, 0); });
     });
@@ -57,16 +39,6 @@
       setNavOpen(document.getElementById('navMoreBtn').getAttribute('aria-expanded') !== 'true');
     });
     document.getElementById('todayBackupBtn').addEventListener('click', exportJSON);
-    document.getElementById('panel-today').addEventListener('click', event => {
-      const data = event.target.closest('button')?.dataset;
-      if (data?.today === 'deliver') openDeliveryDialog(data.todayId);
-      else if (data?.today === 'list') { deliveryListDay = ''; renderDeliveryList(); switchTab('orders'); const list = document.getElementById('deliveryList'); list.open = true; list.scrollIntoView({ block: 'start' }); }
-      else if (data?.today === 'stock' || data?.today === 'packaging') { switchTab(data.today); window.scrollTo?.(0, 0); }
-      else if (data?.today === 'message') messageCustomer(data.todayId);
-      else if (data?.today === 'called') markCustomerCalled(data.todayId);
-      else if (data?.today === 'calls') { callListOpen = !callListOpen; renderCallList(); }
-      else if (data?.today === 'customer') { customerView.selected = data.todayId; switchTab('customers'); window.scrollTo?.(0, 0); }
-    });
     document.getElementById('newOrderBtn').addEventListener('click', () => {
       switchTab('orders');
       setNavOpen(false);
@@ -246,5 +218,3 @@
       reader.onload = () => { restoreBackup(reader.result); renderSafetyCopies(); e.target.value = ''; };
       reader.readAsText(file);
     });
-
-

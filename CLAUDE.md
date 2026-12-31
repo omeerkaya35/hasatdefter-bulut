@@ -8,13 +8,13 @@
    - HasatDefter'in dosya organizasyonunu ve her dosyanın (index.html, app-logic.js, cloud-sync.js, product-catalog.js, analytics-engine.js, design-system.css, manifest.webmanifest, service-worker.js, firestore.rules vb.) görevini belgeleyerek sabit referans hâline getir.
    - Dosya referansı:
      - `index.html`: Tüm ekranların ve formların HTML'i.
-     - `src/`: Arayüz betiği, ekranlara göre numaralı parçalar hâlinde. Durum (state), kayıt ve geri alma (`saveState`, `undoLastSave`), veri göçü (`normalizeState`) `01-kayit.js` içindedir.
+     - `src/`: Arayüz betiği, ekranlara göre numaralı parçalar hâlinde; her dosyanın ilk satırı içeriğini söyler. Durum (state), kayıt ve geri alma (`saveState`, `undoLastSave`), veri göçü (`normalizeState`) `01-kayit.js`, ortak biçimlendirme `00-ortak.js` içindedir. Yeni işlev kendi ekranının dosyasına yazılır.
      - `app.js`: `src/` parçalarının `npm run build` ile birleştirilmiş hâli; tarayıcıya bu gider, elle düzenlenmez.
      - `app-logic.js`: Saf hesaplama: birim dönüşümü, FIFO, tahsilat geçmişi, kısmi teslimat bölme, finansal toplamlar.
      - `product-catalog.js`: Ürün ve ambalaj tanımları, birim dönüşümü, kayıtları kalıcı ürün kimliğine bağlama.
      - `analytics-engine.js`: Analiz Merkezi hesapları, veri denetimi ve soru yanıtları.
      - `cloud-sync.js`: Supabase oturumu, revizyon kontrollü kayıt, canlı eşitleme ve çakışma koruması.
-     - `design-system.css`: Görünümün son sözü; renk, yerleşim ve mobil kurallar.
+     - `design-system.css`: Bütün stiller. Üstte temel stiller, altta onların üzerine yazan tasarım sistemi durur; sıra değişmez. `index.html` içine `<style>` eklenmez.
      - `manifest.webmanifest`: PWA adı, renkleri ve simgeleri.
      - `service-worker.js`: Çevrimdışı önbellek (`CACHE_NAME`, `APP_SHELL`).
      - `firestore.rules`, `firebase.json`, `.firebaserc`: Firebase kuralları, barındırma ve içerik güvenlik politikası (CSP).
@@ -44,7 +44,7 @@
    - Tarama sırasında fark ettiğin kritik dosya, bağımlılık veya potansiyel riskleri mantığıyla birlikte bu bölüme belgeleyip koru.
    - Bulut verisi Supabase'dedir (`hasat_user_state`); uygulama Firestore kullanmaz, Firebase yalnızca barındırma içindir. Veri güvenliği Supabase RLS kurallarına bağlıdır.
    - `src/` değişince `npm run build` şarttır; yoksa `app.js` eski kalır. `index.html` içindeki küçük betik değişince de şarttır; CSP özeti eski kalırsa o betik çalışmaz.
-   - `src/` parçaları tek kapsamı paylaşır ve ad sırasıyla birleşir; ES modülü değildir. Sıra değiştirmek açılış davranışını değiştirebilir. Betik içeriğini arayan test `index.html` yerine `readPage` kullanır, yoksa boş yere geçer.
+   - `src/` parçaları tek kapsamı paylaşır ve ad sırasıyla birleşir; ES modülü değildir. İşlev tanımları dosyalar arasında taşınabilir; açılışta çalışan satırların ve `let`/`const` tanımlarının sırası değişirse açılış bozulabilir. Betik içeriğini arayan test `index.html` yerine `readPage` kullanır, yoksa boş yere geçer.
    - `main` dalına gönderilen kod testlerden geçince otomatik canlıya çıkar.
    - Uygulama en fazla 12. veri şemasını açar; şema numarası artarsa eski sürümlü cihazlar veriyi reddeder.
    - Kısmi teslimat, `orderGroupId` ile bağlı ayrı kayıtlardır. Teslim edilmeyen hiçbir sipariş ciroya ve alacağa girmez; satış toplamlarında `salesOrders()` kullanılır.

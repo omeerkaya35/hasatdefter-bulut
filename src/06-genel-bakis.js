@@ -1,64 +1,43 @@
-    // Dashboard detail drill-down: read-only presentation, no business data mutation.
-    function openDashboardDetail(title, rows, heroPattern) {
-      const modal = document.getElementById('dashboardDetailModal');
-      if (!modal) return;
-      if (!modal.dataset.closeBound) {
-        modal.addEventListener('click', event => { if (event.target === modal || event.target.closest('[data-close-dashboard-detail]')) closeDashboardDetail(); });
-        modal.dataset.closeBound = '1';
-      }
-      document.getElementById('dashboardDetailTitle').textContent = fmtDate(title);
-      const items = (rows && rows.length ? rows : ['Gösterilecek ayrıntı bulunamadı.']).map(detailRow);
-      const lead = heroPattern ? items.findIndex(item => heroPattern.test(item.label || '')) : -1;
-      if (lead >= 0) { const [first] = items.splice(lead, 1); items.unshift({ hero: first.value, label: first.label }); }
-      document.getElementById('dashboardDetailRows').replaceChildren(...items.map(detailNode));
-      setModalOpen('dashboardDetailModal', true);
-    }
-    // Düz metin satırlarını ("Etiket: değer", "ad · bilgi · tutar") tek görünüm biçimine çevirir; nesneler olduğu gibi geçer.
-    function detailRow(row) {
-      if (row && typeof row === 'object') return row;
-      const text = fmtDate(row).trim(), parts = text.replace(/^• /, '').split(' · ');
-      if (/^\d+\. \[/.test(text)) return { text };
-      if (/^[^·:]{1,60}:$/.test(text)) return { section: text.slice(0, -1) };
-      const pair = parts[0].match(/^([^:]{1,60}): (.+)$/);
-      if (pair && pair[1] !== 'Not') return { label: pair[1], value: [pair[2], ...parts.slice(1)].join(' · ') };
-      if (parts.length < 2) return { note: text.replace(/^Not: /, '') };
-      const total = parts.findIndex(part => part.includes(' = '));
-      if (total > 0) { const [sum, value] = parts[total].split(' = '); parts.splice(total, 1, sum); return { label: parts[0], sub: parts.slice(1).join(' · '), value }; }
-      let at = parts.findIndex(part => part.includes('₺'));
-      if (at < 0) at = parts.findIndex(part => /^-?[\d.,]+ (kg|L|adet)$/.test(part));
-      const value = at > 0 ? parts.splice(at, 1)[0] : '';
-      const name = Math.max(0, parts.findIndex(part => !/^(\d\d\.\d\d\.\d{4}|Tarihsiz|Tarih yok)$/.test(part) && !/^(kâr |maliyet eksik)/.test(part)));
-      return { label: parts.splice(name, 1)[0], sub: parts.join(' · '), value };
-    }
-    function detailNode(row) {
-      const make = (tag, className, text) => { const node = document.createElement(tag); node.className = className; if (text !== undefined && text !== '') node.textContent = fmtDate(text); return node; };
-      if (row.hero !== undefined) {
-        const box = make('div', 'dd-hero');
-        box.append(make('p', 'dd-hero-label', row.label), make('p', 'dd-hero-value' + (String(row.hero).length > 18 ? ' is-long' : ''), row.hero));
-        if (row.sub) box.append(make('p', 'dd-hero-sub', row.sub));
-        if (Number.isFinite(row.share)) box.append(detailShare(row.share));
-        return box;
-      }
-      if (row.section) { const head = make('h3', 'dd-section', row.section); if (row.value) head.append(make('span', '', row.value)); return head; }
-      if (row.note || row.text) return make('p', row.text ? 'dd-text' : 'dd-note' + (row.tone ? ' is-' + row.tone : ''), row.note || row.text);
-      const value = String(row.value ?? ''), line = make(row.items ? 'summary' : 'div', 'dd-row' + (row.tone ? ' is-' + row.tone : '') + (value.length > 34 ? ' is-stacked' : ''));
-      const name = make('span', 'dd-name', row.label);
-      if (row.sub) name.append(make('small', '', row.sub));
-      line.append(name, make('span', 'dd-value', value));
-      if (Number.isFinite(row.share)) line.append(detailShare(row.share));
-      if (!row.items) return line;
-      const group = make('details', 'dd-group'), list = make('div', 'dd-items');
-      list.append(...row.items.map(detailNode));
-      group.append(line, list);
-      return group;
-    }
-    function detailShare(share) {
-      const bar = document.createElement('i'), fill = document.createElement('b');
-      bar.className = 'dd-share'; fill.style.width = Math.min(100, Math.max(0, share)).toFixed(1) + '%'; bar.append(fill);
-      return bar;
-    }
-    function closeDashboardDetail() {
-      setModalOpen('dashboardDetailModal', false);
+    // Bugün ve Genel Bakış: kartlar, aranacak müşteriler, ürün kârlılığı.
+
+    function renderKpiTrendSparklines() {
+      const delivered = salesOrders();
+      const monday = date => { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); const day = (d.getDay()+6)%7; d.setDate(d.getDate()-day); d.setHours(0,0,0,0); return d; };
+      const currentWeek = monday(new Date());
+      const buckets = Array.from({length:6},(_,i)=>({start:new Date(currentWeek.getTime()-(5-i)*7*86400000),revenue:0,profit:0,complete:true}));
+      delivered.forEach(order=>{
+        const date=new Date(HasatLogic.saleDateKey(order)+'T12:00:00');
+        if(!Number.isFinite(date.getTime())) return;
+        const week=monday(date), index=buckets.findIndex(b=>b.start.getTime()===week.getTime());
+        if(index<0)return;
+        buckets[index].revenue+=Number(order.saleTotal)||0;
+        const profit=computeOrderNetProfit(order);
+        if(profit.net===null){buckets[index].complete=false;} else buckets[index].profit+=Number(profit.net)||0;
+      });
+      const draw=(id,values,color)=>{
+        const svg=document.getElementById(id);if(!svg)return;
+        if(!values.length||values.every(v=>v===0)){svg.innerHTML='<path d="M2 20 L118 20" stroke="#cbd5c8" stroke-width="1.5" fill="none"/>';return;}
+        const min=Math.min(0,...values),max=Math.max(1,...values),range=max-min||1;
+        const points=values.map((v,i)=>(4+i*112/(values.length-1||1))+','+(20-((v-min)/range)*16)).join(' ');
+        svg.innerHTML='<polyline points="'+points+'" fill="none" stroke="'+color+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
+      };
+      draw('kpiRevenueSpark',buckets.map(b=>b.revenue),'#5f7f3e');
+      draw('kpiProfitSpark',buckets.map(b=>b.profit),'#c09a61');
+      draw('kpiMarginSpark',buckets.map(b=>b.revenue>0&&b.complete?b.profit/b.revenue*100:0),'#86a9bd');
+      const trend=(id,values,complete=true,points=false)=>{
+        const el=document.getElementById(id);if(!el)return;
+        // Süren hafta henüz tamamlanmadığı için son iki tamamlanmış hafta karşılaştırılır.
+        const a=values[values.length-3]||0,b=values[values.length-2]||0;
+        el.title='Son tamamlanan hafta, bir önceki haftayla karşılaştırılır.';
+        if(!complete){el.textContent='Eksik maliyet';return;}
+        if(a===0&&(b===0||!points)){el.textContent='Son 6 hafta';return;}
+        const pct=points?b-a:(b-a)/Math.abs(a)*100;
+        el.textContent=(pct>0?'↑ ':pct<0?'↓ ':'→ ')+(points?fmtNum(Math.abs(pct),1)+' puan':fmtPct(Math.abs(pct)));
+        el.className='whitespace-nowrap text-xs '+(pct>0?'text-olive-700':pct<0?'text-amber-700':'text-[#69766d]');
+      };
+      trend('kpiRevenueTrend',buckets.map(b=>b.revenue));
+      trend('kpiProfitTrend',buckets.map(b=>b.profit),buckets.slice(-3,-1).every(b=>b.complete));
+      trend('kpiMarginTrend',buckets.map(b=>b.revenue>0&&b.complete?b.profit/b.revenue*100:0),buckets.slice(-3,-1).every(b=>b.complete),true);
     }
     function dashboardDetailRows(key) {
       const money = value => fmtTRY(Number(value) || 0);
@@ -131,61 +110,6 @@
       return [];
     }
 
-    function showOrderDashboardDetail(orderId) {
-      const order=(state.orders||[]).find(item=>String(item.id)===String(orderId));if(!order)return;
-      const info=computeOrderNetProfit(order),lines=orderLinesOf(order);
-      openDashboardDetail('Sipariş ayrıntısı · '+(order.customer||'Müşteri'),[
-        'Müşteri: '+(order.customer||'—'),'Sipariş tarihi: '+(order.orderDate||order.date||'—'),
-        'Teslim tarihi: '+(order.deliveryDate||'—'),'Teslim durumu: '+(order.delivery||'—'),
-        'Ödeme durumu: '+(order.payment||'—'),'Sipariş cirosu: '+fmtTRY(order.saleTotal),
-        'Tahsilat: '+fmtTRY(getOrderCollected(order)),
-        ...HasatLogic.getOrderPayments(order).map(p=>'• '+(p.date?fmtDate(p.date):'Tarihsiz')+' · '+fmtTRY(p.amount)+(p.note?' · '+p.note:'')),
-        'Kalan alacak: '+fmtTRY(Math.max(0,(Number(order.saleTotal)||0)-getOrderCollected(order))),
-        'Ürünler:',...lines.map(line=>(line.product||order.product||'Ürün')+' · '+Number(line.qty||0).toLocaleString('tr-TR',{maximumFractionDigits:2})+' '+(line.qtyUnit||(line.product==='Zeytinyağı'?'L':'kg'))+' · '+fmtTRY((Number(line.qty)||0)*(Number(line.unitPrice)||0))),
-        'Maliyet ve kâr:','Ürün maliyeti: '+(Array.isArray(order.stockMovements)&&order.stockMovements.length?fmtTRY(order.stockMovements.reduce((sum,movement)=>sum+(Number(movement.qty)||0)*(Number(movement.cost)||0),0)):'Eksik / stok hareketi yok'),
-        'Ambalaj gideri: '+fmtTRY(info.pkgCost),'Satış nakliyesi: '+fmtTRY(info.ship),
-        'Net kâr: '+(info.net===null?'Eksik maliyet':fmtTRY(info.net)),
-        'Kullanılan parti hareketi: '+(Array.isArray(order.stockMovements)?order.stockMovements.length:0),
-        ...(state.customerReturns||[]).filter(item=>item.orderId===order.id).map(item=>'İade: '+returnText(item)),
-        'Bu görünüm salt okunurdur; sipariş kaydını değiştirmez.'
-      ],/^Sipariş cirosu$/);
-    }
-    // Hasat, asit, dolum ve son tüketim bilgisi yalnız tedarik kaydında tutulur; hepsi isteğe bağlıdır.
-    function batchInfoRows(p) {
-      if (!p) return [];
-      return [p.harvestYear && 'Hasat yılı: ' + p.harvestYear, p.acidity !== undefined && p.acidity !== '' && p.acidity !== null && 'Asit: %' + fmtNum(p.acidity, 2),
-        p.fillingDate && 'Dolum tarihi: ' + fmtDate(p.fillingDate), p.bestBefore && 'Son tüketim tarihi: ' + fmtDate(p.bestBefore)].filter(Boolean);
-    }
-    function batchTraceRows(batchId) {
-      const rows = HasatLogic.traceBatch(state, batchId);
-      if (!rows.length) return ['Bu parti kimlere gitti: henüz kayıtlı çıkış yok.'];
-      const people = new Set(rows.filter(row => row.type === 'Satış').map(row => HasatLogic.customerKey(row.name)));
-      return ['Bu parti kimlere gitti: ' + people.size + ' müşteri, ' + rows.length + ' çıkış, toplam ' + fmtNum(rows.reduce((sum, row) => sum + row.qty, 0), 3) + ' kg',
-        ...rows.map(row => '• ' + (row.date ? fmtDate(row.date) : 'Tarihsiz') + ' · ' + row.type + ' · ' + (row.name || 'İsim yok') + ' · ' + fmtNum(row.qty, 3) + ' kg')];
-    }
-    function showStockBatchDetail(batchId, traceFirst = false) {
-      const batch=(state.stock||[]).find(item=>String(item.id)===String(batchId));if(!batch)return;
-      const procurement=(state.procurements||[]).find(item=>String(item.id)===String(batch.procurementId)||String(item.stockBatchId)===String(batch.id));
-      const initial=procurement?Number(procurement.stockQtyAdded||procurement.qty||0):Number(batch.qty)||0;
-      const remaining=Number(batch.qty)||0,consumed=Math.max(0,initial-remaining);
-      openDashboardDetail((batch.batchCode||batch.name||'Stok partisi')+' · parti ayrıntısı',[
-        ...(traceFirst?batchTraceRows(batch.id):[]),
-        'Ürün: '+(batch.category||batch.name||'—'),'Parti adı: '+(batch.batchName||'—'),
-        'Parti kodu: '+(batch.batchCode||'Tarihsel kayıt'),
-        'Tedarikçi: '+(batch.supplier||(procurement&&procurement.supplier)||'—'),
-        'Tedarik tarihi: '+(batch.procurementDate||(procurement&&procurement.procurementDate)||'—'),
-        ...batchInfoRows(procurement),
-        'Başlangıç miktarı: '+initial.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg',
-        'Tüketilen miktar: '+consumed.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg',
-        'Kalan miktar: '+remaining.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg',
-        'Birim maliyet: '+fmtTRY(batch.cost),
-        'Kalan stok değeri: '+fmtTRY(remaining*(Number(batch.cost)||0)),
-        'Tedarik toplamı: '+(procurement?fmtTRY(procurementTotal(procurement)):'Tedarik bağlantısı yok'),
-        'Tedarikçi borcu: '+(procurement?fmtTRY(getSupplierPayable(procurement)):'—'),
-        ...(traceFirst?[]:batchTraceRows(batch.id)),
-        'Parti geçmişi salt okunur gösterilir; satışta önce giren parti önce çıkar.'
-      ],/^Kalan stok değeri$/);
-    }
     document.addEventListener('click',event=>{
       const orderButton=event.target.closest('[data-order-detail]');
       if(orderButton){event.preventDefault();showOrderDashboardDetail(orderButton.dataset.orderDetail);return;}
@@ -273,10 +197,6 @@
       }
     }
 
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-    }
-
     // Yedek tarihi cihaza özgüdür (dosya o cihaza iner); iş kaydına ve buluta yazılmaz.
     const BACKUP_DATE_KEY = 'hasatdefter_last_backup';
     function renderToday() {
@@ -346,3 +266,50 @@
       showToast(row.name + ' listeden çıktı. Sipariş vermezse ' + row.quiet + ' gün sonra yeniden görünür.');
     }
 
+    document.getElementById('panel-today').addEventListener('click', event => {
+      const data = event.target.closest('button')?.dataset;
+      if (data?.today === 'deliver') openDeliveryDialog(data.todayId);
+      else if (data?.today === 'list') { deliveryListDay = ''; renderDeliveryList(); switchTab('orders'); const list = document.getElementById('deliveryList'); list.open = true; list.scrollIntoView({ block: 'start' }); }
+      else if (data?.today === 'stock' || data?.today === 'packaging') { switchTab(data.today); window.scrollTo?.(0, 0); }
+      else if (data?.today === 'message') messageCustomer(data.todayId);
+      else if (data?.today === 'called') markCustomerCalled(data.todayId);
+      else if (data?.today === 'calls') { callListOpen = !callListOpen; renderCallList(); }
+      else if (data?.today === 'customer') { customerView.selected = data.todayId; switchTab('customers'); window.scrollTo?.(0, 0); }
+    });
+    function renderAnalyticsSummary() {
+      const oilKg = state.stock.filter(s => s.category === 'Zeytinyağı').reduce((a, s) => a + (Number(s.qty) || 0), 0);
+      const factor = Number(state.oilKgPerLiter) || DEFAULT_OIL_KG_PER_LITRE;
+      const oilLitres = factor > 0 ? oilKg / factor : oilKg;
+      const banner = document.getElementById('oilConversionBanner');
+      if (banner) {
+        banner.textContent = `Zeytinyağı kalan stok: ${fmtNum(oilKg, 1)} kg ≈ ${fmtNum(oilLitres, 1)} L (çevrim: ${fmtNum(factor, 3)} kg/L)`;
+      }
+
+      const tbody = document.getElementById('analyticsTableBody');
+      if (!tbody) return;
+      // Katalogdaki etkin ürünler ile geçmişte satılmış (arşivlenmiş) ürünler birlikte listelenir.
+      const prods = [...new Set([
+        ...activeProductDefinitions().map(product => product.name),
+        ...state.orders.flatMap(order => orderLinesOf(order).map(line => line.product || order.product))
+      ].filter(Boolean))];
+      tbody.innerHTML = prods.map(p => {
+        const listP = Number((state.listPrices || {})[p]) || 0;
+        const pOrders = inAnalysisPeriod(salesOrders()).filter(o => orderLinesOf(o).some(line => line.product === p));
+        const metrics = pOrders.map(o => getOrderProductMetrics(o, p));
+        const rev = metrics.reduce((sum, item) => sum + item.revenue, 0);
+        const avgDisc = metrics.length
+          ? metrics.reduce((sum, item) => sum + item.discountPct, 0) / metrics.length
+          : 0;
+        const incompleteProfit = metrics.some(item => item.net === null);
+        const netSum = metrics.reduce((sum, item) => sum + (item.net === null ? 0 : item.net), 0);
+        return `
+          <tr>
+            <td class="py-2 pr-2 font-medium">${escapeHtml(p)}</td>
+            <td class="py-2 px-2 text-right">${fmtTRY(listP)}</td>
+            <td class="py-2 px-2 text-right">${fmtTRY(rev)}</td>
+            <td class="py-2 px-2 text-right">${metrics.length ? fmtPct(avgDisc) : '—'}</td>
+            <td class="py-2 pl-2 text-right font-semibold ${incompleteProfit ? 'text-amber-700' : (netSum >= 0 ? 'text-olive-800' : 'text-red-700')}">${!metrics.length ? '—' : incompleteProfit ? 'Eksik maliyet' : fmtTRY(netSum)}</td>
+          </tr>
+        `;
+      }).join('');
+    }

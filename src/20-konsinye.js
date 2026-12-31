@@ -1,3 +1,61 @@
+    // Konsinye ve bayi satışları.
+
+    function consignmentSaleUnit(c) {
+      const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
+      return String(c && c.saleUnitSnapshot || (product && product.saleUnit) ||
+        (c && c.qtyUnit) || (c && c.product === 'Zeytinyağı' ? 'L' : 'kg'));
+    }
+
+    function consignmentStockQuantity(c, quantity) {
+      const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
+      const qty = Math.max(0, Number(quantity) || 0);
+      const isOil = c && (c.productId === 'prd_oil' || (product && product.id === 'prd_oil') || c.product === 'Zeytinyağı');
+      if (isOil && c.qtyUnit === 'kg') return Number(qty.toFixed(3));
+      if (!product) return isOil ? HasatLogic.oilLitresToKg(qty, state.oilKgPerLiter) : qty;
+      const snapshot = Number(c && c.saleToStockFactorSnapshot);
+      const factor = Number.isFinite(snapshot) && snapshot > 0
+        ? snapshot
+        : (product.id === 'prd_oil' && !c?.productId
+          ? Number(state.oilKgPerLiter) || Number(product.saleToStockFactor) || 1
+          : Number(product.saleToStockFactor) || 1);
+      return Number((qty * factor).toFixed(6));
+    }
+
+    function getConsignmentOutstandingMovements(c) {
+      if (!c || c.stockMovementsComplete !== true || !Array.isArray(c.stockMovements)) return null;
+      const ledgerTotal = c.stockMovements.reduce((sum, movement) =>
+        sum + Math.max(0, Number(movement && movement.qty) || 0), 0);
+      const recordedTotal = Number(c.stockQty) || consignmentStockQuantity(c, Number(c.sentQty) || 0);
+      if (Math.abs(ledgerTotal - recordedTotal) > 0.002) return null;
+      const soldStockQty = consignmentStockQuantity(c, Number(c.soldQty) || 0);
+      const afterSales = HasatLogic.splitStockMovements(c.stockMovements, soldStockQty);
+      if (!afterSales) return null;
+      const returned = Array.isArray(c.returnedStockMovements) ? c.returnedStockMovements : [];
+      if ((Number(c.returnedQty) || 0) > 0 && !Array.isArray(c.returnedStockMovements)) return null;
+      const outstanding = HasatLogic.subtractStockMovements(afterSales.remaining, returned);
+      if (!outstanding) return null;
+      const expectedOutstanding = consignmentStockQuantity(c,
+        Math.max(0, (Number(c.sentQty)||0) - (Number(c.soldQty)||0) - (Number(c.returnedQty)||0)));
+      const actualOutstanding = outstanding.reduce((sum, movement) => sum + Number(movement.qty), 0);
+      return Math.abs(actualOutstanding - expectedOutstanding) <= 0.002 ? outstanding : null;
+    }
+
+    function restoreConsignmentStock(c, stockQty) {
+      const quantity = Number(stockQty) || 0;
+      if (quantity <= 0.000001) return true;
+      if (c && c.stockMovementsComplete === true) {
+        const outstanding = getConsignmentOutstandingMovements(c);
+        const outstandingTotal = Array.isArray(outstanding)
+          ? outstanding.reduce((sum, movement) => sum + Number(movement.qty), 0) : -1;
+        return outstanding && Math.abs(outstandingTotal - quantity) <= 0.002 &&
+          restoreOrderStockMovements(outstanding);
+      }
+      // Historical consignments predate batch-level movement snapshots. Preserve
+      // their existing recovery path, but never fabricate historical batch links.
+      if (c && Object.prototype.hasOwnProperty.call(c, 'stockMovements')) return false;
+      return applyFifoStockDelta(c.productId || c.product, quantity, 1);
+    }
+
     const CONS_PACKAGE_CAPACITY = {
       '750 ml Cam Şişe': 0.75, '1L Cam Şişe': 1, '1L PET Şişe': 1, '3L PET Şişe': 3,
       '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5, 'Ambalajsız': 0,
@@ -787,4 +845,3 @@
     document.getElementById('consDate').value = HasatLogic.toLocalDateKey(new Date());
     syncConsignmentPaymentFields();
     syncConsignmentForm();
-

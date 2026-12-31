@@ -1,3 +1,5 @@
+    // Ürün ve ambalaj tanımları, ürün formu.
+
     function productCatalogEntry(value, options) {
       return HasatProductCatalog.findProduct(state.productCatalog || [], value, options);
     }
@@ -341,4 +343,3 @@
         }
       });
     }
-

@@ -1,3 +1,5 @@
+    // Bildirim, pencereler, ayrıntı penceresi, sekmeler ve ekranı yenileme (renderAll).
+
     function showToast(msg, undoable = saveTurnOpen) {
       if (saveFailure) return; // Kaydı reddeden işlem ardından "kaydedildi" diyemez.
       const el = document.getElementById('toast'), undo = undoable && !!undoPoint, text = String(msg || '');
@@ -104,17 +106,6 @@
     document.getElementById('formDialogAlternate')?.addEventListener('click',()=>formDialogSpec?.alternate?.run());
     document.getElementById('formDialogClose')?.addEventListener('click',()=>setModalOpen('formDialog',false));
     document.getElementById('formDialogCancel')?.addEventListener('click',()=>setModalOpen('formDialog',false));
-    function computeCalc() {
-      const c = state.calc;
-      const direct = (Number(c.raw) || 0) + (Number(c.pack) || 0) + (Number(c.label) || 0) + (Number(c.shipping) || 0);
-      const price = Number(c.price) || 0;
-      const deductions = 0;
-      const netProfit = price - direct;
-      const marginPct = price > 0 ? (netProfit / price) * 100 : 0;
-      const breakEven = direct;
-      return { direct, deductions, netProfit, marginPct, breakEven };
-    }
-
     function switchTab(tabName) {
       const validTabs = Array.from(document.querySelectorAll('[role="tab"]')).map(btn => btn.dataset.tab);
       if (!validTabs.includes(tabName)) tabName = 'overview';
@@ -150,45 +141,6 @@
     }
 
 
-    function renderKpiTrendSparklines() {
-      const delivered = salesOrders();
-      const monday = date => { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); const day = (d.getDay()+6)%7; d.setDate(d.getDate()-day); d.setHours(0,0,0,0); return d; };
-      const currentWeek = monday(new Date());
-      const buckets = Array.from({length:6},(_,i)=>({start:new Date(currentWeek.getTime()-(5-i)*7*86400000),revenue:0,profit:0,complete:true}));
-      delivered.forEach(order=>{
-        const date=new Date(HasatLogic.saleDateKey(order)+'T12:00:00');
-        if(!Number.isFinite(date.getTime())) return;
-        const week=monday(date), index=buckets.findIndex(b=>b.start.getTime()===week.getTime());
-        if(index<0)return;
-        buckets[index].revenue+=Number(order.saleTotal)||0;
-        const profit=computeOrderNetProfit(order);
-        if(profit.net===null){buckets[index].complete=false;} else buckets[index].profit+=Number(profit.net)||0;
-      });
-      const draw=(id,values,color)=>{
-        const svg=document.getElementById(id);if(!svg)return;
-        if(!values.length||values.every(v=>v===0)){svg.innerHTML='<path d="M2 20 L118 20" stroke="#cbd5c8" stroke-width="1.5" fill="none"/>';return;}
-        const min=Math.min(0,...values),max=Math.max(1,...values),range=max-min||1;
-        const points=values.map((v,i)=>(4+i*112/(values.length-1||1))+','+(20-((v-min)/range)*16)).join(' ');
-        svg.innerHTML='<polyline points="'+points+'" fill="none" stroke="'+color+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>';
-      };
-      draw('kpiRevenueSpark',buckets.map(b=>b.revenue),'#5f7f3e');
-      draw('kpiProfitSpark',buckets.map(b=>b.profit),'#c09a61');
-      draw('kpiMarginSpark',buckets.map(b=>b.revenue>0&&b.complete?b.profit/b.revenue*100:0),'#86a9bd');
-      const trend=(id,values,complete=true,points=false)=>{
-        const el=document.getElementById(id);if(!el)return;
-        // Süren hafta henüz tamamlanmadığı için son iki tamamlanmış hafta karşılaştırılır.
-        const a=values[values.length-3]||0,b=values[values.length-2]||0;
-        el.title='Son tamamlanan hafta, bir önceki haftayla karşılaştırılır.';
-        if(!complete){el.textContent='Eksik maliyet';return;}
-        if(a===0&&(b===0||!points)){el.textContent='Son 6 hafta';return;}
-        const pct=points?b-a:(b-a)/Math.abs(a)*100;
-        el.textContent=(pct>0?'↑ ':pct<0?'↓ ':'→ ')+(points?fmtNum(Math.abs(pct),1)+' puan':fmtPct(Math.abs(pct)));
-        el.className='whitespace-nowrap text-xs '+(pct>0?'text-olive-700':pct<0?'text-amber-700':'text-[#69766d]');
-      };
-      trend('kpiRevenueTrend',buckets.map(b=>b.revenue));
-      trend('kpiProfitTrend',buckets.map(b=>b.profit),buckets.slice(-3,-1).every(b=>b.complete));
-      trend('kpiMarginTrend',buckets.map(b=>b.revenue>0&&b.complete?b.profit/b.revenue*100:0),buckets.slice(-3,-1).every(b=>b.complete),true);
-    }
     function renderAll() {
       const rawStockVal = state.stock.reduce((acc, item) => acc + item.qty * item.cost, 0);
       const pkgCatalogVal = Object.keys(state.pkgCosts || {}).reduce((a, k) => a + (Number(state.pkgCosts[k]) || 0) * (Number((state.pkgStock || {})[k]) || 0), 0);
@@ -332,3 +284,70 @@
     }
 
 
+    // Dashboard detail drill-down: read-only presentation, no business data mutation.
+    function openDashboardDetail(title, rows, heroPattern) {
+      const modal = document.getElementById('dashboardDetailModal');
+      if (!modal) return;
+      if (!modal.dataset.closeBound) {
+        modal.addEventListener('click', event => { if (event.target === modal || event.target.closest('[data-close-dashboard-detail]')) closeDashboardDetail(); });
+        modal.dataset.closeBound = '1';
+      }
+      document.getElementById('dashboardDetailTitle').textContent = fmtDate(title);
+      const items = (rows && rows.length ? rows : ['Gösterilecek ayrıntı bulunamadı.']).map(detailRow);
+      const lead = heroPattern ? items.findIndex(item => heroPattern.test(item.label || '')) : -1;
+      if (lead >= 0) { const [first] = items.splice(lead, 1); items.unshift({ hero: first.value, label: first.label }); }
+      document.getElementById('dashboardDetailRows').replaceChildren(...items.map(detailNode));
+      setModalOpen('dashboardDetailModal', true);
+    }
+    // Düz metin satırlarını ("Etiket: değer", "ad · bilgi · tutar") tek görünüm biçimine çevirir; nesneler olduğu gibi geçer.
+    function detailRow(row) {
+      if (row && typeof row === 'object') return row;
+      const text = fmtDate(row).trim(), parts = text.replace(/^• /, '').split(' · ');
+      if (/^\d+\. \[/.test(text)) return { text };
+      if (/^[^·:]{1,60}:$/.test(text)) return { section: text.slice(0, -1) };
+      const pair = parts[0].match(/^([^:]{1,60}): (.+)$/);
+      if (pair && pair[1] !== 'Not') return { label: pair[1], value: [pair[2], ...parts.slice(1)].join(' · ') };
+      if (parts.length < 2) return { note: text.replace(/^Not: /, '') };
+      const total = parts.findIndex(part => part.includes(' = '));
+      if (total > 0) { const [sum, value] = parts[total].split(' = '); parts.splice(total, 1, sum); return { label: parts[0], sub: parts.slice(1).join(' · '), value }; }
+      let at = parts.findIndex(part => part.includes('₺'));
+      if (at < 0) at = parts.findIndex(part => /^-?[\d.,]+ (kg|L|adet)$/.test(part));
+      const value = at > 0 ? parts.splice(at, 1)[0] : '';
+      const name = Math.max(0, parts.findIndex(part => !/^(\d\d\.\d\d\.\d{4}|Tarihsiz|Tarih yok)$/.test(part) && !/^(kâr |maliyet eksik)/.test(part)));
+      return { label: parts.splice(name, 1)[0], sub: parts.join(' · '), value };
+    }
+    function detailNode(row) {
+      const make = (tag, className, text) => { const node = document.createElement(tag); node.className = className; if (text !== undefined && text !== '') node.textContent = fmtDate(text); return node; };
+      if (row.hero !== undefined) {
+        const box = make('div', 'dd-hero');
+        box.append(make('p', 'dd-hero-label', row.label), make('p', 'dd-hero-value' + (String(row.hero).length > 18 ? ' is-long' : ''), row.hero));
+        if (row.sub) box.append(make('p', 'dd-hero-sub', row.sub));
+        if (Number.isFinite(row.share)) box.append(detailShare(row.share));
+        return box;
+      }
+      if (row.section) { const head = make('h3', 'dd-section', row.section); if (row.value) head.append(make('span', '', row.value)); return head; }
+      if (row.note || row.text) return make('p', row.text ? 'dd-text' : 'dd-note' + (row.tone ? ' is-' + row.tone : ''), row.note || row.text);
+      const value = String(row.value ?? ''), line = make(row.items ? 'summary' : 'div', 'dd-row' + (row.tone ? ' is-' + row.tone : '') + (value.length > 34 ? ' is-stacked' : ''));
+      const name = make('span', 'dd-name', row.label);
+      if (row.sub) name.append(make('small', '', row.sub));
+      line.append(name, make('span', 'dd-value', value));
+      if (Number.isFinite(row.share)) line.append(detailShare(row.share));
+      if (!row.items) return line;
+      const group = make('details', 'dd-group'), list = make('div', 'dd-items');
+      list.append(...row.items.map(detailNode));
+      group.append(line, list);
+      return group;
+    }
+    function detailShare(share) {
+      const bar = document.createElement('i'), fill = document.createElement('b');
+      bar.className = 'dd-share'; fill.style.width = Math.min(100, Math.max(0, share)).toFixed(1) + '%'; bar.append(fill);
+      return bar;
+    }
+    function closeDashboardDetail() {
+      setModalOpen('dashboardDetailModal', false);
+    }
+    // Event bindings
+    function setNavOpen(open) {
+      document.getElementById('mainNav').classList.toggle('is-open', open);
+      document.getElementById('navMoreBtn').setAttribute('aria-expanded', String(open));
+    }

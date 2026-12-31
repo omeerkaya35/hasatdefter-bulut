@@ -1,36 +1,4 @@
-    document.getElementById('pkgAddForm').addEventListener('submit', e => {
-      e.preventDefault();
-      const name = document.getElementById('pkgNewName').value.trim();
-      const cost = Math.max(0, parseFloat(document.getElementById('pkgNewCost').value) || 0);
-      const qty = Math.max(0, parseInt(document.getElementById('pkgNewQty').value, 10) || 0);
-      if (!name) return;
-      state.pkgCosts[name] = cost;
-      fillMissingGlassLitreCost();
-      const previousQty = Number(state.pkgStock[name]) || 0;
-      state.pkgStock[name] = previousQty + qty;
-      if (qty > 0) {
-        state.packageStockAdjustments = Array.isArray(state.packageStockAdjustments) ? state.packageStockAdjustments : [];
-        state.packageStockAdjustments.push({
-          id: 'pkg_adj_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          date: new Date().toISOString(),
-          name,
-          previousQty,
-          newQty: state.pkgStock[name],
-          delta: qty,
-          source: 'package_type_opening_or_addition'
-        });
-      }
-      saveState();
-      renderAll();
-      renderPackagingCosts();
-      const idleFold = document.querySelector('.pkg-unused');
-      if (idleFold && !(state.pkgStock[name] > 0)) idleFold.open = true;
-      e.target.reset();
-      document.getElementById('pkgAddFold').open = false;
-      showToast('Ambalaj kalemi eklendi/güncellendi.');
-    });
-
-
+    // Açılış: ilk çizim, bulut bağlantısı ve çevrimdışı kurulum.
 
     ['dailyMetricSelect', 'dailyChartType'].forEach(id => {
       const control = document.getElementById(id);

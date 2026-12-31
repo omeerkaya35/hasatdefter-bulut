@@ -3226,8 +3226,9 @@ test('birleştirme reddedilirse iki ayrı sipariş kalır; önceki sipariş, tar
 });
 
 test('kart ayrıntı penceresi metin satırlarını ayırır, stok toplamı dökümle ve kartla aynıdır', () => {
-  const part = (from, to) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
-  const source = part('function fmtTRY(val)', '// Türkçe klavyede') + part('function detailRow(row)', 'function detailNode(row)') + part('function dashboardDetailRows(key)', 'function showOrderDashboardDetail');
+  // İşlev kendi kapanışına kadar alınır; dosyadaki komşusu değişse de test aynı kodu dener.
+  const part = name => html.match(new RegExp('    function ' + name + '\\([\\s\\S]*?\\n    \\}\\n'))[0];
+  const source = ['fmtTRY', 'fmtNum', 'fmtPct', 'fmtDate', 'detailRow', 'dashboardDetailRows'].map(part).join('');
   const build = state => new Function('state', 'HasatLogic', source + 'return { detailRow, dashboardDetailRows, fmtTRY };')(state, HasatLogic);
   const state = {
     stock: [{ id: 'a', name: 'ZY01', category: 'Zeytinyağı', qty: 10, cost: 200 }, { id: 'b', name: 'ZY02', category: 'Zeytinyağı', qty: 5, cost: 210.5 }, { id: 'c', name: 'ESKİ', category: 'Ceviz', qty: 0, cost: 400 }],

@@ -158,11 +158,13 @@ test('tasarım sistemi dosyası yüklenir, önbelleğe alınır ve masaüstü me
   const worker = fs.readFileSync(path.join(root, 'service-worker.js'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'design-system.css'), 'utf8');
   assert.match(html, /<link rel="stylesheet" href="\.\/design-system\.css" \/>/);
-  assert.ok(html.indexOf('design-system.css') > html.lastIndexOf('</style>'), 'tasarım dosyası satır içi stillerden sonra yüklenmeli');
+  assert.doesNotMatch(html, /<style/, 'stiller yalnız design-system.css içinde durur');
+  const design = css.slice(css.indexOf('HasatDefter design system'));
+  assert.ok(design.length < css.length, 'temel stiller tasarım sisteminden önce gelir');
   assert.ok(worker.includes("'./design-system.css'"), 'tasarım dosyası çevrimdışı açılış için önbelleğe alınmalı');
   // Header'daki backdrop-filter, fixed konumlu menüyü 50px'lik kutuya hapsediyordu.
   // Kural her genişlikte geçerli olmalı: telefondaki alt menü de fixed konumludur.
-  assert.match(css.slice(0, css.indexOf('@media (min-width')), /header\.sticky \{[^}]*[^-]backdrop-filter: none !important/);
+  assert.match(design.slice(0, design.indexOf('@media (min-width')), /header\.sticky \{[^}]*[^-]backdrop-filter: none !important/);
   // Sipariş formu açılır bölümden sonra erken kapanmamalı.
   const card = html.slice(html.indexOf('Liste fiyatları ve çevrim'), html.indexOf('id="orderLinesContainer"'));
   const fold = card.slice(0, card.indexOf('</details>'));
@@ -184,8 +186,8 @@ test('tüm sekme panelleri <main> içinde yer alır (dışarıda kalan paneller 
 
 test('tablet menüsü ile masaüstü menüsü hiçbir ekran genişliğinde aynı anda açılmaz', () => {
   const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
-  const page = fs.readFileSync(path.join(root, 'index.html'), 'utf8'), css = fs.readFileSync(path.join(root, 'design-system.css'), 'utf8');
-  const tablet = page.match(/Tablet navigation[\s\S]*?max-width:\s*(\d+)px/), desktop = css.match(/Desktop shell[\s\S]*?min-width:\s*(\d+)px/);
+  const css = fs.readFileSync(path.join(root, 'design-system.css'), 'utf8');
+  const tablet = css.match(/Tablet navigation[\s\S]*?max-width:\s*(\d+)px/), desktop = css.match(/Desktop shell[\s\S]*?min-width:\s*(\d+)px/);
   assert.ok(Number(tablet[1]) < Number(desktop[1]), tablet[1] + ' < ' + desktop[1]);
 });
 

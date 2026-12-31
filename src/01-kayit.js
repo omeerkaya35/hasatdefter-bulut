@@ -1,3 +1,5 @@
+    // Durum, veri göçü, kayıt, geri alma ve güvenlik kopyaları.
+
     const STORAGE_KEY = 'hasatdefter_bulut_v1';
     const DEFAULT_OIL_KG_PER_LITRE = HasatLogic.DEFAULT_OIL_KG_PER_LITRE;
     const DEFAULT_STATE = {

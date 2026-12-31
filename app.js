@@ -697,7 +697,7 @@
     function renderAnalyticsCenter(){
       if(!document.getElementById('analyticsKpis')||!window.HasatAnalytics)return;
       const d=window.HasatAnalytics.compute(state,{period:analysisPeriod()});
-      const views={ozet:renderAnalysisOverview,satis:renderAnalysisSales,urun:renderAnalysisProducts,musteri:()=>renderWasteAndCrm(),soru:renderAnalysisQuestions,rapor:renderAnalysisReport};
+      const views={ozet:renderAnalysisOverview,satis:renderAnalysisSales,urun:renderAnalysisProducts,musteri:renderCustomerAnalytics,soru:renderAnalysisQuestions,rapor:renderAnalysisReport};
       (views[analysisView]||renderAnalysisOverview)(d);
     }
     function deltaHtml(now,before,label,neutral){
@@ -934,7 +934,11 @@
       if(go){if(go.dataset.analysisGoto==='audit')setAnalysisView('rapor');else switchTab(go.dataset.analysisGoto);window.scrollTo({top:0});}
     });
     function customerAnalyticsRows(){const sold=inAnalysisPeriod(salesOrders());return(state.customers||[]).filter(c=>String(c.note||'').trim()!=='Bayi').map(c=>{const key=HasatLogic.customerKey(c.name),os=sold.filter(o=>HasatLogic.customerKey(o.customer)===key&&!o.dealerSale),revenue=os.reduce((s,o)=>s+(Number(o.saleTotal)||0),0),collected=os.reduce((s,o)=>s+getOrderCollected(o),0),discount=os.length?os.reduce((s,o)=>s+computeOrderNetProfit(o).discountPct,0)/os.length:0,groups=(state.customerGroups||[]).filter(g=>(g.members||[]).includes(c.name)).map(g=>g.name);return{name:c.name,note:String(c.note||c.region||'').trim(),groups,orders:os.length,revenue,collected,receivable:Math.max(0,revenue-collected),discount};});}
-    function bindCustomerAnalyticsControls(){const ids={customerAnalyticsSearch:'search',customerAnalyticsFilter:'filter',customerAnalyticsGroupFilter:'group',customerAnalyticsSort:'sort',customerAnalyticsDirection:'direction'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(!e||e.dataset.sortBound)return;e.dataset.sortBound='1';['input','change'].forEach(t=>e.addEventListener(t,()=>{customerViewState[k]=e.value;renderWasteAndCrm();}));});}
+    function bindCustomerAnalyticsControls(){const ids={customerAnalyticsSearch:'search',customerAnalyticsFilter:'filter',customerAnalyticsGroupFilter:'group',customerAnalyticsSort:'sort',customerAnalyticsDirection:'direction'};Object.entries(ids).forEach(([id,k])=>{const e=document.getElementById(id);if(!e||e.dataset.sortBound)return;e.dataset.sortBound='1';['input','change'].forEach(t=>e.addEventListener(t,()=>{customerViewState[k]=e.value;renderCustomerAnalytics();}));});}
+    function renderCustomerAnalytics() {
+      const cBody=document.getElementById('customerAnalyticsBody');
+      if(cBody){bindCustomerAnalyticsControls();const rows=customerAnalyticsRows();const groupSelect=document.getElementById('customerAnalyticsGroupFilter');if(groupSelect){const selected=customerViewState.group||'all';const groups=[...new Set((state.customerGroups||[]).map(g=>String(g.name||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));groupSelect.innerHTML='<option value="all">Tüm özel gruplar</option>'+groups.map(g=>`<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');groupSelect.value=groups.includes(selected)?selected:'all';customerViewState.group=groupSelect.value;}const q=(customerViewState.search||'').trim().toLocaleLowerCase('tr');let cs=rows.filter(c=>{const f=customerViewState.filter,g=customerViewState.group||'all',searchable=[c.name,c.note,...c.groups].join(' ').toLocaleLowerCase('tr');return(!q||searchable.includes(q))&&(g==='all'||c.groups.includes(g))&&(f==='all'||(f==='orders'&&c.orders>0)||(f==='receivable'&&c.receivable>0)||(f==='noorders'&&c.orders===0));});const k=customerViewState.sort,d=customerViewState.direction==='asc'?1:-1;cs.sort((x,y)=>k==='name'?x.name.localeCompare(y.name,'tr')*d:((x[k]||0)-(y[k]||0))*d);const count=document.getElementById('customerAnalyticsCount');if(count)count.textContent=cs.length+' müşteri gösteriliyor. Not / Bölge alanı müşteri kartındaki kayıtla, gruplar ise Müşteri Grupları tanımlarıyla eşleştirilir.';cBody.innerHTML=cs.map(c=>`<tr><td class="py-2 pr-3 font-medium">${escapeHtml(c.name)}</td><td class="py-2 px-2">${escapeHtml(c.note||'—')}</td><td class="py-2 px-2">${c.groups.length?c.groups.map(g=>`<span class="inline-block mr-1 mb-1 rounded-full bg-[#edf1ec] px-2 py-0.5">${escapeHtml(g)}</span>`).join(''):'—'}</td><td class="py-2 px-2 text-right">${c.orders}</td><td class="py-2 px-2 text-right">${fmtTRY(c.revenue)}</td><td class="py-2 px-2 text-right">${fmtPct(c.discount)}</td><td class="py-2 px-2 text-right">${fmtTRY(c.collected)}</td><td class="py-2 pl-2 text-right font-semibold ${c.receivable>0?'text-amberwarm-700':'text-olive-800'}">${fmtTRY(c.receivable)}</td></tr>`).join('')||'<tr><td colspan="8" class="py-3 text-xs text-[#60675e]">Filtreye uygun müşteri yok.</td></tr>';}
+    }
     // Denetim iletileri motorda sabittir; ekranda teknik kısaltma gösterilmez.
     function plainAuditText(message){const text=String(message||'').replace(/FIFO /g,'');return text.charAt(0).toLocaleUpperCase('tr-TR')+text.slice(1);}
     function analyticsAuditExplanation(issue){
@@ -1122,7 +1126,8 @@
       renderProcurements();
       renderPackagingCosts();
       renderCostManagement();
-      renderWasteAndCrm();
+      renderWasteLog();
+      renderCustomerAnalytics();
       renderRemindersUI();
       renderWeeklyClosing();
       renderReport();
@@ -1620,145 +1625,20 @@
     }
 
 
+    // Her bölüm kendi dosyasında çizilir; burada yalnız sıra durur.
     function renderAll() {
-      const rawStockVal = state.stock.reduce((acc, item) => acc + item.qty * item.cost, 0);
-      const pkgCatalogVal = Object.keys(state.pkgCosts || {}).reduce((a, k) => a + (Number(state.pkgCosts[k]) || 0) * (Number((state.pkgStock || {})[k]) || 0), 0);
-      const totalStockVal = rawStockVal + pkgCatalogVal;
-      const prodMin = Number(state.minStockThreshold) || 0;
-      const pkgMin = Number(state.pkgAlertThreshold) || 0;
-      const alerts = HasatLogic.stockAlerts(state), lowProducts = new Set(alerts.products.map(row => row.key));
-      const alertProdEl = document.getElementById('alertProductMin');
-      const alertPkgEl = document.getElementById('alertPkgMin');
-      if (alertProdEl) alertProdEl.value = String(prodMin);
-      if (alertPkgEl) alertPkgEl.value = String(pkgMin);
-      const oilFactorInput = document.getElementById('oilKgPerLiterInput');
-      if (oilFactorInput && document.activeElement !== oilFactorInput) oilFactorInput.value = Number(state.oilKgPerLiter || DEFAULT_OIL_KG_PER_LITRE).toFixed(3);
-      const openTasks = state.tasks.filter(t => !t.done);
-      const calcRes = computeCalc();
-
-      document.getElementById('kpiStockValue').textContent = fmtTRY(totalStockVal);
+      const alerts = HasatLogic.stockAlerts(state);
+      renderPackageAlertLimit();
+      syncOilFactorInput();
       renderWeeklyPreview();
       renderToday();
       if (!document.getElementById('panel-customers')?.classList.contains('hidden')) renderCustomers();
       updateCloudUI();
       if (!document.getElementById('panel-smart-analysis')?.classList.contains('hidden')) renderAnalyticsCenter();
-      const supplierDebt = (state.procurements || []).reduce((a, p) => {
-        return a + getSupplierPayable(p);
-      }, 0);
-      const legacyProcurementBalance = (state.procurements || []).reduce((sum, p) => sum + getLegacyUnallocatedBalance(p), 0);
-      const supplierAdvanceTotal = (state.procurements || []).reduce((sum, p) => sum + getSupplierAdvance(p), 0);
-      document.getElementById('kpiStockMeta').textContent = [state.stock.filter(item => Number(item.qty) > 0.0005).length + ' parti stokta',
-        ...[['Üretici borcu', supplierDebt], ['Tedarikçi avansı', supplierAdvanceTotal], ['Eski kayıt bakiyesi', legacyProcurementBalance]].filter(([, value]) => Math.abs(value) >= 0.005).map(([label, value]) => label + ': ' + fmtTRY(value))].join(' · ');
-      const actualMetrics = HasatLogic.calculateSalesFinancials(
-        HasatLogic.salesRecords(state), state.operatingExpenses || [], state.wasteLogs || []
-      );
-      document.getElementById('kpiProfitMeta').textContent = actualMetrics.costDataComplete
-        ? `Kayıtlı gider + fire: ${fmtTRY(actualMetrics.operatingExpenseTotal + actualMetrics.wasteCost)}`
-        : `${actualMetrics.incompleteCostOrders} satışta maliyet eksiği`;
-      document.getElementById('kpiNetProfit').textContent = actualMetrics.netProfit === null
-        ? 'Hesaplanamıyor' : fmtTRY(actualMetrics.netProfit);
-      document.getElementById('kpiMargin').textContent = actualMetrics.profitMarginPct === null
-        ? '—' : fmtPct(actualMetrics.profitMarginPct);
-      document.getElementById('kpiBreakEven').textContent = actualMetrics.costDataComplete
-        ? `Satış kârı: ${fmtTRY(actualMetrics.salesProfit)}`
-        : 'Maliyet kayıtlarını tamamlayın';
-      document.getElementById('kpiOpenTasks').textContent = String(openTasks.length);
-      const totalRevenue = actualMetrics.revenue, collected = actualMetrics.collected;
-      const remainingReceivable = Math.max(0, totalRevenue - collected);
-      document.getElementById('kpiRevenue').textContent = fmtTRY(totalRevenue);
-      document.getElementById('kpiCollected').textContent = `Tahsilat: ${fmtTRY(collected)} · Kalan: ${fmtTRY(remainingReceivable)}`;
-      document.getElementById('kpiLowStock').textContent = `${alerts.products.length + alerts.packages.length} kritik stok uyarısı`;
-      const stockComposition=document.getElementById('kpiStockComposition');
-      if(stockComposition){const raw=Math.max(0,rawStockVal),total=raw+Math.max(0,pkgCatalogVal),pct=total>0?raw/total*100:100;stockComposition.innerHTML='<div class="h-full bg-[#5f7f3e] rounded-full" style="width:'+pct.toFixed(1)+'%"></div>';stockComposition.title='Ürün stok değeri '+fmtTRY(raw)+' · Ambalaj stok değeri '+fmtTRY(pkgCatalogVal);}
-      renderKpiTrendSparklines();
-      const stockSummary=document.getElementById('stockSummaryGrid');
-      if(stockSummary){const lotCount=(state.stock||[]).filter(item=>Number(item.qty)>0.0005).length,stockQty=(state.stock||[]).reduce((sum,item)=>sum+(Number(item.qty)||0),0);stockSummary.innerHTML=[['Stoktaki parti',String(lotCount)],['Toplam stok',stockQty.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg'],['Ürün stok değeri',fmtTRY(rawStockVal)]].map(([label,value])=>'<div class="rounded-xl border border-[#e7e9e1] bg-[#fbfcf9] p-3"><p class="text-xs text-[#758071]">'+label+'</p><p class="mt-1 text-base font-semibold text-[#26382b]">'+value+'</p></div>').join('');}
-      const productStockSummary=document.getElementById('productStockSummaryGrid');
-      if(productStockSummary){
-        const groups=new Map();
-        (state.stock||[]).forEach(batch=>{
-          const product=String(batch.category||batch.name||'Belirtilmemiş');
-          const row=groups.get(product)||{qty:0,value:0,lots:0};
-          const qty=Number(batch.qty)||0,cost=Number(batch.cost)||0;
-          row.qty+=qty;row.value+=qty*cost;row.lots+=1;groups.set(product,row);
-        });
-        const rows=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'tr'));
-        productStockSummary.innerHTML=rows.length
-          ? '<div class="overflow-x-auto rounded-xl border border-[#e7e9e1] bg-white"><div class="px-3.5 py-2.5 border-b border-[#edf0ea] text-xs font-semibold text-[#4b5b4d]">Ürün bazında toplam stok</div><table class="w-full text-sm"><thead class="bg-[#f8faf7] text-xs text-[#69766d]"><tr><th class="px-3 py-2 text-left">Ürün</th><th class="px-3 py-2 text-right">Parti</th><th class="px-3 py-2 text-right">Toplam stok</th><th class="px-3 py-2 text-right">Ort. maliyet / kg</th><th class="px-3 py-2 text-right">Stok değeri</th></tr></thead><tbody class="stock-products divide-y divide-[#edf0ea]">'+rows.map(([product,row])=>'<tr><td class="px-3 py-2.5 font-medium">'+escapeHtml(product)+'</td><td class="px-3 py-2.5 text-right">'+row.lots+'</td><td class="px-3 py-2.5 text-right font-semibold">'+row.qty.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' kg</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.qty>0?row.value/row.qty:0)+'</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.value)+'</td></tr>').join('')+'</tbody></table></div>'
-          : '<div class="rounded-xl border border-dashed border-[#dfe5dc] p-3 text-xs text-[#758071]">Henüz ürün stoğu bulunmuyor.</div>';
-      }
-
-      // Calculator fields & output
-      const c = state.calc;
-      document.getElementById('calcRaw').value = c.raw;
-      document.getElementById('calcPack').value = c.pack;
-      document.getElementById('calcLabel').value = c.label;
-      document.getElementById('calcShipping').value = c.shipping;
-      document.getElementById('calcPrice').value = c.price;
-
-      document.getElementById('outDirectCost').textContent = fmtTRY(calcRes.direct);
-      document.getElementById('outBreakEven').textContent = fmtTRY(calcRes.breakEven);
-      document.getElementById('outNetProfit').textContent = fmtTRY(calcRes.netProfit);
-      document.getElementById('outMarginPct').textContent = fmtPct(calcRes.marginPct);
-
-      // Stock Table
-      const tbody = document.getElementById('stockTableBody');
-      const inStock = state.stock.filter(item => Number(item.qty) > 0.0005), finished = state.stock.filter(item => !(Number(item.qty) > 0.0005));
-      document.getElementById('stockFinished').classList.toggle('hidden', !finished.length);
-      document.getElementById('stockFinishedCount').textContent = finished.length + ' parti';
-      document.getElementById('stockFinishedList').innerHTML = finished.map(item => `<li data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button"><span>${escapeHtml(fmtDate(item.name))}<small>${escapeHtml(item.category)}</small></span><span>${fmtTRY(item.cost)} / ${escapeHtml(item.unit || 'kg')}</span></li>`).join('');
-      tbody.innerHTML = inStock.map(item => {
-        const isLow = lowProducts.has(String(item.productId || item.category));
-        return `
-          <tr data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button" class="cursor-pointer hover:bg-[#f7f8f4]">
-            <td class="py-3 pr-4 font-medium">${escapeHtml(fmtDate(item.name))}</td>
-            <td class="py-3 px-3 text-[#60675e]">${escapeHtml(item.category)}</td>
-            <td class="py-3 px-3 text-right ${isLow ? 'text-amberwarm-700 font-semibold' : ''}">${fmtNum(item.qty)} ${escapeHtml(item.unit || 'kg')}</td>
-            <td class="py-3 px-3 text-right">${fmtTRY(item.cost)}</td>
-            <td class="py-3 pl-3 text-right font-medium">${fmtTRY(item.qty * item.cost)}</td>
-          </tr>
-        `;
-      }).join('') || '<tr><td colspan="5" class="py-4 text-xs text-[#60675e]">Stokta ürün yok.</td></tr>';
-
-      // Overview Stock List
-      document.getElementById('overviewStockList').innerHTML = inStock.slice(0, 4).map(item => `
-        <div class="py-2.5 flex items-center justify-between text-sm">
-          <div>
-            <p class="font-medium">${escapeHtml(fmtDate(item.name))}</p>
-            <p class="text-xs text-[#60675e]">${escapeHtml(item.category)} · ${fmtNum(item.qty)} ${escapeHtml(item.unit || 'kg')}</p>
-          </div>
-          <span class="font-semibold">${fmtTRY(item.qty * item.cost)}</span>
-        </div>
-      `).join('');
-
-      // Tasks
-      const filteredTasks = state.tasks.filter(t => {
-        if (state.taskFilter === 'open') return !t.done;
-        if (state.taskFilter === 'done') return t.done;
-        return true;
-      });
-      document.getElementById('taskList').innerHTML = filteredTasks.map(t => `
-        <li class="py-3 flex items-center justify-between gap-3">
-          <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
-            <input type="checkbox" data-toggle-task="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''} class="w-4 h-4 accent-olive-800 rounded" />
-            <span class="text-sm truncate ${t.done ? 'line-through text-[#8a9188]' : ''}">${escapeHtml(t.text)}</span>
-          </label>
-          <button type="button" data-del-task="${escapeHtml(t.id)}" class="text-xs text-[#60675e] hover:text-red-700">Kaldır</button>
-        </li>
-      `).join('') || '<li class="py-4 text-sm text-[#60675e]">Bu filtrede görev yok.</li>';
-
-      document.getElementById('overviewTaskList').innerHTML = openTasks.slice(0, 4).map(t => `
-        <div class="py-2.5 flex items-center gap-2.5 text-sm">
-          <span class="w-2 h-2 rounded-full bg-amberwarm-600 shrink-0"></span>
-          <span class="truncate">${escapeHtml(t.text)}</span>
-        </div>
-      `).join('') || '<p class="py-3 text-sm text-[#60675e]">Tüm görevler tamamlandı.</p>';
-
-      document.querySelectorAll('.task-filter').forEach(btn => {
-        const active = btn.dataset.filter === state.taskFilter;
-        btn.className = `task-filter px-3 py-1 rounded-lg text-xs font-medium ${active ? 'bg-olive-800 text-white' : 'bg-[#efede7] text-[#4b5249]'}`;
-      });
-
+      renderOverviewCards(alerts);
+      renderStockPanel(alerts);
+      renderCalculator();
+      renderTasks();
       renderSalesFinancialSummary();
     }
 
@@ -2004,6 +1884,58 @@
       }
     });
 
+    function renderOverviewCards(alerts) {
+      const openTasks = state.tasks.filter(t => !t.done), { products: rawStockVal, packages: pkgCatalogVal } = stockWorth();
+      const totalStockVal = rawStockVal + pkgCatalogVal;
+      document.getElementById('kpiStockValue').textContent = fmtTRY(totalStockVal);
+      const supplierDebt = (state.procurements || []).reduce((a, p) => {
+        return a + getSupplierPayable(p);
+      }, 0);
+      const legacyProcurementBalance = (state.procurements || []).reduce((sum, p) => sum + getLegacyUnallocatedBalance(p), 0);
+      const supplierAdvanceTotal = (state.procurements || []).reduce((sum, p) => sum + getSupplierAdvance(p), 0);
+      document.getElementById('kpiStockMeta').textContent = [state.stock.filter(item => Number(item.qty) > 0.0005).length + ' parti stokta',
+        ...[['Üretici borcu', supplierDebt], ['Tedarikçi avansı', supplierAdvanceTotal], ['Eski kayıt bakiyesi', legacyProcurementBalance]].filter(([, value]) => Math.abs(value) >= 0.005).map(([label, value]) => label + ': ' + fmtTRY(value))].join(' · ');
+      const actualMetrics = HasatLogic.calculateSalesFinancials(
+        HasatLogic.salesRecords(state), state.operatingExpenses || [], state.wasteLogs || []
+      );
+      document.getElementById('kpiProfitMeta').textContent = actualMetrics.costDataComplete
+        ? `Kayıtlı gider + fire: ${fmtTRY(actualMetrics.operatingExpenseTotal + actualMetrics.wasteCost)}`
+        : `${actualMetrics.incompleteCostOrders} satışta maliyet eksiği`;
+      document.getElementById('kpiNetProfit').textContent = actualMetrics.netProfit === null
+        ? 'Hesaplanamıyor' : fmtTRY(actualMetrics.netProfit);
+      document.getElementById('kpiMargin').textContent = actualMetrics.profitMarginPct === null
+        ? '—' : fmtPct(actualMetrics.profitMarginPct);
+      document.getElementById('kpiBreakEven').textContent = actualMetrics.costDataComplete
+        ? `Satış kârı: ${fmtTRY(actualMetrics.salesProfit)}`
+        : 'Maliyet kayıtlarını tamamlayın';
+      document.getElementById('kpiOpenTasks').textContent = String(openTasks.length);
+      const totalRevenue = actualMetrics.revenue, collected = actualMetrics.collected;
+      const remainingReceivable = Math.max(0, totalRevenue - collected);
+      document.getElementById('kpiRevenue').textContent = fmtTRY(totalRevenue);
+      document.getElementById('kpiCollected').textContent = `Tahsilat: ${fmtTRY(collected)} · Kalan: ${fmtTRY(remainingReceivable)}`;
+      document.getElementById('kpiLowStock').textContent = `${alerts.products.length + alerts.packages.length} kritik stok uyarısı`;
+      const stockComposition=document.getElementById('kpiStockComposition');
+      if(stockComposition){const raw=Math.max(0,rawStockVal),total=raw+Math.max(0,pkgCatalogVal),pct=total>0?raw/total*100:100;stockComposition.innerHTML='<div class="h-full bg-[#5f7f3e] rounded-full" style="width:'+pct.toFixed(1)+'%"></div>';stockComposition.title='Ürün stok değeri '+fmtTRY(raw)+' · Ambalaj stok değeri '+fmtTRY(pkgCatalogVal);}
+      renderKpiTrendSparklines();
+
+      document.getElementById('overviewStockList').innerHTML = state.stock.filter(item => Number(item.qty) > 0.0005).slice(0, 4).map(item => `
+        <div class="py-2.5 flex items-center justify-between text-sm">
+          <div>
+            <p class="font-medium">${escapeHtml(fmtDate(item.name))}</p>
+            <p class="text-xs text-[#60675e]">${escapeHtml(item.category)} · ${fmtNum(item.qty)} ${escapeHtml(item.unit || 'kg')}</p>
+          </div>
+          <span class="font-semibold">${fmtTRY(item.qty * item.cost)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('overviewTaskList').innerHTML = openTasks.slice(0, 4).map(t => `
+        <div class="py-2.5 flex items-center gap-2.5 text-sm">
+          <span class="w-2 h-2 rounded-full bg-amberwarm-600 shrink-0"></span>
+          <span class="truncate">${escapeHtml(t.text)}</span>
+        </div>
+      `).join('') || '<p class="py-3 text-sm text-[#60675e]">Tüm görevler tamamlandı.</p>';
+    }
+
     function renderSalesFinancialSummary() {
       const productRows = HasatLogic.aggregateProductProfitability(
         salesOrders(), state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}, state.productCatalog || []
@@ -2158,10 +2090,46 @@
       return { direct, deductions, netProfit, marginPct, breakEven };
     }
 
+    function renderCalculator() {
+      const c = state.calc, calcRes = computeCalc();
+      document.getElementById('calcRaw').value = c.raw;
+      document.getElementById('calcPack').value = c.pack;
+      document.getElementById('calcLabel').value = c.label;
+      document.getElementById('calcShipping').value = c.shipping;
+      document.getElementById('calcPrice').value = c.price;
+
+      document.getElementById('outDirectCost').textContent = fmtTRY(calcRes.direct);
+      document.getElementById('outBreakEven').textContent = fmtTRY(calcRes.breakEven);
+      document.getElementById('outNetProfit').textContent = fmtTRY(calcRes.netProfit);
+      document.getElementById('outMarginPct').textContent = fmtPct(calcRes.marginPct);
+    }
+
+    function renderTasks() {
+      const filteredTasks = state.tasks.filter(t => {
+        if (state.taskFilter === 'open') return !t.done;
+        if (state.taskFilter === 'done') return t.done;
+        return true;
+      });
+      document.getElementById('taskList').innerHTML = filteredTasks.map(t => `
+        <li class="py-3 flex items-center justify-between gap-3">
+          <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" data-toggle-task="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''} class="w-4 h-4 accent-olive-800 rounded" />
+            <span class="text-sm truncate ${t.done ? 'line-through text-[#8a9188]' : ''}">${escapeHtml(t.text)}</span>
+          </label>
+          <button type="button" data-del-task="${escapeHtml(t.id)}" class="text-xs text-[#60675e] hover:text-red-700">Kaldır</button>
+        </li>
+      `).join('') || '<li class="py-4 text-sm text-[#60675e]">Bu filtrede görev yok.</li>';
+
+      document.querySelectorAll('.task-filter').forEach(btn => {
+        const active = btn.dataset.filter === state.taskFilter;
+        btn.className = `task-filter px-3 py-1 rounded-lg text-xs font-medium ${active ? 'bg-olive-800 text-white' : 'bg-[#efede7] text-[#4b5249]'}`;
+      });
+    }
+
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.16.2',
+        appVersion: '5.16.3',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))
@@ -2403,6 +2371,52 @@
         'Parti geçmişi salt okunur gösterilir; satışta önce giren parti önce çıkar.'
       ],/^Kalan stok değeri$/);
     }
+    function stockWorth() {
+      return {
+        products: state.stock.reduce((acc, item) => acc + item.qty * item.cost, 0),
+        packages: Object.keys(state.pkgCosts || {}).reduce((a, k) => a + (Number(state.pkgCosts[k]) || 0) * (Number((state.pkgStock || {})[k]) || 0), 0)
+      };
+    }
+    function renderStockPanel(alerts) {
+      const lowProducts = new Set(alerts.products.map(row => row.key)), rawStockVal = stockWorth().products;
+      const alertProdEl = document.getElementById('alertProductMin');
+      if (alertProdEl) alertProdEl.value = String(Number(state.minStockThreshold) || 0);
+      const stockSummary=document.getElementById('stockSummaryGrid');
+      if(stockSummary){const lotCount=(state.stock||[]).filter(item=>Number(item.qty)>0.0005).length,stockQty=(state.stock||[]).reduce((sum,item)=>sum+(Number(item.qty)||0),0);stockSummary.innerHTML=[['Stoktaki parti',String(lotCount)],['Toplam stok',stockQty.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg'],['Ürün stok değeri',fmtTRY(rawStockVal)]].map(([label,value])=>'<div class="rounded-xl border border-[#e7e9e1] bg-[#fbfcf9] p-3"><p class="text-xs text-[#758071]">'+label+'</p><p class="mt-1 text-base font-semibold text-[#26382b]">'+value+'</p></div>').join('');}
+      const productStockSummary=document.getElementById('productStockSummaryGrid');
+      if(productStockSummary){
+        const groups=new Map();
+        (state.stock||[]).forEach(batch=>{
+          const product=String(batch.category||batch.name||'Belirtilmemiş');
+          const row=groups.get(product)||{qty:0,value:0,lots:0};
+          const qty=Number(batch.qty)||0,cost=Number(batch.cost)||0;
+          row.qty+=qty;row.value+=qty*cost;row.lots+=1;groups.set(product,row);
+        });
+        const rows=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'tr'));
+        productStockSummary.innerHTML=rows.length
+          ? '<div class="overflow-x-auto rounded-xl border border-[#e7e9e1] bg-white"><div class="px-3.5 py-2.5 border-b border-[#edf0ea] text-xs font-semibold text-[#4b5b4d]">Ürün bazında toplam stok</div><table class="w-full text-sm"><thead class="bg-[#f8faf7] text-xs text-[#69766d]"><tr><th class="px-3 py-2 text-left">Ürün</th><th class="px-3 py-2 text-right">Parti</th><th class="px-3 py-2 text-right">Toplam stok</th><th class="px-3 py-2 text-right">Ort. maliyet / kg</th><th class="px-3 py-2 text-right">Stok değeri</th></tr></thead><tbody class="stock-products divide-y divide-[#edf0ea]">'+rows.map(([product,row])=>'<tr><td class="px-3 py-2.5 font-medium">'+escapeHtml(product)+'</td><td class="px-3 py-2.5 text-right">'+row.lots+'</td><td class="px-3 py-2.5 text-right font-semibold">'+row.qty.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' kg</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.qty>0?row.value/row.qty:0)+'</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.value)+'</td></tr>').join('')+'</tbody></table></div>'
+          : '<div class="rounded-xl border border-dashed border-[#dfe5dc] p-3 text-xs text-[#758071]">Henüz ürün stoğu bulunmuyor.</div>';
+      }
+
+      const tbody = document.getElementById('stockTableBody');
+      const inStock = state.stock.filter(item => Number(item.qty) > 0.0005), finished = state.stock.filter(item => !(Number(item.qty) > 0.0005));
+      document.getElementById('stockFinished').classList.toggle('hidden', !finished.length);
+      document.getElementById('stockFinishedCount').textContent = finished.length + ' parti';
+      document.getElementById('stockFinishedList').innerHTML = finished.map(item => `<li data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button"><span>${escapeHtml(fmtDate(item.name))}<small>${escapeHtml(item.category)}</small></span><span>${fmtTRY(item.cost)} / ${escapeHtml(item.unit || 'kg')}</span></li>`).join('');
+      tbody.innerHTML = inStock.map(item => {
+        const isLow = lowProducts.has(String(item.productId || item.category));
+        return `
+          <tr data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button" class="cursor-pointer hover:bg-[#f7f8f4]">
+            <td class="py-3 pr-4 font-medium">${escapeHtml(fmtDate(item.name))}</td>
+            <td class="py-3 px-3 text-[#60675e]">${escapeHtml(item.category)}</td>
+            <td class="py-3 px-3 text-right ${isLow ? 'text-amberwarm-700 font-semibold' : ''}">${fmtNum(item.qty)} ${escapeHtml(item.unit || 'kg')}</td>
+            <td class="py-3 px-3 text-right">${fmtTRY(item.cost)}</td>
+            <td class="py-3 pl-3 text-right font-medium">${fmtTRY(item.qty * item.cost)}</td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="5" class="py-4 text-xs text-[#60675e]">Stokta ürün yok.</td></tr>';
+    }
+
     const PKG_OPTIONS = {
       'Zeytinyağı': ['750 ml Cam Şişe', '1L Cam Şişe', '1L PET Şişe', '3L PET Şişe', '3L Teneke', '5L PET Şişe', '5L Teneke', '80L İade Bidon', 'Ambalajsız'],
       'Kuru İncir Duble Premium': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap', 'Poşet'],
@@ -2963,7 +2977,7 @@
     function commitPackageChange(previousState, message) {
       fillMissingGlassLitreCost();
       const saved = commitOrderChange(previousState, message);
-      renderWasteAndCrm(); renderCostManagement();
+      renderWasteLog(); renderCostManagement();
       return saved;
     }
     // Alımın eski ortalamasıyla yazılmış kullanımları bulur; başka fiyatla yazılmış kayda dokunmaz.
@@ -3442,6 +3456,11 @@
     });
 
     const packageStockLabel = count => `<span data-pkg-left class="text-xs font-medium ${count <= (Number(state.pkgAlertThreshold) || 0) ? 'text-amberwarm-700' : 'text-olive-800'}">${fmtNum(count, 0)} adet</span>`;
+    function renderPackageAlertLimit() {
+      const alertPkgEl = document.getElementById('alertPkgMin');
+      if (alertPkgEl) alertPkgEl.value = String(Number(state.pkgAlertThreshold) || 0);
+    }
+
     function renderPackagingCosts() {
       renderPackageChoices();
       renderPackageCount();
@@ -4667,6 +4686,11 @@
         updateDraftOrderTotals();
       });
     });
+
+    function syncOilFactorInput() {
+      const oilFactorInput = document.getElementById('oilKgPerLiterInput');
+      if (oilFactorInput && document.activeElement !== oilFactorInput) oilFactorInput.value = Number(state.oilKgPerLiter || DEFAULT_OIL_KG_PER_LITRE).toFixed(3);
+    }
 
     function syncOrderPaymentForm() {
       const status = document.getElementById('orderPayment').value;
@@ -6182,7 +6206,7 @@
           state.procurements[state.procurements.findIndex(record => record.id === updated.id)] = updated;
         }
         if (!saveState()) { state = previousState; renderAll(); renderProcurements(); return; }
-        renderAll(); renderProcurements(); renderOrders(); renderConsignments(); renderWasteAndCrm();
+        renderAll(); renderProcurements(); renderOrders(); renderConsignments(); renderWasteLog();
         const cost = Number(effect.cost.toFixed(2)), debt = Number((debtOf() - oldDebt).toFixed(2));
         showToast((dateChanged && !costChanged ? 'Tedarik tarihi düzeltildi; partiler tarihe göre yeniden sıralandı.' : qtyChanged ? 'Düzeltme kaydedildi; kalan stok ve birim maliyetler güncellendi.' : 'Tutarlar kaydedildi; birim maliyetler güncellendi.') + (effect.records.size ? ' ' + effect.records.size + ' satış/çıkış kaydı yeniden maliyetlendi' + (cost ? '; geçmiş net kâr ' + fmtTRY(Math.abs(cost)) + (cost > 0 ? ' azaldı.' : ' arttı.') : '.') : '') + (debt ? ' Üretici borcu ' + fmtTRY(Math.abs(debt)) + (debt > 0 ? ' arttı.' : ' azaldı.') : '') + (effect.early.size ? ' Dikkat: ' + effect.early.size + ' satış/çıkış kaydı yeni tedarik tarihinden önce görünüyor.' : ''));
         return true;
@@ -6843,12 +6867,8 @@
     });
     // Satış dışı çıkışlar: fire, numune, hediye.
 
-    const WASTE_PACKAGE_CAPACITY = {
-      '750 ml Cam Şişe': 0.75, '1L Cam Şişe': 1, '1L PET Şişe': 1, '3L PET Şişe': 3,
-      '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5,
-      '500g Sızdırmaz Kap': 0.5, '1 kg Sızdırmaz Kap': 1, '2 kg Sızdırmaz Kap': 2,
-      'Ambalajsız': 0
-    };
+    // Poşetin içi değişir; fire ve hediye çıkışında poşetli miktar elle yazılır.
+    function wastePackageCapacity(name) { return name === 'Poşet' ? 0 : HasatLogic.knownPackageCapacity(name); }
     function syncWasteForm() {
       const type = document.getElementById('wasteType');
       const productSelect = document.getElementById('wasteProduct');
@@ -6887,7 +6907,7 @@
       if (autoBag) {
         count.value = String(autoBagCount(definition, Math.max(0, Number(qty.value) || 0)));
       } else if (!unpackaged) {
-        const capacity = isEmptyBottle ? 1 : productPackageCapacity(value, pkg.value) || WASTE_PACKAGE_CAPACITY[pkg.value] || 0;
+        const capacity = isEmptyBottle ? 1 : productPackageCapacity(value, pkg.value) || wastePackageCapacity(pkg.value) || 0;
         const packageCount = Math.max(1, Number(count.value) || 1);
         qty.value = Number((packageCount * capacity).toFixed(3)).toString();
       } else {
@@ -6895,7 +6915,7 @@
         if (!(Number(qty.value) > 0)) qty.value = String(step);
       }
     }
-    function renderWasteAndCrm() {
+    function renderWasteLog() {
       const wList = document.getElementById('wasteList');
       if (wList) {
         const logs = state.wasteLogs || [];
@@ -6909,8 +6929,6 @@
           </li>
         `).join('') || '<li class="py-2 text-xs text-[#60675e]">Fire, hediye veya numune çıkışı yok.</li>';
       }
-      const cBody=document.getElementById('customerAnalyticsBody');
-      if(cBody){bindCustomerAnalyticsControls();const rows=customerAnalyticsRows();const groupSelect=document.getElementById('customerAnalyticsGroupFilter');if(groupSelect){const selected=customerViewState.group||'all';const groups=[...new Set((state.customerGroups||[]).map(g=>String(g.name||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));groupSelect.innerHTML='<option value="all">Tüm özel gruplar</option>'+groups.map(g=>`<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');groupSelect.value=groups.includes(selected)?selected:'all';customerViewState.group=groupSelect.value;}const q=(customerViewState.search||'').trim().toLocaleLowerCase('tr');let cs=rows.filter(c=>{const f=customerViewState.filter,g=customerViewState.group||'all',searchable=[c.name,c.note,...c.groups].join(' ').toLocaleLowerCase('tr');return(!q||searchable.includes(q))&&(g==='all'||c.groups.includes(g))&&(f==='all'||(f==='orders'&&c.orders>0)||(f==='receivable'&&c.receivable>0)||(f==='noorders'&&c.orders===0));});const k=customerViewState.sort,d=customerViewState.direction==='asc'?1:-1;cs.sort((x,y)=>k==='name'?x.name.localeCompare(y.name,'tr')*d:((x[k]||0)-(y[k]||0))*d);const count=document.getElementById('customerAnalyticsCount');if(count)count.textContent=cs.length+' müşteri gösteriliyor. Not / Bölge alanı müşteri kartındaki kayıtla, gruplar ise Müşteri Grupları tanımlarıyla eşleştirilir.';cBody.innerHTML=cs.map(c=>`<tr><td class="py-2 pr-3 font-medium">${escapeHtml(c.name)}</td><td class="py-2 px-2">${escapeHtml(c.note||'—')}</td><td class="py-2 px-2">${c.groups.length?c.groups.map(g=>`<span class="inline-block mr-1 mb-1 rounded-full bg-[#edf1ec] px-2 py-0.5">${escapeHtml(g)}</span>`).join(''):'—'}</td><td class="py-2 px-2 text-right">${c.orders}</td><td class="py-2 px-2 text-right">${fmtTRY(c.revenue)}</td><td class="py-2 px-2 text-right">${fmtPct(c.discount)}</td><td class="py-2 px-2 text-right">${fmtTRY(c.collected)}</td><td class="py-2 pl-2 text-right font-semibold ${c.receivable>0?'text-amberwarm-700':'text-olive-800'}">${fmtTRY(c.receivable)}</td></tr>`).join('')||'<tr><td colspan="8" class="py-3 text-xs text-[#60675e]">Filtreye uygun müşteri yok.</td></tr>';}
     }
 
 
@@ -6977,9 +6995,9 @@
         packageCostImpact: Number(packageCost.toFixed(2)),
         stockMovements: fifoMovements.map(m => ({ ...m }))
       });
-      if (!saveState()) { state = previousState; renderAll(); renderWasteAndCrm(); return; }
+      if (!saveState()) { state = previousState; renderAll(); renderWasteLog(); return; }
       renderAll();
-      renderWasteAndCrm();
+      renderWasteLog();
       showToast(`${type} çıkışı ürün ve ambalaj stoğundan düşüldü.`);
     });
 
@@ -6996,7 +7014,7 @@
         const choice = productOf(values), name = packagesOf(values)[Number(values.package) - 1] || '';
         const definition = productCatalogEntry(choice.id, { includeArchived: true });
         const pkg = definition && (definition.packages || []).find(entry => entry.name === name);
-        const capacity = choice.id === '__empty_bottle__' ? 1 : (pkg && Number(pkg.capacity)) || WASTE_PACKAGE_CAPACITY[name] || 0;
+        const capacity = choice.id === '__empty_bottle__' ? 1 : (pkg && Number(pkg.capacity)) || wastePackageCapacity(name) || 0;
         return { count: name !== 'Ambalajsız' && name !== 'Poşet' && !(pkg && pkg.isPackaging === false), qty: name === 'Ambalajsız' || name === 'Poşet' || (pkg && pkg.isPackaging === false) || !capacity };
       };
       const currentProduct = Math.max(0, products.findIndex(choice => choice.id === item.productId || choice.name === item.product));
@@ -7091,7 +7109,7 @@
         ? HasatProductCatalog.convertQuantityUnit(
           Number(packageDefinition.capacity), packageDefinition.unit || unit, unit
         ) : 0;
-      const capacity = isEmptyBottle ? 1 : (declaredCapacity || WASTE_PACKAGE_CAPACITY[nextPackage] || 0);
+      const capacity = isEmptyBottle ? 1 : (declaredCapacity || wastePackageCapacity(nextPackage) || 0);
       const defaultQty = capacity > 0 ? Number((capacity * Math.max(1, nextPackageCount)).toFixed(3)) : Number(item.qty) || 1;
       const qtyInput = (isUnpackaged || autoBag || capacity <= 0)
         ? ask('Çıkış miktarı (' + unit + '):', String(Number(item.qty) || defaultQty), 'qty')
@@ -7186,10 +7204,10 @@
         stockMovements: nextMovements
       });
       if (!saveState()) {
-        state = previousState; renderAll(); renderWasteAndCrm(); return;
+        state = previousState; renderAll(); renderWasteLog(); return;
       }
       renderAll();
-      renderWasteAndCrm();
+      renderWasteLog();
       renderOrders();
       renderProcurements();
       renderConsignments();
@@ -7526,12 +7544,6 @@
       return applyFifoStockDelta(c.productId || c.product, quantity, 1);
     }
 
-    const CONS_PACKAGE_CAPACITY = {
-      '750 ml Cam Şişe': 0.75, '1L Cam Şişe': 1, '1L PET Şişe': 1, '3L PET Şişe': 3,
-      '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5, 'Ambalajsız': 0,
-      '500g Sızdırmaz Kap': 0.5, '1 kg Sızdırmaz Kap': 1, '2 kg Sızdırmaz Kap': 2, 'Poşet': 5
-    };
-
     function consignmentPackageDefinition(c) {
       const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
       if (!product || !c || !c.package) return null;
@@ -7547,7 +7559,7 @@
           Number(packageDefinition.capacity), packageDefinition.unit || unit, unit
         );
       }
-      return Number(CONS_PACKAGE_CAPACITY[c && c.package] || 0);
+      return HasatLogic.knownPackageCapacity(c && c.package);
     }
 
     function consignmentPackageIsReturnable(c) {
@@ -7911,7 +7923,7 @@
       const packed = values => {
         const name = selectable ? choices[Number(values.package) - 1] : (c.package || '');
         const pkg = (definition.packages || []).find(item => item.name === name);
-        return !!name && name !== 'Ambalajsız' && !isAutoBag(definition, name) && !(pkg && pkg.isPackaging === false) && ((pkg && Number(pkg.capacity) > 0) || Number(CONS_PACKAGE_CAPACITY[name]) > 0);
+        return !!name && name !== 'Ambalajsız' && !isAutoBag(definition, name) && !(pkg && pkg.isPackaging === false) && ((pkg && Number(pkg.capacity) > 0) || HasatLogic.knownPackageCapacity(name) > 0);
       };
       const pick = (labels, current) => ({ type: 'select', value: Math.max(0, labels.indexOf(current)) + 1, options: () => labels.map((label, i) => ({ value: i + 1, label })) });
       editWithDialog({
@@ -7981,7 +7993,7 @@
         ? HasatProductCatalog.convertQuantityUnit(
           Number(packageDefinition.capacity), packageDefinition.unit || unit, unit
         )
-        : (!isUnpackaged ? Number(CONS_PACKAGE_CAPACITY[packageLabel]) || 0 : 0);
+        : (!isUnpackaged ? HasatLogic.knownPackageCapacity(packageLabel) || 0 : 0);
       const autoBag = isAutoBag(definition, packageLabel);
       if (isUnpackaged || autoBag || !packageCapacity) {
         const qtyInput = ask('Miktar (' + unit + '):', String(sentQty), 'qty');
@@ -8332,7 +8344,8 @@
       syncListPriceInputs();
       renderProcurements();
       renderPackagingCosts();
-      renderWasteAndCrm();
+      renderWasteLog();
+      renderCustomerAnalytics();
       renderRemindersUI();
       renderWeeklyClosing();
       renderReport();

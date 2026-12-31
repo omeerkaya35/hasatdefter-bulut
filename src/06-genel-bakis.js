@@ -172,6 +172,58 @@
       }
     });
 
+    function renderOverviewCards(alerts) {
+      const openTasks = state.tasks.filter(t => !t.done), { products: rawStockVal, packages: pkgCatalogVal } = stockWorth();
+      const totalStockVal = rawStockVal + pkgCatalogVal;
+      document.getElementById('kpiStockValue').textContent = fmtTRY(totalStockVal);
+      const supplierDebt = (state.procurements || []).reduce((a, p) => {
+        return a + getSupplierPayable(p);
+      }, 0);
+      const legacyProcurementBalance = (state.procurements || []).reduce((sum, p) => sum + getLegacyUnallocatedBalance(p), 0);
+      const supplierAdvanceTotal = (state.procurements || []).reduce((sum, p) => sum + getSupplierAdvance(p), 0);
+      document.getElementById('kpiStockMeta').textContent = [state.stock.filter(item => Number(item.qty) > 0.0005).length + ' parti stokta',
+        ...[['Üretici borcu', supplierDebt], ['Tedarikçi avansı', supplierAdvanceTotal], ['Eski kayıt bakiyesi', legacyProcurementBalance]].filter(([, value]) => Math.abs(value) >= 0.005).map(([label, value]) => label + ': ' + fmtTRY(value))].join(' · ');
+      const actualMetrics = HasatLogic.calculateSalesFinancials(
+        HasatLogic.salesRecords(state), state.operatingExpenses || [], state.wasteLogs || []
+      );
+      document.getElementById('kpiProfitMeta').textContent = actualMetrics.costDataComplete
+        ? `Kayıtlı gider + fire: ${fmtTRY(actualMetrics.operatingExpenseTotal + actualMetrics.wasteCost)}`
+        : `${actualMetrics.incompleteCostOrders} satışta maliyet eksiği`;
+      document.getElementById('kpiNetProfit').textContent = actualMetrics.netProfit === null
+        ? 'Hesaplanamıyor' : fmtTRY(actualMetrics.netProfit);
+      document.getElementById('kpiMargin').textContent = actualMetrics.profitMarginPct === null
+        ? '—' : fmtPct(actualMetrics.profitMarginPct);
+      document.getElementById('kpiBreakEven').textContent = actualMetrics.costDataComplete
+        ? `Satış kârı: ${fmtTRY(actualMetrics.salesProfit)}`
+        : 'Maliyet kayıtlarını tamamlayın';
+      document.getElementById('kpiOpenTasks').textContent = String(openTasks.length);
+      const totalRevenue = actualMetrics.revenue, collected = actualMetrics.collected;
+      const remainingReceivable = Math.max(0, totalRevenue - collected);
+      document.getElementById('kpiRevenue').textContent = fmtTRY(totalRevenue);
+      document.getElementById('kpiCollected').textContent = `Tahsilat: ${fmtTRY(collected)} · Kalan: ${fmtTRY(remainingReceivable)}`;
+      document.getElementById('kpiLowStock').textContent = `${alerts.products.length + alerts.packages.length} kritik stok uyarısı`;
+      const stockComposition=document.getElementById('kpiStockComposition');
+      if(stockComposition){const raw=Math.max(0,rawStockVal),total=raw+Math.max(0,pkgCatalogVal),pct=total>0?raw/total*100:100;stockComposition.innerHTML='<div class="h-full bg-[#5f7f3e] rounded-full" style="width:'+pct.toFixed(1)+'%"></div>';stockComposition.title='Ürün stok değeri '+fmtTRY(raw)+' · Ambalaj stok değeri '+fmtTRY(pkgCatalogVal);}
+      renderKpiTrendSparklines();
+
+      document.getElementById('overviewStockList').innerHTML = state.stock.filter(item => Number(item.qty) > 0.0005).slice(0, 4).map(item => `
+        <div class="py-2.5 flex items-center justify-between text-sm">
+          <div>
+            <p class="font-medium">${escapeHtml(fmtDate(item.name))}</p>
+            <p class="text-xs text-[#60675e]">${escapeHtml(item.category)} · ${fmtNum(item.qty)} ${escapeHtml(item.unit || 'kg')}</p>
+          </div>
+          <span class="font-semibold">${fmtTRY(item.qty * item.cost)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('overviewTaskList').innerHTML = openTasks.slice(0, 4).map(t => `
+        <div class="py-2.5 flex items-center gap-2.5 text-sm">
+          <span class="w-2 h-2 rounded-full bg-amberwarm-600 shrink-0"></span>
+          <span class="truncate">${escapeHtml(t.text)}</span>
+        </div>
+      `).join('') || '<p class="py-3 text-sm text-[#60675e]">Tüm görevler tamamlandı.</p>';
+    }
+
     function renderSalesFinancialSummary() {
       const productRows = HasatLogic.aggregateProductProfitability(
         salesOrders(), state.operatingExpenses || [], state.wasteLogs || [], state.pkgCosts || {}, state.productCatalog || []

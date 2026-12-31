@@ -44,7 +44,10 @@
    - Tarama sırasında fark ettiğin kritik dosya, bağımlılık veya potansiyel riskleri mantığıyla birlikte bu bölüme belgeleyip koru.
    - Bulut verisi Supabase'dedir (`hasat_user_state`); uygulama Firestore kullanmaz, Firebase yalnızca barındırma içindir. Veri güvenliği Supabase RLS kurallarına bağlıdır.
    - `src/` değişince `npm run build` şarttır; yoksa `app.js` eski kalır. `index.html` içindeki küçük betik değişince de şarttır; CSP özeti eski kalırsa o betik çalışmaz.
-   - `src/` parçaları tek kapsamı paylaşır ve ad sırasıyla birleşir; ES modülü değildir. İşlev tanımları dosyalar arasında taşınabilir; açılışta çalışan satırların ve `let`/`const` tanımlarının sırası değişirse açılış bozulabilir. Betik içeriğini arayan test `index.html` yerine `readPage` kullanır, yoksa boş yere geçer.
+   - `src/` parçaları tek kapsamı paylaşır ve ad sırasıyla birleşir; ES modülü değildir. İşlev tanımları dosyalar arasında taşınabilir; açılışta çalışan satırların ve `let`/`const` tanımlarının sırası değişirse açılış bozulabilir. Betik içeriğini arayan test `index.html` yerine `readPage` kullanır, yoksa boş yere geçer. Aynı adlı ikinci işlev ilkini sessizce ezer; `validate.mjs` bunu durdurur.
+   - `renderAll` yalnız sırayı tutar; her bölümü kendi dosyasındaki işlev çizer (`renderOverviewCards`, `renderStockPanel`, `renderTasks`, `renderCalculator`). Stok değeri `stockWorth` ile okunur.
+   - Bilinen ambalaj hacimleri yalnız `app-logic.js` içindedir; ürün tanımında hacim yoksa `HasatLogic.knownPackageCapacity` kullanılır, ekran dosyasına hacim tablosu yazılmaz. Fire ve hediyede poşet 0 sayılır, miktar elle yazılır (`wastePackageCapacity`).
+   - Ekran işlevlerinin testleri `tests/screens.test.cjs` içindedir; yeni ekran işlevi orada veya kendi konusunun testinde denenir.
    - `main` dalına gönderilen kod testlerden geçince otomatik canlıya çıkar.
    - Uygulama en fazla 12. veri şemasını açar; şema numarası artarsa eski sürümlü cihazlar veriyi reddeder.
    - Kısmi teslimat, `orderGroupId` ile bağlı ayrı kayıtlardır. Teslim edilmeyen hiçbir sipariş ciroya ve alacağa girmez; satış toplamlarında `salesOrders()` kullanılır.

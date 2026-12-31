@@ -31,6 +31,12 @@ assert.equal(enforcedPolicy?.value, contentSecurityPolicy(document), 'Content-Se
 // Telefona app.js gider; src/ düzenlenip derleme unutulursa değişiklik canlıya çıkmaz.
 assert.ok(read('app.js') === pageTools.readSource(root), 'app.js is stale: run "npm run build"');
 for (const file of pageTools.sourceFiles(root)) new vm.Script(file.text, { filename: 'src/' + file.name });
+// Parçalar tek kapsamda birleşir: aynı adlı ikinci işlev ilkini sessizce ezer.
+const functionHomes = new Map();
+for (const file of pageTools.sourceFiles(root)) for (const [, name] of file.text.matchAll(/^    (?:async )?function\*? *(\w+)/gm)) {
+  assert.ok(!functionHomes.has(name), `${name} işlevi iki kez tanımlı: src/${functionHomes.get(name)} ve src/${file.name}`);
+  functionHomes.set(name, file.name);
+}
 assert.ok(firebaseConfig.hosting.ignore.includes('src/**'), 'Hosting must not publish the unbundled sources');
 // "**/.*" yalnız gizli klasörün adını kapsar; içindekiler (ör. .git/config) ayrı kuralla dışarıda kalır.
 assert.ok(firebaseConfig.hosting.ignore.includes('**/.*/**'), 'Hosting must not publish files inside hidden folders such as .git');

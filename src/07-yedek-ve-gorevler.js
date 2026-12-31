@@ -11,10 +11,46 @@
       return { direct, deductions, netProfit, marginPct, breakEven };
     }
 
+    function renderCalculator() {
+      const c = state.calc, calcRes = computeCalc();
+      document.getElementById('calcRaw').value = c.raw;
+      document.getElementById('calcPack').value = c.pack;
+      document.getElementById('calcLabel').value = c.label;
+      document.getElementById('calcShipping').value = c.shipping;
+      document.getElementById('calcPrice').value = c.price;
+
+      document.getElementById('outDirectCost').textContent = fmtTRY(calcRes.direct);
+      document.getElementById('outBreakEven').textContent = fmtTRY(calcRes.breakEven);
+      document.getElementById('outNetProfit').textContent = fmtTRY(calcRes.netProfit);
+      document.getElementById('outMarginPct').textContent = fmtPct(calcRes.marginPct);
+    }
+
+    function renderTasks() {
+      const filteredTasks = state.tasks.filter(t => {
+        if (state.taskFilter === 'open') return !t.done;
+        if (state.taskFilter === 'done') return t.done;
+        return true;
+      });
+      document.getElementById('taskList').innerHTML = filteredTasks.map(t => `
+        <li class="py-3 flex items-center justify-between gap-3">
+          <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" data-toggle-task="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''} class="w-4 h-4 accent-olive-800 rounded" />
+            <span class="text-sm truncate ${t.done ? 'line-through text-[#8a9188]' : ''}">${escapeHtml(t.text)}</span>
+          </label>
+          <button type="button" data-del-task="${escapeHtml(t.id)}" class="text-xs text-[#60675e] hover:text-red-700">Kaldır</button>
+        </li>
+      `).join('') || '<li class="py-4 text-sm text-[#60675e]">Bu filtrede görev yok.</li>';
+
+      document.querySelectorAll('.task-filter').forEach(btn => {
+        const active = btn.dataset.filter === state.taskFilter;
+        btn.className = `task-filter px-3 py-1 rounded-lg text-xs font-medium ${active ? 'bg-olive-800 text-white' : 'bg-[#efede7] text-[#4b5249]'}`;
+      });
+    }
+
     function exportJSON() {
       const backup = {
         format: 'HasatDefterBackup',
-        appVersion: '5.16.2',
+        appVersion: '5.16.3',
         exportedAt: new Date().toISOString(),
         schemaVersion: Number(state.schemaVersion) || 12,
         state: JSON.parse(JSON.stringify(state))

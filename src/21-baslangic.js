@@ -15,7 +15,8 @@
       syncListPriceInputs();
       renderProcurements();
       renderPackagingCosts();
-      renderWasteAndCrm();
+      renderWasteLog();
+      renderCustomerAnalytics();
       renderRemindersUI();
       renderWeeklyClosing();
       renderReport();

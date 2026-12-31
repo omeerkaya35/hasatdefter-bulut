@@ -257,7 +257,7 @@
     function commitPackageChange(previousState, message) {
       fillMissingGlassLitreCost();
       const saved = commitOrderChange(previousState, message);
-      renderWasteAndCrm(); renderCostManagement();
+      renderWasteLog(); renderCostManagement();
       return saved;
     }
     // Alımın eski ortalamasıyla yazılmış kullanımları bulur; başka fiyatla yazılmış kayda dokunmaz.
@@ -736,6 +736,11 @@
     });
 
     const packageStockLabel = count => `<span data-pkg-left class="text-xs font-medium ${count <= (Number(state.pkgAlertThreshold) || 0) ? 'text-amberwarm-700' : 'text-olive-800'}">${fmtNum(count, 0)} adet</span>`;
+    function renderPackageAlertLimit() {
+      const alertPkgEl = document.getElementById('alertPkgMin');
+      if (alertPkgEl) alertPkgEl.value = String(Number(state.pkgAlertThreshold) || 0);
+    }
+
     function renderPackagingCosts() {
       renderPackageChoices();
       renderPackageCount();

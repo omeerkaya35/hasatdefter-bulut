@@ -141,145 +141,20 @@
     }
 
 
+    // Her bölüm kendi dosyasında çizilir; burada yalnız sıra durur.
     function renderAll() {
-      const rawStockVal = state.stock.reduce((acc, item) => acc + item.qty * item.cost, 0);
-      const pkgCatalogVal = Object.keys(state.pkgCosts || {}).reduce((a, k) => a + (Number(state.pkgCosts[k]) || 0) * (Number((state.pkgStock || {})[k]) || 0), 0);
-      const totalStockVal = rawStockVal + pkgCatalogVal;
-      const prodMin = Number(state.minStockThreshold) || 0;
-      const pkgMin = Number(state.pkgAlertThreshold) || 0;
-      const alerts = HasatLogic.stockAlerts(state), lowProducts = new Set(alerts.products.map(row => row.key));
-      const alertProdEl = document.getElementById('alertProductMin');
-      const alertPkgEl = document.getElementById('alertPkgMin');
-      if (alertProdEl) alertProdEl.value = String(prodMin);
-      if (alertPkgEl) alertPkgEl.value = String(pkgMin);
-      const oilFactorInput = document.getElementById('oilKgPerLiterInput');
-      if (oilFactorInput && document.activeElement !== oilFactorInput) oilFactorInput.value = Number(state.oilKgPerLiter || DEFAULT_OIL_KG_PER_LITRE).toFixed(3);
-      const openTasks = state.tasks.filter(t => !t.done);
-      const calcRes = computeCalc();
-
-      document.getElementById('kpiStockValue').textContent = fmtTRY(totalStockVal);
+      const alerts = HasatLogic.stockAlerts(state);
+      renderPackageAlertLimit();
+      syncOilFactorInput();
       renderWeeklyPreview();
       renderToday();
       if (!document.getElementById('panel-customers')?.classList.contains('hidden')) renderCustomers();
       updateCloudUI();
       if (!document.getElementById('panel-smart-analysis')?.classList.contains('hidden')) renderAnalyticsCenter();
-      const supplierDebt = (state.procurements || []).reduce((a, p) => {
-        return a + getSupplierPayable(p);
-      }, 0);
-      const legacyProcurementBalance = (state.procurements || []).reduce((sum, p) => sum + getLegacyUnallocatedBalance(p), 0);
-      const supplierAdvanceTotal = (state.procurements || []).reduce((sum, p) => sum + getSupplierAdvance(p), 0);
-      document.getElementById('kpiStockMeta').textContent = [state.stock.filter(item => Number(item.qty) > 0.0005).length + ' parti stokta',
-        ...[['Üretici borcu', supplierDebt], ['Tedarikçi avansı', supplierAdvanceTotal], ['Eski kayıt bakiyesi', legacyProcurementBalance]].filter(([, value]) => Math.abs(value) >= 0.005).map(([label, value]) => label + ': ' + fmtTRY(value))].join(' · ');
-      const actualMetrics = HasatLogic.calculateSalesFinancials(
-        HasatLogic.salesRecords(state), state.operatingExpenses || [], state.wasteLogs || []
-      );
-      document.getElementById('kpiProfitMeta').textContent = actualMetrics.costDataComplete
-        ? `Kayıtlı gider + fire: ${fmtTRY(actualMetrics.operatingExpenseTotal + actualMetrics.wasteCost)}`
-        : `${actualMetrics.incompleteCostOrders} satışta maliyet eksiği`;
-      document.getElementById('kpiNetProfit').textContent = actualMetrics.netProfit === null
-        ? 'Hesaplanamıyor' : fmtTRY(actualMetrics.netProfit);
-      document.getElementById('kpiMargin').textContent = actualMetrics.profitMarginPct === null
-        ? '—' : fmtPct(actualMetrics.profitMarginPct);
-      document.getElementById('kpiBreakEven').textContent = actualMetrics.costDataComplete
-        ? `Satış kârı: ${fmtTRY(actualMetrics.salesProfit)}`
-        : 'Maliyet kayıtlarını tamamlayın';
-      document.getElementById('kpiOpenTasks').textContent = String(openTasks.length);
-      const totalRevenue = actualMetrics.revenue, collected = actualMetrics.collected;
-      const remainingReceivable = Math.max(0, totalRevenue - collected);
-      document.getElementById('kpiRevenue').textContent = fmtTRY(totalRevenue);
-      document.getElementById('kpiCollected').textContent = `Tahsilat: ${fmtTRY(collected)} · Kalan: ${fmtTRY(remainingReceivable)}`;
-      document.getElementById('kpiLowStock').textContent = `${alerts.products.length + alerts.packages.length} kritik stok uyarısı`;
-      const stockComposition=document.getElementById('kpiStockComposition');
-      if(stockComposition){const raw=Math.max(0,rawStockVal),total=raw+Math.max(0,pkgCatalogVal),pct=total>0?raw/total*100:100;stockComposition.innerHTML='<div class="h-full bg-[#5f7f3e] rounded-full" style="width:'+pct.toFixed(1)+'%"></div>';stockComposition.title='Ürün stok değeri '+fmtTRY(raw)+' · Ambalaj stok değeri '+fmtTRY(pkgCatalogVal);}
-      renderKpiTrendSparklines();
-      const stockSummary=document.getElementById('stockSummaryGrid');
-      if(stockSummary){const lotCount=(state.stock||[]).filter(item=>Number(item.qty)>0.0005).length,stockQty=(state.stock||[]).reduce((sum,item)=>sum+(Number(item.qty)||0),0);stockSummary.innerHTML=[['Stoktaki parti',String(lotCount)],['Toplam stok',stockQty.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg'],['Ürün stok değeri',fmtTRY(rawStockVal)]].map(([label,value])=>'<div class="rounded-xl border border-[#e7e9e1] bg-[#fbfcf9] p-3"><p class="text-xs text-[#758071]">'+label+'</p><p class="mt-1 text-base font-semibold text-[#26382b]">'+value+'</p></div>').join('');}
-      const productStockSummary=document.getElementById('productStockSummaryGrid');
-      if(productStockSummary){
-        const groups=new Map();
-        (state.stock||[]).forEach(batch=>{
-          const product=String(batch.category||batch.name||'Belirtilmemiş');
-          const row=groups.get(product)||{qty:0,value:0,lots:0};
-          const qty=Number(batch.qty)||0,cost=Number(batch.cost)||0;
-          row.qty+=qty;row.value+=qty*cost;row.lots+=1;groups.set(product,row);
-        });
-        const rows=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'tr'));
-        productStockSummary.innerHTML=rows.length
-          ? '<div class="overflow-x-auto rounded-xl border border-[#e7e9e1] bg-white"><div class="px-3.5 py-2.5 border-b border-[#edf0ea] text-xs font-semibold text-[#4b5b4d]">Ürün bazında toplam stok</div><table class="w-full text-sm"><thead class="bg-[#f8faf7] text-xs text-[#69766d]"><tr><th class="px-3 py-2 text-left">Ürün</th><th class="px-3 py-2 text-right">Parti</th><th class="px-3 py-2 text-right">Toplam stok</th><th class="px-3 py-2 text-right">Ort. maliyet / kg</th><th class="px-3 py-2 text-right">Stok değeri</th></tr></thead><tbody class="stock-products divide-y divide-[#edf0ea]">'+rows.map(([product,row])=>'<tr><td class="px-3 py-2.5 font-medium">'+escapeHtml(product)+'</td><td class="px-3 py-2.5 text-right">'+row.lots+'</td><td class="px-3 py-2.5 text-right font-semibold">'+row.qty.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' kg</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.qty>0?row.value/row.qty:0)+'</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.value)+'</td></tr>').join('')+'</tbody></table></div>'
-          : '<div class="rounded-xl border border-dashed border-[#dfe5dc] p-3 text-xs text-[#758071]">Henüz ürün stoğu bulunmuyor.</div>';
-      }
-
-      // Calculator fields & output
-      const c = state.calc;
-      document.getElementById('calcRaw').value = c.raw;
-      document.getElementById('calcPack').value = c.pack;
-      document.getElementById('calcLabel').value = c.label;
-      document.getElementById('calcShipping').value = c.shipping;
-      document.getElementById('calcPrice').value = c.price;
-
-      document.getElementById('outDirectCost').textContent = fmtTRY(calcRes.direct);
-      document.getElementById('outBreakEven').textContent = fmtTRY(calcRes.breakEven);
-      document.getElementById('outNetProfit').textContent = fmtTRY(calcRes.netProfit);
-      document.getElementById('outMarginPct').textContent = fmtPct(calcRes.marginPct);
-
-      // Stock Table
-      const tbody = document.getElementById('stockTableBody');
-      const inStock = state.stock.filter(item => Number(item.qty) > 0.0005), finished = state.stock.filter(item => !(Number(item.qty) > 0.0005));
-      document.getElementById('stockFinished').classList.toggle('hidden', !finished.length);
-      document.getElementById('stockFinishedCount').textContent = finished.length + ' parti';
-      document.getElementById('stockFinishedList').innerHTML = finished.map(item => `<li data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button"><span>${escapeHtml(fmtDate(item.name))}<small>${escapeHtml(item.category)}</small></span><span>${fmtTRY(item.cost)} / ${escapeHtml(item.unit || 'kg')}</span></li>`).join('');
-      tbody.innerHTML = inStock.map(item => {
-        const isLow = lowProducts.has(String(item.productId || item.category));
-        return `
-          <tr data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button" class="cursor-pointer hover:bg-[#f7f8f4]">
-            <td class="py-3 pr-4 font-medium">${escapeHtml(fmtDate(item.name))}</td>
-            <td class="py-3 px-3 text-[#60675e]">${escapeHtml(item.category)}</td>
-            <td class="py-3 px-3 text-right ${isLow ? 'text-amberwarm-700 font-semibold' : ''}">${fmtNum(item.qty)} ${escapeHtml(item.unit || 'kg')}</td>
-            <td class="py-3 px-3 text-right">${fmtTRY(item.cost)}</td>
-            <td class="py-3 pl-3 text-right font-medium">${fmtTRY(item.qty * item.cost)}</td>
-          </tr>
-        `;
-      }).join('') || '<tr><td colspan="5" class="py-4 text-xs text-[#60675e]">Stokta ürün yok.</td></tr>';
-
-      // Overview Stock List
-      document.getElementById('overviewStockList').innerHTML = inStock.slice(0, 4).map(item => `
-        <div class="py-2.5 flex items-center justify-between text-sm">
-          <div>
-            <p class="font-medium">${escapeHtml(fmtDate(item.name))}</p>
-            <p class="text-xs text-[#60675e]">${escapeHtml(item.category)} · ${fmtNum(item.qty)} ${escapeHtml(item.unit || 'kg')}</p>
-          </div>
-          <span class="font-semibold">${fmtTRY(item.qty * item.cost)}</span>
-        </div>
-      `).join('');
-
-      // Tasks
-      const filteredTasks = state.tasks.filter(t => {
-        if (state.taskFilter === 'open') return !t.done;
-        if (state.taskFilter === 'done') return t.done;
-        return true;
-      });
-      document.getElementById('taskList').innerHTML = filteredTasks.map(t => `
-        <li class="py-3 flex items-center justify-between gap-3">
-          <label class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
-            <input type="checkbox" data-toggle-task="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''} class="w-4 h-4 accent-olive-800 rounded" />
-            <span class="text-sm truncate ${t.done ? 'line-through text-[#8a9188]' : ''}">${escapeHtml(t.text)}</span>
-          </label>
-          <button type="button" data-del-task="${escapeHtml(t.id)}" class="text-xs text-[#60675e] hover:text-red-700">Kaldır</button>
-        </li>
-      `).join('') || '<li class="py-4 text-sm text-[#60675e]">Bu filtrede görev yok.</li>';
-
-      document.getElementById('overviewTaskList').innerHTML = openTasks.slice(0, 4).map(t => `
-        <div class="py-2.5 flex items-center gap-2.5 text-sm">
-          <span class="w-2 h-2 rounded-full bg-amberwarm-600 shrink-0"></span>
-          <span class="truncate">${escapeHtml(t.text)}</span>
-        </div>
-      `).join('') || '<p class="py-3 text-sm text-[#60675e]">Tüm görevler tamamlandı.</p>';
-
-      document.querySelectorAll('.task-filter').forEach(btn => {
-        const active = btn.dataset.filter === state.taskFilter;
-        btn.className = `task-filter px-3 py-1 rounded-lg text-xs font-medium ${active ? 'bg-olive-800 text-white' : 'bg-[#efede7] text-[#4b5249]'}`;
-      });
-
+      renderOverviewCards(alerts);
+      renderStockPanel(alerts);
+      renderCalculator();
+      renderTasks();
       renderSalesFinancialSummary();
     }
 

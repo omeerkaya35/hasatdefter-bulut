@@ -27,6 +27,13 @@
     'Poşet': 5
   });
 
+  /* Ürün tanımında hacmi bulunmayan eski kayıtlar için bilinen ambalaj hacmi. Bilinmeyen, ambalajsız ve
+     geri dönüşlü kaplar 0 döner; miktar o zaman elle istenir. */
+  function knownPackageCapacity(label) {
+    if (label === 'Ambalajsız' || isReturnableContainer(label)) return 0;
+    return [OIL_PACKAGE_CAPACITIES, FIG_PACKAGE_CAPACITIES].map(table => Object.prototype.hasOwnProperty.call(table, label) ? table[label] : 0).find(Boolean) || 0;
+  }
+
   function positiveNumber(value, fallback = 0) {
     const number = Number(value);
     return Number.isFinite(number) && number > 0 ? number : fallback;
@@ -1834,6 +1841,7 @@
     DEFAULT_OIL_KG_PER_LITRE,
     OIL_PACKAGE_CAPACITIES,
     FIG_PACKAGE_CAPACITIES,
+    knownPackageCapacity,
     getOilPkgCapacity,
     getFigPkgCapacity,
     getStockCategory,

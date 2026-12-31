@@ -56,12 +56,6 @@
       return applyFifoStockDelta(c.productId || c.product, quantity, 1);
     }
 
-    const CONS_PACKAGE_CAPACITY = {
-      '750 ml Cam Şişe': 0.75, '1L Cam Şişe': 1, '1L PET Şişe': 1, '3L PET Şişe': 3,
-      '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5, 'Ambalajsız': 0,
-      '500g Sızdırmaz Kap': 0.5, '1 kg Sızdırmaz Kap': 1, '2 kg Sızdırmaz Kap': 2, 'Poşet': 5
-    };
-
     function consignmentPackageDefinition(c) {
       const product = productCatalogEntry(c && (c.productId || c.product), { includeArchived: true });
       if (!product || !c || !c.package) return null;
@@ -77,7 +71,7 @@
           Number(packageDefinition.capacity), packageDefinition.unit || unit, unit
         );
       }
-      return Number(CONS_PACKAGE_CAPACITY[c && c.package] || 0);
+      return HasatLogic.knownPackageCapacity(c && c.package);
     }
 
     function consignmentPackageIsReturnable(c) {
@@ -441,7 +435,7 @@
       const packed = values => {
         const name = selectable ? choices[Number(values.package) - 1] : (c.package || '');
         const pkg = (definition.packages || []).find(item => item.name === name);
-        return !!name && name !== 'Ambalajsız' && !isAutoBag(definition, name) && !(pkg && pkg.isPackaging === false) && ((pkg && Number(pkg.capacity) > 0) || Number(CONS_PACKAGE_CAPACITY[name]) > 0);
+        return !!name && name !== 'Ambalajsız' && !isAutoBag(definition, name) && !(pkg && pkg.isPackaging === false) && ((pkg && Number(pkg.capacity) > 0) || HasatLogic.knownPackageCapacity(name) > 0);
       };
       const pick = (labels, current) => ({ type: 'select', value: Math.max(0, labels.indexOf(current)) + 1, options: () => labels.map((label, i) => ({ value: i + 1, label })) });
       editWithDialog({
@@ -511,7 +505,7 @@
         ? HasatProductCatalog.convertQuantityUnit(
           Number(packageDefinition.capacity), packageDefinition.unit || unit, unit
         )
-        : (!isUnpackaged ? Number(CONS_PACKAGE_CAPACITY[packageLabel]) || 0 : 0);
+        : (!isUnpackaged ? HasatLogic.knownPackageCapacity(packageLabel) || 0 : 0);
       const autoBag = isAutoBag(definition, packageLabel);
       if (isUnpackaged || autoBag || !packageCapacity) {
         const qtyInput = ask('Miktar (' + unit + '):', String(sentQty), 'qty');

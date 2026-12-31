@@ -36,6 +36,52 @@
         'Parti geçmişi salt okunur gösterilir; satışta önce giren parti önce çıkar.'
       ],/^Kalan stok değeri$/);
     }
+    function stockWorth() {
+      return {
+        products: state.stock.reduce((acc, item) => acc + item.qty * item.cost, 0),
+        packages: Object.keys(state.pkgCosts || {}).reduce((a, k) => a + (Number(state.pkgCosts[k]) || 0) * (Number((state.pkgStock || {})[k]) || 0), 0)
+      };
+    }
+    function renderStockPanel(alerts) {
+      const lowProducts = new Set(alerts.products.map(row => row.key)), rawStockVal = stockWorth().products;
+      const alertProdEl = document.getElementById('alertProductMin');
+      if (alertProdEl) alertProdEl.value = String(Number(state.minStockThreshold) || 0);
+      const stockSummary=document.getElementById('stockSummaryGrid');
+      if(stockSummary){const lotCount=(state.stock||[]).filter(item=>Number(item.qty)>0.0005).length,stockQty=(state.stock||[]).reduce((sum,item)=>sum+(Number(item.qty)||0),0);stockSummary.innerHTML=[['Stoktaki parti',String(lotCount)],['Toplam stok',stockQty.toLocaleString('tr-TR',{maximumFractionDigits:2})+' kg'],['Ürün stok değeri',fmtTRY(rawStockVal)]].map(([label,value])=>'<div class="rounded-xl border border-[#e7e9e1] bg-[#fbfcf9] p-3"><p class="text-xs text-[#758071]">'+label+'</p><p class="mt-1 text-base font-semibold text-[#26382b]">'+value+'</p></div>').join('');}
+      const productStockSummary=document.getElementById('productStockSummaryGrid');
+      if(productStockSummary){
+        const groups=new Map();
+        (state.stock||[]).forEach(batch=>{
+          const product=String(batch.category||batch.name||'Belirtilmemiş');
+          const row=groups.get(product)||{qty:0,value:0,lots:0};
+          const qty=Number(batch.qty)||0,cost=Number(batch.cost)||0;
+          row.qty+=qty;row.value+=qty*cost;row.lots+=1;groups.set(product,row);
+        });
+        const rows=[...groups.entries()].sort((a,b)=>a[0].localeCompare(b[0],'tr'));
+        productStockSummary.innerHTML=rows.length
+          ? '<div class="overflow-x-auto rounded-xl border border-[#e7e9e1] bg-white"><div class="px-3.5 py-2.5 border-b border-[#edf0ea] text-xs font-semibold text-[#4b5b4d]">Ürün bazında toplam stok</div><table class="w-full text-sm"><thead class="bg-[#f8faf7] text-xs text-[#69766d]"><tr><th class="px-3 py-2 text-left">Ürün</th><th class="px-3 py-2 text-right">Parti</th><th class="px-3 py-2 text-right">Toplam stok</th><th class="px-3 py-2 text-right">Ort. maliyet / kg</th><th class="px-3 py-2 text-right">Stok değeri</th></tr></thead><tbody class="stock-products divide-y divide-[#edf0ea]">'+rows.map(([product,row])=>'<tr><td class="px-3 py-2.5 font-medium">'+escapeHtml(product)+'</td><td class="px-3 py-2.5 text-right">'+row.lots+'</td><td class="px-3 py-2.5 text-right font-semibold">'+row.qty.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+' kg</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.qty>0?row.value/row.qty:0)+'</td><td class="px-3 py-2.5 text-right">'+fmtTRY(row.value)+'</td></tr>').join('')+'</tbody></table></div>'
+          : '<div class="rounded-xl border border-dashed border-[#dfe5dc] p-3 text-xs text-[#758071]">Henüz ürün stoğu bulunmuyor.</div>';
+      }
+
+      const tbody = document.getElementById('stockTableBody');
+      const inStock = state.stock.filter(item => Number(item.qty) > 0.0005), finished = state.stock.filter(item => !(Number(item.qty) > 0.0005));
+      document.getElementById('stockFinished').classList.toggle('hidden', !finished.length);
+      document.getElementById('stockFinishedCount').textContent = finished.length + ' parti';
+      document.getElementById('stockFinishedList').innerHTML = finished.map(item => `<li data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button"><span>${escapeHtml(fmtDate(item.name))}<small>${escapeHtml(item.category)}</small></span><span>${fmtTRY(item.cost)} / ${escapeHtml(item.unit || 'kg')}</span></li>`).join('');
+      tbody.innerHTML = inStock.map(item => {
+        const isLow = lowProducts.has(String(item.productId || item.category));
+        return `
+          <tr data-stock-batch="${escapeHtml(item.id)}" tabindex="0" role="button" class="cursor-pointer hover:bg-[#f7f8f4]">
+            <td class="py-3 pr-4 font-medium">${escapeHtml(fmtDate(item.name))}</td>
+            <td class="py-3 px-3 text-[#60675e]">${escapeHtml(item.category)}</td>
+            <td class="py-3 px-3 text-right ${isLow ? 'text-amberwarm-700 font-semibold' : ''}">${fmtNum(item.qty)} ${escapeHtml(item.unit || 'kg')}</td>
+            <td class="py-3 px-3 text-right">${fmtTRY(item.cost)}</td>
+            <td class="py-3 pl-3 text-right font-medium">${fmtTRY(item.qty * item.cost)}</td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="5" class="py-4 text-xs text-[#60675e]">Stokta ürün yok.</td></tr>';
+    }
+
     const PKG_OPTIONS = {
       'Zeytinyağı': ['750 ml Cam Şişe', '1L Cam Şişe', '1L PET Şişe', '3L PET Şişe', '3L Teneke', '5L PET Şişe', '5L Teneke', '80L İade Bidon', 'Ambalajsız'],
       'Kuru İncir Duble Premium': ['500g Sızdırmaz Kap', '1 kg Sızdırmaz Kap', '2 kg Sızdırmaz Kap', 'Poşet'],

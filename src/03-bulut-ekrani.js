@@ -140,7 +140,8 @@
       renderProcurements();
       renderPackagingCosts();
       renderCostManagement();
-      renderWasteAndCrm();
+      renderWasteLog();
+      renderCustomerAnalytics();
       renderRemindersUI();
       renderWeeklyClosing();
       renderReport();

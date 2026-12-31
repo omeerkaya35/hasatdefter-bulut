@@ -1,11 +1,7 @@
     // Satış dışı çıkışlar: fire, numune, hediye.
 
-    const WASTE_PACKAGE_CAPACITY = {
-      '750 ml Cam Şişe': 0.75, '1L Cam Şişe': 1, '1L PET Şişe': 1, '3L PET Şişe': 3,
-      '3L Teneke': 3, '5L PET Şişe': 5, '5L Teneke': 5,
-      '500g Sızdırmaz Kap': 0.5, '1 kg Sızdırmaz Kap': 1, '2 kg Sızdırmaz Kap': 2,
-      'Ambalajsız': 0
-    };
+    // Poşetin içi değişir; fire ve hediye çıkışında poşetli miktar elle yazılır.
+    function wastePackageCapacity(name) { return name === 'Poşet' ? 0 : HasatLogic.knownPackageCapacity(name); }
     function syncWasteForm() {
       const type = document.getElementById('wasteType');
       const productSelect = document.getElementById('wasteProduct');
@@ -44,7 +40,7 @@
       if (autoBag) {
         count.value = String(autoBagCount(definition, Math.max(0, Number(qty.value) || 0)));
       } else if (!unpackaged) {
-        const capacity = isEmptyBottle ? 1 : productPackageCapacity(value, pkg.value) || WASTE_PACKAGE_CAPACITY[pkg.value] || 0;
+        const capacity = isEmptyBottle ? 1 : productPackageCapacity(value, pkg.value) || wastePackageCapacity(pkg.value) || 0;
         const packageCount = Math.max(1, Number(count.value) || 1);
         qty.value = Number((packageCount * capacity).toFixed(3)).toString();
       } else {
@@ -52,7 +48,7 @@
         if (!(Number(qty.value) > 0)) qty.value = String(step);
       }
     }
-    function renderWasteAndCrm() {
+    function renderWasteLog() {
       const wList = document.getElementById('wasteList');
       if (wList) {
         const logs = state.wasteLogs || [];
@@ -66,8 +62,6 @@
           </li>
         `).join('') || '<li class="py-2 text-xs text-[#60675e]">Fire, hediye veya numune çıkışı yok.</li>';
       }
-      const cBody=document.getElementById('customerAnalyticsBody');
-      if(cBody){bindCustomerAnalyticsControls();const rows=customerAnalyticsRows();const groupSelect=document.getElementById('customerAnalyticsGroupFilter');if(groupSelect){const selected=customerViewState.group||'all';const groups=[...new Set((state.customerGroups||[]).map(g=>String(g.name||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));groupSelect.innerHTML='<option value="all">Tüm özel gruplar</option>'+groups.map(g=>`<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');groupSelect.value=groups.includes(selected)?selected:'all';customerViewState.group=groupSelect.value;}const q=(customerViewState.search||'').trim().toLocaleLowerCase('tr');let cs=rows.filter(c=>{const f=customerViewState.filter,g=customerViewState.group||'all',searchable=[c.name,c.note,...c.groups].join(' ').toLocaleLowerCase('tr');return(!q||searchable.includes(q))&&(g==='all'||c.groups.includes(g))&&(f==='all'||(f==='orders'&&c.orders>0)||(f==='receivable'&&c.receivable>0)||(f==='noorders'&&c.orders===0));});const k=customerViewState.sort,d=customerViewState.direction==='asc'?1:-1;cs.sort((x,y)=>k==='name'?x.name.localeCompare(y.name,'tr')*d:((x[k]||0)-(y[k]||0))*d);const count=document.getElementById('customerAnalyticsCount');if(count)count.textContent=cs.length+' müşteri gösteriliyor. Not / Bölge alanı müşteri kartındaki kayıtla, gruplar ise Müşteri Grupları tanımlarıyla eşleştirilir.';cBody.innerHTML=cs.map(c=>`<tr><td class="py-2 pr-3 font-medium">${escapeHtml(c.name)}</td><td class="py-2 px-2">${escapeHtml(c.note||'—')}</td><td class="py-2 px-2">${c.groups.length?c.groups.map(g=>`<span class="inline-block mr-1 mb-1 rounded-full bg-[#edf1ec] px-2 py-0.5">${escapeHtml(g)}</span>`).join(''):'—'}</td><td class="py-2 px-2 text-right">${c.orders}</td><td class="py-2 px-2 text-right">${fmtTRY(c.revenue)}</td><td class="py-2 px-2 text-right">${fmtPct(c.discount)}</td><td class="py-2 px-2 text-right">${fmtTRY(c.collected)}</td><td class="py-2 pl-2 text-right font-semibold ${c.receivable>0?'text-amberwarm-700':'text-olive-800'}">${fmtTRY(c.receivable)}</td></tr>`).join('')||'<tr><td colspan="8" class="py-3 text-xs text-[#60675e]">Filtreye uygun müşteri yok.</td></tr>';}
     }
 
 
@@ -134,9 +128,9 @@
         packageCostImpact: Number(packageCost.toFixed(2)),
         stockMovements: fifoMovements.map(m => ({ ...m }))
       });
-      if (!saveState()) { state = previousState; renderAll(); renderWasteAndCrm(); return; }
+      if (!saveState()) { state = previousState; renderAll(); renderWasteLog(); return; }
       renderAll();
-      renderWasteAndCrm();
+      renderWasteLog();
       showToast(`${type} çıkışı ürün ve ambalaj stoğundan düşüldü.`);
     });
 
@@ -153,7 +147,7 @@
         const choice = productOf(values), name = packagesOf(values)[Number(values.package) - 1] || '';
         const definition = productCatalogEntry(choice.id, { includeArchived: true });
         const pkg = definition && (definition.packages || []).find(entry => entry.name === name);
-        const capacity = choice.id === '__empty_bottle__' ? 1 : (pkg && Number(pkg.capacity)) || WASTE_PACKAGE_CAPACITY[name] || 0;
+        const capacity = choice.id === '__empty_bottle__' ? 1 : (pkg && Number(pkg.capacity)) || wastePackageCapacity(name) || 0;
         return { count: name !== 'Ambalajsız' && name !== 'Poşet' && !(pkg && pkg.isPackaging === false), qty: name === 'Ambalajsız' || name === 'Poşet' || (pkg && pkg.isPackaging === false) || !capacity };
       };
       const currentProduct = Math.max(0, products.findIndex(choice => choice.id === item.productId || choice.name === item.product));
@@ -248,7 +242,7 @@
         ? HasatProductCatalog.convertQuantityUnit(
           Number(packageDefinition.capacity), packageDefinition.unit || unit, unit
         ) : 0;
-      const capacity = isEmptyBottle ? 1 : (declaredCapacity || WASTE_PACKAGE_CAPACITY[nextPackage] || 0);
+      const capacity = isEmptyBottle ? 1 : (declaredCapacity || wastePackageCapacity(nextPackage) || 0);
       const defaultQty = capacity > 0 ? Number((capacity * Math.max(1, nextPackageCount)).toFixed(3)) : Number(item.qty) || 1;
       const qtyInput = (isUnpackaged || autoBag || capacity <= 0)
         ? ask('Çıkış miktarı (' + unit + '):', String(Number(item.qty) || defaultQty), 'qty')
@@ -343,10 +337,10 @@
         stockMovements: nextMovements
       });
       if (!saveState()) {
-        state = previousState; renderAll(); renderWasteAndCrm(); return;
+        state = previousState; renderAll(); renderWasteLog(); return;
       }
       renderAll();
-      renderWasteAndCrm();
+      renderWasteLog();
       renderOrders();
       renderProcurements();
       renderConsignments();

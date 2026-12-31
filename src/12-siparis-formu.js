@@ -326,6 +326,11 @@
       });
     });
 
+    function syncOilFactorInput() {
+      const oilFactorInput = document.getElementById('oilKgPerLiterInput');
+      if (oilFactorInput && document.activeElement !== oilFactorInput) oilFactorInput.value = Number(state.oilKgPerLiter || DEFAULT_OIL_KG_PER_LITRE).toFixed(3);
+    }
+
     function syncOrderPaymentForm() {
       const status = document.getElementById('orderPayment').value;
       const wrap = document.getElementById('orderPartialPaymentWrap');

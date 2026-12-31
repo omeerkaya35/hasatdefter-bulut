@@ -38,6 +38,9 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
     requestSubmit() { if (this.handlers.submit) this.handlers.submit({ preventDefault() {}, target: this }); },
     click() {},
     appendChild() {},
+    children: [],
+    append(...nodes) { this.children.push(...nodes); },
+    replaceChildren(...nodes) { this.children = nodes; },
     remove() {},
     scrollIntoView() {},
     closest(selector) { return selector === 'button' ? this : null; }
@@ -105,7 +108,7 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
   for (const callback of loadHandlers) callback();
   return {
     elements,
-    window,
+    window, context,
     confirmMessages, localStorage,
     runTimers() { for (const callback of timers.splice(0)) callback(); },
     writeFromOtherTab(value) { storage.set('hasatdefter_bulut_v1', JSON.stringify(value)); },

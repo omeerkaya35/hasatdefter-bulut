@@ -9,7 +9,8 @@ const html = require('../scripts/page.cjs').readPage(path.join(__dirname, '..'))
 test('new orders require an explicit customer selection', () => {
   assert.match(html, /<select id="orderCustomer" required/);
   assert.match(html, /Müşteri seçin…/);
-  assert.match(html, /if \(!customer\) \{[\s\S]*?Siparişi kaydetmeden önce müşteri seçin\./);
+  const answer = require('../ledger.js').placeOrder({ orders: [] }, { customer: ' ', lines: [] });
+  assert.deepEqual([answer.ok, answer.message], [false, 'Siparişi kaydetmeden önce müşteri seçin.']);
   assert.doesNotMatch(html, /\.trim\(\) \|\| 'Genel Müşteri'/);
 });
 

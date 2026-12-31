@@ -17,6 +17,7 @@ const worker = read('service-worker.js');
 const logic = read('app-logic.js');
 const analytics = read('analytics-engine.js');
 const productCatalog = read('product-catalog.js');
+const ledger = read('ledger.js');
 const cloud = read('cloud-sync.js');
 
 assert.match(html, /<html lang="tr">/i, 'HTML document must declare Turkish language');
@@ -44,6 +45,12 @@ assert.match(html, /<script src="\.\/cloud-sync\.js"><\/script>/, 'Cloud sync ad
 assert.match(html, /<script src="\.\/app-logic\.js"><\/script>/, 'app-logic.js must load before app code');
 assert.match(html, /<script src="\.\/analytics-engine\.js"><\/script>/, 'Analytics engine must load before app code');
 assert.match(html, /<script src="\.\/product-catalog\.js"><\/script>/, 'Dynamic product catalog must load before app code');
+assert.match(html, /product-catalog\.js"><\/script>\s*<script src="\.\/ledger\.js"><\/script>/, 'Ledger must load after the logic and the catalog it depends on');
+// Hesap dosyaları ekransız sınanır: sayfaya, depoya ve bildirime dokunamaz.
+for (const [name, source] of [['app-logic.js', logic], ['product-catalog.js', productCatalog], ['ledger.js', ledger], ['analytics-engine.js', analytics]]) {
+  const code = source.replace(/\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /\b(?:document|localStorage|sessionStorage)\s*[.[]|\bwindow\.(?!Hasat)|\b(?:showToast|saveState|renderAll|alert|confirm|prompt)\(/, name + ' ekrana veya depoya dokunmamalıdır');
+}
 assert.match(html, /id="orderForm"/, 'Order form must exist');
 assert.match(html, /id="procForm"/, 'Procurement form must exist');
 assert.match(html, /id="analyticsTrendGranularity"/, 'Analytics trend must expose daily, weekly and monthly views');
@@ -83,6 +90,7 @@ new vm.Script(worker, { filename: 'service-worker.js' });
 new vm.Script(logic, { filename: 'app-logic.js' });
 new vm.Script(analytics, { filename: 'analytics-engine.js' });
 new vm.Script(productCatalog, { filename: 'product-catalog.js' });
+new vm.Script(ledger, { filename: 'ledger.js' });
 new vm.Script(cloud, { filename: 'cloud-sync.js' });
 
 // Catch duplicate IDs, which can silently bind controls to the wrong element.

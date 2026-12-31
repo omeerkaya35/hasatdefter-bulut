@@ -7,7 +7,7 @@
 
     // Tek biçimlendirme noktası: sayı, yüzde ve tarihler her ekranda Türkçe yazılır.
     function fmtNum(value, maxDigits = 2, minDigits = 0) {
-      return (Number(value) || 0).toLocaleString('tr-TR', { minimumFractionDigits: minDigits, maximumFractionDigits: maxDigits });
+      return HasatLogic.formatNumber(value, maxDigits, minDigits);
     }
     function fmtPct(value, digits = 1) {
       const n = Number(value) || 0;

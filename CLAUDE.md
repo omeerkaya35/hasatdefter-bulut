@@ -11,6 +11,7 @@
      - `src/`: Arayüz betiği, ekranlara göre numaralı parçalar hâlinde; her dosyanın ilk satırı içeriğini söyler. Durum (state), kayıt ve geri alma (`saveState`, `undoLastSave`), veri göçü (`normalizeState`) `01-kayit.js`, ortak biçimlendirme `00-ortak.js` içindedir. Yeni işlev kendi ekranının dosyasına yazılır.
      - `app.js`: `src/` parçalarının `npm run build` ile birleştirilmiş hâli; tarayıcıya bu gider, elle düzenlenmez.
      - `app-logic.js`: Saf hesaplama: birim dönüşümü, FIFO, tahsilat geçmişi, kısmi teslimat bölme, finansal toplamlar.
+     - `ledger.js`: Defter işlemleri (`HasatLedger`): kaydı ve isteği alır, yeni kaydı ya da gerekçeli reddi döndürür. Ürün ve ambalaj tanımı okuma, stok hareketi, geri dönüşlü bidon, sipariş kaydı ve sipariş kârı buradadır.
      - `product-catalog.js`: Ürün ve ambalaj tanımları, birim dönüşümü, kayıtları kalıcı ürün kimliğine bağlama.
      - `analytics-engine.js`: Analiz Merkezi hesapları, veri denetimi ve soru yanıtları.
      - `cloud-sync.js`: Supabase oturumu, revizyon kontrollü kayıt, canlı eşitleme ve çakışma koruması.
@@ -45,6 +46,8 @@
    - Bulut verisi Supabase'dedir (`hasat_user_state`); uygulama Firestore kullanmaz, Firebase yalnızca barındırma içindir. Veri güvenliği Supabase RLS kurallarına bağlıdır.
    - `src/` değişince `npm run build` şarttır; yoksa `app.js` eski kalır. `index.html` içindeki küçük betik değişince de şarttır; CSP özeti eski kalırsa o betik çalışmaz.
    - `src/` parçaları tek kapsamı paylaşır ve ad sırasıyla birleşir; ES modülü değildir. İşlev tanımları dosyalar arasında taşınabilir; açılışta çalışan satırların ve `let`/`const` tanımlarının sırası değişirse açılış bozulabilir. Betik içeriğini arayan test `index.html` yerine `readPage` kullanır, yoksa boş yere geçer. Aynı adlı ikinci işlev ilkini sessizce ezer; `validate.mjs` bunu durdurur.
+   - Para ve stok hesabı ekran kodunda durmaz. Kaydı değiştiren yeni hesap `ledger.js` içine yazılır, ilk parametresi `state` olur, ekrana ve depoya dokunmaz (`validate.mjs` bunu durdurur) ve `tests/ledger.test.cjs` içinde ekransız denenir. `src/` içindeki aynı adlı tek satırlık işlevler yalnız `state` ekleyip oraya geçer; içlerine hesap yazılmaz.
+   - Sipariş ekleme, düzeltme ve birleştirme tek yerden geçer: `HasatLedger.placeOrder`. Verilen kayda dokunmaz; ret (`message`, `field`), soru (`ask`) veya yeni kayıt (`state`, `outcome`) döner. Ekran `readOrderForm` ile formu okur, sonucu gösterir.
    - `renderAll` yalnız sırayı tutar; her bölümü kendi dosyasındaki işlev çizer (`renderOverviewCards`, `renderStockPanel`, `renderTasks`, `renderCalculator`). Stok değeri `stockWorth` ile okunur.
    - Bilinen ambalaj hacimleri yalnız `app-logic.js` içindedir; ürün tanımında hacim yoksa `HasatLogic.knownPackageCapacity` kullanılır, ekran dosyasına hacim tablosu yazılmaz. Fire ve hediyede poşet 0 sayılır, miktar elle yazılır (`wastePackageCapacity`).
    - Ekran işlevlerinin testleri `tests/screens.test.cjs` içindedir; yeni ekran işlevi orada veya kendi konusunun testinde denenir.

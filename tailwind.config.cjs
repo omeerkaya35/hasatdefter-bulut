@@ -1,6 +1,6 @@
 /** Derlenmiş yardımcı sınıflar: `npm run build` → vendor/tailwind.css */
 module.exports = {
-  content: ['./index.html', './app.js', './app-logic.js', './analytics-engine.js', './product-catalog.js', './cloud-sync.js'],
+  content: ['./index.html', './app.js', './app-logic.js', './analytics-engine.js', './product-catalog.js', './ledger.js', './cloud-sync.js'],
   theme: {
     extend: {
       fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },

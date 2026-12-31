@@ -1,74 +1,18 @@
     // Ürün ve ambalaj tanımları, ürün formu.
 
-    function productCatalogEntry(value, options) {
-      return HasatProductCatalog.findProduct(state.productCatalog || [], value, options);
-    }
+    function productCatalogEntry(value, options) { return HasatLedger.productCatalogEntry(state, value, options); }
 
     function activeProductDefinitions() {
       return HasatProductCatalog.validateCatalog(state.productCatalog || []).filter(product => product.active);
     }
 
-    function productStockReference(value) {
-      const product = productCatalogEntry(value, { includeArchived: true });
-      return product ? { id: product.id, name: product.name, aliases: product.aliases || [] } : value;
-    }
-
-    function productSaleUnit(value) {
-      const product = productCatalogEntry(value, { includeArchived: true });
-      return product ? product.saleUnit : (value === 'Zeytinyağı' ? 'L' : 'kg');
-    }
-
-    function productQuantityStep(value) {
-      const product = productCatalogEntry(value, { includeArchived: true });
-      return product ? Number(product.quantityStep) || 1 : (String(value || '').startsWith('Kuru İncir') ? 0.5 : 1);
-    }
-
-    function productPackageDefinitions(value) {
-      const product = productCatalogEntry(value, { includeArchived: true });
-      if (product && Array.isArray(product.packages) && product.packages.length) {
-        return product.packages.filter(item => item.active !== false).map(item => ({
-          id: item.id, name: item.name, capacity: Number(item.capacity), unit: item.unit,
-          saleUnit: product.saleUnit, cost: Number(item.cost) || 0,
-          isPackaging: item.isPackaging !== false, returnable: item.returnable === true
-        }));
-      }
-      const name = product ? product.name : String(value || '');
-      const legacyNames = product ? [product.name, ...(product.aliases || [])] : [name];
-      const legacyKey = legacyNames.find(key => Object.prototype.hasOwnProperty.call(PKG_OPTIONS, key));
-      const options = legacyKey ? PKG_OPTIONS[legacyKey] : [];
-      const legacyPackageFamily = product
-        ? (product.id === 'prd_oil' ? 'oil' :
-          (product.id === 'prd_fig_duble' || product.id === 'prd_fig_a3' ? 'fig' : product.family))
-        : (legacyKey === 'Zeytinyağı' ? 'oil' : (legacyKey && legacyKey.startsWith('Kuru İncir') ? 'fig' : 'general'));
-      return options.map(label => ({
-        name: label,
-        capacity: legacyPackageFamily === 'oil' ? getOilPkgCapacity(label) :
-          (legacyPackageFamily === 'fig' ? getFigPkgCapacity(label) : 1),
-        unit: productSaleUnit(value),
-        saleUnit: productSaleUnit(value),
-        cost: Number((state.pkgCosts || {})[label]) || 0,
-        isPackaging: label !== 'Ambalajsız',
-        returnable: HasatLogic.isReturnableContainer(label)
-      }));
-    }
-
-    function productPackageDefinition(value, label, options) {
-      const product = productCatalogEntry(value, { includeArchived: true });
-      if (options && options.includeInactive === true && product) {
-        const historical = (product.packages || []).find(item => item && item.name === String(label || ''));
-        if (historical) return { ...historical, saleUnit: product.saleUnit };
-      }
-      return productPackageDefinitions(value).find(item => item.name === String(label || '')) || null;
-    }
-
-    // Ceviz ve incirde poşet sayısı elle girilmez, miktardan hesaplanır: 5 kg'a kadar bir poşet.
-    function isAutoBag(definition, label) {
-      return label === 'Poşet' && !!definition && ['prd_walnut', 'prd_fig_duble', 'prd_fig_a3'].includes(definition.id);
-    }
-    function autoBagCount(definition, qty) {
-      const own = definition.id === 'prd_walnut' ? null : productPackageDefinition(definition.id, 'Poşet', { includeInactive: true });
-      return own ? HasatProductCatalog.packageCount(own, qty) : HasatLogic.getWalnutBagCount(qty);
-    }
+    function productStockReference(value) { return HasatLedger.productStockReference(state, value); }
+    function productSaleUnit(value) { return HasatLedger.productSaleUnit(state, value); }
+    function productQuantityStep(value) { return HasatLedger.productQuantityStep(state, value); }
+    function productPackageDefinitions(value) { return HasatLedger.productPackageDefinitions(state, value); }
+    function productPackageDefinition(value, label, options) { return HasatLedger.productPackageDefinition(state, value, label, options); }
+    function isAutoBag(definition, label) { return HasatLedger.isAutoBag(definition, label); }
+    function autoBagCount(definition, qty) { return HasatLedger.autoBagCount(state, definition, qty); }
 
     function productPackageNames(value) {
       const definitions = productPackageDefinitions(value);
@@ -77,17 +21,7 @@
       return product && product.id === 'prd_walnut' ? [] : ['Ambalajsız'];
     }
 
-    function productPackageCapacity(value, label) {
-      const definition = productPackageDefinitions(value).find(item => item.name === label);
-      if (definition && definition.capacity > 0) {
-        return HasatProductCatalog.convertQuantityUnit(
-          definition.capacity, definition.unit || definition.saleUnit, definition.saleUnit || definition.unit
-        );
-      }
-      if (value === 'Zeytinyağı') return getOilPkgCapacity(label);
-      if (String(value || '').startsWith('Kuru İncir')) return getFigPkgCapacity(label);
-      return 1;
-    }
+    function productPackageCapacity(value, label) { return HasatLedger.productPackageCapacity(state, value, label); }
 
     function productOptionsMarkup(selectedValue, includeHistoricalAlias = false, unitField = 'saleUnit') {
       const selected = String(selectedValue || '');

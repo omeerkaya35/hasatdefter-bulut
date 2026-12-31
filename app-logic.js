@@ -174,6 +174,10 @@
   }
 
 
+  function formatNumber(value, maxDigits = 2, minDigits = 0) {
+    return (Number(value) || 0).toLocaleString('tr-TR', { minimumFractionDigits: minDigits, maximumFractionDigits: maxDigits });
+  }
+
   function toLocalDateKey(input = new Date()) {
     if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) return input;
     const date = input instanceof Date ? input : new Date(input);
@@ -1862,6 +1866,7 @@
     migrateOilOrderLine,
     normalizePayment,
     stockMatches,
+    formatNumber,
     toLocalDateKey,
     getISOWeekKey,
     getIstanbulDateTime,

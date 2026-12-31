@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const HasatLogic = require('../app-logic.js');
 const HasatProductCatalog = require('../product-catalog.js');
+const HasatLedger = require('../ledger.js');
 
 const root = path.resolve(__dirname, '..');
 const html = require('../scripts/page.cjs').readPage(root);
@@ -95,7 +96,7 @@ function createHarness(seedState = {}, now = new Date(), options = {}) {
     console, document, window, localStorage, FileReader: MockFileReader,
     prompt: () => promptResponses.length ? promptResponses.shift() : null, confirm: message => { confirmMessages.push(message); return options.confirm !== false; },
     navigator: {}, location: { protocol: 'http:' },
-    tailwind: {}, HasatLogic, HasatProductCatalog, structuredClone,
+    tailwind: {}, HasatLogic, HasatProductCatalog, HasatLedger, structuredClone,
     // Yalnız "bu işlem bitince" işleri sıraya alınır; süreli olanlar testte çalışmaz.
     setTimeout: (callback, delay) => { if (!delay) timers.push(callback); return 1; }, clearTimeout: () => {}, setInterval: () => 1,
     URL, Blob: CapturedBlob, Intl, Date: MockDate, Math, Number, String, Array, Object, Map, Set, JSON,
